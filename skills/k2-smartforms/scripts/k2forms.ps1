@@ -14,7 +14,8 @@ $knownReplacementRecovery = @($firstOutput | Where-Object {
 if ($code -ne 0 -and $isDeploy -and -not $hasResume -and $knownReplacementRecovery) {
     $firstOutput | Where-Object { [string]$_ -notmatch '^ERROR:' } | Write-Output
     Write-Warning 'Replacement deletion completed; the same deploy command is creating missing artifacts in one bounded fresh-process recovery pass.'
-    & $exe @Arguments '--resume'
+    $recoveryArguments = @($Arguments | Where-Object { $_ -ine '--forms-only' })
+    & $exe @recoveryArguments '--resume'
     $code = $LASTEXITCODE
 } else {
     $firstOutput | Write-Output

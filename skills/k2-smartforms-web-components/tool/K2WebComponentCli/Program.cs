@@ -26,7 +26,7 @@ namespace K2WebComponentCli
 
     internal static class Program
     {
-        private const string Version = "0.4.2";
+        private const string Version = "0.4.3";
 
         public static int Main(string[] args)
         {

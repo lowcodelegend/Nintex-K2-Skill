@@ -155,6 +155,9 @@ namespace K2SmartFormsCli
             }
             foreach (var view in manifest.Application.Views)
             {
+                if (view.ListSearch != null)
+                    Console.WriteLine("    Manual List search " + view.Name + "." + view.DefaultListMethod + " via " +
+                        view.ListSearch.ButtonText + " (" + string.Join(", ", view.ListSearch.Inputs.Select(i => i.TargetType + " " + i.Target)) + ")");
                 Console.WriteLine("    " + view.Type + " <= " + view.SmartObject + " [" + string.Join(",", view.Properties.ToArray()) + "], category=" + manifest.Application.GetViewCategoryPath(view) + ", lookups=" + view.LookupControls.Count + ", validations=" + view.Validations.Count);
             }
             foreach (var form in manifest.Application.Forms)
@@ -243,7 +246,7 @@ namespace K2SmartFormsCli
 
         private static void PrintVersion()
         {
-            Console.WriteLine("k2forms 0.54.6");
+            Console.WriteLine("k2forms 0.55.0");
         }
 
         private static void PrintHelp()

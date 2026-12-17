@@ -64,3 +64,7 @@ The CLI supports capture, list, content, and editable-list Views; responsive two
 It does not support generic Form-level Save synthesis for ordinary non-master-detail CRUD, arbitrary conditional visibility/rules, control authoring/registration, legacy custom controls, mixed native/custom body composition, multi-column lookup templates, preservation of Designer customizations during replacement, export rollback packages, unattended credential entry, OIDC/MFA bypass, or arbitrary browser action synthesis. It supports attended Runtime verification by attaching to its own visible, dedicated Edge session after the user authenticates; mutating and workflow behavior still requires explicit operator attestation plus post-action assertions. Retain generated View buttons for ordinary CRUD and report unsupported behavior as errata.
 
 Read [cli.md](references/cli.md) for exact commands and exit codes. Treat the installed package and its references/help/output as the capability contract. During ordinary work do not inspect source, decompile, or infer unsupported behavior. Only an explicit repair request authorizes development-repository changes; never edit an installed skill in place.
+
+## Parameterized List methods
+
+For a user-driven search, declare a list View with defaultListMethod and listSearch as shown in [manifest.md](references/manifest.md). Use toolbar inputs for required properties and method parameters. Keep single-record Read operations on capture Views. Confirm filtered results in Runtime and retain auto-load for ordinary parameterless lists.

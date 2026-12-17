@@ -70,6 +70,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Cli.cs" />
+    <Compile Include="ListSearchRules.cs" />
     <Compile Include="ControlRuleDefinition.cs" />
     <Compile Include="EnvironmentCommonHeader.cs" />
     <Compile Include="FieldValidationDefinition.cs" />

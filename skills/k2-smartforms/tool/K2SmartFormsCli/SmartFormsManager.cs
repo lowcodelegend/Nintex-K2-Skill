@@ -187,6 +187,7 @@ namespace K2SmartFormsCli
                         .ToList();
                     foreach (var property in externallySupplied)
                         if (!properties.Contains(property)) throw new CliException("SmartObject '" + view.SmartObject + "' has no master-detail foreign key property '" + property + "' requested by view '" + view.Name + "'.");
+                    ListSearchRules.Resolve(view, smartObject);
                     ValidateRequiredMethodInputs(view, smartObject, externallySupplied);
                     foreach (var binding in view.LookupControls)
                     {
@@ -689,6 +690,7 @@ namespace K2SmartFormsCli
                     string.Equals(f.MasterDetail.Review.View, view.Name, StringComparison.OrdinalIgnoreCase))
                 .Select(f => f.MasterDetail.Review).ToList();
             var isDetail = detailRelationships.Count > 0;
+            definition = ListSearchRules.Apply(definition, view);
             definition = ViewPresentationDefinition.Apply(definition, view, isMaster, isDetail);
             definition = ViewChartLayoutDefinition.Apply(definition, view);
             definition = ViewMetricCardLayoutDefinition.Apply(definition, view);
@@ -711,6 +713,7 @@ namespace K2SmartFormsCli
             var isDetail = _manifest.Application.Forms.Where(f => f.MasterDetail != null)
                 .SelectMany(f => f.MasterDetail.Details)
                 .Any(d => string.Equals(d.View, view.Name, StringComparison.OrdinalIgnoreCase));
+            ListSearchRules.Verify(definition, view);
             ViewLookupDefinition.Verify(definition, view, lookupSources);
             if (!HasSpecializedBodyLayout(view))
                 ViewPresentationDefinition.Verify(definition, view, isMaster, isDetail);
@@ -1032,6 +1035,7 @@ namespace K2SmartFormsCli
                     if (!string.Equals(info.CategoryPath, expectedCategory, StringComparison.OrdinalIgnoreCase))
                         throw new CliException("K2 View is in category '" + info.CategoryPath + "', expected '" + expectedCategory + "': " + expected);
                     if (_manifest.Application.CheckIn && info.IsCheckedOut) throw new CliException("K2 View remains checked out: " + expected);
+                    ListSearchRules.Verify(definition, declaredView);
                     ViewLookupDefinition.Verify(definition, declaredView, lookupSources);
                     var masterRelationships = _manifest.Application.Forms.Where(f => f.MasterDetail != null &&
                             string.Equals(f.MasterDetail.MasterView, declaredView.Name, StringComparison.OrdinalIgnoreCase))

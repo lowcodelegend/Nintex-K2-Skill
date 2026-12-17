@@ -11,6 +11,7 @@ namespace K2SmartFormsCli
         {
             Assert(decimal.Parse("6.25") == 6.25m,
                 "CLI numeric parsing uses K2 invariant wire format independently of Windows regional settings");
+            TestListSearch();
             TestIdentityNormalization();
             TestCategoryCleanupPaths();
             TestViewOwnedMasterDetailRules();
@@ -374,6 +375,44 @@ namespace K2SmartFormsCli
                 "Web Component event drives one native Navigate action");
         }
 
+        private static void TestListSearch()
+        {
+            var view = new ViewDefinition { Name = "TV.Shows", SmartObject = "TV_Shows", Type = "list", DefaultListMethod = "SearchShows" };
+            view.Properties.Add("Title");
+            var properties = new Dictionary<string,string> { { "Query", "Text" } };
+            var parameters = new Dictionary<string,string> { { "ShowId", "Number" } };
+            Action bind = delegate { ListSearchRules.Bind(view, properties, properties.Keys, parameters, parameters.Keys); };
+            AssertThrows(bind, "property Query");
+            ListSearchRules.Bind(view, properties, new string[0], parameters, new string[0]);
+            Assert(ListSearchRules.Apply("unchanged", view) == "unchanged", "ordinary List keeps auto-load");
+            var query = new ListSearchInput { Target = "Query", Label = "Search shows" };
+            view.ListSearch = new ListSearchDefinition { ButtonText = "Search", Inputs = new List<ListSearchInput> { query } };
+            ListSearchRules.ValidateManifest(view);
+            AssertThrows(bind, "parameter ShowId");
+            view.ListSearch.Inputs.Add(query);
+            AssertThrows(delegate { ListSearchRules.ValidateManifest(view); }, "Duplicate");
+            view.ListSearch.Inputs[1] = new ListSearchInput { Target = "ShowId", TargetType = "parameter", Label = "Show ID" };
+            ListSearchRules.ValidateManifest(view);
+            bind();
+            const string native = @"<Views><View ID='v'><Controls/><Canvas><Section Type='ToolBar'><Cell/></Section></Canvas>
+                <Sources><Field ID='title'><Name>Title</Name></Field></Sources><Events><Event><Name>Init</Name><Handlers><Handler>
+                <Actions><Action Type='Execute'><Properties><Property><Name>ViewID</Name><Value>v</Value></Property>
+                <Property><Name>Method</Name><Value>SearchShows</Value></Property></Properties>
+                <Results><Result SourceType='ObjectProperty' SourceID='Title' TargetType='ViewField' TargetID='title'/></Results>
+                </Action><Action Type='Calculate'/></Actions></Handler></Handlers></Event></Events></View></Views>";
+            var xml = ListSearchRules.Apply(native, view);
+            ListSearchRules.Verify(xml, view);
+            Assert(xml.Contains("Calculate") && xml.Contains("MethodParameter"), "preserved Init and parameter mapping");
+            AssertThrows(delegate { ListSearchRules.Verify(xml.Replace("TargetID=\"Query\"", "TargetID=\"Bad\""), view); }, "Invalid search mapping");
+            AssertThrows(delegate { ListSearchRules.Verify(xml.Replace("TargetID=\"title\"", "TargetID=\"Bad\""), view); }, "grid result");
+            var doc = XDocument.Parse(xml);
+            doc.Descendants("Parameter").Remove();
+            AssertThrows(delegate { ListSearchRules.Verify(doc.ToString(), view); }, "mapping count");
+            doc = XDocument.Parse(xml);
+            doc.Descendants("Actions").First().Add(new XElement(doc.Descendants("Action").First(a => (string)a.Attribute("Type") == "Execute")));
+            AssertThrows(delegate { ListSearchRules.Verify(doc.ToString(), view); }, "no automatic List");
+            Console.WriteLine("List search: required properties, method parameters, manual execution and grid mappings passed.");
+        }
         private static void TestIdentityNormalization()
         {
             Assert(ResolvedMasterDetailRules.NormalizeConditionDataType("AutoNumber") == "Number", "AutoNumber normalization");

@@ -529,3 +529,27 @@ The CLI validates that the installed environment registers the native `Worklist`
 Tabs must have stable, version-free names. The CLI supports one Worklist tab per form and loads the current K2 user's default worklist across processes; process-specific filters, workflow-specific SmartObjects, and fixed users are not configured.
 
 When expected artifacts are omitted, verification defaults to every declared view and form. Verification checks tab order/content, list-click Read-before-tab-focus behavior, native Worklist properties, its click-to-open-task rule, and any resolved common framework's header-first/footer-last placement and titles, initialization bindings, server-load control targets/values/order, and explicit server-rule calls. Runtime routes use `<runtimeBaseUrl>/Runtime/Form/<URL-encoded-form-name>/`; an unauthenticated CLI may verify the route up to the environment's interactive authentication redirect, which is not an interactive Worklist test.
+
+## Search a List method with inputs
+
+Use a read-only list View for a button-driven collection search. Keep return columns in properties and put the search controls in listSearch.inputs. The CLI adds the toolbar. The native grid receives results only when the user clicks Search. Omitting listSearch retains the normal automatic List for methods without required inputs.
+
+```json
+{
+  "name": "TVS.Show Search",
+  "type": "list",
+  "smartObject": "TVS_Shows",
+  "properties": ["ShowId", "Title"],
+  "defaultListMethod": "SearchShows",
+  "listSearch": {
+    "buttonText": "Search",
+    "inputs": [
+      { "target": "Query", "targetType": "property", "label": "Search shows" }
+    ]
+  }
+}
+```
+
+Set targetType to property (the default) for SmartObject input properties or parameter for native method parameters. Use the exact input name from the method contract. For example, a ListCast method that declares ShowId as a numeric method parameter uses `{"target":"ShowId","targetType":"parameter","label":"Show ID"}`. Every binding creates a TextBox. Text, Memo, GUID, Number, AutoNumber and Decimal are supported. Declare one mapping per required input. Optional inputs can be omitted. Labels and buttonText must be nonempty. The CLI checks names case-insensitively and writes canonical names.
+
+An input-only property can be absent from the result grid. Explicit List selections in capture.methods fail early. Keep single-record Read methods on capture. Search targets ordinary read-only list Views. Editable lists, content views, custom bodies and cascading dropdowns use separate contracts.

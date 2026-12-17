@@ -380,6 +380,7 @@ namespace K2SmartFormsCli
                     throw new CliException("View '" + view.Name + "' defaultValues are supported only on capture or capture-list views.");
                 if ((view.Type == "list" || view.Type == "content") && string.IsNullOrWhiteSpace(view.DefaultListMethod))
                     view.DefaultListMethod = "List";
+                ListSearchRules.ValidateManifest(view);
                 view.Area = NormalizeArea(view.Area, "view", view.Name);
                 EnsureUniqueValues(view.LookupControls.Select(x => x == null ? null : x.Property), "lookup control property", view.Name);
                 foreach (var control in view.LookupControls)
@@ -493,6 +494,9 @@ namespace K2SmartFormsCli
 
             if (Verification.ExpectedViews.Count == 0)
                 Verification.ExpectedViews.AddRange(Application.Views.Select(x => x.Name));
+            foreach (var search in Application.Views.Where(v => v.ListSearch != null))
+                if (!Verification.ExpectedViews.Contains(search.Name, StringComparer.OrdinalIgnoreCase))
+                    Verification.ExpectedViews.Add(search.Name);
             if (Verification.ExpectedForms.Count == 0)
                 Verification.ExpectedForms.AddRange(Application.Forms.Select(x => x.Name));
 
@@ -955,6 +959,7 @@ namespace K2SmartFormsCli
         public List<string> Properties { get; set; }
         public List<string> Methods { get; set; }
         public string DefaultListMethod { get; set; }
+        public ListSearchDefinition ListSearch { get; set; }
         public List<string> Options { get; set; }
         public string Area { get; set; }
         public List<LookupControlDefinition> LookupControls { get; set; }

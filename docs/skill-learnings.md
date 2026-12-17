@@ -3,8 +3,8 @@
 This project-local log captures reusable evidence for improving the K2 skills that created or maintained this solution. It is a handoff queue, not authorization to edit installed skills.
 
 - Initialized: 2026-10-28
-- Last reviewed: 2026-11-24
-- Next learning ID: `K2L-0017`
+- Last reviewed: 2026-12-17
+- Next learning ID: `K2L-0018`
 - Active skill owners: $k2-builder, $k2-smartbox-smartobjects, $k2-smartforms, $k2-workflows
 
 ## Status and disposition
@@ -307,3 +307,17 @@ Copy this block for each learning and remove this comment wrapper.
 - Validation: Pure PowerShell tests cover category plus explicit selection, excluded types/data, retained native validation, missing definition rejection and missing selected-data rejection. Live native export/read-back matches 27 Forms, 59 Views, 31 SmartObjects, nine workflows and 16 selected whole SmartBox datasets. The archive has 173 members, including actual modern-control JS/CSS/image resources, and is 10,201,725 bytes. Native deployment configuration generation on the source environment succeeds; no target deployment is claimed.
 - Acceptance criteria: Complete reviewed selection, native read-back equality, preserved exclusions/data approval, accurate size warning, and native target analysis without NoAnalyze. Raw packages and source application data remain outside the skill repository.
 - Feedback history: 2026-11-24 - Implemented the selection/completeness checks and size-policy correction within the user-authorized skill repair. Keep source validation distinct from clean-target acceptance. Recommend an upstream regression fixture based on this failure mode, already included in the source tests.
+
+### K2L-0017 - Validate and bind List search inputs
+
+- Status: implemented-locally
+- Affected skill owner: $k2-smartforms
+- Disposition: local-commit
+- Last reviewed: 2026-12-17
+- Evidence: v0.54.3 skipped required inputs for list Views. The v0.55.0 native toolbar probe passed Designer hydration and the operator confirmed the department search in Runtime. Synthetic fixtures cover required Query and ShowId mappings. The original external service was unavailable.
+- Acceptance: maintain auto-load for ordinary lists, reject missing mappings, preserve grid results, and verify button placement and manual search. Keep a broker-backed required-parameter test as follow-up.
+- Feedback history: corrected the replacement retry to remove --forms-only before --resume. A disposable live replacement preserved the View and verified the Form.
+
+## Review history — 2026-12-17
+
+Reviewed open items for suite 0.88.0. Prioritize the live required-parameter fixture for $k2-smartforms, environment-neutral packaged samples for $k2-builder (K2L-0011), and the operation-specific support inventory (K2L-0013). Require a clean sample deployment and explicit verified versus unverified API coverage respectively. These remain future work.
