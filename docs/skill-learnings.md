@@ -4,7 +4,7 @@ This project-local log captures reusable evidence for improving the K2 skills th
 
 - Initialized: 2026-10-28
 - Last reviewed: 2026-12-17
-- Next learning ID: `K2L-0018`
+- Next learning ID: `K2L-0019`
 - Active skill owners: $k2-builder, $k2-smartbox-smartobjects, $k2-smartforms, $k2-workflows
 
 ## Status and disposition
@@ -321,3 +321,13 @@ Copy this block for each learning and remove this comment wrapper.
 ## Review history — 2026-12-17
 
 Reviewed open items for suite 0.88.0. Prioritize the live required-parameter fixture for $k2-smartforms, environment-neutral packaged samples for $k2-builder (K2L-0011), and the operation-specific support inventory (K2L-0013). Require a clean sample deployment and explicit verified versus unverified API coverage respectively. These remain future work.
+
+### K2L-0018 - Verify List results using the target field system name
+
+- Status: implemented-locally
+- Affected skill owners: $k2-smartforms and $k2-jssp-service-brokers
+- Disposition: local-commit
+- Last reviewed: 2026-12-17
+- Evidence: a JSSP fixture reproduced the false rejection of ShowId with display Name equal to Show ID and FieldName equal to ShowId.
+- Acceptance: prefer FieldName, retain a Name fallback, reject incorrect and duplicate targets and identify the affected property.
+- Feedback history: verified both grid configurations, capture Read and SQL List on K2. See RELEASE-0.88.1.md.

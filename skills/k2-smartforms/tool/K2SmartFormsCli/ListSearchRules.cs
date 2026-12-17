@@ -149,8 +149,9 @@ namespace K2SmartFormsCli
             var init = execute.Ancestors("Event").First();
             var handler = execute.Ancestors("Handler").First();
             var results = execute.Element("Results");
-            if (results == null || execute.Elements("Parameters").Any(p => p.HasElements))
-                throw Error(spec, "Expected native grid results and no pre-existing input mappings.");
+            if (results == null) throw Error(spec, "Missing native grid result block for columns: " + string.Join(", ", spec.Properties));
+            if (execute.Elements("Parameters").Any(p => p.HasElements))
+                throw Error(spec, "Native List already has input mappings. Cannot safely replace them.");
             execute.Elements("Parameters").Remove();
             var mappings = new XElement("Parameters");
             results.AddBeforeSelf(mappings);
@@ -217,13 +218,45 @@ namespace K2SmartFormsCli
                     (!input.Required || Same.Equals((string)p.Attribute("IsRequired"), "true"))) != 1)
                     throw Error(spec, "Invalid search mapping for " + input.Target);
             }
-            var fields = view.Descendants("Field").Where(f => f.Attribute("ID") != null).ToList();
+            VerifyGridResults(view, execute, spec);
+        }
+
+        // K2 can put a localized display label in Name. FieldName is the SmartObject identity.
+        private static string FieldIdentity(XElement field)
+        {
+            var systemName = (string)field.Element("FieldName");
+            return string.IsNullOrWhiteSpace(systemName) ? (string)field.Element("Name") : systemName;
+        }
+
+        private static void VerifyGridResults(XElement view, XElement execute, ViewDefinition spec)
+        {
+            var fields = view.Elements("Sources").Elements("Source")
+                .Where(s => Same.Equals((string)s.Attribute("ContextType"), "Primary"))
+                .Elements("Fields").Elements("Field").ToList();
+            if (fields.Count == 0) throw Error(spec, "No primary View fields for grid result verification.");
+
             var results = execute.Elements("Results").Elements("Result").Where(r =>
                 (string)r.Attribute("TargetType") == "ViewField" && (string)r.Attribute("SourceType") == "ObjectProperty").ToList();
-            if (results.Count == 0 || spec.Properties.Any(name => !results.Any(r =>
-                Same.Equals((string)r.Attribute("SourceID"), name) && fields.Any(f =>
-                    (string)f.Attribute("ID") == (string)r.Attribute("TargetID") && Same.Equals((string)f.Element("Name"), name)))))
-                throw Error(spec, "Missing grid result mapping.");
+            if (results.Count == 0)
+                throw Error(spec, "No ObjectProperty to ViewField grid results for columns: " + string.Join(", ", spec.Properties));
+
+            // JSSP can echo inputs as outputs. Only the requested columns must be present.
+            foreach (var name in spec.Properties)
+            {
+                var matches = results.Where(r => Same.Equals((string)r.Attribute("SourceID"), name)).ToList();
+                if (matches.Count != 1)
+                    throw Error(spec, "Expected one grid result for property '" + name + "', found " + matches.Count +
+                        ". Returned properties: " + string.Join(", ", results.Select(r => (string)r.Attribute("SourceID"))));
+                var target = (string)matches[0].Attribute("TargetID");
+                var mapped = fields.Where(f => !string.IsNullOrWhiteSpace(target) &&
+                    Same.Equals((string)f.Attribute("ID"), target)).ToList();
+                if (mapped.Count != 1)
+                    throw Error(spec, "Invalid grid result for property '" + name + "': target '" + target +
+                        "' resolves to " + mapped.Count + " primary fields.");
+                if (!Same.Equals(FieldIdentity(mapped[0]), name))
+                    throw Error(spec, "Invalid grid result for property '" + name + "': target '" + target +
+                        "' maps to field '" + FieldIdentity(mapped[0]) + "'.");
+            }
         }
     }
 }

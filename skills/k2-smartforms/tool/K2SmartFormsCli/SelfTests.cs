@@ -395,7 +395,7 @@ namespace K2SmartFormsCli
             ListSearchRules.ValidateManifest(view);
             bind();
             const string native = @"<Views><View ID='v'><Controls/><Canvas><Section Type='ToolBar'><Cell/></Section></Canvas>
-                <Sources><Field ID='title'><Name>Title</Name></Field></Sources><Events><Event><Name>Init</Name><Handlers><Handler>
+                <Sources><Source ContextType='Primary'><Fields><Field ID='title'><Name>Title</Name></Field></Fields></Source></Sources><Events><Event><Name>Init</Name><Handlers><Handler>
                 <Actions><Action Type='Execute'><Properties><Property><Name>ViewID</Name><Value>v</Value></Property>
                 <Property><Name>Method</Name><Value>SearchShows</Value></Property></Properties>
                 <Results><Result SourceType='ObjectProperty' SourceID='Title' TargetType='ViewField' TargetID='title'/></Results>
@@ -411,6 +411,36 @@ namespace K2SmartFormsCli
             doc = XDocument.Parse(xml);
             doc.Descendants("Actions").First().Add(new XElement(doc.Descendants("Action").First(a => (string)a.Attribute("Type") == "Execute")));
             AssertThrows(delegate { ListSearchRules.Verify(doc.ToString(), view); }, "no automatic List");
+            // Native JSSP results include the required input even if the grid does not display it.
+            view.ListSearch.Inputs.RemoveAt(1);
+            ListSearchRules.Bind(view, properties, properties.Keys, new Dictionary<string,string>(), new string[0]);
+            var jssp = XDocument.Parse(ListSearchRules.Apply(native, view));
+            jssp.Descendants("Sources").Single().ReplaceWith(XElement.Parse(
+                @"<Sources><Source ContextType='Primary'><Fields>
+                <Field ID='query'><Name>Search text</Name><FieldName>Query</FieldName></Field>
+                <Field ID='show'><Name>Show ID</Name><FieldName>ShowId</FieldName></Field>
+                <Field ID='title'><Name>Show title</Name><FieldName>Title</FieldName></Field>
+                </Fields></Source></Sources>"));
+            jssp.Descendants("Results").Single().Add(XElement.Parse(
+                @"<Result SourceType='ObjectProperty' SourceID='Query' TargetType='ViewField' TargetID='query'/>"),
+                XElement.Parse(@"<Result SourceType='ObjectProperty' SourceID='ShowId' TargetType='ViewField' TargetID='show'/>"));
+            view.Properties.Add("ShowId");
+            ListSearchRules.Verify(jssp.ToString(), view);
+            view.Properties.Add("Query");
+            ListSearchRules.Verify(jssp.ToString(), view);
+            var echoed = jssp.Descendants("Result").Single(r => (string)r.Attribute("SourceID") == "Query");
+            var duplicate = new XElement(echoed);
+            echoed.AddAfterSelf(duplicate);
+            AssertThrows(delegate { ListSearchRules.Verify(jssp.ToString(), view); }, "property 'Query', found 2");
+            duplicate.Remove();
+            var wrong = jssp.Descendants("Field").Single(f => (string)f.Attribute("ID") == "show");
+            wrong.SetElementValue("Name", "ShowId");
+            wrong.SetElementValue("FieldName", "PersonId");
+            AssertThrows(delegate { ListSearchRules.Verify(jssp.ToString(), view); }, "maps to field 'PersonId'");
+            wrong.SetElementValue("FieldName", "ShowId");
+            jssp.Descendants("Result").Single(r => (string)r.Attribute("SourceID") == "ShowId").Remove();
+            AssertThrows(delegate { ListSearchRules.Verify(jssp.ToString(), view); }, "property 'ShowId', found 0");
+            Console.WriteLine("JSSP grid results: system names, display labels, echoed inputs and invalid targets passed.");
             Console.WriteLine("List search: required properties, method parameters, manual execution and grid mappings passed.");
         }
         private static void TestIdentityNormalization()
