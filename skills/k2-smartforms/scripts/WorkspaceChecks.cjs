@@ -20,6 +20,11 @@ async function projectBadge(page){
 async function fit(page,width,profile,checkChart=false){
  await page.setViewportSize({width,height:870});
  await wait(750);
+ // Wait for both K2 plots to finish resizing before measuring page overflow.
+ if(checkChart&&profile)await until(()=>page.evaluate(()=>Array.from(document.querySelectorAll('.GenericChartContainer')).filter(e=>e.offsetWidth).every(e=>{
+   const svg=e.querySelector('svg');
+   return svg&&Math.abs(svg.getBoundingClientRect().width-e.getBoundingClientRect().width)<3;
+ })),'Chart layout did not settle at '+width+'px',4000);
  const audit=await page.evaluate(inspectChart=>{
   const visible=e=>e&&e.getClientRects().length&&e.offsetWidth&&e.offsetHeight;
   const form=document.querySelector('.runtime-form'),html=document.documentElement;

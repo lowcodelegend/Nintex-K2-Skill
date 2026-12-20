@@ -4,7 +4,7 @@ This project-local log captures reusable evidence for improving the K2 skills th
 
 - Initialized: 2026-10-28
 - Last reviewed: 2026-12-21
-- Next learning ID: `K2L-0096`
+- Next learning ID: `K2L-0097`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -1170,3 +1170,15 @@ Keep these changes in the application skills branch. Use a fresh build for a sco
 ## Review history - 2026-12-21 screen walkthrough
 
 Reviewed the three findings above against K2L-0090 through K2L-0092. Recommend the compact layout, local result guard and scoped directory together in the application skills branch. Keep protected upload and download operations bound to native controls. Treat list-header file controls and popup editors as optional designs requiring their own Runtime tests.
+
+### K2L-0096 - Resize on a secondary tab before checking the dashboard
+
+- Owner: $k2-style-profiles, $k2-smartforms
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: Changing viewport on Documents left status paths outside their SVG when Home returned. An inactive one-pixel native download helper at 1089 px also widened a 768 px viewport. The corrected script loaded in an isolated Runtime tab passed real chart clicks, keyboard filtering, fallback and three widths with at most one pixel of measured overflow.
+- Acceptance: Redraw after reveal. Constrain only the matching inactive helper. Keep live upload wrappers and native event bindings intact. Measure page and chart after switching records and tabs.
+
+## Review history - 2026-12-21 responsive follow-up
+
+Pair K2L-0096 with the density checks in K2L-0093. Preserve the initial failure and the separate browser-source recheck. Recheck on K2 upgrades because native file helpers are implementation-specific.

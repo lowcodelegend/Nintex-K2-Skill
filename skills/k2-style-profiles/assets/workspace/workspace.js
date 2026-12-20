@@ -17,11 +17,36 @@
       return;
     }
     var form = forms[0], queued = false, observer;
+    // K2 can measure hidden SVG bars against the previous viewport. Redraw once
+    // after the Home chart becomes visible again, never on every DOM mutation.
+    var watched, hidden = false, repaint;
+    var chartObserver = window.ResizeObserver && new ResizeObserver(function (entries) {
+      for (var entry of entries) {
+        if (entry.target !== watched) continue;
+        if (!entry.contentRect.width) { hidden = true; continue; }
+        if (!hidden) continue;
+        hidden = false;
+        cancelAnimationFrame(repaint);
+        repaint = requestAnimationFrame(function () {
+          if (watched && watched.isConnected && watched.offsetWidth && !html.matches(".designer,[data-designer=true]"))
+            window.dispatchEvent(new Event("resize"));
+        });
+      }
+    });
     function apply() {
       queued = false;
       if (!form.isConnected || html.matches(".designer,[data-designer=true]")) {
         observer.disconnect();
         return;
+      }
+      // K2 may leave a one-pixel read-only download helper at its former
+      // desktop position after a tab change. Never reposition an active upload.
+      for (var panel of form.querySelectorAll('.file-wrapper[name="filDownload"],.file-wrapper[name="filReviewDownload"]')) {
+        if (panel.offsetWidth || !panel.id.endsWith("_FilePanel")) continue;
+        var helper = document.getElementById(panel.id.slice(0, -10) + "_form");
+        if (helper && helper.matches("body > form.file-input") && helper.offsetWidth === 1 &&
+            helper.getBoundingClientRect().right > document.documentElement.clientWidth)
+          helper.style.left = "0px";
       }
       var title = form.querySelector('[name="dlbApplicationTitle"]');
       if (!title) return;
@@ -60,7 +85,13 @@
       if (!title.hasAttribute("role")) { title.setAttribute("role", "heading"); title.setAttribute("aria-level", "1"); }
       var home = form.querySelector('[name="btnNew"],[name="List Search Button"]')?.closest(".form");
       if (home && home.querySelector(".GenericChartContainer")) {
-        var chart = home.querySelector(".GenericChartContainer").closest(".row");
+        var plot = home.querySelector(".GenericChartContainer");
+        if (chartObserver && watched !== plot) {
+          chartObserver.disconnect();
+          watched = plot;
+          chartObserver.observe(plot);
+        }
+        var chart = plot.closest(".row");
         if (chart && chart.parentElement === home && chart.nextElementSibling?.querySelector(".grid,.GenericChartContainer")) {
           chart.setAttribute("data-k2-summary", "chart");
           chart.nextElementSibling.setAttribute("data-k2-summary", chart.nextElementSibling.querySelector(".GenericChartContainer") ? "chart" : "filters");
@@ -93,9 +124,10 @@
       form.setAttribute("data-k2-workspace", application);
     }
     function queue() { if (!queued) { queued = true; requestAnimationFrame(apply); } }
+    window.addEventListener("resize", queue);
     observer = new MutationObserver(queue);
     observer.observe(form, { childList: true, subtree: true });
-    window.addEventListener("pagehide", function () { observer.disconnect(); }, { once: true });
+    window.addEventListener("pagehide", function () { window.removeEventListener("resize", queue); observer.disconnect(); if (chartObserver) chartObserver.disconnect(); cancelAnimationFrame(repaint); }, { once: true });
     queue();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });
