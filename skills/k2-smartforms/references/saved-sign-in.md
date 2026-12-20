@@ -26,3 +26,9 @@ Omit the switch for manual sign-in. Owner maps to attended-dev on loopback port 
 For an approved read-only Runtime pass run `./scripts/Test-K2Runtime.ps1 -Manifest FORMS -SessionName attended-dev -Journey inspect -UseSavedSignIn`. The same option supports accessibility and attended-peer. The saved landing must belong to that Runtime. Stop on an uncertain result and resume without the switch after manual sign-in. Check the effective identity before a separate write journey. Never loop sign-in or replay a write.
 
 Fresh dedicated Edge launches request --hide-crash-restore-bubble. This is best effort and leaves Edge policy and everyday profiles unchanged. Do not close an active test session just to pick up a flag. For offline checks run `node scripts/test-keycloak-autofill.cjs` and `./scripts/k2forms-runtime-browser.ps1 SelfTest`.
+
+## Two-account application trials
+
+Use `Test-K2ApplicationSessions.ps1 -Manifest FORMS -Accounts PRIVATE_MAP` to read Home in a fresh tab and match each Runtime principal before writes. Add `-UseSavedSignIn` only for an authorized dedicated test pair with the pinned Keycloak file. This opt-in applies to the current command. It reuses valid sessions. When a window is closed or a new read reaches the expected login, the helper allows one sign-in attempt, verifies process ownership and checks Home again. It never retries a rejected or uncertain submission. Keep all credentials and MFA inside Edge.
+
+The Edge helper verifies both autofill flags, waits for a focused foreground tab with a stable, unobstructed login button, then clicks it once. A prior open tab can remain visible past expiry. Check a fresh read again before a separate phase. For a task, follow the originating worklist's popup and verify its application and record. Never select the newest browser tab by position.

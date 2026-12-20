@@ -1,0 +1,185 @@
+'use strict';
+const {wait,until,check}=require('./RuntimeChecks.cjs');
+const {intake,evidence}=require('./RecordIntake.cjs');
+async function setup(x){
+ const {owner,peer,home,step,mark,code,panel}=x;
+ step('manager form and role boundary');
+ const b=await home(peer);
+ check(!await b.field('btnSetup').isVisible(),'Setup offered to reviewer.');
+ const denied=await peer.open(code+'.Setup',{},true);
+ await until(async()=> (await denied.locator('body').innerText()).includes(code+'.Setup')&&
+   /not authorized|authorized to run|permission|access denied/i.test(await denied.locator('body').innerText()),'Expected a K2 permission response.');
+ check(!await denied.locator('[name=btnCalendar]').count(),'Restricted View rendered.');
+ await denied.close();await b.t.close();
+ const a=await home(owner);
+ await a.click('Setup');
+ await a.t.waitForURL(u=>u.pathname.endsWith('/Form/'+code+'.Setup/'),{timeout:13000});
+ const admin=panel(a.t);
+ await admin.field('btnDefineOptional').waitFor();
+ await owner.verify(a.t);
+ mark('manager navigation, ordinary reviewer direct URL denial and absent setup controls');
+ step('new review template and business calendar');
+ await admin.input('txtStepName','Request records');await admin.input('txtStepDays','31');
+ await admin.error('DefineOptional',/1 to 30 business days/);
+ await admin.input('txtStepDays','4');await admin.click('DefineOptional');
+ await admin.seen('Request records');
+ const day=new Date(await admin.value('lblCurrentDay')+'T00:00:00Z');
+ do{day.setUTCDate(day.getUTCDate()+1)}while(day.getUTCDay()===0||day.getUTCDay()===6);
+ await admin.input('txtHoliday',day.toISOString().slice(0,10));await admin.input('txtHolidayName','Office closure');
+ await admin.click('Calendar');await admin.equals('lblPolicyMessage','Holiday saved for future due dates.');
+ await admin.click('Back');
+ await a.t.waitForURL(u=>u.pathname.endsWith('/Form/'+code+'.Home/'),{timeout:12000});
+ await a.ready();await a.t.close();
+ mark('duration rejection, future template, holiday and return navigation');
+}
+async function participation(x,a,b){
+ const {peer,step,mark,title}=x;
+ step('invite, participate and revoke');
+ await a.tab('People');await a.input('txtParticipant',peer.principal);await a.click('Invite');
+ await a.equals('lblAccessMessage','Participant added.');await a.seen(peer.principal);
+ await b.refresh();await b.seen('Invited to 1');await b.open();
+ check(!await b.field('btnSave').isVisible(),'Participant saw an owner action.');
+ await require('./RecordMembership.cjs').challenge(x,b,process.argv[7],process.argv[8]);
+ await b.reload();await b.open();
+ await b.tab('History');await b.input('txtNote','Participant response');await b.click('Comment');
+ await b.seen('Participant response');
+ await a.select(peer.principal);await a.error('Revoke',/Another user changed/);
+ await a.tab('Case');await a.click('Reload');await wait(1270);await a.tab('People');
+ await a.select(peer.principal);await a.click('Revoke');
+ await a.equals('lblAccessMessage','Participant removed. Separate task grants still apply.');
+ await b.input('txtNote','Should be refused');await b.error('Comment',/record is unavailable/);
+ await b.refresh();
+ check(!await b.has(title)&&!await b.has('Draft')&&!await b.has('Invited to 1'),'Revoked peer retained read access.');
+ await b.t.close();
+ mark('invitation, comment, conflict, reopen, revocation, open-page denial and empty restricted dashboard');
+}
+async function transfer(x,share){
+ const {peer,owner,tasks,code}=x;
+ const {list,rows}=await tasks(peer);
+ const t=list.t;
+ await rows.locator('.WorklistTableSelectGridArrow').click();
+ await t.locator('.worklist-action-icon-'+(share?'share':'redirect')+':visible').click();
+ if(share)await list.txt('Add').click();
+ const popup=t.locator('.popup-body-content:visible').last();
+ await popup.locator('.worklistUserLookupTextbox:visible').waitFor();
+ const [provider,username]=owner.principal.split(':');
+ const security=popup.locator('tr.picker-collection-advanced-search-area').filter({hasText:'Security Label'});
+ if(!await security.isVisible())await popup.locator('.search-expander').click();
+ const label=security.locator('span.styling-font').last();
+ if((await label.innerText()).trim().toLowerCase()!==provider.toLowerCase()){
+   await label.click();await list.txt(provider).click();
+ }
+ check((await label.innerText()).trim().toLowerCase()===provider.toLowerCase(),'Wrong K2 label.');
+ await popup.locator('.worklistUserLookupTextbox').fill(username);
+ await popup.locator('.worklistUserLookupIconWrapper').click();
+ const target=popup.locator('.picker-collection-grid-row:visible').filter({has:t.locator('.picker-collection-grid-row-user-FQN').filter({hasText:owner.principal})});
+ const exact=async locator=>{
+   const identities=locator.locator('.picker-collection-grid-row-user-FQN');
+   return await identities.count()===1&&(await identities.textContent()).toLowerCase()===owner.principal.toLowerCase();
+ };
+ await until(()=>exact(target),'No exact recipient under the expected provider.');
+ await target.locator('.picker-collection-grid-row-user-display-name').click();
+ const ok=t.getByText('OK',{exact:true}).filter({visible:true}).last();
+ check(await exact(target)&&await target.evaluate(row=>row.classList.contains('selected')),'Recipient changed.');
+ await ok.click();
+ if(share){
+   await until(async()=>await t.locator('.popup-body-content:visible').count()===1 &&
+     (await popup.innerText()).includes('Shared With')&&await exact(popup),'Unexpected Share destination.');
+   await ok.click();
+ }
+ await until(async()=>!await t.locator('.popup-body-content:visible').count(),'Uncertain K2 transfer.');
+ await wait(850);
+ check(await rows.count()===(share?1:0),'Unexpected original worklist entry after transfer.');
+ await t.close();
+}
+async function changePlan(x,a){
+ const {step,mark,panel,owner,code}=x;
+ step('template changes do not affect active instances');
+ const cfg=panel(await owner.open(code+'.Setup'));
+ await cfg.seen('Request records');await cfg.select('Request records');await cfg.click('RetireStep');
+ await cfg.equals('lblPolicyMessage','Optional template stage retired.');
+ await a.click('Reload');await wait(1150);await a.tab('Progress');
+ await a.stage('Request records','Pending');await a.stage('Initial review','Active');
+ await a.input('txtStage','Site visit');await a.input('txtDays',2);await a.click('Insert');
+ await a.stage('Site visit','Pending');
+ await a.select('Request records');await a.click('MoveUp');
+ await a.equals('lblPlanMessage','Pending stages reordered.');
+ await wait(400);
+ await a.select('Further enquiries');await a.error('Skip',/Record why/);
+ await a.input('txtPlanNote','Covered by the inspection');await a.click('Skip');
+ await a.stage('Further enquiries','Skipped');
+ mark('retained snapshot, runtime insertion, ordering and optional skip with reason');
+ return cfg;
+}
+async function grants(x,a,cfg){
+ const {step,mark,peer,owner,openTask,decide,reviewFile,home}=x;
+ step('delegate to manager');
+ await a.select('Initial review');await a.input('txtPlanNote','Share with lead investigator');
+ await a.click('GrantDelegate');await until(async()=>/Alternate decision/.test(await a.value('lblPlanMessage')),'Manager delegation not recorded.');
+ await transfer(x,true);
+ const delegated=await openTask(owner,'Initial review');
+ await reviewFile(delegated);await decide(delegated,'Complete');
+ mark('authorized K2 Share to exact recipient, retained owner, delegated attachment and action');
+ step('redirect after removing decision rights');
+ const old=await openTask(peer,'Site visit');
+ await a.tab('Case');await a.click('Reload');await wait(1100);await a.tab('Progress');
+ await a.stage('Site visit','Active');await a.select('Site visit');
+ await a.input('txtPlanNote','Transfer to the manager');await a.click('GrantRedirect');
+ await a.equals('txtWorkId','');await wait(420);
+ await old.error('Complete',/unavailable|not authorized/i);await old.t.close();
+ await transfer(x,false);
+ const redirected=await openTask(owner,'Site visit');await decide(redirected,'Complete');
+ mark('redirect, original page denial and target completion');
+ step('deadline, reminder and escalation');
+ await a.tab('Case');await a.click('Reload');await wait(1050);await a.tab('Progress');
+ await a.stage('Request records','Active');await a.select('Request records');
+ await a.error('Reminder',/due or overdue/);
+ await cfg.input('txtShift','8');await cfg.click('AdvanceDay');
+ await cfg.equals('lblPolicyMessage','Test calendar advanced within this workspace.');
+ await cfg.t.close();await a.click('Reminder');
+ await a.equals('lblPlanMessage','Reminder recorded in the assigned user inbox.');
+ const notified=await home(peer);await notified.seen('Reminder');await notified.t.close();
+ await a.select('Request records');await a.error('Reminder',/already been sent/);await a.click('Escalate');
+ await a.equals('lblPlanMessage','Overdue work escalated to the manager.');
+ mark('early and duplicate reminder denied, inbox delivered, overdue escalation approved');
+}
+async function investigation(x){
+ await setup(x);
+ const {a,b}=await intake(x);
+ await participation(x,a,b);await evidence(x,a);
+ x.step('case start');await a.click('Submit');await a.current('In progress');
+ const cfg=await changePlan(x,a);
+ await grants(x,a,cfg);
+}
+async function completion(x){
+ const {owner,peer,managed,openTask,decide,confirmOnly,mark,step}=x;
+ step('overdue assignment and independent work');
+ const a=await managed();await a.tab('Progress');
+ await a.stage('Request records','Active');
+ await a.input('txtStage','Specialist opinion');await a.input('txtDays','2');
+ await a.click('AddWork');await a.stage('Specialist opinion','Active');
+ const task=await openTask(owner,'Request records');
+ await decide(task,'Complete');
+ mark('manager received escalated task, separate K2 process started and original process advanced');
+ step('reissued ad hoc task and guarded closure');
+ await confirmOnly(peer);
+ const closing=await openTask(owner,'Closure');
+ await closing.error('Complete',/Complete independent work/);
+ const additional=await openTask(peer,'Specialist opinion');
+ await decide(additional,'Complete');
+ await closing.error('Complete',/Another user changed/);
+ await closing.t.reload({waitUntil:'domcontentloaded'});await owner.verify(closing.t);
+ await closing.equals('outStage','Closure');await decide(closing,'Complete');
+ mark('direct Confirm reissued work, independent work blocked closure, stale decision refused then recovered');
+ step('closed case, reopen and cancel');
+ await a.tab('Case');await a.current('Closed');
+ await a.error('Reopen',/reason to reopen/);
+ await a.input('txtExplanation','Additional correspondence');await a.click('Reopen');await a.equals('lblStatus','Draft');await wait(500);
+ await a.click('Submit');await a.current('In progress');
+ await a.tab('Progress');await a.stage('Initial review','Active');
+ check(!await a.has('Request records')&&!await a.has('Site visit')&&!await a.has('Specialist opinion'),'Snapshot leaked into next cycle.');
+ await a.tab('Case');await a.input('txtExplanation','Reopened review withdrawn');await a.click('Cancel');await a.equals('lblStatus','Cancelled');
+ await confirmOnly(peer);
+ mark('closure, reasoned reopening, fresh template, cancellation and outstanding work acknowledged');
+}
+module.exports={investigation,completion};

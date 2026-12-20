@@ -35,7 +35,9 @@
   CONVERT(bit,IIF(@canPlan=1 AND @status='In progress',1,0)) AS CanSchedule,
   CONVERT(bit,IIF(@canPlan=1 AND @id IS NOT NULL,1,0)) AS CanInvite,
   @canClose AS CanCancel,CONVERT(bit,IIF(@canPlan=1 AND @status IN ('Closed','Cancelled'),1,0)) AS CanReopen,
-  @resume AS CanResume,CONVERT(nvarchar(10),DATEADD(day,@shift,SYSUTCDATETIME()),23) AS CalendarDate,
+  CONVERT(nvarchar(80),CONCAT('__APP__ #',@id,' / ',@cycle,CASE WHEN @Verb='AddWork' OR EXISTS(
+    SELECT 1 FROM __APP__.DispatchRun WHERE LaunchRef=@launch AND IndependentStage IS NOT NULL) THEN ' / Additional work' ELSE '' END)) AS FolioText,
+  CONVERT(bit,IIF(@Verb IN ('Open','Resume') AND @resume=1,1,0)) AS CanResume,CONVERT(nvarchar(10),DATEADD(day,@shift,SYSUTCDATETIME()),23) AS CalendarDate,
   CONVERT(bit,IIF(@data IS NULL,0,1)) AS FileReady,
   CONVERT(bit,IIF(@canClose=1 OR (@canPlan=1 AND @status IN ('Closed','Cancelled')),1,0)) AS CanExplain,
   @message AS MessageText,@data AS DownloadFile;

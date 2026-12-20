@@ -12,24 +12,13 @@ if($LASTEXITCODE){throw 'Check Node.js 22+ and the trusted Keycloak configuratio
 $origin=([uri]$url).GetLeftPart('Authority')
 function Start-DedicatedSession([string]$SessionName){
 $port=if($SessionName -eq 'attended-peer'){9347}else{9346}
-$session=Join-Path $env:LOCALAPPDATA "K2Skills/Sessions/$SessionName.json"
-$profile=[IO.Path]::GetFullPath((Join-Path $env:LOCALAPPDATA "K2Skills/BrowserProfiles/$SessionName"))
 $mode='reuse'
 if(!(Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue)){
     $mode='fresh'
     & "$PSScriptRoot/Start-K2RuntimeSignIn.ps1" -RuntimeUrl $url -SessionName $SessionName |Out-Null
 }
-$s=Get-Content -LiteralPath $session -Raw|ConvertFrom-Json
-$listeners=@(Get-NetTCPConnection -LocalPort $port -State Listen)
-if($s.runtimeOrigin -cne $origin -or $s.port -ne $port -or $s.profilePath -ne $profile -or
-   $listeners.Count -ne 1 -or $listeners[0].LocalAddress -ne '127.0.0.1' -or
-   $listeners[0].OwningProcess -ne $s.edgeProcessId){throw 'Unexpected Edge session. No sign-in attempted.'}
-$edge=Get-CimInstance Win32_Process -Filter "ProcessId=$([int]$s.edgeProcessId)"
-$allowed=@("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe","$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe")
-if($edge.ExecutablePath -notin $allowed -or
-   $edge.CommandLine -notmatch ('(?:^|\s)--user-data-dir="?'+[regex]::Escape($profile)+'"?(?:\s|$)')){
-   throw 'Unexpected Edge profile. No sign-in attempted.'
-}
+$handle=& "$PSScriptRoot/Get-K2DedicatedEdge.ps1" -SessionName $SessionName -Origin $origin
+if(!$handle -or $handle.Port -ne $port){throw 'Expected the dedicated Edge session.'}
 $style=if($UseSavedSignIn){'auto'}else{'manual'}
 $result=& $node "$PSScriptRoot/K2EdgeAutofill.cjs" $port $mode $style
 if($LASTEXITCODE -or $result -notin 'ready','submitted-ready','attend','mfa','rejected'){$result='attend'}

@@ -28,7 +28,7 @@ namespace K2SmartFormsCli
             if(targets.Count!=controls.Count || !flow.Outputs.Values.All(targets.Contains) ||
                widgets.Any(c=>(c.VisibleWhen!=null&&!targets.Contains(c.VisibleWhen))||(c.EnabledWhen!=null&&!targets.Contains(c.EnabledWhen))) ||
                (flow.Task && !targets.Contains("dlbWorkflowWork")) ||
-               (flow.Rules.Any(r=>r.Start) && !flow.Outputs.ContainsKey("LaunchTicket")))
+               (flow.Rules.Any(r=>r.Start) && (!flow.Outputs.ContainsKey("LaunchTicket") || !flow.Outputs.ContainsKey("RecordKey"))))
                 throw new CliException("Check unique controls, outputs and state bindings before publishing "+f.Name);
             foreach(var rule in flow.Rules)
             {
@@ -87,7 +87,7 @@ namespace K2SmartFormsCli
                 new XElement("Properties",P("Location","View"),P("DesignTemplate","SetControlProperties"),P("ControlID",to.Id),P("ViewID",to.View)),
                 new XElement("Parameters",p));
         }
-        static XElement CommandWorkflow(CommandFlow flow,string method,PanelReference field)
+        static XElement CommandWorkflow(CommandFlow flow,string method,PanelReference field,PanelReference title=null)
         {
             bool start=method=="StartProcess",load=method=="LoadProcess";
             var props=new XElement("Properties",P("Method",method),P("Location","State"),
@@ -98,7 +98,8 @@ namespace K2SmartFormsCli
             {
                 args.Add(new XElement("Parameter",A("SourceType","Control"),A("SourceID",field.Id),A("SourceInstanceID",field.Instance),
                     A("TargetID","LaunchRef"),A("TargetType","WorkflowProcessDataField")));
-                var folio=Literal(flow.Process.Split('\\').Last());
+                var folio=title==null?Literal(flow.Process.Split('\\').Last()):new XElement("Parameter",A("SourceType","Control"),
+                    A("SourceID",title.Id),A("SourceInstanceID",title.Instance));
                 folio.Add(A("TargetID","Folio"),A("TargetType","WorkflowProcessProperty"));args.Add(folio);
             }
             else
@@ -107,7 +108,7 @@ namespace K2SmartFormsCli
                     A("TargetID","SerialNumber"),A("TargetType","WorkflowProcessProperty")));
                 if(load)
                 {
-                    props.Add(P("WorkflowAllocate","True"),P("WorkflowStripLocation","bottom"),P("WFMessage","Work item submitted."));
+                    props.Add(P("WorkflowAllocate","True"),P("WorkflowStripLocation","none"),P("WFMessage","Work item submitted."));
                     action.Add(new XElement("Results",new XElement("Result",A("SourceType","WorkflowProcessDataField"),
                         A("SourceID","WorkId"),A("TargetInstanceID",field.Instance),A("TargetID",field.Id),A("TargetType","Control"))));
                 }
@@ -133,7 +134,7 @@ namespace K2SmartFormsCli
                     (string)act.Attribute("Type")== (string)item.Attribute("Type") &&
                     (string)act.Attribute("InstanceID")== (string)item.Attribute("InstanceID") &&
                     (string)act.Attribute("ExecutionType")=="Synchronous" &&
-                    new[]{"Method","ViewID","ControlID","ActivityFullName","ProcessName","PanelID","Target","Url"}.All(k=>CommandAttr(act,k)==CommandAttr(item,k)));
+                    new[]{"Method","ViewID","ControlID","ActivityFullName","ProcessName","PanelID","Target","Url","WorkflowStripLocation","WorkflowAllocate"}.All(k=>CommandAttr(act,k)==CommandAttr(item,k)));
                 if(match==null)throw new CliException("Missing ordered action on "+label+" / "+item.Attribute("Type")+" "+CommandAttr(item,"Method"));
                 index=live.IndexOf(match);
                 foreach(var part in new[]{"Parameter","Result"})
@@ -226,7 +227,9 @@ namespace K2SmartFormsCli
                         events.Add(ev);
                     }
                     if(ev==null)throw new CliException("Missing command event on "+entry.Source);
-                    actions=ev.Element("Handlers").Elements("Handler").Single().Element("Actions");
+                    var handlers=ev.Element("Handlers").Elements("Handler").ToList();
+                    if(handlers.Count!=(verify&&entry.Start?2:1))throw new CliException("Unexpected command handlers on "+entry.Source);
+                    actions=handlers[0].Element("Actions");
                     if(!verify && actions.HasElements)throw new CliException("Command would replace a live event on "+entry.Source);
                 }
                 var plan=new List<XElement>();
@@ -275,8 +278,29 @@ namespace K2SmartFormsCli
                             change.SetAttributeValue("ID",Id());change.SetAttributeValue("DefinitionID",Id());plan.Add(change);
                         }
                 }
-                if(entry.Start)plan.Add(CommandWorkflow(flow,"StartProcess",field(flow.Outputs["LaunchTicket"])));
-                if(entry.Confirm)plan.Add(CommandWorkflow(flow,"ActionProcess",null));
+                if(entry.Start)
+                {
+                    var ticket=field(flow.Outputs["LaunchTicket"]);
+                    plan.Add(CommandWorkflow(flow,"StartProcess",ticket,flow.Outputs.ContainsKey("FolioText")?field(flow.Outputs["FolioText"]):null));
+                    // Re-read only the active record after Start returns. On an uncertain result the
+                    // Reload command can offer Resume if no resolver claimed the launch.
+                    var open=execute(references[flow.View],"Execute");
+                    var read=Literal("Open");parameter(read,"Verb");
+                    var selector=input(flow.Outputs["RecordKey"]);parameter(selector,"KeyIn");
+                    open.Add(new XElement("Parameters",read,selector),new XElement(plan[0].Element("Results")));
+                    plan.Add(open);
+                    foreach(var flag in flags)
+                    {
+                        var change=new XElement(flag);
+                        change.SetAttributeValue("ID",Id());change.SetAttributeValue("DefinitionID",Id());plan.Add(change);
+                    }
+                }
+                if(entry.Confirm)
+                {
+                    plan.Add(CommandWorkflow(flow,"ActionProcess",null));
+                    if(fields.ContainsKey("btnConfirm") && flow.Outputs.ContainsKey("CanReview"))
+                        plan.Add(CommandProperty(field("btnConfirm"),field(flow.Outputs["CanReview"]),"IsVisible"));
+                }
                 if(entry.Transfers.Count!=0)
                 {
                     var transfers=new XElement("Parameters");
@@ -328,6 +352,32 @@ namespace K2SmartFormsCli
                         new XElement("Parameters",url)));
                 }
                 if(plan.Count==0)throw new CliException("Empty panel rule on "+entry.Source);
+                if(entry.Start)
+                {
+                    int at=plan.FindIndex(a=>CommandAttr(a,"Method")=="StartProcess");
+                    var guarded=plan.Skip(at).ToList();
+                    plan.RemoveRange(at,plan.Count-at);
+                    var trigger=field(flow.Outputs["LaunchTicket"]);
+                    var handlers=actions.Parent.Parent;
+                    if(!verify)
+                    {
+                        var condition=Rule("Condition",new XElement("Properties",P("Location","Form"),P("Name","AdvancedCondition")),
+                            new XElement("Expressions",new XElement("IsNotBlank",new XElement("Item",A("SourceType","Control"),
+                            A("SourceID",trigger.Id),A("SourceInstanceID",trigger.Instance),A("SourceName",trigger.Name),
+                            A("SourceDisplayName",trigger.Name),A("DataType","Text")))));
+                        handlers.Add(Rule("Handler",new XElement("Properties",P("HandlerName","IfLogicalHandler"),P("Location","form")),
+                            new XElement("Conditions",condition),new XElement("Actions",guarded)));
+                    }
+                    else
+                    {
+                        var handler=handlers.Elements("Handler").Last();
+                        var guardItems=handler.Descendants("IsNotBlank").Elements("Item").ToList();
+                        if(guardItems.Count!=1 || (string)guardItems[0].Attribute("SourceID")!=trigger.Id ||
+                           (string)guardItems[0].Attribute("SourceInstanceID")!=trigger.Instance)
+                            throw new CliException("Missing launch ticket guard on "+entry.Source);
+                        VerifySequence(handler.Element("Actions"),guarded,false,spec.Name+" / start");
+                    }
+                }
                 if(!verify)actions.Add(plan);
                 else VerifySequence(actions,plan,init,spec.Name+" / "+entry.Source);
             }

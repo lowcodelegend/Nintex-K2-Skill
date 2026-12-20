@@ -58,9 +58,29 @@ async function journey(run){
      await t.waitForTimeout(450);
      return t;
    };
-   const client={bridge,open,verify};sessions.set(key,client);
-   const landing=context.pages().find(safe);
-   check(landing,'Open the dedicated Runtime session.');await verify(landing);
+   const task=async(source,launch)=>{
+     check(opened.includes(source),'Unowned launch source.');
+     const previous=new Set(context.pages());
+     const popup=source.waitForEvent('popup',{timeout:12500}).catch(()=>null);
+     await launch();
+     const t=await popup;
+     check(t && !previous.has(t),'Expected a new task window.');
+     opened.push(t);
+     t.setDefaultTimeout(8000);
+     const pathName=new URL('Form/'+code+'.Task/',root).pathname;
+     await t.waitForURL(u=>u.origin===root.origin&&u.pathname===pathName,{timeout:18000,waitUntil:'domcontentloaded'});
+     check(await t.opener()===source,'Unexpected task opener.');
+     await t.locator('.runtime-form .view:visible').first().waitFor({timeout:17000});
+     await verify(t);
+     return t;
+   };
+   const client={bridge,open,verify,task,principal};sessions.set(key,client);
+   const landing=context.pages().filter(safe);
+   let ready=false;
+   for(const page of landing){
+     try{await verify(page);ready=true;break}catch{}
+   }
+   if(!ready){const probe=await open(code+'.Home');await probe.close()}
    mark(key+' identity');
    return client;
  }
@@ -71,7 +91,7 @@ async function journey(run){
  }catch(e){
    evidence.stoppedAt=stage;save();
    // Avoid serializing arbitrary page contents or login redirects into test logs.
-   const reason=e.name==='TimeoutError'?'UI timeout '+(e.stack.match(/(?:register-journey|RuntimeChecks).cjs:[0-9:]+/)||[''])[0]:(e.message||'unknown').split('\n')[0].replace(/https?:\/\/\S+/g,'[url]').slice(0,158);
+   const reason=e.name==='TimeoutError'?'UI timeout '+(e.stack.match(/(?:register-journey|record-journey|record-escalation|record-intake|RecordSession|RuntimeChecks|RecordInvestigation|RecordExpense).cjs:[0-9:]+/)||[''])[0]:(e.message||'unknown').split('\n')[0].replace(/https?:\/\/\S+/g,'[url]').slice(0,158);
    console.error('STOP '+stage+' — '+reason);process.exitCode=1;
  }finally{
    for(const t of opened.reverse())if(!t.isClosed())await t.close().catch(()=>{});

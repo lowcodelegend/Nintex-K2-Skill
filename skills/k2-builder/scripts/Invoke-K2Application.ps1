@@ -3,7 +3,7 @@
 [CmdletBinding()]
 param([Parameter(Mandatory,Position=0)][ValidateSet('Generate','Deploy','Verify','Test','Analyze','Retire')][string]$Step,
  [Parameter(Mandatory)][string]$EnvironmentName,[Parameter(Mandatory)][string]$Directory,
- [string]$Brief,[string]$Accounts,[string]$Evidence,[switch]$Confirm)
+ [string]$Brief,[string]$Accounts,[string]$Evidence,[switch]$UseSavedSignIn,[switch]$Confirm)
 $ErrorActionPreference='Stop'
 Set-StrictMode -Off
 $b=$PSScriptRoot
@@ -40,7 +40,13 @@ if($Step -eq 'Generate'){
  $intent=Read-Artifact $Brief
  $decisions=& "$b/Resolve-K2Application.ps1" -Design $intent.applicationDesign -RequireReady
  if(!$decisions.readyForGeneration){throw 'Resolve discovery before generation.'}
- & "$b/New-K2Pattern.ps1" -Brief $Brief -Directory $Directory -EnvironmentName $EnvironmentName
+ if($intent.pattern -cin 'expense','investigation'){
+  if(!$Accounts){throw 'Provide a private map of test users and the workflow execution principal.'}
+  & "$b/New-K2RecordData.ps1" -Brief $Brief -Directory $Directory -EnvironmentName $EnvironmentName -Accounts $Accounts
+  & "$b/New-K2RecordForms.ps1" -Directory $Directory
+ }else{
+  & "$b/New-K2Pattern.ps1" -Brief $Brief -Directory $Directory -EnvironmentName $EnvironmentName
+ }
 }
 $dir=(Resolve-Path -LiteralPath $Directory).Path
 $solution="$dir/solution.json"
@@ -62,13 +68,40 @@ if($Step -eq 'Analyze'){
  return
 }
 $trial=Read-Artifact "$dir/trial.json"
-if($trial.code -cne $code -or $trial.synthetic -isnot [bool] -or !$trial.synthetic -or $trial.kind -cne 'register'){throw 'Expected a generated synthetic register.'}
+if($trial.code -cne $code -or $trial.synthetic -isnot [bool] -or !$trial.synthetic -or $trial.kind -cnotin 'register','expense','investigation'){throw 'Expected a generated synthetic application.'}
+$protected=$trial.kind -cne 'register'
+if($protected){
+ $design=Read-Artifact "$dir/brief.json"
+ $source=Read-Artifact $data
+ $expected=@('Submitters','Reviewers','Managers','Engine')
+ if($trial.kind -ceq 'expense'){$expected+='Finance'}
+ if($design.pattern -cne $trial.kind -or $design.synthetic -ne $true -or
+    $source.name -cne $summary.name -or $source.database.name -cne $summary.name -or
+    $source.database.server -cne 'localhost' -or !$source.k2.smartObjects.protectedService -or
+    $trial.process -cne "$($summary.name) WFs\$code.Route work" -or
+    ($trial.roles -join ',') -cne ($expected -join ',')){throw 'Unexpected trial details.'}
+ foreach($role in $trial.roles){
+  $definition=Read-Artifact "$dir/role-$role.json"
+  if($definition.role.name -cne "$code.$role" -or $definition.role.description -cne "Managed by $($summary.name)"){throw 'Role namespace or ownership changed.'}
+ }
+ if((Read-Artifact "$dir/rights.json").process -cne $trial.process){throw 'Workflow rights mismatch.'}
+}
+if(Test-Path -LiteralPath "$dir/reviewer-trial.json"){throw 'Check membership. Use Invoke-K2ReviewerTrial Restore before continuing.'}
 $deployed="$dir/deployed.json"
 if($Step -eq 'Deploy'){
  if(Test-Path -LiteralPath $deployed){throw 'Already deployed. Verify instead of repeating.'}
  & $e check-short-code --name $EnvironmentName --code $code --solution $summary.name --live
  & $e reserve-short-code --name $EnvironmentName --code $code --solution $summary.name --root-category $root --manifest $solution --live
- Invoke-Bound "$b/Invoke-K2Solution.ps1" @('deploy',$solution,'confirm')
+ if($protected){
+  $importer=(& $e show --name $EnvironmentName --summary --output json|ConvertFrom-Json).capabilities.workflowImporterSmartObjectId
+  if(!$importer){throw 'An active workflow importer is required for this trial.'}
+  foreach($role in $trial.roles){Invoke-Bound "$b/k2access.ps1" @('ensure-role',"$dir/role-$role.json",'confirm')}
+  Invoke-Bound "$b/Invoke-K2Solution.ps1" @('deploy',$solution,'confirm','activate',$importer)
+  Invoke-Bound "$b/k2access.ps1" @('deploy',"$dir/rights.json",'confirm')
+  & "$b/New-K2RecordPolicy.ps1" -Directory $dir
+  Invoke-Bound "$b/Set-K2RolePolicy.ps1" @('Apply',"$dir/policy.json",'confirm')
+  Invoke-Bound "$b/Test-K2RecordHistory.ps1" @('Authorize',$data,"$dir/deployed.json",'confirm')
+ }else{Invoke-Bound "$b/Invoke-K2Solution.ps1" @('deploy',$solution,'confirm')}
  Invoke-Bound "$b/Get-K2ApplicationIdentity.ps1" @($forms,$deployed)
  return
 }
@@ -77,12 +110,26 @@ try{
  Invoke-Bound "$b/Get-K2ApplicationIdentity.ps1" @($forms,$now)
  Compare-Inventory $deployed $now
 }finally{if(Test-Path -LiteralPath $now){Remove-Item -LiteralPath $now}}
+if($protected){
+ foreach($role in $trial.roles){Invoke-Bound "$b/k2access.ps1" @('verify',"$dir/role-$role.json")}
+ Invoke-Bound "$b/k2access.ps1" @('verify',"$dir/rights.json")
+ Invoke-Bound "$b/Set-K2RolePolicy.ps1" @('Verify',"$dir/policy.json")
+}
 if($Step -eq 'Verify'){
+ if($protected){Invoke-Bound "$b/Test-K2RecordHistory.ps1" @('Deny',$data)}
  Invoke-Bound "$b/Invoke-K2Solution.ps1" @('verify',$solution)
  return
 }
 if(!$Evidence){throw 'Provide a private evidence directory.'}
 $ev=[IO.Path]::GetFullPath($Evidence)
+if($Step -eq 'Test'){
+ if(!$Accounts -or (Test-Path -LiteralPath $ev)){throw 'Use a private identity map and a new evidence folder.'}
+ & "$f/Test-K2ApplicationSessions.ps1" -Manifest $forms -Accounts $Accounts -UseSavedSignIn:$UseSavedSignIn
+}
+if($protected){
+ & "$b/Invoke-K2RecordTrial.ps1" -Step $Step -Directory $dir -Evidence $ev -Accounts $Accounts -EnvironmentName $EnvironmentName -Confirm:$Confirm
+ return
+}
 $test="$ev/test.json"
 $check="$b/Test-K2RegisterData.ps1"
 if($Step -eq 'Retire'){

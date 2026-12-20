@@ -1,0 +1,125 @@
+'use strict';
+const path=require('node:path');
+const {wait,until,check,json}=require('./RuntimeChecks.cjs');
+
+async function fixture(state){
+ const {dir,code,contract,as,mark,step,folder}=state;
+ const run=json(path.join(folder,'scenario.json')),brief=json(path.join(dir,'brief.json'));
+ const expense=contract.kind==='expense';
+ check((expense||contract.kind==='investigation') && brief.synthetic===true && run.code===code &&
+       /^[0-9a-f]{8}$/.test(run.id) && contract.kind===brief.pattern,'Use a generated isolated trial.');
+ const owner=await as('owner'),peer=await as('peer');
+ const name=code+'.Home',tabName=expense?'Claim':'Case';
+ const title=code+' '+run.id+' '+(expense?'Site visit':'Incident report');
+ function panel(t){
+   const txt=s=>t.getByText(s,{exact:true}).filter({visible:true}).first();
+   const field=(key,visible=true)=>t.locator('[name="'+key+'"]'+(visible?':visible':'')).first();
+   const has=async s=>txt(s).isVisible();
+   const value=async k=>(await field(k,false).textContent({timeout:5500})||'').trim();
+   const equals=(k,v)=>until(async()=>await value(k)===v,'Wrong '+k);
+   const seen=(s)=>until(()=>has(s),'Expected content not visible.');
+   const tab=async s=>{
+     const item=t.locator('.tab-text:visible').filter({hasText:new RegExp('^'+s+'$')});
+     if(!(await item.isVisible()))await t.getByText(s,{exact:true}).filter({visible:true}).first().click();
+     else await item.click();
+     await wait(160);
+   };
+   const input=async(k,v)=>{const x=field(k);await x.fill(String(v));await x.blur()};
+   const select=async s=>{
+     await t.locator('span.runtime-list-item:visible').filter({hasText:new RegExp('^'+s.replace(/[.*+?^$()+|[\]\\{}]/g,'\\$&')+'$')}).first().click();await wait(360)};
+   const click=async id=>{
+     const target=field('btn'+id);
+     await target.click();
+     await wait(350);
+   };
+   const error=async(id,match)=>{
+     await click(id);
+     await until(()=>has('OK'),'Expected a business rejection for '+id);
+     const message=await t.locator('body').innerText();
+     check(match.test(message),'Unexpected rejection on '+id);
+     await txt('OK').click();
+     await until(async()=>!await has('OK'),'Dismiss the business error.');
+   };
+   const reload=async()=>{await t.reload({waitUntil:'domcontentloaded'});await ready()};
+   const ready=async()=>{
+     await field('btnRefresh').waitFor({state:'visible',timeout:15500});
+     await until(async()=>/new record|open your tasks/.test(await value('lblMessage')),'No initial permissions or message');
+     await wait(380);
+   };
+   const refresh=async()=>{await tab('Home');await click('Refresh');await wait(900)};
+   const open=async(record=title)=>{
+     await seen(record);await select(record);await field('txtSubject').waitFor({state:'visible'});
+     await until(async()=>await field('txtSubject').inputValue()===record,'Incorrect parent passed to editor.');
+     await wait(320);
+   };
+   const current=async expected=>{
+     await tab(tabName);
+     if(await value('lblStatus')!==expected){
+       await click('Reload');await wait(750);
+     }
+     if(await value('lblStatus')!==expected){
+       await refresh();await open();
+     }
+     await equals('lblStatus',expected);
+   };
+   const stage=async (label,expect)=>{
+     const row=t.locator('tr:visible').filter({has:t.getByText(label,{exact:true})}).last();
+     await until(async()=>await row.count()===1&&(await row.innerText()).includes(expect),'Wrong state for '+label);
+   };
+   const attach=async(name,bytes,id='Attach',type='Evidence')=>{
+     if(id==='Attach')await input('txtFileType',type);
+     const key=(await field('filUpload').getAttribute('id')).replace(/_FilePanel$/,'');
+     await t.locator('[id="'+key+'_file-inputId"]').setInputFiles({name,mimeType:'text/plain',buffer:Buffer.from(bytes)});
+     await until(async()=> (await field('filUpload').innerText()).includes(name),'K2 did not stage the file.');
+     await wait(280);await click(id);
+   };
+   const download=async(k,bytes,name)=>{
+     const control=field(k);
+     await until(async()=>await control.isVisible() && (await control.innerText()).includes(name),'File control has no result.');
+     await require('./RecordDownload.cjs').verifyDownload(t,control,folder,name,bytes);
+   };
+   return {t,txt,field,value,equals,has,seen,tab,input,select,click,error,reload,ready,refresh,open,current,stage,attach,download};
+ }
+ const home=async person=>{
+   const p=panel(await person.open(name));
+   await p.ready();return p;
+ };
+ const tasks=async(person,expected=1)=>{
+   const list=await home(person);
+   await list.tab('Tasks');
+   const rows=list.t.locator('.WorklistItemGridRow:visible').filter({hasText:code+'.Route work'});
+   await until(async()=>await rows.count()===expected,'Unexpected number of project tasks.',18000);
+   return {list,rows};
+ };
+ const openTask=async(person,stageName)=>{
+   const {list,rows}=await tasks(person);
+   const page=await person.task(list.t,()=>rows.locator('.WorklistItemFirstCell span').first().click());
+   const work=panel(page);
+   await work.equals('outStage',stageName);
+   check(await work.value('outSubject')===title,'Wrong task business record.');
+   check(!await page.locator('#WorkflowStrip:visible').count(),'Unexpected second workflow action strip.');
+   await list.t.close();return work;
+ };
+ const decide=async(task,id,note='Checked supporting information')=>{
+   await task.input('txtDecision',note);
+   await task.click(id);
+   await until(async()=>await task.value('outNotice')==='Action sent to K2.','K2 action did not return.');
+   check(!await task.field('btnConfirm').isVisible(),'Confirm remained visible after action.');
+   await task.t.close();
+ };
+ const confirmOnly=async(person)=>{
+   const {list,rows}=await tasks(person);
+   await rows.locator('.WorklistTableSelectGridArrow').click();
+   await list.t.locator('.worklist-action-text:visible').filter({hasText:/^Confirm$/}).click();
+   await wait(1300);await list.t.close();
+ };
+ const filename='Note-'+run.id+'.txt',original='Receipt '+run.id+'\n',revised='Revised receipt '+run.id+'\n';
+ const managed=async()=>{const h=await home(owner);await h.open();return h};
+ const reviewFile=async task=>{
+   await task.select(filename);await task.click('ReadFile');
+   await task.download('filReviewDownload',revised,filename);
+   check(await task.value('outStage')!=='' && await task.field('txtDecision').isEnabled(),'Reading the attachment lost task context.');
+ };
+ return {...state,run,brief,expense,name,tabName,title,owner,peer,panel,home,tasks,openTask,decide,confirmOnly,filename,original,revised,managed,reviewFile};
+}
+module.exports={fixture};

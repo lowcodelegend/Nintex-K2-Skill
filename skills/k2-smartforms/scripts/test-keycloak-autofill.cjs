@@ -1,6 +1,6 @@
 'use strict';
 // Test the same expression sent to Edge, without a live browser or any credentials.
-const {bind}=require('./K2EdgeAutofill.cjs');
+const {bind,observe}=require('./K2EdgeAutofill.cjs');
 const vm=require('node:vm');
 const assert=require('node:assert/strict');
 const realm='https://id.example.test/realms/Test/';
@@ -11,15 +11,19 @@ const auth=realm+'protocol/openid-connect/auth?client_id=demo&redirect_uri='+enc
 const post=realm+'login-actions/authenticate?client_id=demo';
 const location={href:auth};
 const window={};
-let clicks=0, error=false, mfa=false;
+let focused=true, obscured=false, error=false, mfa=false;
 const form={method:'post',action:post,querySelector:s=>s.includes('username')?user:s.includes('password')?password:button};
 const elem={form,getClientRects:()=>[1],matches:q=>q===':autofill',hasAttribute:()=>false};
-const user={...elem},password={...elem},button={...elem,click(){clicks++}};
-const document={readyState:'complete',
+const user={...elem},password={...elem},button={...elem,getBoundingClientRect(){return {left:10,top:30,width:100,height:20}}};
+for(const input of [user,password])Object.defineProperty(input,'value',{get(){throw Error('Unexpected credential access')}});
+const document={readyState:'complete',visibilityState:'visible',hasFocus:()=>focused,elementFromPoint:()=>obscured?null:button,
  querySelector:q=>q.startsWith('form#')?form:q.includes('#input-error')?error:q.includes('#otp')?mfa:q.includes('.form .view'),
  querySelectorAll:q=>q.startsWith('form#')?[form]:[password]};
 const step=(sent=false,manual=false)=>vm.runInNewContext(expression(sent,manual),{URL,window,top:window,location,document});
-assert.equal(step(),'sent');
+const eligible=step();
+assert.equal(eligible.x,60);assert.equal(eligible.y,40);
+focused=false;assert.equal(step(),'waiting');focused=true;
+obscured=true;assert.equal(step(),'attend');obscured=false;
 assert.equal(step(true),'waiting');
 assert.equal(step(false,true),'attend');
 for(const s of [auth+'&client_id=demo',auth.replace('Test','Wrong'),auth.replace('id.','id.evil.'),auth.replace('signin-oidc','other')])assert(!login(new URL(s)));
@@ -37,7 +41,28 @@ error=false;mfa=true;
 assert.equal(step(true),'mfa');
 mfa=false;location.href=config.landing;
 assert.equal(step(true),'ready');
-assert.equal(clicks,1);
+
 assert.throws(()=>bind({...config,realm:'http://id.example.test/realms/Test/'}));
 assert.throws(()=>bind({...config,callback:'https://other.test/Runtime/account/signin-oidc'}));
-console.log('PASS one autofill submission, manual mode, trusted URL checks, rejection, MFA and Runtime recognition');
+async function test(states,manual=false,fail=false){
+ const events=[];
+ const call=async(method,p)=>{
+   if(method==='Runtime.evaluate')return {result:{value:states.shift()}};
+   assert.equal(method,'Input.dispatchMouseEvent');assert.equal(p.x,60);assert.equal(p.y,40);
+   events.push(p.type);if(fail)throw Error('uncertain');
+ };
+ const result=await observe(call,expression,manual,async()=>{}).catch(()=> 'attend');
+ return [result,events.join(',')];
+}
+(async()=>{
+ const pair='mousePressed,mouseReleased';
+ assert.deepEqual(await test([eligible,eligible,'waiting','ready']),['submitted-ready',pair]);
+ assert.deepEqual(await test([eligible,eligible,'rejected',eligible]),['rejected',pair]);
+ assert.deepEqual(await test([eligible,eligible,eligible]),['attend',pair]);
+ assert.deepEqual(await test([eligible,{x:61,y:40}]),['attend','']);
+ assert.deepEqual(await test([eligible,eligible],true),['attend','']);
+ assert.deepEqual(await test([eligible,'mfa']),['mfa','']);
+ assert.deepEqual(await test([eligible,eligible],false,true),['attend','mousePressed']);
+ assert.deepEqual(await test(['ready']),['ready','']);
+ console.log('PASS one pinned Edge submission, manual mode, focus, origin, rejection, MFA, changed target, uncertainty and Runtime');
+})().catch(e=>{console.error(e.message);process.exitCode=1});

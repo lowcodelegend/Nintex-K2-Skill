@@ -4,7 +4,7 @@ This project-local log captures reusable evidence for improving the K2 skills th
 
 - Initialized: 2026-10-28
 - Last reviewed: 2026-12-20
-- Next learning ID: `K2L-0053`
+- Next learning ID: `K2L-0056`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -748,3 +748,31 @@ Reviewed K2L-0045 through K2L-0049 and the active work queue. Prioritize the thr
 ## Review history - 2026-12-20 protected application trials
 
 Reviewed the open queue and K2L-0050 through K2L-0052. Prioritize those three changes in the owning skills. Both protected patterns reached authenticated development tests. Independent installation trials are outstanding. Inspect new checks on fresh namespaces before upgrading any evidence rating.
+
+### K2L-0053 - Saved Edge sign-in
+
+- Owner: $k2-smartforms
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: Manual clicks succeeded on two profiles after browser submissions failed. One pointer click on the focused and stable pinned Keycloak form renewed both profiles on expiry.
+- Acceptance: Test focus, autofill presence, changed coordinates, MFA and rejected results. Stop on uncertainty. Confirm the dedicated process and a fresh signed-in Home read for each principal before writes.
+
+### K2L-0054 - Worklist window ownership
+
+- Owner: $k2-smartforms
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: A simultaneous readiness probe opened a new tab during a task launch. A browser-wide listener mistook the probe for the task. The application had already committed independent work.
+- Acceptance: Listen on the originating worklist only, check the destination and expected case, inspect persistent state after interruption and resume without repeating a write.
+
+### K2L-0055 - Reversible role probe
+
+- Owner: $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: Moving the ordinary reviewer to another member denied the former account. Restoring the role reinstated access in the same browser.
+- Acceptance: Check the exact role and database before each move. Journal the transition, reject active work, restore in finally and prove the original reviewer can read again. Verify participant removal separately.
+
+## Review history - 2026-12-20 authenticated journeys
+
+Reviewed open items and K2L-0053 through K2L-0055. Prioritize the three owning-skill changes above. One fresh expense journey passed, the investigation needed an inspected continuation after an unrelated tab appeared. Re-run both from new namespaces before final qualification.

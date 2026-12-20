@@ -105,7 +105,7 @@ if($expense){
  Add-List 'Definition' 'Stage template for future submissions' Templates @('DefinitionId','Caption','Routing','StageType','DurationDays','DefinitionRevision')
  $related["$code.Members"]='Parent=dlbRecordKey'
 }
-$keys=@('RecordKey','VersionKey','RequestToken','LaunchTicket','DefinitionKey','WorkKey','CanOwn','CanEdit','CanComment',
+$keys=@('RecordKey','VersionKey','RequestToken','LaunchTicket','FolioText','DefinitionKey','WorkKey','CanOwn','CanEdit','CanComment',
  'CanManage','CanFile','CanSubmit','CanReview','CanConfirm','CanSchedule','CanInvite','CanCancel','CanReopen','CanResume','CanExplain','FileReady','HasRecord')
 $outputs=[ordered]@{FormTitle='txtSubject';DepartmentName='txtDepartment';DetailText='txtDetails';Urgency='txtPriority';Impact='txtImpact'
  RecordState='lblStatus';MessageText='lblMessage';CalendarDate='lblDate';DownloadFile='filDownload'}
@@ -227,6 +227,7 @@ Add-Panel "$code.Outcome" 'Record your decision' @(
  if($expense){Row-Of (Btn Approve 'Approve' CanReview mainaction) (Btn Return 'Return for changes' CanReview) (Btn Reject 'Reject' CanReview destructiveaction)}
  else{Row-Of (Btn Complete 'Complete work' CanReview mainaction)}
  Row-Of (Btn Confirm 'Confirm recorded decision' CanConfirm)
+ Row-Of (Info lblDecisionStatus 'Task update')
 )
 $reads=[ordered]@{"$code.Files"='Parent=dlbRecordKey';"$code.Events"='Parent=dlbRecordKey'}
 if($expense){$reads["$code.Entries"]='Parent=dlbRecordKey'}
@@ -234,10 +235,11 @@ Add-Rule Init OpenWork @{WorkIn='dlbWorkflowWork'} $reads
 Add-Rule "$code.Files" -sets @{selFile='@DocumentId';selVersion='@VersionNo'}
 Add-Rule btnReadFile Fetch @{ChildIn='selFile';FileVersionIn='selVersion';WorkIn='dlbWorkflowWork'}
 $choices=if($expense){@('Approve','Return','Reject')}else{@('Complete')}
+$feedback=@{outNotice='#Action sent to K2.';lblDecisionStatus='#Action sent to K2. Return to your worklist and refresh it.'}
 foreach($choice in $choices){
- Add-Rule "btn$choice" $choice @{NoteIn='txtDecision';WorkIn='dlbWorkflowWork'} -complete
+ Add-Rule "btn$choice" $choice @{NoteIn='txtDecision';WorkIn='dlbWorkflowWork'} -sets $feedback -complete
 }
-Add-Rule btnConfirm -complete
+Add-Rule btnConfirm -sets $feedback -complete
 $taskTitles=@{}
 foreach($name in $taskViews){$taskTitles[$name]=$titles[$name]}
 $taskTitles["$code.Files"]='Supporting documents'

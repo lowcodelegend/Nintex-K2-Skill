@@ -1,5 +1,5 @@
 'use strict';
-// Only a boolean autofill signal crosses the page boundary. No Network domain or tracing.
+// Read only page state, autofill presence and the pinned submit button location. No network capture, credentials or storage.
 const fs=require('node:fs');
 const path=require('node:path');
 function bind(config) {
@@ -22,7 +22,7 @@ function login(url) {
   const single=(key,value)=>url.searchParams.getAll(key).length===1 && url.searchParams.get(key)===value;
   return exact(url,auth) && single('client_id',clientId) && single('redirect_uri',callback);
 }
-// Runs synchronously on the selected page so navigation cannot race the checks and click.
+// Validate the top-level document and the entire submit target on every observation.
 function step(sent,manual) {
   const url=new URL(location.href);
   if(exact(url,landing) && !url.search && document.readyState==='complete' && !document.querySelector('input[type=password],input[autocomplete=one-time-code]') &&
@@ -50,13 +50,43 @@ function step(sent,manual) {
   if(![user,password,button].every(el=>el && el.form===form && !el.disabled && el.getClientRects().length) ||
      ['formaction','formmethod','formtarget'].some(a=>button.hasAttribute(a))) return 'attend';
   if(!user.matches(':autofill') || !password.matches(':autofill')) return 'waiting';
-  button.click();
-  return 'sent';
+  if(document.visibilityState!=='visible'||!document.hasFocus())return 'waiting';
+  const rect=button.getBoundingClientRect();
+  const x=rect.left+rect.width/2,y=rect.top+rect.height/2;
+  if(!Number.isFinite(x)||!Number.isFinite(y)||x<0||y<0||document.elementFromPoint(x,y)!==button)return 'attend';
+  return {x,y};
 }
   const constants={runtime,landing,realm,auth,post,callback,clientId};
   const setup=Object.entries(constants).map(([k,v])=>'const '+k+'='+JSON.stringify(v)+';').join('');
   const expression=(sent,manual)=>'(()=>{'+setup+exact.toString()+login.toString()+step.toString()+'return step('+Boolean(sent)+','+Boolean(manual)+')})()';
   return {landing,login,expression};
+}
+// A synchronous element.click() ran before Edge committed autofill on this provider.
+// Use one ordinary browser click after two matching observations. Never resubmit an
+// ambiguous attempt. The only eligible tab was created for this invocation.
+async function observe(call,expression,manual,wait){
+  let sent=false;
+  const inspect=async()=> {
+    const reply=await call('Runtime.evaluate',{expression:expression(sent,manual),returnByValue:true,userGesture:false});
+    return reply?.result?.value;
+  };
+  for(let i=0;i<60;i++){
+    const state=await inspect();
+    if(state==='ready')return sent?'submitted-ready':'ready';
+    if(['attend','mfa','rejected'].includes(state))return state;
+    if(state && typeof state==='object' && !sent && !manual &&
+       Number.isFinite(state.x)&&Number.isFinite(state.y)&&state.x>0&&state.y>0){
+      await wait(850);
+      const current=await inspect();
+      if(!current || current.x!==state.x || current.y!==state.y)return ['rejected','mfa'].includes(current)?current:'attend';
+      const args={x:state.x,y:state.y,button:'left',clickCount:1};
+      sent=true;
+      await call('Input.dispatchMouseEvent',{type:'mousePressed',...args,buttons:1});
+      await call('Input.dispatchMouseEvent',{type:'mouseReleased',...args,buttons:0});
+    }else if(state!=='waiting')return 'attend';
+    await wait(250);
+  }
+  return 'attend';
 }
 async function main() {
   const file=path.join(process.env.LOCALAPPDATA,'K2Skills','Keycloak.json');
@@ -88,29 +118,23 @@ async function main() {
   const ws=new WebSocket('ws://127.0.0.1:'+port+'/devtools/page/'+page.id);
   try {
     await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject});
-    let id=0,sent=false;
-    for(let i=0;i<60;i++){
-      const result=await new Promise((resolve,reject)=>{
-        const timer=setTimeout(()=>reject(Error()),2500);
-        ws.onmessage=e=>{
-          const m=JSON.parse(e.data);
-          if(m.id!==id) return;
-          clearTimeout(timer);
-          resolve(m.result?.result?.value);
-        };
-        ws.send(JSON.stringify({id:++id,method:'Runtime.evaluate',params:{expression:expression(sent,manual==='manual'),returnByValue:true,userGesture:false}}));
-      });
-      // On ambiguous navigation, never retry a potential submission.
-      if(result==='sent') sent=true;
-      else if(result==='ready') return sent?'submitted-ready':'ready';
-      else if(['attend','rejected','mfa'].includes(result)) return result;
-      else if(result!=='waiting') return 'attend';
-      await wait(250);
-    }
-    return 'attend';
+    let id=0;
+    const call=(method,params)=>new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>reject(Error()),2500);
+      ws.onmessage=e=>{
+        const m=JSON.parse(e.data);
+        if(m.id!==id)return;
+        clearTimeout(timer);
+        if(m.error||m.result?.exceptionDetails)reject(Error());
+        else resolve(m.result);
+      };
+      ws.send(JSON.stringify({id:++id,method,params}));
+    });
+    await call('Page.bringToFront',{});
+    return await observe(call,expression,manual==='manual',wait);
   } finally {ws.close()}
 }
-module.exports={bind};
+module.exports={bind,observe};
 if(require.main===module){
  const stop=setTimeout(()=>{console.log('attend');process.exit(0)},24000);
  main().then(s=>console.log(s),()=>console.log('attend')).finally(()=>clearTimeout(stop));
