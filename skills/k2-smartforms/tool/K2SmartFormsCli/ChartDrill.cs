@@ -13,7 +13,7 @@ namespace K2SmartFormsCli
             ViewDefinition source, ViewDefinition target, IDictionary<string,ViewDefinition> embedded)
         {
             var chart = source.Charts.SingleOrDefault(c => c.Name == rule.Chart);
-            if (chart == null || string.IsNullOrEmpty(chart.CategoryProperty) ||
+            if (chart == null || chart.ControlType!="GenericChart" || string.IsNullOrEmpty(chart.CategoryProperty) ||
                 target.Type != "list" || call.Chart != null || target.DefaultListMethod != call.Method ||
                 !target.Properties.Contains(chart.CategoryProperty))
                 throw new CliException("Choose a declared chart category and a read-only List with a matching field.");

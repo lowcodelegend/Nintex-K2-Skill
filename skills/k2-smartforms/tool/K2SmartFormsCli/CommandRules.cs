@@ -74,6 +74,22 @@ namespace K2SmartFormsCli
             }
         }
 
+        // Advanced SmartObjects can map an underlying string parameter to a File property.
+        // Designer resolves this against the receiving View. A method parameter with the
+        // same name can appear to work at Runtime but leaves the authored rule in error.
+        internal static void BindCommandInput(XElement arg,string name,XElement owner,string instance,bool upload)
+        {
+            var fields=owner.Elements("Sources").Elements("Source")
+                .Where(x=>(string)x.Attribute("ContextType")=="Primary")
+                .Elements("Fields").Elements("Field")
+                .Where(x=>(string)x.Attribute("Type")=="ObjectProperty" &&
+                    (string)x.Attribute("DataType")=="File" && (string)x.Element("FieldName")==name).ToList();
+            if(fields.Count>1 || upload!=(fields.Count==1))
+                throw new CliException("Check File control and File property for command input "+name+".");
+            arg.Add(A("TargetID",name),A("TargetName",name),A("TargetType",upload?"ObjectProperty":"MethodParameter"));
+            if(upload)arg.Add(A("TargetInstanceID",instance));
+        }
+
         sealed class PanelReference
         {
             public string Id, Instance, View, Name;
@@ -268,7 +284,9 @@ namespace K2SmartFormsCli
                     foreach(var pair in entry.Inputs)
                     {
                         var arg=input(pair.Value);
-                        parameter(arg,pair.Key);args.Add(arg);
+                        var upload=panels.Any(c=>c.Name==pair.Value && c.Kind=="FilePostBack" && !c.ReadOnly);
+                        BindCommandInput(arg,pair.Key,editor.Owner,editor.Instance,upload);
+                        args.Add(arg);
                     }
                     var results=new XElement("Results");
                     foreach(var pair in flow.Outputs)

@@ -1345,7 +1345,7 @@ namespace K2SmartFormsCli
             var view = NewView("Case Trend", "CaseMetrics", "capture", "Period", "Count");
             view.DefaultListMethod = "List";
             view.Charts.Add(new ViewChartDefinition { Name = "chtCaseTrend", Title = "Case intake trend", Type = "line", CategoryProperty = "Period", ValueProperty = "Count", Height = 240 });
-            var xml = "<Views><View ID='view-id'><Name>Case Trend</Name><Controls/><Canvas><Sections><Section Type='Body'><Control LayoutType='Grid'><Columns><Column/><Column/></Columns><Rows><Row ID='existing'><Cells><Cell/><Cell/></Cells></Row></Rows></Control></Section></Sections></Canvas><Sources/><Events><Event Type='User' SourceType='View'><Name>Init</Name><Handlers><Handler><Actions><Action ID='a' DefinitionID='d' Type='Execute' ExecutionType='Synchronous'><Properties>" +
+            var xml = "<Views><View ID='view-id'><Name>Case Trend</Name><Controls/><Canvas><Sections><Section Type='Body'><Control LayoutType='Grid'><Columns><Column/><Column/></Columns><Rows><Row ID='existing'><Cells><Cell/><Cell/></Cells></Row></Rows></Control></Section></Sections></Canvas><Sources><Source ID='src-id' SourceID='object-id' SourceName='CaseMetrics' ContextType='Primary'><Fields><Field ID='fld'><FieldName>Period</FieldName></Field><Field ID='fld2'><FieldName>Count</FieldName></Field></Fields></Source></Sources><Events><Event Type='User' SourceID='view-id' SourceType='View'><Name>Init</Name><Handlers><Handler><Actions><Action ID='a' DefinitionID='d' Type='Execute' ExecutionType='Synchronous'><Properties>" +
                 "<Property><Name>Location</Name><Value>View</Value></Property><Property><Name>Method</Name><DisplayValue>List</DisplayValue><NameValue>List</NameValue><Value>List</Value></Property>" +
                 "<Property><Name>ViewID</Name><DisplayValue>Case Trend</DisplayValue><NameValue>Case Trend</NameValue><Value>view-id</Value></Property>" +
                 "<Property><Name>ObjectID</Name><DisplayValue>Case Metrics</DisplayValue><NameValue>CaseMetrics</NameValue><Value>object-id</Value></Property></Properties><Results/></Action></Actions></Handler></Handlers></Event></Events></View></Views>";
@@ -1384,8 +1384,36 @@ namespace K2SmartFormsCli
             chartLink.Chart="notAChart";
             AssertThrows(()=>FormPreFillRules.CheckConnections(dashboard,embedded),"source event");
             var document = XDocument.Parse(transformed);
+            var related=document.Descendants("Source").Single(x=>(string)x.Attribute("ContextType")=="Association");
+            Assert(related.Descendants("Field").Count()==2,"Chart has associated fields");
+            var changed=new XDocument(document);
+            changed.Descendants("Source").Single(x=>(string)x.Attribute("ContextType")=="Association").Remove();
+            AssertThrows(()=>ViewChartLayoutDefinition.Verify(changed.ToString(),view),"properties");
+            related.Descendants("Field").First().SetAttributeValue("ID","fld");
+            AssertThrows(()=>ViewChartLayoutDefinition.Verify(document.ToString(),view),"properties");
             Assert(document.Descendants("Control").Any(x => (string)x.Attribute("Type") == "GenericChart" && (string)x.Element("Name") == "chtCaseTrend"), "native GenericChart emitted");
             Assert(document.Descendants("Cell").Any(x => (string)x.Attribute("ColumnSpan") == "2"), "chart spans generated grid");
+            AssertThrows(()=>ViewChartLayoutDefinition.Verify(transformed.Replace("<Name>CategoryAxisProperty</Name>","<Name>WrongAxis</Name>"),view),"properties");
+            view.Charts.Single().ControlType="DynamicChart";
+            view.Charts.Single().ShowLabels=true;
+            view.Charts.Single().ValueDecimals=2;
+            var schema=new Dictionary<string,string>{{"Period","Text"},{"Count","Decimal"}};
+            ViewChartLayoutDefinition.ValidateColumns(view,schema);
+            schema["Count"]="Text";
+            AssertThrows(()=>ViewChartLayoutDefinition.ValidateColumns(view,schema),"numeric");
+            schema["Count"]="Number";
+            schema["Period"]="DateTime";
+            AssertThrows(()=>ViewChartLayoutDefinition.ValidateColumns(view,schema),"text category");
+            var native=ViewChartLayoutDefinition.Apply(xml,view);
+            ViewChartLayoutDefinition.Verify(native,view);
+            AssertThrows(()=>ViewChartLayoutDefinition.Verify(native.Replace("ContextType=\"Association\"","ContextType=\"Detached\""),view),"properties");
+            AssertThrows(()=>ViewChartLayoutDefinition.Verify(native.Replace("{0:n2}","{0:n3}"),view),"properties");
+            AssertThrows(()=>ViewChartLayoutDefinition.Verify(native.Replace("<Name>DatasourceValueAxis</Name>",
+                "<Name>DatasourceSeries</Name><Value/></Property><Property><Name>DatasourceValueAxis</Name>"),view),"properties");
+            Assert(native.Contains("DatasourceCategoryAxis") && native.Contains("DatasourceValueAxis") && native.Contains("DynamicChart"), "Dynamic Chart axes");
+            AssertThrows(()=>ViewChartLayoutDefinition.Verify(native.Replace("TargetType=\"Control\"","TargetType=\"None\""), view),"properties");
+            chartLink.Chart="chtCaseTrend";
+            AssertThrows(()=>FormPreFillRules.CheckConnections(dashboard,embedded),"matching field");
         }
 
         private static void TestMetricCardComposition()
@@ -1393,10 +1421,16 @@ namespace K2SmartFormsCli
             var view=NewView("Operations KPIs","DashboardSummary","capture","OpenCaseCount","SLAAtRiskCount");view.DefaultListMethod="List";
             view.MetricCards.Add(new ViewMetricCardDefinition{Property="OpenCaseCount",Label="Open cases",Tone="neutral"});
             view.MetricCards.Add(new ViewMetricCardDefinition{Property="SLAAtRiskCount",Label="SLA at risk",Tone="warning"});
-            var xml="<Views><View ID='view-id'><Controls/><Canvas><Sections><Section Type='Body'><Control LayoutType='Grid'><Columns><Column/><Column/></Columns><Rows><Row><Cells><Cell/><Cell/></Cells></Row></Rows></Control></Section></Sections></Canvas><Events><Event><Name>Init</Name><Handlers><Handler><Actions><Action ID='a' DefinitionID='d' Type='Execute'><Properties><Property><Name>Method</Name><Value>List</Value></Property></Properties><Results><Result SourceID='object-id' SourceName='OpenCaseCount' SourceDisplayName='OpenCaseCount'/><Result SourceID='object-id' SourceName='SLAAtRiskCount' SourceDisplayName='SLAAtRiskCount'/></Results></Action></Actions></Handler></Handlers></Event></Events></View></Views>";
+            var xml="<Views><View ID='view-id'><Name>Operations KPIs</Name><Controls/><Canvas><Sections><Section Type='Body'><Control LayoutType='Grid'><Columns><Column/><Column/></Columns><Rows><Row><Cells><Cell/><Cell/></Cells></Row></Rows></Control></Section></Sections></Canvas>"+
+                "<Sources><Source SourceID='object-id' SourceName='DashboardSummary' ContextType='Primary'><Fields><Field><FieldName>OpenCaseCount</FieldName></Field><Field><FieldName>SLAAtRiskCount</FieldName></Field></Fields></Source></Sources>"+
+                "<Events><Event Type='System' SourceType='View'><Name>Init</Name><Handlers><Handler><Actions><Action ID='a' DefinitionID='d' Type='Execute'><Properties><Property><Name>Method</Name><Value>List</Value></Property></Properties></Action></Actions></Handler></Handlers></Event></Events></View></Views>";
             var transformed=ViewMetricCardLayoutDefinition.Apply(xml,view);ViewMetricCardLayoutDefinition.Verify(transformed,view);var document=XDocument.Parse(transformed);
             Assert(document.Descendants("Control").Count(x=>(string)x.Attribute("Type")=="DataLabel")==2,"metric-card data labels emitted");
             Assert(document.Descendants("Result").Count(x=>((string)x.Attribute("TargetName")??string.Empty).StartsWith("dlb"))==2,"metric-card results mapped");
+            Assert(document.Descendants("Action").Count()==1,"one metric query");
+            Assert(document.Descendants("Color").Count()==1,"neutral card inherits profile color");
+            AssertThrows(()=>ViewMetricCardLayoutDefinition.Verify(transformed.Replace("SourceID=\"OpenCaseCount\"","SourceID=\"Wrong\""),view),"source mapping");
+            AssertThrows(()=>ViewMetricCardLayoutDefinition.Verify(transformed.Replace("Open cases","Unrelated"),view),"label");
         }
 
         private static void TestLifecycleComposition()
@@ -2294,6 +2328,15 @@ namespace K2SmartFormsCli
 
         private static void TestViewConsumerBinding()
         {
+            var panel=XElement.Parse("<View><Sources><Source ContextType='Primary'><Fields><Field Type='ObjectProperty' DataType='File'><FieldName>Receipt</FieldName></Field></Fields></Source></Sources></View>");
+            var data=new XElement("Parameter");
+            RuntimeState.BindCommandInput(data,"Receipt",panel,"editor",true);
+            Assert((string)data.Attribute("TargetType")=="ObjectProperty" && (string)data.Attribute("TargetInstanceID")=="editor","File input must target the editor property");
+            var text=new XElement("Parameter");
+            RuntimeState.BindCommandInput(text,"Subject",panel,"editor",false);
+            Assert((string)text.Attribute("TargetType")=="MethodParameter" && text.Attribute("TargetInstanceID")==null,"Ordinary inputs are method parameters");
+            AssertThrows(()=>RuntimeState.BindCommandInput(new XElement("Parameter"),"Receipt",panel,"editor",false),"File property");
+            AssertThrows(()=>RuntimeState.BindCommandInput(new XElement("Parameter"),"Missing",panel,"editor",true),"File property");
             var old=Guid.NewGuid().ToString();var current=Guid.NewGuid().ToString();
             var nested=Guid.NewGuid().ToString();var rebuilt=Guid.NewGuid().ToString();
             var xml="<View><Control ID='"+old+"' Type='GenericChart'><Name>Chart</Name></Control>"+
@@ -2308,6 +2351,15 @@ namespace K2SmartFormsCli
             try {SmartFormsManager.PreserveViewContract(live,next.Replace("GenericChart","TextBox"),refs);}
             catch(CliException){rejected=true;}
             Assert(rejected,"View repair must reject changing a used control type");
+            var first=Guid.NewGuid().ToString();var second=Guid.NewGuid().ToString();
+            var same="<View><Controls><Control ID='"+old+"' Type='GenericChart'><Name>Chart</Name></Control></Controls><Sources>"+
+                "<Source ID='"+Guid.NewGuid()+"' ContextType='Primary' SourceName='Report'><Name>Report</Name><Fields>"+
+                "<Field ID='"+first+"'><Name>Amount</Name><FieldName>Amount</FieldName></Field></Fields></Source>"+
+                "<Source ID='"+Guid.NewGuid()+"' ContextType='Association' SourceName='Report' ContextID='"+old+"'><Name>Report</Name><Fields>"+
+                "<Field ID='"+second+"'><Name>Amount</Name><FieldName>Amount</FieldName></Field></Fields></Source></Sources></View>";
+            var fresh=same.Replace(old,current).Replace(first,Guid.NewGuid().ToString()).Replace(second,Guid.NewGuid().ToString());
+            Assert(SmartFormsManager.PreserveViewContract(XDocument.Parse(same),fresh,new[]{first,second,old})==same,
+                "A chart association and its primary source have distinct persistent field identities");
         }
 
         private static void TestViewIdentityRebase()

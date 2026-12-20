@@ -4,7 +4,7 @@ using System.Xml.Linq;
 
 namespace K2SmartFormsCli
 {
-    internal static class ViewChartLayoutDefinition
+    internal static partial class ViewChartLayoutDefinition
     {
         public static string Apply(string xml, ViewDefinition view)
         {
@@ -34,10 +34,15 @@ namespace K2SmartFormsCli
             foreach (var chart in view.Charts.AsEnumerable().Reverse())
             {
                 var id = NewId();
-                controls.Add(BuildChart(ns, id, chart, objectProperty, view.DefaultListMethod));
+                var dynamicChart=chart.ControlType=="DynamicChart";
+                AddAssociation(root,id,objectId);
+                controls.Add(dynamicChart ? DynamicControl(ns,id,chart,objectProperty,view.DefaultListMethod)
+                    : BuildChart(ns, id, chart, objectProperty, view.DefaultListMethod));
                 rows.AddFirst(new XElement(ns + "Row", new XAttribute("ID", NewId()), new XElement(ns + "Cells",
                     new XElement(ns + "Cell", new XAttribute("ID", NewId()), new XAttribute("ColumnSpan", Math.Max(1, columnCount)), new XElement(ns + "Control", new XAttribute("ID", id))))));
-                events.Add(BuildInitializingEvent(ns, id, chart, viewId, objectId, objectProperty, execute));
+                var initial=BuildInitializingEvent(ns,id,chart,viewId,objectId,objectProperty,execute);
+                if (dynamicChart) AttachDynamic(root,initial);
+                else events.Add(initial);
             }
             return document.ToString(SaveOptions.DisableFormatting);
         }
@@ -48,11 +53,9 @@ namespace K2SmartFormsCli
             var document = XDocument.Parse(xml);
             foreach (var chart in view.Charts)
             {
-                var control = document.Descendants().SingleOrDefault(x => x.Name.LocalName == "Control" && string.Equals((string)x.Attribute("Type"), "GenericChart", StringComparison.OrdinalIgnoreCase) && string.Equals(Child(x, "Name"), chart.Name, StringComparison.OrdinalIgnoreCase));
+                var control = document.Descendants().SingleOrDefault(x => x.Name.LocalName == "Control" && string.Equals((string)x.Attribute("Type"), chart.ControlType, StringComparison.OrdinalIgnoreCase) && string.Equals(Child(x, "Name"), chart.Name, StringComparison.OrdinalIgnoreCase));
                 if (control == null) throw new CliException("K2 View '" + view.Name + "' is missing chart '" + chart.Name + "'.");
-                var id = (string)control.Attribute("ID");
-                if (!document.Descendants().Any(x => x.Name.LocalName == "Event" && string.Equals((string)x.Attribute("SourceID"), id, StringComparison.OrdinalIgnoreCase) && string.Equals(Child(x, "Name"), "Initializing", StringComparison.OrdinalIgnoreCase)))
-                    throw new CliException("K2 View '" + view.Name + "' chart '" + chart.Name + "' has no initializing data rule.");
+                VerifyBinding(document,view,chart,control);
             }
         }
 

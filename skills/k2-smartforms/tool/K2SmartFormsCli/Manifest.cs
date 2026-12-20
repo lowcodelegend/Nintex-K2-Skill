@@ -260,12 +260,21 @@ namespace K2SmartFormsCli
                     Require(chart.Name, "view.charts.name"); Require(chart.Title, "view.charts.title");
                     Require(chart.CategoryProperty, "view.charts.categoryProperty"); Require(chart.ValueProperty, "view.charts.valueProperty");
                     chart.Type = (chart.Type ?? "column").Trim().ToLowerInvariant();
+                    if (chart.ControlType!="GenericChart" && chart.ControlType!="DynamicChart")
+                        throw new CliException("Use GenericChart or DynamicChart on "+view.Name+".");
+                    if(chart.ValueDecimals.HasValue && (chart.ControlType!="DynamicChart" || chart.ValueDecimals.Value<0 || chart.ValueDecimals.Value>4 || !chart.ShowLabels))
+                        throw new CliException("Use valueDecimals from 0 to 4 with visible DynamicChart labels.");
+                    if (String.Equals(chart.CategoryProperty,chart.ValueProperty,StringComparison.OrdinalIgnoreCase) || String.IsNullOrWhiteSpace(view.DefaultListMethod) ||
+                        (chart.ControlType=="DynamicChart" && (view.Charts.Count!=1 || !new[]{"column","line","bar"}.Contains(chart.Type))))
+                        throw new CliException("Use a List method and separate category and metric fields. DynamicChart supports a single column, line or bar visual in this builder.");
                     if (!AllowedChartTypes.Contains(chart.Type)) throw new CliException("Unsupported chart type '" + chart.Type + "' for " + view.Name + ".");
                     if (view.Type != "capture") throw new CliException("View '" + view.Name + "' charts require a capture View.");
                     if (!view.Properties.Contains(chart.CategoryProperty, StringComparer.OrdinalIgnoreCase) || !view.Properties.Contains(chart.ValueProperty, StringComparer.OrdinalIgnoreCase))
                         throw new CliException("View '" + view.Name + "' chart properties must be selected in view.properties: " + chart.CategoryProperty + ", " + chart.ValueProperty);
                     if (chart.Height < 180 || chart.Height > 800) throw new CliException("View '" + view.Name + "' chart height must be between 180 and 800 pixels.");
                 }
+                if (view.MetricCards.Count>0 && (view.Charts.Count>0 || String.IsNullOrEmpty(view.DefaultListMethod)))
+                    throw new CliException("Keep metric cards on a separate capture View with a List method.");
                 EnsureUniqueValues(view.MetricCards.Select(x => x == null ? null : x.Property), "metric card property", view.Name);
                 foreach (var card in view.MetricCards)
                 {
@@ -1199,6 +1208,8 @@ namespace K2SmartFormsCli
 
     public sealed class ViewChartDefinition
     {
+        public int? ValueDecimals { get; set; }
+        public string ControlType { get; set; }
         public string Name { get; set; }
         public string Title { get; set; }
         public string Type { get; set; }
@@ -1208,7 +1219,7 @@ namespace K2SmartFormsCli
         public bool ShowLegend { get; set; }
         public bool ShowLabels { get; set; }
         public string EmptyState { get; set; }
-        public ViewChartDefinition() { Type = "column"; Height = 275; EmptyState = "No data to display"; }
+        public ViewChartDefinition() { ControlType="GenericChart"; Type = "column"; Height = 275; EmptyState = "No data to display"; }
     }
 
     public sealed class ViewMetricCardDefinition

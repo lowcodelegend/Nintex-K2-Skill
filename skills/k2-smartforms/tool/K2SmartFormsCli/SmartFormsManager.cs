@@ -141,9 +141,19 @@ namespace K2SmartFormsCli
                 var styleProfile = ResolveStyleProfile(manager);
                 var commonHeader = ResolveCommonHeader(manager);
                 var worklistForms = _manifest.Application.Forms.Where(x => x.Tabs.Any(t => t.Worklist != null)).ToList();
+                var chartTypes=_manifest.Application.Views.SelectMany(v=>v.Charts).Select(c=>c.ControlType).Distinct().ToArray();
+                var controls=(worklistForms.Count>0 || chartTypes.Length>0)
+                    ? manager.GetControlTypes().ControlTypes.Cast<ControlTypeInfo>().ToArray() : new ControlTypeInfo[0];
+                foreach (var chartType in chartTypes)
+                {
+                    var control=controls.FirstOrDefault(x=>x.Name==chartType);
+                    if(control==null || String.IsNullOrEmpty(control.SetItemsMethod))
+                        throw new CliException("Missing or incompatible native chart control "+chartType+".");
+                    Console.WriteLine("K2 control input: OK (" + chartType + ")");
+                }
                 if (worklistForms.Count > 0)
                 {
-                    var worklistControl = manager.GetControlTypes().ControlTypes.Cast<ControlTypeInfo>().FirstOrDefault(x => string.Equals(x.Name, "Worklist", StringComparison.OrdinalIgnoreCase));
+                    var worklistControl = controls.FirstOrDefault(x => string.Equals(x.Name, "Worklist", StringComparison.OrdinalIgnoreCase));
                     if (worklistControl == null)
                         throw new CliException("The native K2 Worklist control is not registered; required by form(s): " + string.Join(", ", worklistForms.Select(x => x.Name).ToArray()));
                     Console.WriteLine("K2 control input: OK (Worklist, " + worklistControl.FullName + ")");
@@ -179,6 +189,15 @@ namespace K2SmartFormsCli
                     if (!string.IsNullOrWhiteSpace(view.DefaultListMethod) && !methods.Contains(view.DefaultListMethod))
                         throw new CliException("SmartObject '" + view.SmartObject + "' has no default List method '" + view.DefaultListMethod + "' requested by view '" + view.Name + "'.");
 
+                    if(view.Charts.Count>0 || view.MetricCards.Count>0)
+                    {
+                        var read=smartObject.AllMethods.Single(m=>String.Equals(m.Name,view.DefaultListMethod,StringComparison.OrdinalIgnoreCase));
+                        if(!String.Equals(read.Type.ToString(),"list",StringComparison.OrdinalIgnoreCase) ||
+                            read.RequiredProperties.Count!=0)
+                            throw new CliException("Provide a List method without required inputs for the dashboard on "+view.Name+".");
+                        var columns=read.ReturnProperties.Cast<SmartProperty>().ToDictionary(p=>p.Name,p=>p.Type.ToString(),StringComparer.OrdinalIgnoreCase);
+                        ViewChartLayoutDefinition.ValidateColumns(view,columns);
+                    }
                     var externallySupplied = _manifest.Application.Forms
                         .Where(f => f.MasterDetail != null)
                         .SelectMany(f => f.MasterDetail.Details)
@@ -892,8 +911,20 @@ namespace K2SmartFormsCli
                 case "ValidationGroup": case "Expression": break;
                 default: return null;
             }
-            var source = el.Ancestors("Source").FirstOrDefault();
-            return string.Join("|", el.Name.LocalName, (string)el.Attribute("Type"), (string)el.Attribute("DataType"),
+            // Primary and association sources may share their SmartObject and field names.
+            // Key an association by the corresponding control, never its newly generated ID.
+            var source = el.AncestorsAndSelf("Source").FirstOrDefault();
+            var context = source==null ? "" : (string)source.Attribute("ContextType");
+            if (context=="Association")
+            {
+                var id=(string)source.Attribute("ContextID");
+                var owner=source.Ancestors("View").Single().Elements("Controls").Elements("Control")
+                    .SingleOrDefault(c=>String.Equals((string)c.Attribute("ID"),id,StringComparison.OrdinalIgnoreCase));
+                if(owner==null || String.IsNullOrEmpty((string)owner.Element("Name")))
+                    throw new CliException("Cannot preserve an unbound View association.");
+                context+=":"+ (string)owner.Attribute("Type")+":"+(string)owner.Element("Name");
+            }
+            return string.Join("|", context, el.Name.LocalName, (string)el.Attribute("Type"), (string)el.Attribute("DataType"),
                 (string)el.Attribute("SourceName"), source == null ? "" : (string)source.Attribute("SourceName"),
                 (string)el.Element("FieldName"), name);
         }

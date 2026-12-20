@@ -174,6 +174,19 @@ function Invoke-WorkspaceWave {
   $result=@($designerReceiptProof|Where-Object {$_ -cmatch '^\{"counts":'})
   if($result.Count -ne 1){throw 'Missing isolated Designer metrics.'}
   $metrics=$result[0]|ConvertFrom-Json
+  # The shell can load while a generated Form contains source or rule errors.
+  # Confirm that opening the editor changed no versions, consumers or checkout states, even on failure.
+  $readback="$dir/designer-$([guid]::NewGuid().ToString('N')).json"
+  try{
+   try{$authoring=& "$f/Test-K2FormDesigner.ps1" -Manifest $forms -Inventory $deployed}
+   finally{
+    Invoke-Bound "$b/Get-K2ApplicationIdentity.ps1" @($forms,$readback)
+    Compare-Inventory $deployed $readback
+   }
+   $authoring|Add-Member readback (Read-Artifact $readback)
+   $metrics|Add-Member authoring $authoring
+   "PASS opened $($authoring.forms.Count) Forms and reviewed layouts and Rules without changes."
+  }finally{if(Test-Path -LiteralPath $readback){Remove-Item -LiteralPath $readback}}
   $metrics|Add-Member code $code
   $metrics|Add-Member wave $phase
   if(!(Test-Path -LiteralPath "$ev/$phase-designer.json")){Save-Artifact "$ev/$phase-designer.json" $metrics}
@@ -189,6 +202,8 @@ function Invoke-WorkspaceWave {
  if(!$prior.complete -or $prior.code -cne $code -or $prior.journey -cne $trial.kind -or $prior.stoppedAt -or
     $verified.code -cne $code -or $verified.wave -cne $phase -or $verified.verifiedUtc -lt $prior.finished -or
     $designerReceipt.code -cne $code -or $designerReceipt.wave -cne $phase -or !$designerReceipt.landingVisible -or
+    !$designerReceipt.authoring.readback -or $designerReceipt.authoring.forms.Count -ne $spec.application.forms.Count -or
+    @($designerReceipt.authoring.forms|Where-Object {$_.validations -ne 0 -or $_.badges -ne 0 -or $_.events -lt 1 -or $_.popups -ne 0 -or $_.pageErrors -ne 0}).Count -gt 0 -or
     $designerReceipt.pageErrors -ne 0 -or $designerReceipt.failedAssets -ne 0 -or $designerReceipt.diff -ne 0){
   throw 'Inspect and verify the current wave before adding a presentation dependency.'
  }

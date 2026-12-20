@@ -40,7 +40,7 @@ namespace K2SmartFormsCli
             if(width>1) cell.SetAttributeValue("ColumnSpan",width);
             grid.Element("Rows").Add(new XElement("Row",A("ID",Add(owner,"Row",name+" Row")),new XElement("Cells",cell)));
         }
-        static XElement Init(XElement owner)
+        internal static XElement Init(XElement owner)
         {
             if(owner.Name=="Form") return FormLayoutDefinition.EnsureFormLifecycleActions(owner,"Init","Init","Initializing","When the Form is Initializing");
             var events=owner.Element("Events");
