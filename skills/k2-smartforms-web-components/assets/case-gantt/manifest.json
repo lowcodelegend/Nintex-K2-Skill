@@ -1,0 +1,87 @@
+{
+  "displayName": "Service Case Gantt",
+  "tagName": "service-case-gantt",
+  "description": "Accessible case work schedule with UTC dates, progress and activity selection.",
+  "icon": "service-case-gantt-icon.svg",
+  "designtimeScriptFileNames": [
+    "service-case-gantt-designtime.js"
+  ],
+  "runtimeScriptFileNames": [
+    "service-case-gantt-runtime.js"
+  ],
+  "designtimeStyleFileNames": [
+    "service-case-gantt-designtime.css"
+  ],
+  "runtimeStyleFileNames": [
+    "service-case-gantt-runtime.css"
+  ],
+  "datatypes": [
+    "Text"
+  ],
+  "valuePropertyID": "Value",
+  "supports": [
+    "Value",
+    "Width",
+    "Height",
+    "IsVisible",
+    "IsEnabled",
+    "IsReadOnly",
+    "TabIndex",
+    "ControlExpression",
+    "DataBinding"
+  ],
+  "events": [
+    {
+      "id": "Changed",
+      "displayname": "Changed"
+    },
+    {
+      "id": "LoadRequested",
+      "displayname": "LoadRequested"
+    }
+  ],
+  "properties": [
+    {
+      "id": "Value",
+      "friendlyname": "Value",
+      "type": "string",
+      "initialvalue": "",
+      "changesdisplay": true
+    },
+    {
+      "id": "Width",
+      "friendlyname": "Width",
+      "type": "string",
+      "initialvalue": "100%",
+      "changesdisplay": true
+    },
+    {
+      "id": "Height",
+      "friendlyname": "Height",
+      "type": "string",
+      "initialvalue": "400px",
+      "changesdisplay": true
+    },
+    {
+      "id": "IsReadOnly",
+      "friendlyname": "Read only",
+      "type": "bool",
+      "initialvalue": false,
+      "changesdisplay": true
+    },
+    {
+      "category": "Data",
+      "friendlyname": "Activities",
+      "type": "listdata",
+      "initialvalue": "[]",
+      "id": "Data"
+    },
+    {
+      "id": "LoadOnVisible",
+      "friendlyname": "Load on first use",
+      "type": "bool",
+      "initialvalue": false,
+      "changesdisplay": true
+    }
+  ]
+}

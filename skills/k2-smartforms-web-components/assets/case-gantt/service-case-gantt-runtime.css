@@ -1,0 +1,47 @@
+:host(service-case-gantt) { display:block;width:100%;height:400px;max-width:100%;container-type:inline-size }
+:host(service-case-gantt) .board { height:100%;box-sizing:border-box;display:flex;flex-direction:column;border:1px solid #cfdae3;border-radius:12px;background:#fff;color:#15314c;font:14px/1.45 "Segoe UI",sans-serif;overflow:auto }
+:host(service-case-gantt) header,
+:host(service-case-gantt) .axis { display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:14px 18px }
+:host(service-case-gantt) strong { font-size:17px;overflow-wrap:anywhere }
+:host(service-case-gantt) .count,
+:host(service-case-gantt) small,
+:host(service-case-gantt) .axis { color:#475e75;font-size:12px }
+:host(service-case-gantt) .axis { padding-block:6px;padding-inline:calc(18px + 34%) calc(18px + 6.5rem);background:#f2f6fa }
+:host(service-case-gantt) .scroll { overflow:auto;min-height:64px }
+:host(service-case-gantt) .task { display:grid;grid-template-columns:34% minmax(1px,1fr) 6.5rem;align-items:center;text-align:start;border:0;border-top:1px solid #e0e8ee;background:#fff;color:inherit;font:inherit;cursor:pointer;width:100%;padding:12px 18px;min-height:60px }
+:host(service-case-gantt) .task[aria-pressed=true] { background:#e2f2fc;box-shadow:inset 4px 0 var(--icon-accent-color, #006a94) }
+:host(service-case-gantt) .task:hover:enabled { background:#eef8ff }
+:host(service-case-gantt) .task:disabled { cursor:default }
+:host(service-case-gantt) .task:focus-visible,
+:host(service-case-gantt) .scroll:focus-visible { outline:2px solid #1264a3;outline-offset:-3px }
+:host(service-case-gantt) .caption { overflow-wrap:anywhere;padding-inline-end:8px }
+:host(service-case-gantt) small { display:block }
+:host(service-case-gantt) .track { height:26px;position:relative;background:repeating-linear-gradient(to right,#e5edf4 0 1px,transparent 1px 25%);overflow:hidden }
+:host(service-case-gantt) .bar,
+:host(service-case-gantt) .progress,
+:host(service-case-gantt) .today { position:absolute;display:block }
+:host(service-case-gantt) .bar { top:4px;height:18px;background:#b2dfdf;border-radius:4px;min-width:2px;overflow:hidden }
+:host(service-case-gantt) .progress { height:100%;background:var(--icon-accent-color, #087c78) }
+:host(service-case-gantt) .today { height:100%;width:2px;background:#263e86 }
+:host(service-case-gantt) .late .bar { background:#fcd7b8 }
+:host(service-case-gantt) .late .progress { background:var(--icon-attention-color, #b55211) }
+:host(service-case-gantt) .amount { font-weight:600;text-align:end;font-size:13px }
+:host(service-case-gantt) .late .amount,
+:host(service-case-gantt) .notice { color:#913a09 }
+:host(service-case-gantt) .notice,
+:host(service-case-gantt) .empty { padding:8px 18px;margin:0 }
+@container (max-width:600px) {
+:host(service-case-gantt) .axis { padding:6px 12px }
+:host(service-case-gantt) .task { padding:10px 12px;grid-template-columns:1fr auto;gap:6px }
+:host(service-case-gantt) .track { grid-column:1/-1;grid-row:2 }
+:host(service-case-gantt) .caption { font-size:13px }
+:host(service-case-gantt) .amount { grid-column:2 }
+ }
+
+:host(service-case-gantt) .refresh { min-height:40px; padding:6px 12px; cursor:pointer; font:inherit }
+:host(service-case-gantt) .refresh:focus-visible { outline:2px solid #1264a3; outline-offset:-3px }
+@media (forced-colors: active) {
+  :host(service-case-gantt) .bar { border:1px solid CanvasText }
+  :host(service-case-gantt) .progress { background:Highlight; forced-color-adjust:none }
+  :host(service-case-gantt) .task[aria-pressed=true] { border-inline-start:4px solid Highlight }
+}

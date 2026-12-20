@@ -1,0 +1,19 @@
+# Service case recipe
+
+For a **new development app** on self-hosted K2 5.9+, use PowerShell 7.2+, the Windows K2 SDK and the sibling SQL, SmartForms, Web Components, Style Profiles and Workflow skills. Use a validated profile and a SQL Server that the deployment identity can create a dedicated database on and the K2 service can access. The reference assumes a local IIS K2 site with HTTPS, C:\inetpub, SQL Server 2017+, Windows SQL authentication, and installed Python for connector audits. Run from the builder root.
+
+```powershell
+$p = @{Code='NVA';Directory='C:\K2Apps\NVA';EnvironmentName='nintex-local'}
+& ./scripts/new-service-case.ps1 @p -Mode Deploy -Confirm
+& ./scripts/new-service-case.ps1 @p -Mode Verify
+& ./scripts/new-service-case.ps1 @p -Mode Exercise -Confirm
+```
+
+- For OIDC pass -RuntimeStartUser with the approved qualified account at generation. Test the signed-in journey via $k2-smartforms. Pick an unused 3–4 letter code. Validate the profile. Doctor checks the dedicated importer's attachment method before server writes. For an unconfigured importer use -Importer GUID. See [profile binding](environment-reuse.md). Do not register duplicates.
+- Deploy generates, reserves, deploys and verifies. For tailored requirements use Generate, edit the generated files, then Apply -Confirm in place. Resume -Confirm verifies completed checkpoints and continues missing ones. Inspect partial creates before retrying. If publication stopped after draft import, inspect and activate the exact ID, verify and record the workflow checkpoint before proceeding. Never overwrite user changes to force a retry.
+- Exercise generates real records and worklist history for two outcomes. It needs an unchanged two-action contract, an eight-hour Incident target and developer-only test data. SQL rollback checks use sqlcmd if installed and can advance identities. Verify checks metadata and saved workflow structure, with HTTP redirect evidence separate from signed-in user testing.
+- The entry form is Report a Case. Submit case invokes validation, Create and StartProcess. Fill in demo data sets lookup and text values without saving. The task state loads the item, hides creation actions and submits the worklist decision. My Cases contains the personal list, native worklist and active Gantt. Case Desk uses one case key for two collections. Service Settings maintains category targets. Verify the current runtime links from K2. Test empty validation, duplicate clicks, opening via SerialNo, new children, editing an existing child, refresh, and keyboard interaction in an authorized session.
+- The generated access.json and k2access.ps1 support application-qualified roles with Users and Groups and profile and optional -RuntimeStartUser qualified Start identities. Use the profile wrapper with positional arguments deploy ABSOLUTE_PATH confirm or verify ABSOLUTE_PATH. Record the .role-id receipt. Existing roles require the exact receipt, description and member set. This only provisions membership and the named Start permission. Tasks are assigned to $originator. Workflow deployment can use an ambient account distinct from the person calling Start.
+- Keep administrative tables, raw CRUD, history, role administration and desk views restricted to developers. The personal procedures use ConnectedUserFQN. They do not secure every SmartObject. Before production, separate intake and privileged service methods, enforce per-action and per-row authorization at the server, restrict category and object access, audit overrides, test two real identities and denial paths. The mutable StageHistory table is operational history. Use immutable audit storage if required. Do not rely on a hidden field, UI state or role name for protection.
+
+[Adapt for other processes or clean up a disposable build](case-operations.md).

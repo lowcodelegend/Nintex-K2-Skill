@@ -7,7 +7,7 @@ namespace K2EnvironmentCli
 {
     internal static class Cli
     {
-        public const string Version = "0.10.0";
+        public const string Version = "0.11.0";
 
         public static int Run(string[] args)
         {
@@ -23,6 +23,7 @@ namespace K2EnvironmentCli
             if (command == "validate") return Validate(store, options);
             if (command == "set-default") return SetDefault(store, options);
             if (command == "set-langflow") return SetLangflow(store, options);
+            if (command == "bind-workflow-importer") return BindWorkflowImporter(store, options);
             if (command == "setup-workflow-importer") return SetupWorkflowImporter(store, options);
             if (command == "set-style-profile") return SetStyleProfile(store, options);
             if (command == "inspect-header") return InspectHeader(store, options);
@@ -159,6 +160,22 @@ namespace K2EnvironmentCli
         {
             var name = options.Require("name"); store.SetDefault(name);
             Console.WriteLine("Default K2 environment: " + name); return 0;
+        }
+
+        private static int BindWorkflowImporter(ProfileStore store, Options options)
+        {
+            Guid id;
+            if (!options.Has("confirm") || !Guid.TryParse(options.Require("id"),out id) || id == Guid.Empty)
+                throw new CliException("Use bind-workflow-importer --id GUID --confirm after a successful doctor check.");
+            var profile = store.Read(store.ResolveName(options.Get("name")));
+            if (profile.Capabilities == null) profile.Capabilities = new CapabilitySettings();
+            var previous = profile.Capabilities.WorkflowImporterSmartObjectId;
+            if (!string.IsNullOrWhiteSpace(previous) && !string.Equals(previous,id.ToString(),StringComparison.OrdinalIgnoreCase))
+                throw new CliException("Another importer is already configured.");
+            profile.Capabilities.WorkflowImporterSmartObjectId = id.ToString();
+            store.Write(profile,true);
+            Console.WriteLine("Bound existing Workflow Importer to environment: " + id);
+            return 0;
         }
 
         private static int SetupWorkflowImporter(ProfileStore store, Options options)
@@ -756,6 +773,7 @@ namespace K2EnvironmentCli
             Console.WriteLine("  validate [--name NAME] [--output json]");
             Console.WriteLine("  list [--output json]");
             Console.WriteLine("  set-default --name NAME");
+            Console.WriteLine("  bind-workflow-importer [--name NAME] --id GUID --confirm");
             Console.WriteLine("  setup-workflow-importer [--name NAME] --assets-directory PATH --confirm");
             Console.WriteLine("  set-langflow [--name NAME] (--langflow-url URL [--langflow-flow-id GUID] | --no-langflow) [--output json]");
             Console.WriteLine("  set-style-profile [--name NAME] (--style-profile NAME_OR_GUID | --no-style-profile)");

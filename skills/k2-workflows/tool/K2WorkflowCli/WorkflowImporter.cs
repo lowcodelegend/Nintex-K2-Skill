@@ -54,7 +54,7 @@ namespace K2WorkflowCli
             return new WorkflowRenderer(manifest).Render();
         }
 
-        public static void ImportDraft(WorkflowManifest manifest, string explicitImporter)
+        public static int ImportDraft(WorkflowManifest manifest, string explicitImporter, bool activate = false)
         {
             ValidateManifest(manifest);
             var importerId = ResolveImporter(explicitImporter);
@@ -64,8 +64,11 @@ namespace K2WorkflowCli
             {
                 Connect(server, manifest.K2);
                 var smartObject = GetImporter(server, importerId);
-                var method = smartObject.AllMethods.Single(x => x.Name == "ConvertWorkflow");
+                var method = smartObject.AllMethods.Single(x => IsConverter(x.Name));
                 var file = (SmartFileProperty)smartObject.Properties["File"];
+                using (var existing = new WorkflowManager(manifest))
+                    if (!manifest.Workflow.ReplaceExisting && existing.GetProcessId().GetValueOrDefault() > 0)
+                        throw new CliException("Workflow already exists. Verify it or activate by exact ID.");
                 var categoryId = EnsureCategory(manifest);
                 smartObject.MethodToExecute = method.Name;
                 file.FileName = "k2skills-workflow.xml";
@@ -77,9 +80,12 @@ namespace K2WorkflowCli
                 var results = server.ExecuteList(smartObject).SmartObjectsList;
                 if (results.Count != 1)
                     throw new CliException("K2 did not return exactly one import result. Verify the category in Designer before retrying.");
-                ReportResult(results[0], categoryId, manifest.Workflow.ProcessFullName);
+                int savedId = ReportResult(results[0], categoryId, manifest.Workflow.ProcessFullName);
+                using (var manager = new WorkflowManager(manifest))
+                    manager.CheckDraft(savedId, categoryId);
                 WorkflowManager.ReportTaskAssignmentPolicy(manifest.Workflow);
-                ReportDesignerSteps(manifest);
+                if (!activate) ReportDesignerSteps(manifest);
+                return savedId;
             }
             catch (SmartObjectException ex)
             {
@@ -107,12 +113,17 @@ namespace K2WorkflowCli
             K2Connection.AssertAuthenticated(server.Connection, settings, "K2 Workflow Importer");
         }
 
+        internal static bool IsConverter(string name)
+        {
+            return name == "ConvertWorkflow" || name == "ConvertWorkflows";
+        }
+
         private static SmartObject GetImporter(SmartObjectClientServer server, Guid id)
         {
             var smartObject = server.GetSmartObject(id);
-            if (!smartObject.AllMethods.Any(x => x.Name == "ConvertWorkflow") ||
+            if (smartObject.AllMethods.Count(x => IsConverter(x.Name)) != 1 ||
                 !(smartObject.Properties["File"] is SmartFileProperty))
-                throw new CliException("The selected SmartObject does not expose Workflow Importer ConvertWorkflow and its File attachment.");
+                throw new CliException("The selected SmartObject does not expose exactly one of ConvertWorkflow or ConvertWorkflows and its File attachment.");
             return smartObject;
         }
 
@@ -235,7 +246,7 @@ namespace K2WorkflowCli
             }
         }
 
-        private static void ReportResult(SmartObject result, int categoryId, string expectedName)
+        private static int ReportResult(SmartObject result, int categoryId, string expectedName)
         {
             var message = result.Properties["ConversionMessage"].Value;
             var success = result.Properties["Success"].Value;
@@ -246,10 +257,11 @@ namespace K2WorkflowCli
             var name = result.Properties["Name"].Value;
             if (!int.TryParse(result.Properties["ID"].Value, out id) || id <= 0 ||
                 !string.Equals(name, expectedName, StringComparison.OrdinalIgnoreCase) ||
-                result.Properties["CategoryID"].Value != categoryId.ToString(CultureInfo.InvariantCulture))
+                (!string.IsNullOrWhiteSpace(result.Properties["CategoryID"].Value) && result.Properties["CategoryID"].Value != categoryId.ToString(CultureInfo.InvariantCulture)))
                 throw new CliException("K2 did not confirm the requested draft. Verify the category in Designer before retrying. " + message);
             Console.WriteLine("Imported workflow draft: " + name);
             Console.WriteLine("JSON process ID: " + id);
+            return id;
         }
     }
 }

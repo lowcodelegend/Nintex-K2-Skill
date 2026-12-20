@@ -1,0 +1,3 @@
+html:not(.designer):not([data-designer=true]) .runtime-form input.readonly[name="CaseId Text Box"] {
+  color: var(--k2sp-text, #15314c) !important;
+}

@@ -1,32 +1,32 @@
-# Testing and evidence
+# Control tests
 
-## Static gates
+Use the script directory of this skill. Python 3.10+ and Node.js on Windows PATH run offline package checks. The pinned CSS parser and its licenses ship under scripts/vendor. Edge with playwright-core is required for browser tests. The wrapper uses NODE_PATH or the existing K2 Runtime tools directory. Use trusted code only in browser rehearsals. The parser and Node syntax check do not execute package scripts.
 
-Validate JSON syntax, tag uniqueness, resource existence, duplicate filenames, script/style order, exactly one optional `listdata`, standard property implementations, event/method implementations, scoped globals/CSS, and the absence of every legacy artifact.
+## Before registration
 
-Reject ZIP traversal paths, symlinks, hidden secrets, source maps containing source secrets, remote executable scripts, and undeclared files.
+```powershell
+& ./scripts/validate-control.ps1 -Source ./orders -Tag orders-chart
+& ./scripts/Test-ControlBrowser.ps1 -Source ./orders,./shipping
+& ./scripts/package-control.ps1 -Source ./orders -Output ./orders-chart.zip
+& ./scripts/new-smartforms-placement.ps1 -Source ./orders -Output ./placement.json
+& ./scripts/validate-control.ps1 -Package ./orders-chart.zip -MatchSource ./orders -Placement ./placement.json -Tag orders-chart
+& ./scripts/k2controls.ps1 check-package --tag orders-chart --package ./orders-chart.zip
+```
 
-## Standalone and Designer gates
+Use the actual Form plan instead of placement.json when available. A single source is enough to test the host. Include other controls that may appear on the same page to exercise both orders. The offline test blocks network calls. It loads styles with zero controls first, then registers twice, connects two instances, compares unrelated elements at 360, 768 and 1280 px, and removes the instances. Supply local fixtures for application-specific behavior.
 
-Run the component in a browser harness with the K2 Web Component shims. Exercise design-time and runtime independently. The design-time class must render without network/SmartObject calls and react to property changes.
+Use `Test-ControlBrowser.ps1 -SelfTest` for both templates, the known failure calibration, repeated assignments, rendering failures, disconnects, keys, Gantt date, progress and refresh behavior. With playwright-core available, `node scripts/test-gantt.cjs ROWS.json` can also test a sanitized real SmartObject array. The release build runs the tests in scripts/test_control_validation.py and the browser self-test.
 
-After registration:
+## After registration
 
-- Refresh Designer and confirm the control appears under Custom.
-- Place it, save, close, reopen, and verify Designer hydration without an infinite spinner or console error.
-- Verify every property, event, method, data-binding mapping, and standard state in the Designer.
-- Inspect the saved definition and confirm the expected registered control type and stable property IDs.
+Open a fresh Designer landing page with the approved SmartForms browser session. Use the profile's HTTPS origin. The local VM also permits the explicit localhost Designer URL. For integrated authentication pass -SessionName integrated. For OIDC use the dedicated attended-dev or attended-peer profile, sign in through Edge and repeat on expiry. Never save authentication state in artifacts.
 
-## Runtime gates
+```powershell
+& ./scripts/Test-ControlBrowser.ps1 -DesignerUrl https://host/Designer/ -Tag orders-chart,shipping-chart
+```
 
-Use an authenticated K2 Runtime session and capture:
+This read-only check opens and closes a new tab. It verifies the registered tags, requested stylesheets, parsed browser selectors, asset failures and the surrounding page with and without those sheets. It expects the landing shell and linked control CSS used on the tested server. For other builds, inspect equivalent evidence manually. Missing evidence is inconclusive.
 
-- desktop 1440×1000;
-- laptop 1280×800;
-- tablet 768×1024;
-- mobile 390×844;
-- 200% browser zoom where practical.
+For new controls also place, save, reopen and inspect the control and rule mapping on a disposable View. For an in-place repair preserve existing versions. Compare dependency IDs and checked-in definitions. Retry Designer in a clean tab and test every consuming Form in signed-in Runtime, including a second control when relevant.
 
-Reject document/control horizontal overflow, clipping, overlap, unreadable long content, missing focus, inaccessible dialogs, duplicate IDs, unexpected console/page errors, or silent network failures. Exercise populated, empty, loading, error, read-only, disabled, long-content, and reduced-motion states.
-
-For input controls, prove that K2 Form/View validation invokes the component `Validate()` contract and that invalid values never reach persistence. For dashboard controls, prove list binding, refresh, empty data, stale data, and malformed-row handling.
+Check keyboard, focus, 200% zoom, long content, mobile width, read-only, disabled, empty, loading, error, refresh and malformed rows. Verify list counts against authorized data, rule events exactly once and invalid input stopped before persistence. Inspect actual styles, resource status and browser exceptions. End the release on unexpected page changes, unstyled controls, stale results or failed assets. Keep sanitized evidence and report untested paths.

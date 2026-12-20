@@ -305,12 +305,12 @@ if ($command -eq 'invoke') {
         if ($commandOption -ge $Arguments.Count - 1) { throw 'invoke --command requires a command path.' }
         $wrapperArguments = if ($commandOption -gt 1) { $Arguments[1..($commandOption - 1)] } else { @() }
         $childCommand = $Arguments[$commandOption + 1]
-        $childArguments = if ($commandOption + 2 -lt $Arguments.Count) { $Arguments[($commandOption + 2)..($Arguments.Count - 1)] } else { @() }
+        $childArguments = @(if ($commandOption + 2 -lt $Arguments.Count) { $Arguments[($commandOption + 2)..($Arguments.Count - 1)] })
     }
     elseif ($separator -ge 0 -and $separator -lt $Arguments.Count - 1) {
         $wrapperArguments = if ($separator -gt 1) { $Arguments[1..($separator - 1)] } else { @() }
         $childCommand = $Arguments[$separator + 1]
-        $childArguments = if ($separator + 2 -lt $Arguments.Count) { $Arguments[($separator + 2)..($Arguments.Count - 1)] } else { @() }
+        $childArguments = @(if ($separator + 2 -lt $Arguments.Count) { $Arguments[($separator + 2)..($Arguments.Count - 1)] })
     }
     else {
         throw "invoke requires '--command PATH' followed by deployment arguments."

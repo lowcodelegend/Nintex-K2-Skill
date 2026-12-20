@@ -119,7 +119,8 @@ function Get-DevToolsVersion {
 function Get-DevToolsPages {
     param([Parameter(Mandatory = $true)][int]$DebugPort)
     try {
-        return @(Invoke-RestMethod -Uri "http://127.0.0.1:$DebugPort/json/list" -TimeoutSec 2 |
+        $targets = Invoke-RestMethod -Uri "http://127.0.0.1:$DebugPort/json/list" -TimeoutSec 2
+        return @($targets |
             Where-Object { $_.type -eq 'page' -and -not [string]::IsNullOrWhiteSpace([string]$_.webSocketDebuggerUrl) })
     } catch {
         return @()
@@ -169,7 +170,7 @@ function Test-PageAtRuntime {
 
 function Select-RuntimePage {
     param(
-        [Parameter(Mandatory = $true)][object[]]$Pages,
+        [Parameter(Mandatory = $true)][AllowEmptyCollection()][object[]]$Pages,
         [Parameter(Mandatory = $true)]$Session
     )
     $runtimePages = @($Pages | Where-Object { Test-PageAtRuntime $_ $Session })
@@ -235,8 +236,8 @@ function Send-Cdp {
         } finally {
             $stream.Dispose()
         }
-        if ($message.id -eq $id) {
-            if ($null -ne $message.error) { throw "CDP $Method failed: $($message.error.message)" }
+        if ($message.PSObject.Properties['id'] -and $message.id -eq $id) {
+            if ($message.PSObject.Properties['error'] -and $null -ne $message.error) { throw "CDP $Method failed: $($message.error.message)" }
             return $message.result
         }
     }
@@ -254,6 +255,7 @@ function Get-RuntimeSnapshot {
     try {
         Send-Cdp $socket 'Runtime.enable' | Out-Null
         if ($TakeScreenshot) { Send-Cdp $socket 'Page.enable' | Out-Null }
+        if (!$Selector) { $Selector = '.runtime-form .view, .runtime-form .formcontrol, .form .view, .runtime-view .panel' }
         $selectorJson = $Selector | ConvertTo-Json -Compress
         $textJson = $Text | ConvertTo-Json -Compress
         $userTextJson = $UserText | ConvertTo-Json -Compress
@@ -262,14 +264,21 @@ function Get-RuntimeSnapshot {
     var selector = $selectorJson;
     var expectedText = $textJson;
     var expectedUserText = $userTextJson;
+    if (/service unavailable|http error 503/i.test(document.title) || document.querySelector('#kc-form-login, #kc-login, input[type=password], input[autocomplete=one-time-code], #ErrorPage500')) {
+        return { blocked: true };
+    }
     var bodyText = document.body ? (document.body.innerText || '') : '';
     var selectorPresent = null;
     var selectorValid = true;
     if (selector) {
-        try { selectorPresent = !!document.querySelector(selector); }
+        try { selectorPresent = Array.prototype.some.call(document.querySelectorAll(selector), function (el) {
+            var css = getComputedStyle(el);
+            return el.getClientRects().length > 0 && css.visibility !== 'hidden' && css.opacity !== '0';
+        }); }
         catch (_) { selectorValid = false; selectorPresent = false; }
     }
     return {
+        blocked: false,
         title: document.title || '',
         origin: location.origin,
         path: location.pathname,
@@ -285,12 +294,17 @@ function Get-RuntimeSnapshot {
             expression = $expression
             returnByValue = $true
         }
-        if ($null -ne $evaluation.exceptionDetails) {
+        if ($evaluation.PSObject.Properties['exceptionDetails'] -and $null -ne $evaluation.exceptionDetails) {
             throw "Runtime evidence evaluation failed: $($evaluation.exceptionDetails.text)"
         }
         $snapshot = $evaluation.result.value
         $screenshotData = $null
         if ($TakeScreenshot) {
+            if ($snapshot.blocked -or !$snapshot.selectorPresent -or
+                ($Text -and !$snapshot.expectedTextPresent) -or ($UserText -and !$snapshot.expectedUserTextPresent) -or
+                $snapshot.origin -ne $session.runtimeOrigin -or $snapshot.path.TrimEnd('/') -ne $session.runtimePath.TrimEnd('/')) {
+                throw 'Refusing capture until the expected Runtime view and assertions are visible.'
+            }
             $capture = Send-Cdp $socket 'Page.captureScreenshot' @{
                 format = 'png'
                 fromSurface = $true
@@ -317,6 +331,14 @@ function Get-Status {
     param([Parameter(Mandatory = $true)]$Session)
     $pages = @(Get-DevToolsPages ([int]$Session.port))
     $runtimePage = Select-RuntimePage $pages $Session
+    $ready = $false
+    if ($runtimePage) {
+        $snapshot = (Get-RuntimeSnapshot $runtimePage $ExpectedSelector $ExpectedText $ExpectedUserText).Snapshot
+        $ready = !$snapshot.blocked -and $snapshot.selectorPresent -and
+            $snapshot.readyState -in @('interactive','complete') -and
+            $snapshot.origin -eq $Session.runtimeOrigin -and $snapshot.path.TrimEnd('/') -eq $Session.runtimePath.TrimEnd('/') -and
+            (!$ExpectedText -or $snapshot.expectedTextPresent) -and (!$ExpectedUserText -or $snapshot.expectedUserTextPresent)
+    }
     $allowedHosts = @($Session.allowedAuthHosts | ForEach-Object { [string]$_ })
     $safePages = foreach ($page in $pages) {
         $uri = $null
@@ -334,7 +356,7 @@ function Get-Status {
     return [ordered]@{
         schemaVersion = 1
         endpointAvailable = $null -ne (Get-DevToolsVersion ([int]$Session.port))
-        runtimeReady = $null -ne $runtimePage
+        runtimeReady = $ready
         runtimeOrigin = [string]$Session.runtimeOrigin
         runtimePath = [string]$Session.runtimePath
         port = [int]$Session.port
@@ -437,8 +459,12 @@ switch ($Action) {
             $pages = @(Get-DevToolsPages ([int]$session.port))
             $page = Select-RuntimePage $pages $session
             if ($null -ne $page) {
-                $result = Get-RuntimeSnapshot $page
-                if ($result.Snapshot.origin.ToLowerInvariant() -eq [string]$session.runtimeOrigin -and
+                $result = Get-RuntimeSnapshot $page $ExpectedSelector $ExpectedText $ExpectedUserText
+                if (!$result.Snapshot.blocked -and $result.Snapshot.selectorPresent -and
+                    (!$ExpectedText -or $result.Snapshot.expectedTextPresent) -and
+                    (!$ExpectedUserText -or $result.Snapshot.expectedUserTextPresent) -and
+                    $result.Snapshot.path.TrimEnd('/') -eq $session.runtimePath.TrimEnd('/') -and
+                    $result.Snapshot.origin.ToLowerInvariant() -eq [string]$session.runtimeOrigin -and
                     $result.Snapshot.readyState -in @('interactive', 'complete')) {
                     $ready = $result.Snapshot
                     break

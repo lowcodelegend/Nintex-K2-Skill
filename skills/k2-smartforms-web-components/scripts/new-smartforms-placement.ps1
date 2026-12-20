@@ -5,7 +5,7 @@ param(
     [string]$Output
 )
 $ErrorActionPreference = 'Stop'
-$root = [IO.Path]::GetFullPath($Source)
+$root = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Source)
 $manifestPath = Join-Path $root 'manifest.json'
 if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) { throw "manifest.json not found: $manifestPath" }
 & (Join-Path $PSScriptRoot 'validate-control.ps1') -Source $root
@@ -29,7 +29,7 @@ $json = $placement | ConvertTo-Json -Depth 20
 if ([string]::IsNullOrWhiteSpace($Output)) {
     $json
 } else {
-    $destination = [IO.Path]::GetFullPath($Output)
+    $destination = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Output)
     $parent = Split-Path -Parent $destination
     if ($parent -and -not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent | Out-Null }
     [IO.File]::WriteAllText($destination, $json + [Environment]::NewLine, [Text.UTF8Encoding]::new($false))

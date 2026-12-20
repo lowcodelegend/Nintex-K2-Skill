@@ -651,11 +651,20 @@ namespace K2SmartFormsCli
                 (string.Equals(ChildValue(x, "FieldName"), relationship.MasterKeyProperty, StringComparison.OrdinalIgnoreCase) ||
                  string.Equals(ChildValue(x, "Name"), relationship.MasterKeyProperty, StringComparison.OrdinalIgnoreCase)));
             var keyFieldId = keyField == null ? null : (string)keyField.Attribute("ID");
-            if (string.IsNullOrWhiteSpace(keyFieldId) || !read.Descendants().Any(x =>
-                x.Name.LocalName == "Parameter" &&
-                string.Equals((string)x.Attribute("SourceType"), "ViewField", StringComparison.OrdinalIgnoreCase) &&
-                string.Equals((string)x.Attribute("SourceID"), keyFieldId, StringComparison.OrdinalIgnoreCase) &&
-                string.Equals((string)x.Attribute("TargetID"), relationship.MasterKeyProperty, StringComparison.OrdinalIgnoreCase)))
+            // SQL can return an identity into the bound read-only control, while SmartBox
+            // returns a ViewField. Require both ends to resolve to this exact key.
+            Func<string, string, bool> isKey = (type, id) =>
+                (type == "ViewField" && id == keyFieldId) ||
+                (type == "Control" && !string.IsNullOrEmpty(id) && view.Descendants().Any(c =>
+                    c.Name.LocalName == "Control" && (string)c.Attribute("ID") == id &&
+                    (string)c.Attribute("FieldID") == keyFieldId));
+            if (string.IsNullOrWhiteSpace(keyFieldId) ||
+                !createActions.First().Descendants().Any(x => x.Name.LocalName == "Result" &&
+                    string.Equals((string)x.Attribute("SourceID"), relationship.MasterKeyProperty, StringComparison.OrdinalIgnoreCase) &&
+                    isKey((string)x.Attribute("TargetType"), (string)x.Attribute("TargetID"))) ||
+                !read.Descendants().Any(x => x.Name.LocalName == "Parameter" &&
+                    isKey((string)x.Attribute("SourceType"), (string)x.Attribute("SourceID")) &&
+                    string.Equals((string)x.Attribute("TargetID"), relationship.MasterKeyProperty, StringComparison.OrdinalIgnoreCase)))
                 throw new CliException("Master View '" + viewName + "' post-Create Read must use the returned master key '" +
                     relationship.MasterKeyProperty + "'.");
 
@@ -733,7 +742,8 @@ namespace K2SmartFormsCli
                 RemoveDetailListActions(form, child, detailInstance);
             }
 
-            var masterReads = FindMethodActions(form, masterInstance, relationship.Definition.MasterReadMethod, null).ToList();
+            var masterReads = FindMethodActions(form, masterInstance, relationship.Definition.MasterReadMethod, null)
+                .Where(a=>!IsMasterPersistenceSeamAction(a)).ToList();
             if (masterReads.Count == 0)
                 throw new CliException("Generated form '" + formDefinition.Name + "' has no master Read action for '" + relationship.MasterViewName + "'.");
             var readHandlers = masterReads.Select(x => x.Ancestors().FirstOrDefault(y => y.Name.LocalName == "Handler"))
@@ -755,7 +765,8 @@ namespace K2SmartFormsCli
             var form = document.Descendants().First(x => x.Name.LocalName == "Form");
             var baseState = form.Elements().First(x => x.Name.LocalName == "States").Elements().First(x => x.Name.LocalName == "State");
             var masterInstance = FindInstance(form, relationship.MasterViewGuid, relationship.MasterViewName, formDefinition.Name);
-            var masterReads = FindMethodActions(baseState, masterInstance, relationship.Definition.MasterReadMethod, null).ToList();
+            var masterReads = FindMethodActions(baseState, masterInstance, relationship.Definition.MasterReadMethod, null)
+                .Where(a=>!IsMasterPersistenceSeamAction(a)).ToList();
             if (masterReads.Count == 0)
                 throw new CliException("K2 Form '" + formDefinition.Name + "' has no master Read action for '" + relationship.MasterViewName + "'.");
             var readHandlers = masterReads.Select(x => x.Ancestors().FirstOrDefault(y => y.Name.LocalName == "Handler"))
@@ -798,7 +809,8 @@ namespace K2SmartFormsCli
             VerifyMutuallyExclusiveSaveBranches(saveEvent, formDefinition, relationship, masterInstance);
             VerifyEventSaveBranch(form, saveEvent, formDefinition, relationship, masterInstance, true);
             VerifyEventSaveBranch(form, saveEvent, formDefinition, relationship, masterInstance, false);
-            var masterReads = FindMethodActions(baseState, masterInstance, relationship.Definition.MasterReadMethod, null).ToList();
+            var masterReads = FindMethodActions(baseState, masterInstance, relationship.Definition.MasterReadMethod, null)
+                .Where(a=>!IsMasterPersistenceSeamAction(a)).ToList();
             if (masterReads.Count == 0)
                 throw new CliException("K2 Form '" + formDefinition.Name + "' has no master Read action for '" + relationship.MasterViewName + "'.");
             var readHandlers = masterReads.Select(x => x.Ancestors().FirstOrDefault(y => y.Name.LocalName == "Handler"))
@@ -1855,10 +1867,21 @@ namespace K2SmartFormsCli
         private static bool HasViewParameterTransfer(XElement action, string sourceInstance, string sourceField,
             string targetInstance, string targetParameter)
         {
+            Func<XElement,bool> isKey = p => (string)p.Attribute("SourceType")=="ViewField" &&
+                string.Equals((string)p.Attribute("SourceID"),sourceField,StringComparison.OrdinalIgnoreCase) &&
+                string.Equals((string)p.Attribute("SourceInstanceID"),sourceInstance,StringComparison.OrdinalIgnoreCase);
+            var previous=action.ElementsBeforeSelf("Action").LastOrDefault();
+            var form=action.Ancestors("Form").FirstOrDefault();
+            var store=form==null ? null : form.Elements("Controls").Elements("Control")
+                .SingleOrDefault(c=>(string)c.Element("Name")=="dlbMasterId" && (string)c.Attribute("Type")=="DataLabel");
+            var storeId=store==null? null : (string)store.Attribute("ID");
+            var cached=storeId!=null && previous!=null && (string)previous.Attribute("Type")=="Transfer" &&
+                (string)previous.Attribute("ExecutionType")=="Synchronous" &&
+                previous.Descendants("Parameter").Any(p=>isKey(p) && (string)p.Attribute("TargetType")=="Control" &&
+                    (string)p.Attribute("TargetID")==storeId);
             return action.Descendants().Any(x => x.Name.LocalName == "Parameter" &&
-                string.Equals((string)x.Attribute("SourceType"), "ViewField", StringComparison.OrdinalIgnoreCase) &&
-                string.Equals((string)x.Attribute("SourceInstanceID"), sourceInstance, StringComparison.OrdinalIgnoreCase) &&
-                string.Equals((string)x.Attribute("SourceID"), sourceField, StringComparison.OrdinalIgnoreCase) &&
+                (isKey(x) || (cached && (string)x.Attribute("SourceType")=="Control" &&
+                    (string)x.Attribute("SourceID")==storeId && x.Attribute("SourceInstanceID")==null)) &&
                 string.Equals((string)x.Attribute("TargetType"), "ViewParameter", StringComparison.OrdinalIgnoreCase) &&
                 string.Equals((string)x.Attribute("TargetInstanceID"), targetInstance, StringComparison.OrdinalIgnoreCase) &&
                 string.Equals((string)x.Attribute("TargetID"), targetParameter, StringComparison.OrdinalIgnoreCase));

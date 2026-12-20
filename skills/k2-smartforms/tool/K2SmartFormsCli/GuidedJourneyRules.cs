@@ -259,7 +259,7 @@ namespace K2SmartFormsCli
             {
                 backId = NewId();
                 controls.Add(Control(ns, backId, "Button", BackName(index),
-                    Property(ns, "Text", definition.GuidedJourney.BackButtonText)));
+                    Property(ns, "Text", definition.GuidedJourney.BackButtonText), Property(ns,"ButtonStyle","quietaction")));
                 AddNavigationRule(form, definition, backId, BackName(index),
                     definition.GuidedJourney.Steps[index - 1].Tab, false, validationGroupId);
             }

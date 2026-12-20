@@ -1,0 +1,19 @@
+{
+  "schemaVersion":1, "code":"EXP", "roles":["Requesters","Reviewers"], "deferred":[],
+  "objects":[
+    {"name":"EXP_Requests","store":"SQL","serviceObject":"app-Requests","key":"RequestId",
+     "scope":"owner","owner":"OwnerFqn","state":"Status","boundary":"ProtectedService",
+     "operations":[
+       {"method":"List","action":"read","allow":["Requesters"],"caller":"Caller"},
+       {"method":"Create","action":"create","allow":["Requesters"],"caller":"Caller"},
+       {"method":"Save","action":"update","allow":["Requesters"],"caller":"Caller","states":["Draft","Returned"]},
+       {"method":"Transition","action":"update","allow":["Workflow"],"caller":"Caller","states":["Submitted","InReview"]}
+     ]},
+    {"name":"EXP_Lines","store":"SQL","serviceObject":"app-Lines","key":"LineId",
+     "scope":"parent","parent":"EXP_Requests","foreignKey":"RequestId","boundary":"ProtectedService",
+     "operations":[{"method":"List","action":"read","allow":["Requesters"],"caller":"Caller"},
+       {"method":"Delete","action":"delete","allow":["Requesters"],"caller":"Caller","states":["Draft","Returned"]}]},
+    {"name":"EXP_Reference","store":"SmartBox","key":"ReferenceId","scope":"partition","partition":"Region",
+     "boundary":"SmartBoxDataAccess","operations":[{"method":"GetList","action":"read","allow":["Requesters","Reviewers"]}]}
+  ]
+}

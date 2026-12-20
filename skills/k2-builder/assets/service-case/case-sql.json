@@ -1,0 +1,272 @@
+{
+  "name": "CSD.ServiceCases",
+  "database": {
+    "server": "localhost",
+    "name": "CSD.ServiceCases",
+    "integratedSecurity": true,
+    "createIfMissing": true,
+    "scripts": [
+      "schema.sql"
+    ]
+  },
+  "masterDetails": [
+    {
+      "detailTable": "Contact",
+      "detailForeignKey": "CaseId",
+      "detailKey": "ContactId",
+      "requireForeignKeyIndex": true,
+      "requireIdentityMasterKey": true,
+      "masterTable": "CaseRecord",
+      "name": "CSD.Contact",
+      "masterKey": "CaseId",
+      "detailSchema": "CSD",
+      "masterSchema": "CSD",
+      "deleteBehavior": "restrict"
+    },
+    {
+      "detailTable": "Activity",
+      "detailForeignKey": "CaseId",
+      "detailKey": "ActivityId",
+      "requireForeignKeyIndex": true,
+      "requireIdentityMasterKey": true,
+      "masterTable": "CaseRecord",
+      "name": "CSD.Activity",
+      "masterKey": "CaseId",
+      "detailSchema": "CSD",
+      "masterSchema": "CSD",
+      "deleteBehavior": "restrict"
+    }
+  ],
+  "application": {
+    "rootCategoryPath": "K2 Skills\\CSD.ServiceCases"
+  },
+  "k2": {
+    "serviceInstance": {
+      "systemName": "CSD.ServiceSql",
+      "useNativeSqlExecution": true,
+      "authenticationMode": "service-account",
+      "displayName": "CSD.Service SQL"
+    },
+    "securityLabel": "K2SQL",
+    "integrated": false,
+    "smartObjects": {
+      "createNew": true,
+      "updateExisting": true,
+      "deleteRemoved": false,
+      "systemValueMappings": [
+        {
+          "method": "Create",
+          "target": "Reporter",
+          "smartObject": "CSD_ServiceSql_CSD_CaseRecord",
+          "value": "ConnectedUserFQN"
+        },
+        {
+          "method": "List",
+          "target": "Actor",
+          "smartObject": "CSD_ServiceSql_CSD_MyCases",
+          "value": "ConnectedUserFQN"
+        },
+        {
+          "value": "ConnectedUserFQN",
+          "smartObject": "CSD_ServiceSql_CSD_MyTimeline",
+          "method": "List",
+          "target": "Actor"
+        }
+      ]
+    },
+    "userName": "ExampleUser",
+    "host": "localhost",
+    "passwordEnvironmentVariable": "K2_DEPLOYMENT_PASSWORD",
+    "port": 5555
+  },
+  "verification": {
+    "sqlObjects": [
+      {
+        "name": "CaseRecord",
+        "schema": "CSD",
+        "type": "table"
+      },
+      {
+        "name": "Contact",
+        "schema": "CSD",
+        "type": "table"
+      },
+      {
+        "name": "Activity",
+        "schema": "CSD",
+        "type": "table"
+      },
+      {
+        "name": "StageHistory",
+        "schema": "CSD",
+        "type": "table"
+      },
+      {
+        "name": "Category",
+        "schema": "CSD",
+        "type": "table"
+      },
+      {
+        "name": "Stage",
+        "schema": "CSD",
+        "type": "table"
+      },
+      {
+        "name": "DeskSummary",
+        "schema": "CSD",
+        "type": "view"
+      },
+      {
+        "name": "MyTimeline",
+        "schema": "CSD",
+        "type": "procedure"
+      },
+      {
+        "name": "MyCases",
+        "schema": "CSD",
+        "type": "procedure"
+      }
+    ],
+    "smokeTestListMethods": true,
+    "minimumGeneratedSmartObjects": 9
+  },
+  "formConstraints": [
+    {
+      "schema": "CSD",
+      "table": "CaseRecord",
+      "column": "Subject",
+      "smartObject": "CSD_ServiceSql_CSD_CaseRecord",
+      "property": "Subject",
+      "required": true,
+      "maxLength": 160,
+      "minLength": 3,
+      "sourceConstraints": [
+        "CK_Case_Subject"
+      ]
+    },
+    {
+      "schema": "CSD",
+      "table": "CaseRecord",
+      "column": "Details",
+      "smartObject": "CSD_ServiceSql_CSD_CaseRecord",
+      "property": "Details",
+      "required": true,
+      "maxLength": 2000,
+      "minLength": 10,
+      "sourceConstraints": [
+        "CK_Case_Details"
+      ]
+    },
+    {
+      "schema": "CSD",
+      "table": "CaseRecord",
+      "column": "CategoryCode",
+      "smartObject": "CSD_ServiceSql_CSD_CaseRecord",
+      "property": "CategoryCode",
+      "required": true,
+      "maxLength": 24,
+      "sourceConstraints": []
+    },
+    {
+      "schema": "CSD",
+      "table": "Category",
+      "column": "CategoryCode",
+      "smartObject": "CSD_ServiceSql_CSD_Category",
+      "property": "CategoryCode",
+      "required": true,
+      "maxLength": 24,
+      "sourceConstraints": []
+    },
+    {
+      "schema": "CSD",
+      "table": "Category",
+      "column": "CategoryName",
+      "smartObject": "CSD_ServiceSql_CSD_Category",
+      "property": "CategoryName",
+      "required": true,
+      "maxLength": 80,
+      "sourceConstraints": []
+    },
+    {
+      "schema": "CSD",
+      "table": "Category",
+      "column": "TargetHours",
+      "smartObject": "CSD_ServiceSql_CSD_Category",
+      "property": "TargetHours",
+      "required": true,
+      "minimum": 1,
+      "maximum": 8760,
+      "sourceConstraints": [
+        "CK_Category_Target"
+      ]
+    },
+    {
+      "schema": "CSD",
+      "table": "Activity",
+      "column": "TaskName",
+      "smartObject": "CSD_ServiceSql_CSD_Activity",
+      "property": "TaskName",
+      "required": true,
+      "maxLength": 120,
+      "minLength": 3,
+      "sourceConstraints": [
+        "CK_Activity_Name"
+      ]
+    },
+    {
+      "schema": "CSD",
+      "table": "Activity",
+      "column": "StartDate",
+      "smartObject": "CSD_ServiceSql_CSD_Activity",
+      "property": "StartDate",
+      "required": true,
+      "sourceConstraints": []
+    },
+    {
+      "schema": "CSD",
+      "table": "Activity",
+      "column": "EndDate",
+      "smartObject": "CSD_ServiceSql_CSD_Activity",
+      "property": "EndDate",
+      "required": true,
+      "sourceConstraints": []
+    },
+    {
+      "schema": "CSD",
+      "table": "Activity",
+      "column": "Progress",
+      "smartObject": "CSD_ServiceSql_CSD_Activity",
+      "property": "Progress",
+      "required": true,
+      "minimum": 0,
+      "maximum": 100,
+      "sourceConstraints": [
+        "CK_Activity_Progress"
+      ]
+    },
+    {
+      "schema": "CSD",
+      "table": "Contact",
+      "column": "ContactName",
+      "smartObject": "CSD_ServiceSql_CSD_Contact",
+      "property": "ContactName",
+      "required": true,
+      "maxLength": 120,
+      "minLength": 2,
+      "sourceConstraints": [
+        "CK_Contact_Name"
+      ]
+    },
+    {
+      "schema": "CSD",
+      "table": "Contact",
+      "column": "Email",
+      "smartObject": "CSD_ServiceSql_CSD_Contact",
+      "property": "Email",
+      "required": true,
+      "maxLength": 254,
+      "format": "email",
+      "sourceConstraints": []
+    }
+  ]
+}

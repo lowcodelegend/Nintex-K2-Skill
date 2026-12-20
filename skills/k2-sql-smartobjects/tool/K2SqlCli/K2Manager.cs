@@ -206,6 +206,20 @@ namespace K2SqlCli
                             property.Name.LocalName == "property" &&
                             string.Equals((string)property.Attribute("name"), item.Target, StringComparison.OrdinalIgnoreCase)))))
                 .ToList();
+            // SQL tables declare properties beside <methods>. Only follow an explicit
+            // service input reference in this method; return-only fields are not targets.
+            foreach (var serviceMethod in serviceMethods)
+            {
+                var inputs = serviceMethod.Elements().Where(e => e.Name.LocalName == "input")
+                    .SelectMany(e => e.Elements()).Where(e => e.Name.LocalName == "property" &&
+                        string.Equals((string)e.Attribute("name"), item.Target, StringComparison.OrdinalIgnoreCase)).ToList();
+                if (inputs.Count == 0) continue;
+                var obj = serviceMethod.Ancestors().FirstOrDefault(e => e.Name.LocalName == "object");
+                if (obj == null) continue;
+                targets.AddRange(obj.Elements().Where(e => e.Name.LocalName == "properties").SelectMany(e => e.Elements())
+                    .Where(e => e.Name.LocalName == "property" &&
+                        string.Equals((string)e.Attribute("name"), item.Target, StringComparison.OrdinalIgnoreCase)));
+            }
             if (targets.Count != 1)
                 throw new CliException("SmartObject system-value mapping must resolve exactly one service target, found " +
                     targets.Count + ": " + item.SmartObject + "." + item.Method + "." + item.Target);
@@ -555,7 +569,18 @@ namespace K2SqlCli
                     }
                     smartObject.MethodToExecute = listMethod.Name;
                     var stopwatch = Stopwatch.StartNew();
-                    var table = server.ExecuteListDataTable(smartObject, 1, 1);
+                    System.Data.DataTable table;
+                    // SmartObjectReader receives dot-decimal values even on comma-decimal desktops.
+                    var readerThread = System.Threading.Thread.CurrentThread;
+                    var previousCulture = readerThread.CurrentCulture;
+                    var readerCulture = (System.Globalization.CultureInfo)previousCulture.Clone();
+                    readerCulture.NumberFormat = System.Globalization.CultureInfo.InvariantCulture.NumberFormat;
+                    try
+                    {
+                        readerThread.CurrentCulture = readerCulture;
+                        table = server.ExecuteListDataTable(smartObject, 1, 1);
+                    }
+                    finally { readerThread.CurrentCulture = previousCulture; }
                     stopwatch.Stop();
                     Console.WriteLine(string.Format(CultureInfo.InvariantCulture, "SmartObject smoke test: OK ({0}.{1}, {2} row(s), {3} ms)", state.SystemName, listMethod.Name, table.Rows.Count, stopwatch.ElapsedMilliseconds));
                 }

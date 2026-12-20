@@ -106,6 +106,12 @@ namespace K2SmartFormsCli
                     manager.PrintViewControlDefinition(GetOption(options, "view", true), GetOption(options, "type", true));
                     return 0;
 
+                case "roundtrip-form":
+                    RequireConfirmation(options,"roundtrip-form");
+                    manager.CheckConnectionAndInputs();
+                    manager.RoundTripForm(GetOption(options,"form",true),Guid.Parse(GetOption(options,"expected-id",true)),GetOption(options,"backup",true));
+                    return 0;
+
                 case "checkin":
                     RequireConfirmation(options, "checkin");
                     manager.CheckInForm(GetOption(options, "form", true));
@@ -246,7 +252,7 @@ namespace K2SmartFormsCli
 
         private static void PrintVersion()
         {
-            Console.WriteLine("k2forms 0.55.1");
+            Console.WriteLine("k2forms 0.68.0");
         }
 
         private static void PrintHelp()
@@ -266,6 +272,7 @@ namespace K2SmartFormsCli
             Console.WriteLine("  k2forms view-definition --manifest <path> --view <exact-name>");
             Console.WriteLine("  k2forms form-definition --manifest <path> --form <exact-name>");
             Console.WriteLine("  k2forms view-control-definition --manifest <path> --view <exact-name> --type <control>");
+            Console.WriteLine("  k2forms roundtrip-form --manifest <path> --form <exact-name> --expected-id <guid> --backup <new-file> --confirm");
             Console.WriteLine("  k2forms checkin --manifest <path> --form <exact-name> --confirm");
             Console.WriteLine("  k2forms cleanup --manifest <path> --confirm [--manifest-only] [--delete-root-category]");
             Console.WriteLine("  k2forms version");

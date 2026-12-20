@@ -1,45 +1,38 @@
-# Deployment and lifecycle
+# Registration and recovery
 
-## Compatibility and authority gate
+Require Nintex Automation K2 5.9+ with modern custom controls and the appropriate rights. Use Control Administrators for Management operations. See [Nintex Management](https://help.nintex.com/en-US/nintexautomation/userguide/current/Content/K2-Management-Site/CustomControls/CustomControlsManagement.htm). Use the modern ZIP format. Never install a DLL, use legacy control utilities or write to the K2 database.
 
-Require Nintex Automation K2 5.9 or later, the Web Component client API, Management > Custom Controls, and membership in the `Control Administrators` role. Install the latest applicable K2 fix pack before introducing shared controls.
+## Standalone on the selected target
 
-The supported artifact is a ZIP containing JavaScript, CSS, icons/resources, and `manifest.json`. Do not build or register a DLL. Do not use `controlutil.exe`.
-
-## Deployment paths
-
-For application promotion, modern controls support **K2 Package and Deployment** to K2 5.9 or later. Include the control with the consuming Forms/Views, inspect the generated archive for its definition and declared JavaScript/CSS/image resources, and analyze target-control conflicts. Do not assume a dependency reference alone contains those resources, or require a separate ZIP registration by default. P&D access can permit deploying the control; Control Administrators membership is needed to manage/edit/delete it afterward. [Nintex Custom controls — Considerations](https://help.nintex.com/en-US/nintexautomation/userguide/current/Content/Create/K2Designer/Controls/CustomControl/CustomControls.htm).
-
-For standalone control installation or a deliberate manual fallback, automation uses the system SmartObject `com_K2_System_CustomControls_SmartObject_CustomControlManagement`:
-
-1. Execute `UploadDraft` with the ZIP as `ZipFile` to validate/decompress it and obtain the manifest display name, description, and icon.
-2. Execute `RegisterControl` with the ZIP, extracted icon, display name, description, and existing ID when updating.
-3. Execute `List`/`Load` to verify the stable tag/name and metadata.
-
-Use the K2 SmartObject Client API and integrated K2 connection. Do not call the service broker directly and never write the K2 database.
-
-The bundled commands implement that sequence:
+Run [validation and rehearsals](testing.md) first. Use the selected builder profile with k2env invoke and explicit connection flags. These examples assume an authorized integrated connection to localhost. Use the profile's protected environment variable for explicit authentication.
 
 ```powershell
-& scripts/k2controls.ps1 doctor
-& scripts/k2controls.ps1 deploy --package <control.zip> --tag <element-name> --confirm
-& scripts/k2controls.ps1 verify --tag <element-name>
+$ctl = './scripts/k2controls.ps1'
+& $ctl doctor
+& $ctl list
+& $ctl deploy --tag orders-chart --package ./orders-chart.zip --confirm
+& $ctl verify --tag orders-chart --package ./orders-chart.zip
 ```
 
-The supported UI path is Management > Custom Controls > New, upload the ZIP, review parsed metadata, and Save. Refresh Designer after registration.
+A create stops on a tag collision. The command validates the actual ZIP bytes before connecting, calls UploadDraft and RegisterControl through the K2 system CustomControlManagement SmartObject and reads back the registered ID and ZIP. The local validation budgets are 32 MiB ZIP, 64 MiB expanded, 1 MiB manifest and 512 members. The target can impose lower limits.
 
-## Update safety
+## Existing controls
 
-Treat the control as a shared platform dependency:
+Inspect direct usage and dependent Forms before any edit. For an approved update use the existing GUID and a fresh backup path. The following illustrates a compatible change only.
 
-- Inspect the Details/dependencies list before changes.
-- Additive implementation fixes may preserve `tagName` and event/property IDs.
-- Breaking property, event, method, value, or data-binding changes require a new tag/control and a View/Form migration.
-- Nintex recommends removing all instances from Views and Forms before editing an in-use production control. Promote a tested parallel version instead of mutating a live dependency when zero-downtime is required.
-- Retain the exact deployed ZIP, SHA-256, control ID/tag, actor, time, target environment, dependent artifacts, verification evidence, and rollback decision in the deployment ledger.
+```powershell
+& $ctl inspect --tag orders-chart
+& $ctl backup --tag orders-chart --expected-id $id --backup ./before-review.zip
+& $ctl deploy --tag orders-chart --expected-id $id --package ./candidate.zip --backup ./before-write.zip --confirm
+& $ctl verify --tag orders-chart --expected-id $id --package ./candidate.zip
+```
 
-## Removal
+The live ZIP is available in the List method's ZipFile field on the tested server. An update or deletion automatically saves the previous ZIP and SHA-256 before writing. The default directory is `%LOCALAPPDATA%\K2Skills\ControlBackups\<GUID>`. Existing backup files are never replaced. The updater checks dependencies and checkouts, rechecks the identity and registered bytes after draft upload and checks the registered ZIP after saving. These checks cannot lock out other administrators. Coordinate a change window. Refresh Management before comparing a UI download.
 
-List dependencies first. Remove every instance from Views/Forms through supported Designer or `$k2-smartforms` changes. Then delete the control in Management or through the system SmartObject. K2 rejects deletion while dependencies remain. Record that deletion removes the control for all users.
+For production, heed Nintex's warning about editing a control with live instances. Prefer a parallel tag and explicit migration for breaking resource, event, method, property or data changes. Verify on an authorized separate target before promotion. Use K2 Package and Deployment for application promotion where applicable. Inspect the actual packaged dependencies and resources with the package skill. Independently validate each source ZIP. Manual Management and P&D operations do not run this CLI's safeguards. See [Nintex considerations](https://help.nintex.com/en-US/nintexautomation/userguide/5.9.1/Content/Create/K2Designer/Controls/CustomControl/CustomControls.htm).
 
-When the release uses P&D, verify the packaged control and its consuming Forms/Views together on the target. Retain the exact ZIP as a backup; use the standalone installation path only when selected or when package inspection shows the control was omitted. Separately hosted assets outside the control ZIP still need their own deployment.
+## Verification and recovery
+
+Refresh the landing page and run the [Designer and Runtime checks](testing.md). A metadata match alone cannot establish these results. If a resource returns 500, compare the requested hash against the previous version. Retry in a fresh tab without browser caching and check server logs. A stale compiled Form on this dev target requested the previous hashes after registration. With verified stale evidence and authorization, clear only the affected application cache, then verify fresh resources and each consumer. The [Nintex cache reference](https://help.nintex.com/en-us/k2five/devref/current/Content/Controls/Debug-Ctrls.htm) is legacy documentation. Verify applicability first. This server responded to `/Runtime/CacheControl.ashx?m=clear`. Avoid routine cache clearing, IIS recycling and service restarts.
+
+Keep target, tag, ID, time, dependent versions, hashes and sanitized evidence. Restore a verified compatible ZIP with the same guarded update procedure when authorized. If the original caused a host failure, keep it offline for diagnosis and use a corrected build. For intentional deletion remove all consumers, recheck usage and run `cleanup --tag orders-chart --expected-id GUID --confirm`. The command backs up the control and refuses dependencies. Confirm absence and recheck Designer.

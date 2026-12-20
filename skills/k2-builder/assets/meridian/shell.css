@@ -1,0 +1,39 @@
+html:not(.designer) #meridian {
+ display:flex; gap:5px;align-items:center;flex-wrap:wrap;padding:16px 22px;margin:0 0 16px;
+ border-radius:16px;background:radial-gradient(ellipse at 96% -45%,#14897c,transparent 64%),linear-gradient(115deg,#102640,#073d48);
+ box-shadow:0 8px 24px #1026401c;color:white;font:600 14px/1.45 "Segoe UI",sans-serif
+}
+html:not(.designer) #meridian strong {display:flex;align-items:center;font-size:23px;letter-spacing:-.6px;gap:13px;margin-right:auto;padding-right:20px;color:#fff}
+html:not(.designer) #meridian strong:before {content:"";width:13px;height:24px;transform:skew(-22deg);background:#a0f4dc;box-shadow:7px 5px 0 #39b9b0;border-radius:3px}
+html:not(.designer) #meridian a {padding:10px 13px;color:white;text-decoration:none;border-radius:9px}
+html:not(.designer) #meridian a:hover {background:#ffffff25}
+html:not(.designer) #meridian a[aria-current] {background:#c6f6e9;color:#0c4247}
+html:not(.designer) #meridian a:focus-visible {outline:3px solid #ffd27b}
+html:not(.designer) .mdraft {font:15px/1.5 "Segoe UI",sans-serif;color:#15314c;background:white;padding:16px;border:1px solid #cfdfe6;border-radius:14px;box-sizing:border-box;width:100%}
+html:not(.designer) .mdraft h2 {margin:0 0 10px;font:600 20px/1.4 "Segoe UI",sans-serif;color:#11384d}
+html:not(.designer) .mdraft button, html:not(.designer) .mdraft input, html:not(.designer) .mdraft select {font:inherit;color:#123457;padding:8px;box-sizing:border-box;max-width:100%;min-height:40px}
+html:not(.designer) .mdraft button {cursor:pointer;color:#075d5a;font-weight:600}
+html:not(.designer) .mdraft button.primary {background:#05675f;color:white;border-color:#05675f}
+html:not(.designer) .mdraft button:disabled {opacity:.6;cursor:default}
+html:not(.designer) .mdraft :focus-visible {outline:3px solid #00817b;outline-offset:2px}
+html:not(.designer) .mdraft .actions {display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+html:not(.designer) .mdraft .line {padding:10px;background:#f0f7fa;border-radius:10px}
+html:not(.designer) .mdraft .line span {flex:1 1 220px}
+html:not(.designer) .mdraft dialog {width:min(410px,85vw);padding:22px;border:none;border-radius:15px;box-shadow:0 20px 60px #0a273640;color:inherit}
+html:not(.designer) .mdraft dialog::backdrop {background:#0e223990}
+html:not(.designer) .mdraft dialog label {display:grid;grid-template-columns:1fr 45%;align-items:center;margin:8px 0}
+html:not(.designer) .mdraft [role=status] {font-weight:600;color:#075d5a}
+@media(max-width:650px){
+ html:not(.designer) #meridian {padding:12px;gap:2px}
+ html:not(.designer) #meridian strong {width:100%;margin:0 0 8px 4px}
+ html:not(.designer) #meridian a {padding:10px 8px;font-size:13px}
+ html:not(.designer) .mdraft {padding:9px}
+}
+
+html:not(.designer) .mdraft input[aria-invalid=true], html:not(.designer) .mdraft select[aria-invalid=true] {outline:2px solid #b32a3c;border:1px solid #b32a3c}
+
+
+html:not(.designer) .mdraft button {border:1px solid #92abb6;border-radius:8px}
+html:not(.designer) .mdraft button:not(.primary) {background:white}
+html:not(.designer) .mdraft button:enabled:hover {box-shadow:0 2px 6px #17345733}
+

@@ -1,46 +1,14 @@
 ---
 name: k2-smartforms-web-components
-description: Build, package, deploy, inspect, verify, update, and remove modern Nintex Automation K2 SmartForms Web Component controls using manifest.json plus design-time/runtime JavaScript, CSS, and icons. Use for K2 5.9+ controls when native SmartForms cannot meet a required interaction or visual contract. Do not use for legacy DLL/ControlTypeDefinition/controlutil controls, ordinary native controls, Style Profiles, cloud Nintex Forms, or unsupported HTML injection.
+description: Build, validate, package, register and troubleshoot modern K2 5.9+ SmartForms Web Component controls including Gantt schedules. Check Designer isolation and Runtime behavior.
 ---
 
-# K2 SmartForms Web Components
+# Modern K2 controls
 
-Create supported K2 5.9+ Web Component controls without crossing into the legacy .NET custom-control framework. Use this skill for the control package and its lifecycle; use `$k2-smartforms` to place the registered control in generated Views or Forms, and `$k2-builder` to coordinate it with the rest of a solution.
+Use native controls when sufficient. Follow the builder environment and feedback process. Use SmartForms for placement and rules and Style Profiles for application styling.
 
-## Project feedback loop
-
-Before the first authorized project mutation, use the sibling `$k2-builder` skill's `scripts/initialize-skill-feedback.ps1 -ProjectRoot <project-root> -SkillOwner k2-smartforms-web-components` without waiting for a separate request. Read and maintain `docs/skill-learnings.md` under the generated `AGENTS.md` rule. If `$k2-builder` is unavailable, create the equivalent stable-ID learning log with affected owners, evidence, recommended changes, acceptance criteria, disposition, feedback history, and periodic local-commit/upstream-PR suggestions. Never edit installed skills or submit changes without authorization.
-
-## Modern-only boundary
-
-Accept only a ZIP whose root contains `manifest.json` and its declared design-time/runtime JavaScript, CSS, icons, and other resources. The control class must extend `K2BaseControl` and be registered with `customElements.define`.
-
-Reject or migrate any proposal containing a control DLL, `.csproj`, `ControlTypeDefinition` XML, `BaseControl`, `SourceCode.Forms.Controls.Web.SDK`, strong-name signing, GAC/bin copying, IIS restart, or `controlutil.exe`. Those belong to the legacy model and are never an implementation path for this skill.
-
-Require Nintex Automation K2 5.9 or later. Confirm the target server exposes Management > Custom Controls and the Web Component client API before deployment.
-
-## Required workflow
-
-1. Confirm the UX or interaction gap cannot be met cleanly with native controls or a Style Profile. Keep data persistence, workflow actions, security, and authoritative validation in K2/SmartObjects; the component is an experience surface.
-2. Copy [the starter](assets/starter-control) with `scripts/scaffold-control.ps1`, or use an existing modern control source directory.
-3. Define a stable, kebab-case `tagName`, unique global helper namespace, supported data types, exactly one optional `listdata` property, rule events, callable methods, and standard property behavior. Follow [the manifest contract](references/manifest-contract.md).
-4. Implement separate design-time and runtime classes. Scope CSS to the custom element or its shadow root. Implement Value, visibility, enabled/read-only state, sizing, keyboard behavior, accessible names, focus, status/error announcements, and disposal.
-5. Bind at most one SmartObject list source through `DataBinding`; aggregate multiple dashboard datasets into one governed projection or pass bounded JSON through a text property. Emit small command values/events and let K2 rules perform navigation, methods, and persistence.
-6. Run `& scripts/validate-control.ps1 -Source <control-directory>` and `& scripts/package-control.ps1 -Source <control-directory> -Output <control.zip>`. Validation rejects legacy artifacts, unsafe ZIP paths, undeclared/missing resources, duplicate filenames, invalid tag names, multiple `listdata` properties, unscoped globals, missing design/runtime definitions, and unsupported width defaults.
-7. Run the control in the bundled standalone harness, then test it in Control Dojo when available. Capture all required viewports/states and run accessibility, keyboard, console, overflow, and visual-diff gates from [testing](references/testing.md).
-8. Deploy through the K2 5.9+ Custom Control Management SmartObject or Management > Custom Controls as described in [deployment](references/deployment.md). Never write K2 databases directly.
-9. Refresh Designer, place the control through `$k2-smartforms`, bind its properties/events/methods, and verify both Designer hydration and authenticated Runtime behavior.
-10. For an update, inventory dependencies first. Treat the registered definition as a shared dependency: use a new tag for a breaking contract, and do not edit an in-use production control without a tested migration. Delete only after every View/Form dependency is removed.
-
-## Non-negotiable contracts
-
-- The Web Component must not call SQL directly, embed credentials, bypass K2 authorization, or make an authoritative lifecycle decision.
-- External network dependencies, including fonts, maps, analytics, and CDNs, must be explicit, approved, failure-tolerant, and covered by CSP/CORS testing. Prefer packaged or same-origin resources.
-- Sanitize or encode untrusted strings before inserting them into HTML. Do not use `innerHTML` with live SmartObject values.
-- Implement the manifest `supports` behavior in JavaScript; declaring `IsVisible`, `IsEnabled`, `IsReadOnly`, `Width`, `Height`, or `TabIndex` is not sufficient.
-- Call `K2.RaisePropertyChanged` after meaningful property changes. Raise declared rule events with `dispatchEvent(new Event("<EventID>"))`; `K2.RaiseEvent` is not a supported modern client API.
-- Load packaged CSS into the shadow root with `SourceCode.Forms.ControlStyles.loadStyleResources`. Supply array-valued resource metadata fallbacks in the class because generated placements may serialize metadata properties as strings.
-- One control may declare at most one `listdata` property. `listItemsChangedCallback(itemsChangedEventArgs)` must consume `itemsChangedEventArgs.NewItems`; K2 does not pass the row array directly. Use one governed projection with a discriminator for composite dashboards.
-- Provide a useful design-time representation that never performs live SmartObject or external calls.
-- Runtime failures must render an accessible bounded error state and preserve a native recovery path.
-- Modern Web Component controls support K2 Package and Deployment on K2 5.9+. For application promotion, verify that P&D includes their definition and declared resources, then analyze target conflicts. A standalone ZIP is a backup or an independent control-install path, not a mandatory separate pre-install for every P&D release. See [deployment](references/deployment.md).
+1. Read the [manifest contract](references/manifest-contract.md). Scaffold with `scripts/scaffold-control.ps1` or adapt `assets/case-gantt`. Use an application-specific lowercase tag. Match the display name, tag, both registrations and placement. Prefix resource filenames with the full tag.
+2. **Designer can load your CSS even on a page without your control.** Start every selector branch, including responsive rules, with the exact tag or `:host(exact-tag)`. Use a static light DOM preview, external scoped CSS and isolated Runtime markup. Follow the [isolation rules](references/isolation.md). Keep helpers private and avoid global mutations.
+3. Extend K2BaseControl. Support actual property changes, keyboard interaction, fallback states and accessible errors. For one list binding consume `args.NewItems`. Keep authorization and persistence server-side. Use K2 rules for events, data loading and navigation.
+4. Follow [testing](references/testing.md). Validate source, rehearse trusted code with `scripts/Test-ControlBrowser.ps1 -Source DIR`, package with `scripts/package-control.ps1`, then compare the ZIP, source and SmartForms placement. A ZIP passing static checks still needs browser verification.
+5. Follow [deployment](references/deployment.md). Inspect dependencies and protect the current ZIP. Use the profile and exact control ID for updates. Check fresh Designer without instances, test real placements and verify each affected signed-in Runtime journey. Stop on layout changes, missing assets or mismatched hashes. Retain evidence and report skipped checks.

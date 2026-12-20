@@ -1,6 +1,6 @@
 # CLI
 
-From the skill directory:
+From the skill directory, choose only the commands required. For scalar-only workflows use start with --data Field=Value. For an existing reviewed draft use activate MANIFEST --id ID --confirm or integrate for rules alone.
 
 ```powershell
 & '.\scripts\k2wf.ps1' doctor '<manifest.json>'
@@ -10,7 +10,7 @@ From the skill directory:
 & '.\scripts\k2wf.ps1' export-id '<connection-manifest.json>' --id 35 --output '<reference-workflow.json>'
 & '.\scripts\k2wf.ps1' deploy '<manifest.json>' --confirm
 & '.\scripts\k2wf.ps1' import-draft '<manifest.json>' --importer '<SmartObject GUID>' --confirm
-& '.\scripts\k2wf.ps1' start '<manifest.json>' --data CaseId=1 --confirm
+& '.\scripts\k2wf.ps1' start '<integrated.json>' --item 1 --confirm
 & '.\scripts\k2wf.ps1' status '<manifest.json>'
 & '.\scripts\k2wf.ps1' worklist '<manifest.json>'
 & '.\scripts\k2wf.ps1' instance-data '<manifest.json>' --id 123
@@ -22,7 +22,7 @@ From the skill directory:
 & '.\scripts\k2wf.ps1' selftest
 ```
 
-`doctor <manifest>` verifies the selected Workflow Importer SmartObject using the manifest identity. `plan` previews the intended draft import and Designer steps. `render` does not mutate K2, but SmartForms-integrated rendering reads live SmartObject and form metadata. `export` copies the exact saved Designer JSON without locking it. Direct tasks emit and verify the manifest's explicit assignees; matrix-routed tasks emit and verify their resolver data-field destination. `deploy` imports a Designer draft through JSONata. Complete the requested integration and publication in Designer, then run `verify`. Verification asserts that the integrated form is checked in, plus topology, task assignment, connector geometry, required events, SmartObject mappings, task notification content, item references, Start/Task rules, and the runtime definition. For a non-integrated profile, run live commands through `k2env.ps1 invoke` so the protected password environment variable exists only in the child process. `cleanup --delete-deployed` removes CLI-owned Start/Task states before deleting an instance-free workflow. The builder-only `--defer-smartforms-integration` option is safe only when a validated solution cleanup will delete the exact manifest-owned integrated Form in the next checkpoint.
+`doctor <manifest>` verifies the selected Workflow Importer SmartObject using the manifest identity. `plan` previews the intended draft import and Designer steps. `render` does not mutate K2, but SmartForms-integrated rendering reads live SmartObject and form metadata. `export` copies the exact saved Designer JSON without locking it. Direct tasks emit and verify the manifest's explicit assignees; matrix-routed tasks emit and verify their resolver data-field destination. `deploy` imports a Designer draft through JSONata. For publication set publish=true and add --activate to deploy, or activate a reviewed saved draft by exact ID. Run verify. Verification asserts that the integrated form is checked in, plus topology, task assignment, connector geometry, required events, SmartObject mappings, task notification content, item references, Start/Task rules, and the runtime definition. For a non-integrated profile, run live commands through `k2env.ps1 invoke` so the protected password environment variable exists only in the child process. `cleanup --delete-deployed` requires the unchanged form, backup and receipt to restore prior states before deleting an instance-free workflow. The builder-only `--defer-smartforms-integration` option is safe only when a validated solution cleanup will delete the exact manifest-owned integrated Form in the next checkpoint.
 
 `unlock` is an idempotent recovery command for workflows left locked by an interrupted CLI or browser session. K2 locks are client-session-sensitive, so a workflow can appear locked by the same AD username when the browser has a different client identifier. Do not follow the unlock with `GetUserProcessKprx` or use `GetProcessJson` for inspection; those calls reacquire the lock in this K2 build. `inspect`, `export`, and `verify` use the non-locking metadata/version-history path.
 

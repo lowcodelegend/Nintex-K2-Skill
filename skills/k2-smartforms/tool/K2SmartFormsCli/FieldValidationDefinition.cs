@@ -169,11 +169,30 @@ namespace K2SmartFormsCli
                 string.IsNullOrWhiteSpace(ReadProperty(x, "ControlID")) &&
                 !MasterDetailRules.IsMasterPersistenceSeamAction(x)).ToList())
             {
-                var validate = BuildValidateAction(ns, root, groupId);
-                var itemState = (string)action.Attribute("ItemState");
-                if (!string.IsNullOrWhiteSpace(itemState)) validate.SetAttributeValue("ItemState", itemState);
-                action.AddBeforeSelf(validate);
+                var target = ValidationTarget(root, action, view);
+                var previous = target.ElementsBeforeSelf().LastOrDefault();
+                if (previous == null || ReadProperty(previous, "GroupID") != groupId)
+                {
+                    var validate=BuildValidateAction(ns,root,groupId);
+                    if(RuntimeState.HasConditions(view))
+                        validate.Element(ns+"Properties").Add(EventProperty(ns,"IgnoreInvisibleControls","true","true"));
+                    target.AddBeforeSelf(validate);
+                }
             }
+        }
+
+        // At batch Save the editor is hidden and empty. Validate each row while its controls are live.
+        private static XElement ValidationTarget(XElement root, XElement action, ViewDefinition view)
+        {
+            var state = (string)action.Attribute("ItemState");
+            if (state != "Added" && state != "Changed") return action;
+            var targets = root.Descendants().Where(e => e.Name.LocalName == "Event" &&
+                ChildValue(e, "Name") == "ListItem" + state)
+                .SelectMany(e => e.Descendants()).Where(a => a.Name.LocalName == "Action" &&
+                    (string)a.Attribute("Type") == "List" && ReadProperty(a, "Method") == "AcceptItem").ToList();
+            if (targets.Count != 1)
+                throw new CliException("View '" + view.Name + "' needs one ListItem" + state + " AcceptItem action for field validation.");
+            return targets[0];
         }
 
         internal static void Verify(XDocument document, ViewDefinition view)
@@ -234,10 +253,12 @@ namespace K2SmartFormsCli
                 string.IsNullOrWhiteSpace(ReadProperty(x, "ControlID")) &&
                 !MasterDetailRules.IsMasterPersistenceSeamAction(x)))
             {
-                var previous = action.ElementsBeforeSelf().LastOrDefault(x => x.Name.LocalName == "Action");
-                if (previous == null || !string.Equals((string)previous.Attribute("Type"), "Validate", StringComparison.OrdinalIgnoreCase) ||
-                    !string.Equals(ReadProperty(previous, "GroupID"), groupId, StringComparison.OrdinalIgnoreCase))
-                    throw new CliException("View '" + view.Name + "' does not validate field constraints immediately before method '" +
+                var target = ValidationTarget(root, action, view);
+                var previous = target.ElementsBeforeSelf().LastOrDefault(x => x.Name.LocalName == "Action");
+                if (previous == null || previous.Attribute("ItemState") != null || !string.Equals((string)previous.Attribute("Type"), "Validate", StringComparison.OrdinalIgnoreCase) ||
+                    !string.Equals(ReadProperty(previous, "GroupID"), groupId, StringComparison.OrdinalIgnoreCase) ||
+                    (RuntimeState.HasConditions(view) && !string.Equals(ReadProperty(previous,"IgnoreInvisibleControls"),"true",StringComparison.OrdinalIgnoreCase)))
+                    throw new CliException("View '" + view.Name + "' does not validate field constraints at the required step for '" +
                         ReadProperty(action, "Method") + "'.");
             }
         }
@@ -387,7 +408,7 @@ namespace K2SmartFormsCli
                 old.Remove();
         }
 
-        private static string PropertyValue(XElement control, string name)
+        internal static string PropertyValue(XElement control, string name)
         {
             var property = control.Elements().Where(x => x.Name.LocalName == "Properties").SelectMany(x => x.Elements())
                 .FirstOrDefault(x => x.Name.LocalName == "Property" &&

@@ -147,7 +147,18 @@ namespace K2SmartFormsCli
                     new XAttribute("TargetDisplayName", component.Name),
                     new XAttribute("TargetType", "Control"))));
 
-            var init = EnsureViewInitEvent(root, view);
+            XElement init;
+            if(component.DataBinding.LoadOnVisible)
+            {
+                init=new XElement(ns+"Event",new XAttribute("ID",NewId()),new XAttribute("DefinitionID",NewId()),
+                    new XAttribute("Type","User"),new XAttribute("SourceType","Control"),new XAttribute("SourceID",controlId),
+                    new XAttribute("SourceName",component.Name),new XAttribute("SourceDisplayName",component.Name),
+                    new XElement(ns+"Name","LoadRequested"),new XElement(ns+"Properties",
+                        Property(ns,"ViewID",(string)root.Attribute("ID")),Property(ns,"RuleFriendlyName","Load "+component.Name+" on request")),
+                    new XElement(ns+"Handlers"));
+                EnsureChild(root,"Events").Add(init);
+            }
+            else init=EnsureViewInitEvent(root,view);
             foreach (var existing in init.Descendants().Where(x => x.Name.LocalName == "Action" &&
                 string.Equals((string)x.Attribute("Type"), "Execute", StringComparison.OrdinalIgnoreCase) &&
                 string.Equals(ActionProperty(x, "ControlID"), controlId, StringComparison.OrdinalIgnoreCase)).ToList())
@@ -241,10 +252,13 @@ namespace K2SmartFormsCli
                 string.Equals(Child(x, "Name"), "Initializing", StringComparison.OrdinalIgnoreCase)).ToList();
             if (initializing.Count != 0)
                 throw new CliException("View '" + view.Name + "' Web Component must not depend on a synthetic control Initializing event.");
-            var init = events == null ? null : events.Elements().FirstOrDefault(x =>
-                x.Name.LocalName == "Event" &&
-                string.Equals((string)x.Attribute("SourceType"), "View", StringComparison.OrdinalIgnoreCase) &&
-                string.Equals(Child(x, "Name"), "Init", StringComparison.OrdinalIgnoreCase));
+            var lazy=component.DataBinding.LoadOnVisible;
+            var init=events==null?null:events.Elements().FirstOrDefault(x=>x.Name.LocalName=="Event" &&
+                (lazy ? ((string)x.Attribute("SourceType")=="Control" && (string)x.Attribute("SourceID")==controlId && Child(x,"Name")=="LoadRequested")
+                      : ((string)x.Attribute("SourceType")=="View" && Child(x,"Name")=="Init" &&
+                         x.Descendants().Any(a=>a.Name.LocalName=="Action" && ActionProperty(a,"ControlID")==controlId))));
+            if(lazy && events!=null && events.Descendants().Count(a=>a.Name.LocalName=="Action" && (string)a.Attribute("Type")=="Execute" &&
+                ActionProperty(a,"ControlID")==controlId)!=1)throw new CliException("Expected a single deferred Web Component data request.");
             var actions = init == null ? new List<XElement>() : init.Descendants().Where(x => x.Name.LocalName == "Action" &&
                 string.Equals((string)x.Attribute("Type"), "Execute", StringComparison.OrdinalIgnoreCase) &&
                 string.Equals(ActionProperty(x, "Method"), component.DataBinding.Method, StringComparison.OrdinalIgnoreCase) &&
@@ -252,7 +266,7 @@ namespace K2SmartFormsCli
             if (actions.Count != 1 || actions[0].Descendants().Count(x => x.Name.LocalName == "Result" &&
                 string.Equals((string)x.Attribute("TargetID"), controlId, StringComparison.OrdinalIgnoreCase) &&
                 string.Equals((string)x.Attribute("TargetType"), "Control", StringComparison.OrdinalIgnoreCase)) != 1)
-                throw new CliException("View '" + view.Name + "' Web Component View Init data rule does not map one SmartObject result to the control.");
+                throw new CliException("View '" + view.Name + "' Web Component data rule does not map one SmartObject result to the control.");
         }
 
         private static XElement EnsureViewInitEvent(XElement root, ViewDefinition view)
@@ -260,6 +274,7 @@ namespace K2SmartFormsCli
             var events = EnsureChild(root, "Events");
             var existing = events.Elements().FirstOrDefault(x =>
                 x.Name.LocalName == "Event" &&
+                (string)x.Attribute("Type")!="System" &&
                 string.Equals(Child(x, "Name"), "Init", StringComparison.OrdinalIgnoreCase) &&
                 (string.IsNullOrWhiteSpace((string)x.Attribute("SourceType")) ||
                  string.Equals((string)x.Attribute("SourceType"), "View", StringComparison.OrdinalIgnoreCase)));

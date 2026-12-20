@@ -10,7 +10,7 @@ namespace K2WorkflowCli
         {
             if (args.Length == 0 || Has(args, "--help") || Has(args, "-h")) { Help(); return 0; }
             var command = args[0].ToLowerInvariant();
-            if (command == "version") { Console.WriteLine("k2wf 0.19.0-spike.4"); return 0; }
+            if (command == "version") { Console.WriteLine("k2wf 0.22.0"); return 0; }
             if (command == "selftest") { SelfTests.Run(); return 0; }
             if (command == "doctor")
             {
@@ -22,7 +22,11 @@ namespace K2WorkflowCli
             if (command == "deploy" || command == "import-draft")
             {
                 RequireConfirm(args);
-                WorkflowImporter.ImportDraft(manifest, Value(args, "--importer"));
+                var activate = Has(args, "--activate");
+                if (activate && (command != "deploy" || !manifest.Workflow.Publish))
+                    throw new CliException("--activate requires deploy and workflow.publish=true.");
+                int savedId = WorkflowImporter.ImportDraft(manifest, Value(args, "--importer"), activate);
+                if (activate) using (var manager = new WorkflowManager(manifest)) manager.Activate(savedId, false);
                 return 0;
             }
             if (command == "plan")
@@ -58,7 +62,7 @@ namespace K2WorkflowCli
                         if (string.IsNullOrWhiteSpace(byIdOutput)) throw new CliException("export-id requires --output <file>.");
                         manager.ExportById(exportId, Path.GetFullPath(byIdOutput));
                         return 0;
-                    case "start": RequireConfirm(args); manager.Start(ParseData(args)); return 0;
+                    case "start": RequireConfirm(args); manager.Start(ParseData(args), Value(args, "--item")); return 0;
                     case "status": manager.RuntimeStatus(); return 0;
                     case "instance-data":
                         int instanceId;
@@ -71,6 +75,13 @@ namespace K2WorkflowCli
                         if (string.IsNullOrWhiteSpace(serial) || string.IsNullOrWhiteSpace(action)) throw new CliException("action requires --serial <serial-number> --action <action-name>.");
                         manager.ExecuteAction(serial, action); return 0;
                     case "inspect": manager.Inspect(); return 0;
+                    case "integrate":
+                    case "activate":
+                        RequireConfirm(args);
+                        int expectedId;
+                        if (!int.TryParse(Value(args, "--id"), out expectedId)) throw new CliException("Supply the inspected draft --id.");
+                        manager.Activate(expectedId, command == "integrate");
+                        return 0;
                     case "verify": manager.Verify(); return 0;
                     case "unlock": RequireConfirm(args); manager.Unlock(); return 0;
                     case "cleanup": RequireConfirm(args); manager.Cleanup(Has(args, "--delete-deployed"), Has(args, "--defer-smartforms-integration"), Has(args, "--delete-root-category")); return 0;
@@ -99,21 +110,22 @@ namespace K2WorkflowCli
         }
         private static void Help()
         {
-            Console.WriteLine("k2wf 0.19.0-spike.4 - K2 Five HTML5 Workflow Designer JSON CLI");
+            Console.WriteLine("k2wf 0.22.0 - K2 Five HTML5 Workflow Designer JSON CLI");
             Console.WriteLine("Commands:");
             Console.WriteLine("  doctor [manifest.json] [--importer <SmartObject GUID>]");
             Console.WriteLine("  plan <manifest.json>");
             Console.WriteLine("  render <manifest.json> --output <workflow.json>");
             Console.WriteLine("  export <manifest.json> --output <workflow.json>");
             Console.WriteLine("  export-id <connection-manifest.json> --id <Designer-id> --output <workflow.json>");
-            Console.WriteLine("  deploy <manifest.json> [--importer <SmartObject GUID>] --confirm   Import a Designer draft");
+            Console.WriteLine("  deploy <manifest.json> [--activate] [--importer <SmartObject GUID>] --confirm   Import a Designer draft");
             Console.WriteLine("  import-draft <manifest.json> [--importer <SmartObject GUID>] --confirm   Alias for deploy");
-            Console.WriteLine("  start <manifest.json> --data Name=Value [--data Name=Value] --confirm");
+            Console.WriteLine("  start <manifest.json> [--item primary-key] [--data Name=Value] --confirm");
             Console.WriteLine("  status <manifest.json>");
             Console.WriteLine("  instance-data <manifest.json> --id <process-instance-id>");
             Console.WriteLine("  worklist <manifest.json>");
             Console.WriteLine("  action <manifest.json> --serial <serial-number> --action <action-name> --confirm");
             Console.WriteLine("  inspect <manifest.json>");
+            Console.WriteLine("  integrate|activate <manifest.json> --id <draft-id> --confirm");
             Console.WriteLine("  verify <manifest.json>");
             Console.WriteLine("  unlock <manifest.json> --confirm");
             Console.WriteLine("  cleanup <manifest.json> --confirm [--delete-deployed] [--defer-smartforms-integration] [--delete-root-category]");

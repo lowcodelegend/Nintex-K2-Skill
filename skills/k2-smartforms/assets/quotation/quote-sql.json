@@ -1,0 +1,68 @@
+{
+  "name": "QLX.Quotations",
+  "database": {
+    "server": "localhost",
+    "name": "QLX.Quotations",
+    "integratedSecurity": true,
+    "createIfMissing": true,
+    "scripts": [
+      "schema.sql"
+    ]
+  },
+  "masterDetails": [],
+  "application": {
+    "rootCategoryPath": "K2 Skills\\QLX.Quotations"
+  },
+  "k2": {
+    "serviceInstance": {
+      "systemName": "QLX.QuoteSql",
+      "useNativeSqlExecution": true,
+      "authenticationMode": "service-account",
+      "displayName": "QLX Quote SQL"
+    },
+    "securityLabel": "K2SQL",
+    "integrated": false,
+    "smartObjects": {
+      "createNew": true,
+      "updateExisting": true,
+      "deleteRemoved": false,
+      "systemValueMappings": []
+    },
+    "userName": "ExampleUser",
+    "host": "localhost",
+    "passwordEnvironmentVariable": "K2_DEPLOYMENT_PASSWORD",
+    "port": 5555
+  },
+  "verification": {
+    "sqlObjects": [
+      {
+        "name": "Quotation",
+        "schema": "QLX",
+        "type": "table"
+      },
+      {
+        "name": "Family",
+        "schema": "QLX",
+        "type": "table"
+      },
+      {
+        "name": "Item",
+        "schema": "QLX",
+        "type": "table"
+      },
+      {
+        "schema": "QLX",
+        "name": "QuotedTotals",
+        "type": "view"
+      },
+      {
+        "schema": "QLX",
+        "name": "Variant",
+        "type": "table"
+      }
+    ],
+    "smokeTestListMethods": true,
+    "minimumGeneratedSmartObjects": 5
+  },
+  "formConstraints": []
+}

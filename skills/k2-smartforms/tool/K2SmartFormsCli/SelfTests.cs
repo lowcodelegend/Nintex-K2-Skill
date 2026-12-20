@@ -7,10 +7,64 @@ namespace K2SmartFormsCli
 {
     internal static class SelfTests
     {
+        private static void TestServerLoad()
+        {
+            var v=new ViewDefinition {Name="TST.Roles",Type="list",DefaultListMethod="List"};
+            var f=new FormDefinition {Views=new List<string>{v.Name},Tabs=new List<FormTabDefinition>()};
+            var app=new ApplicationOptions {Views=new List<ViewDefinition>{v},Forms=new List<FormDefinition>{f}};
+            var id=Guid.NewGuid();
+            string xml="<View ID='"+id+"'><Events><Event Type='User' SourceType='View'><Name>Init</Name><Handlers><Handler><Actions><Action Type='Execute'><Properties><Property><Name>Method</Name><Value>List</Value></Property></Properties></Action></Actions></Handler></Handlers></Event></Events></View>";
+            var server=RuntimeState.ServerLoad(xml,app,v);
+            var rule=XDocument.Parse(server).Descendants("Event").Single(e=>e.Element("Name").Value=="ServerPreRender");
+            Assert(rule.Descendants("Action").Count()==1 && XDocument.Parse(server).Descendants("Action").Count()==1,"one server list");
+            var instance=Guid.NewGuid();
+            var form="<Form ID='"+Guid.NewGuid()+"'><Name>TST.Home</Name><States><State><Events/></State></States><Item ID='"+instance+"' ViewID='"+id+"' ViewName='TST.Roles'/></Form>";
+            var built=XDocument.Parse(RuntimeState.ServerLoad(form,app,null,g=>server));
+            rule.SetAttributeValue("InstanceID",instance);
+            built.Descendants("Events").First().Add(rule);
+            RuntimeState.VerifyServerCalls(built.ToString(),app);
+            built.Descendants("Action").First().Remove();
+            AssertThrows(()=>RuntimeState.VerifyServerCalls(built.ToString(),app),"exactly one server call");
+            Assert(RuntimeState.ServerLoad(xml.Replace("<Properties>","<Parameter/><Properties>"),app,v).IndexOf("ServerPreRender")<0,"mapped list stays client");
+            f.Tabs.Add(new FormTabDefinition{Views=new List<string>{v.Name}});
+            Assert(RuntimeState.ServerLoad(xml,app,v)==xml,"preserve deferred tab");
+            f.Tabs.Clear();
+            app.Initialization="client";
+            Assert(RuntimeState.ServerLoad(xml,app,v)==xml,"client compatibility");
+        }
+
+        private static void TestAdaptiveWorkspace()
+        {
+            var spec=new ViewDefinition {Name="TST.Workspace",RoleMenu=new Dictionary<string,string>{
+                {"Requester","TST.Mine"},{"Manager","TST.Totals"}}};
+            const string root="https://example.invalid/Runtime";
+            const string shell="<Views><View ID='sample'><Name>TST.Workspace</Name><Controls/><Events/><Sections><Section Type='Body'><Control><Columns><Column/></Columns><Rows/></Control></Section></Sections></View></Views>";
+            var editor=new ViewDefinition {BatchEditor=true};
+            var batch=RuntimeState.Batch(shell,editor,false);
+            RuntimeState.Batch(batch,editor,true);
+            bool failed=false;
+            try{RuntimeState.Batch(batch.Replace("TargetID=\"Command\"","TargetID=\"Wrong\""),editor,true);}
+            catch(CliException){failed=true;}
+            if(!failed)throw new Exception("Batch mapping drift went undetected.");
+            var built=RuntimeState.Workspace(shell,spec,root,false);
+            RuntimeState.Workspace(built,spec,root,true);
+            var doc=XDocument.Parse(built);
+            var bindings=doc.Descendants("Parameter").Where(p=>(string)p.Attribute("TargetID")=="IsEnabled").ToArray();
+            Assert(bindings.Length==3,"workspace initial, save and refresh access checks");
+            bindings[0].SetAttributeValue("SourceID","wrong-role");
+            var rejected=false;
+            try{RuntimeState.Workspace(doc.ToString(),spec,root,true);}
+            catch(CliException){rejected=true;}
+            Assert(rejected,"workspace rejects permission drift");
+            Console.WriteLine("Adaptive workspace: permission mapping, navigation and drift checks passed.");
+        }
+
         public static void Run()
         {
             Assert(decimal.Parse("6.25") == 6.25m,
                 "CLI numeric parsing uses K2 invariant wire format independently of Windows regional settings");
+            TestServerLoad();
+            TestAdaptiveWorkspace();
             TestListSearch();
             TestIdentityNormalization();
             TestCategoryCleanupPaths();
@@ -338,6 +392,11 @@ namespace K2SmartFormsCli
                 "</Fields></Source></Sources><Events/></View></Views>";
             var transformed = ViewWebComponentLayoutDefinition.Apply(xml, view);
             ViewWebComponentLayoutDefinition.Verify(transformed, view);
+            view.WebComponents[0].DataBinding.LoadOnVisible=true;
+            var deferred=ViewWebComponentLayoutDefinition.Apply(xml,view);
+            ViewWebComponentLayoutDefinition.Verify(deferred,view);
+            Assert(deferred.Contains("LoadRequested"),"deferred data rule");
+            view.WebComponents[0].DataBinding.LoadOnVisible=false;
             var document = XDocument.Parse(transformed);
             Assert(document.Descendants("Section").Count() == 1 &&
                 (string)document.Descendants("Section").Single().Attribute("Type") == "Body",
@@ -521,6 +580,12 @@ namespace K2SmartFormsCli
             var transformed = MasterDetailRules.Apply(xml, formDefinition, resolved);
             MasterDetailRules.Verify(transformed, formDefinition, resolved);
             var document = XDocument.Parse(transformed);
+            var withPanels=transformed.Replace("<Areas>","<Panels><Panel><Areas>").Replace("</Areas>","</Areas></Panel></Panels>");
+            var stateful=RuntimeState.Form(withPanels,formDefinition,resolved,true);
+            RuntimeState.Verify(stateful,"Form",true);
+            MasterDetailRules.Verify(stateful,formDefinition,resolved);
+            Assert(stateful.Contains("SourceName=\"dlbMasterId\""),"saved Form label distributes parent key");
+            AssertThrows(delegate {RuntimeState.Verify(stateful.Replace("showDebugTables","broken"),"Form",true);},"diagnostic defaults");
             var group = document.Descendants("ValidationGroup").Single();
             Assert(group.Descendants("Item").Where(x => (string)x.Attribute("SourceType") == "Control")
                 .All(x => (string)x.Attribute("SourceInstanceID") == "master-instance"),
@@ -940,6 +1005,7 @@ namespace K2SmartFormsCli
                     FieldControlDefinition("title-control", "TextBox", "title-field"),
                     FieldControlDefinition("file-control", "File", "file-field")),
                 new XElement("Events",
+                    TestAcceptEvent("Added"), TestAcceptEvent("Changed"),
                     TestMethodEvent("detail-save-event",
                         TestViewAction("41000000-0000-0000-0000-000000000010", detailGuid,
                             "Evidence", "Create", "Added", false),
@@ -1167,7 +1233,10 @@ namespace K2SmartFormsCli
                 "<Item ID='master' ViewID='" + masterGuid + "' ViewName='Request'/>" +
                 "<Item ID='lines' ViewID='" + firstGuid + "' ViewName='Lines'/>" +
                 "<Item ID='attachments' ViewID='" + secondGuid + "' ViewName='Attachments'/>" +
-                "</Items><States>" + WorkflowStateXml("base", "StartProcess") + WorkflowStateXml("task", "ActionProcess") + "</States></Form>";
+                "</Items><States>" + WorkflowStateXml("base", "StartProcess").Replace("</Events>",
+                    "<Event SourceType='Rule'><Properties><Property><Name>RuleName</Name><Value>K2Skills.MasterDetail.Create.CaseId</Value></Property></Properties>" +
+                    "<Handlers><Handler><Actions><Action Type='Execute' InstanceID='master'><Properties><Property><Name>Method</Name><Value>Read</Value></Property></Properties></Action></Actions></Handler></Handlers></Event></Events>") +
+                WorkflowStateXml("task", "ActionProcess") + "</States></Form>";
             bool changed;
             var reconciled = MasterDetailRules.ReconcileDetailLoads(xml, form, resolved, out changed);
             Assert(changed, "workflow integration drift must be reconciled");
@@ -1687,7 +1756,8 @@ namespace K2SmartFormsCli
                 Property = "NDAAccepted", Required = true, MustBeTrue = true
             });
             view.PropertyLabels["EmailAddress"] = "Email address";
-            view.Sections.Add(new ViewSectionDefinition { Title = "Contact", Properties = new List<string> { "EmailAddress", "PhoneNumber" } });
+            view.PropertyLabels["Narrative"]="What happened?";
+            view.Sections.Add(new ViewSectionDefinition { Title = "Contact", Subtitle="Best way to reach you", Properties = new List<string> { "EmailAddress", "PhoneNumber" } });
             view.Sections.Add(new ViewSectionDefinition { Title = "Report", Properties = new List<string> { "Narrative", "NDAAccepted" } });
             view.Help.Add(new ViewHelpDefinition { Property = "NDAAccepted", LinkText = "Read the NDA", Title = "NDA", Body = "Approved terms." });
 
@@ -1741,6 +1811,64 @@ namespace K2SmartFormsCli
 
             var transformed = ViewPresentationDefinition.Apply(xml, view, false, false);
             ViewPresentationDefinition.Verify(transformed, view, false, false);
+            Assert(transformed.Contains("What happened?") && !transformed.Contains("What happened?:"),"question punctuation");
+            Assert(transformed.Contains("Best way to reach you"),"section subtitle rendered");
+            var fixture=XDocument.Parse(transformed);
+            var capture=fixture.Descendants("View").Single();
+            if(capture.Attribute("ID")==null)capture.SetAttributeValue("ID","capture-id");
+            if(capture.Element("Name")==null)capture.AddFirst(new XElement("Name","Capture"));
+            if(capture.Element("Events")==null)capture.Add(new XElement("Events"));
+            view.Guidance.Add(new GuidanceDefinition {Name="Warning",Property="EmailAddress",Value="example",Text="Check address"});
+            var conditional=new ConditionalFieldDefinition {Property="EmailAddress",Value="other",Target="Narrative",WhenHidden="retain",RequiredWhenVisible=true};
+            view.ConditionalFields.Add(conditional);
+            RuntimeState.ValidateFields(view);
+            Assert(view.RequiredProperties.Contains("Narrative"),"mandatory visible field");
+            view.ConditionalFields.Add(conditional);
+            AssertThrows(delegate {RuntimeState.ValidateFields(view);},"conflicting conditional");
+            view.ConditionalFields.RemoveAt(1);
+            conditional.Property="Narrative";
+            AssertThrows(delegate {RuntimeState.ValidateFields(view);},"Cyclic");
+            conditional.Property="EmailAddress";
+            var expanded=RuntimeState.View(fixture.ToString(),view,true);
+            RuntimeState.VerifyView(expanded,view,true);
+            AssertThrows(delegate { RuntimeState.VerifyView(expanded.Replace("Type=\"Else\"",""),view,true); },"guidance branches");
+            AssertThrows(delegate {RuntimeState.VerifyView(expanded.Replace(">other<",">never<"),view,true);},"guidance branches");
+            view.ConditionalFields.Clear();
+            view.RequiredProperties.Remove("Narrative");
+            var section=view.Sections[0];
+            section.VisibleWhen=new SectionCondition {Property="Narrative",Value="Yes",WhenHidden="retain",
+                RequiredWhenVisible=new List<string>{"EmailAddress","PhoneNumber"}};
+            RuntimeState.ValidateFields(view);
+            var grouped=RuntimeState.View(fixture.ToString(),view,false);
+            RuntimeState.VerifyView(grouped,view,false);
+            Assert(grouped.Contains("Section Subtitle") && view.RequiredProperties.Contains("PhoneNumber"),"section condition");
+            var changed=XDocument.Parse(grouped);
+            var sectionId=(string)changed.Descendants("Control").Single(c=>(string)c.Element("Name")=="Contact Section Header").Attribute("ID");
+            var parameters=changed.Descendants("Parameter").Where(p=>(string)p.Attribute("TargetPath")==sectionId).ToList();
+            Assert(parameters.Count==4,"one section comparison per event");
+            parameters[0].Element("SourceValue").Value="broken";
+            AssertThrows(delegate {RuntimeState.VerifyView(changed.ToString(),view,false);},"guidance branches");
+            section.VisibleWhen.RequiredWhenVisible.Add("Narrative");
+            AssertThrows(delegate {RuntimeState.ValidateFields(view);},"Invalid conditional section");
+            section.VisibleWhen=null;
+            view.RequiredProperties.Remove("PhoneNumber");
+            var calc=new CalculationDefinition {Name="Amount",Label="Amount",Operation="Multiply",Left="PhoneNumber",Right="EmailAddress"};
+            view.CalculatedFields.Add(calc);
+            RuntimeState.ValidateFields(view);
+            AssertThrows(delegate {RuntimeState.View(fixture.ToString(),view,false);},"numeric calculation input");
+            foreach(var field in fixture.Descendants("Field"))field.SetAttributeValue("DataType","Decimal");
+            foreach(var operation in new[]{"Multiply","Add","Subtract"})
+            {
+                calc.Operation=operation;
+                var calculated=RuntimeState.View(fixture.ToString(),view,false);
+                RuntimeState.VerifyView(calculated,view,false);
+                AssertThrows(delegate {RuntimeState.VerifyView(calculated.Replace("ExpressionID=", "Unbound="),view,false);},"calculated field");
+            }
+            calc.Operation="Script";
+            AssertThrows(delegate {RuntimeState.ValidateFields(view);},"Invalid calculated field");
+            view.CalculatedFields.Clear();
+            Assert(expanded.Contains("OnChange") && expanded.Contains("ElseLogicalHandler") && expanded.Contains("Type=\"Else\""),"native conditional guidance");
+            AssertThrows(delegate { RuntimeState.View(expanded,view,true); },"duplicate control");
             var document = XDocument.Parse(transformed);
             Assert((string)document.Descendants("Control").Single(x => (string)x.Attribute("ID") == "input-p0" && x.Attribute("Type") != null).Attribute("Type") == "TextBox",
                 "email Memo input promoted to TextBox");
@@ -1951,17 +2079,30 @@ namespace K2SmartFormsCli
                         Guid.Parse("51000000-0000-0000-0000-000000000001"),
                         "Evidence", "Create", "Added", false))));
 
+            document.Root.Element("Events").Add(TestAcceptEvent("Added"));
             var selected = ViewPresentationDefinition.FindEditableFieldControl(document, view, "FileContent");
             Assert((string)selected.Attribute("ID") == "middle-edit",
                 "editable-list File validation targets the Edit template instead of the display File control");
             FieldValidationDefinitionXml.Apply(document, view);
             FieldValidationDefinitionXml.Verify(document, view);
+            var rowValidation = document.Descendants("Action").Single(a => (string)a.Attribute("Type") == "Validate");
+            Assert(rowValidation.Attribute("ItemState") == null &&
+                (string)rowValidation.ElementsAfterSelf().First().Attribute("Type") == "List",
+                "editable list validates before accepting the live row");
             var group = document.Descendants("ValidationGroup").Single(x =>
                 (string)x.Element("Name") == FieldValidationDefinitionXml.GroupName);
             Assert(group.Descendants("ValidationGroupControl").Any(x =>
                 (string)x.Attribute("ControlID") == "middle-edit" &&
                 (string)x.Attribute("IsRequired") == "True"),
                 "required File validation group uses the editable-list Edit control");
+        }
+
+        private static XElement TestAcceptEvent(string state)
+        {
+            return XElement.Parse(
+                "<Event><Name>ListItem" + state + "</Name><Actions><Action Type='List'><Properties>" +
+                "<Property><Name>Method</Name><Value>AcceptItem</Value></Property>" +
+                "</Properties></Action></Actions></Event>");
         }
 
         private static string EditableListXml(bool malformed)
@@ -2187,15 +2328,44 @@ namespace K2SmartFormsCli
                 "</Panels><States><State><Events/></State></States></Form></Forms>";
             var transformed = FormPreFillRules.Apply(xml, form, resolved);
             FormPreFillRules.Verify(transformed, form, resolved);
+            var destination=new FormDefinition { Name="TST.My expenses" };
+            form.NavigateToForm=destination.Name;
+            var pages=new[]{form,destination};
+            const string runtimeRoot="https://example.invalid/Runtime/";
+            var linked=FormPreFillRules.Navigation(transformed,form,pages,runtimeRoot,false);
+            FormPreFillRules.Navigation(linked,form,pages,runtimeRoot,true);
+            bool rejectedNavigation=false;
+            try{FormPreFillRules.Navigation(linked.Replace("TST.My%20expenses","TST.Unexpected"),form,pages,runtimeRoot,true);}
+            catch(CliException){rejectedNavigation=true;}
+            if(!rejectedNavigation)throw new CliException("Navigation target tamper accepted.");
+            form.NavigateToForm=null;
             var integratedPreFill = XDocument.Parse(transformed);
             var integratedStates = integratedPreFill.Descendants().Single(x => x.Name.LocalName == "States");
             var workflowStartState = new XElement(integratedStates.Elements().First());
             workflowStartState.SetAttributeValue("ID", "workflow-start");
             workflowStartState.SetAttributeValue("IsDefault", "True");
             workflowStartState.AddFirst(new XElement(workflowStartState.Name.Namespace + "Name", "Workflow Start"));
-            integratedStates.Add(workflowStartState);
+            integratedStates.Elements().First().SetAttributeValue("IsBase", "True");
+            integratedStates.AddFirst(workflowStartState);
             integratedStates.Add(new XElement(integratedStates.Name.Namespace + "State", new XAttribute("ID", "workflow-task")));
-            FormPreFillRules.Verify(integratedPreFill.ToString(SaveOptions.DisableFormatting), form, resolved);
+            var multi = integratedPreFill.ToString(SaveOptions.DisableFormatting);
+            FormPreFillRules.Verify(multi, form, resolved);
+            Assert(FormPreFillRules.Reconcile(multi,form,resolved)==multi,"Pre-fill is idempotent");
+            form.PreFill.Enabled = false;
+            var removed = FormPreFillRules.Reconcile(multi,form,resolved);
+            Assert(!removed.Contains("btnPreFill") && removed.Contains("workflow-task"),"Remove helper without removing workflow states");
+            form.PreFill.Enabled = true;
+            var taskDoc = XDocument.Parse(removed);
+            taskDoc.Descendants("State").Single(x => (string)x.Attribute("ID") == "workflow-task").Add(
+                XElement.Parse("<Events><Event><Name>Init</Name><Handlers><Handler><Actions><Action Type='ExecuteWorkflow'><Properties><Property><Name>Method</Name><Value>LoadProcess</Value></Property></Properties></Action></Actions></Handler></Handlers></Event></Events>"));
+            var added = FormPreFillRules.Reconcile(taskDoc.ToString(),form,resolved);
+            FormPreFillRules.Verify(added,form,resolved);
+            var taskButton = XDocument.Parse(added).Descendants("Control").Single(x => (string)x.Element("Name") == "btnPreFill");
+            var helperId = (string)taskButton.Attribute("ID");
+            Assert(added.Contains("TargetPath=\"" + helperId + "\""),"Task hides newly added Pre-fill control");
+            form.PreFill.Enabled = false;
+            Assert(!FormPreFillRules.Reconcile(added,form,resolved).Contains(helperId),"No stale task button references");
+            form.PreFill.Enabled = true;
             var document = XDocument.Parse(transformed);
             var button = document.Descendants("Control").Single(x =>
                 (string)x.Element("Name") == FormPreFillRules.ButtonName &&

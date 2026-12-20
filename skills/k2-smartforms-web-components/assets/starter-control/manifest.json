@@ -2,16 +2,16 @@
   "displayName": "{{DISPLAY_NAME}}",
   "tagName": "{{TAG_NAME}}",
   "description": "Modern K2 Web Component control.",
-  "icon": "control-icon.svg",
-  "designtimeScriptFileNames": ["control-designtime.js"],
-  "runtimeScriptFileNames": ["control-runtime.js"],
-  "designtimeStyleFileNames": ["control-designtime.css"],
-  "runtimeStyleFileNames": ["control-runtime.css"],
+  "icon": "{{TAG_NAME}}-icon.svg",
+  "designtimeScriptFileNames": ["{{TAG_NAME}}-designtime.js"],
+  "runtimeScriptFileNames": ["{{TAG_NAME}}-runtime.js"],
+  "designtimeStyleFileNames": ["{{TAG_NAME}}-designtime.css"],
+  "runtimeStyleFileNames": ["{{TAG_NAME}}-runtime.css"],
   "datatypes": ["Text"],
   "valuePropertyID": "Value",
   "supports": ["Value", "Width", "Height", "IsVisible", "IsEnabled", "IsReadOnly", "TabIndex", "ControlExpression"],
   "events": [
-    {"id": "Changed", "displayname": "Changed"}
+    {"id": "Clicked", "displayname": "Clicked"}
   ],
   "properties": [
     {"id": "Value", "friendlyname": "Value", "type": "string", "initialvalue": "", "changesdisplay": true},

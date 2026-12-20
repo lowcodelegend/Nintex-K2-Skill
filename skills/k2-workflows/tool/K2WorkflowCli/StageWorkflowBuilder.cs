@@ -183,7 +183,7 @@ namespace K2WorkflowCli
                 return root.ToString(Formatting.None);
             }
 
-            private static void CollectReferences(JToken value, string path, IDictionary<string, List<string>> references)
+            internal static void CollectReferences(JToken value, string path, IDictionary<string, List<string>> references)
             {
                 var obj = value as JObject;
                 if (obj != null)

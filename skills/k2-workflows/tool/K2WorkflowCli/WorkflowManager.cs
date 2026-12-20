@@ -69,6 +69,68 @@ namespace K2WorkflowCli
             }
         }
 
+        internal void CheckDraft(int expectedId, int categoryId)
+        {
+            var category = FindCategory(_manifest.Application.WorkflowCategoryPath);
+            if (GetProcessId() != expectedId || category == null || (int)category["id"] != categoryId)
+                throw new CliException("Designer did not confirm the imported workflow identity and category.");
+            WorkflowJsonBuilder.ParseAndValidate(GetStringProperty(GetProcessInfo(expectedId), "Json"), _manifest.Workflow.Name);
+        }
+
+        // Keep draft authoring in the importer. Publish only the exact persisted, reviewed graph.
+        public void Activate(int expectedId, bool integrateOnly)
+        {
+            var w = _manifest.Workflow;
+            if (expectedId < 1 || GetProcessId() != expectedId)
+                throw new CliException("Expected Designer draft ID does not match " + w.ProcessFullName);
+            if (!integrateOnly && !w.Publish) throw new CliException("Set workflow.publish=true for activation.");
+            var category = FindCategory(_manifest.Application.WorkflowCategoryPath);
+            if (category == null) throw new CliException("Expected workflow category not found.");
+            var info = GetProcessInfo(expectedId);
+            var json = GetStringProperty(info, "Json");
+            var graph = WorkflowJsonBuilder.ParseAndValidate(json, w.Name);
+            if (w.Email != null && w.Email.Enabled == false && graph["nodes"].SelectTokens("$..componentId").Any(id => (int?)id == 30004))
+                throw new CliException("Saved draft includes email while the manifest disables it.");
+            var savedCategory = GetProcessCategoryId(expectedId);
+            if (savedCategory.GetValueOrDefault() > 0 && savedCategory != (int)category["id"])
+                throw new CliException("Designer process belongs to a different category: " + savedCategory + " expected " + category["id"]);
+            var jsonId = GetStringProperty(info, "JsonId");
+            SmartFormsIntegrationManager integration = null;
+            if (w.SmartForms != null)
+            {
+                integration = new SmartFormsIntegrationManager(_client, _manifest.K2.DesignerHost, _manifest.K2);
+                _smartForm = integration.Load(w);
+                integration.AssertCheckedIn(_smartForm);
+                var refs = graph["externalReferenceDefinitions"] as JArray;
+                if (refs == null || !refs.OfType<JObject>().Any(r => string.Equals((string)r["id"], _smartForm.FormId, StringComparison.OrdinalIgnoreCase)))
+                    throw new CliException("Saved draft does not reference the selected Form GUID.");
+                integration.Integrate(w, _smartForm);
+                integration.CheckInAfterIntegration(_smartForm);
+            }
+            if (integrateOnly)
+            {
+                if (integration == null) throw new CliException("Integration requires workflow.smartForms.");
+                integration.Verify(w, _smartForm);
+                return;
+            }
+            if (GetStringProperty(GetProcessInfo(expectedId), "Json") != json)
+                throw new CliException("Draft changed during activation. Inspect the new version.");
+            var response = Invoke("SaveKprx", _manifest.K2.DesignerHost, _userName, expectedId, jsonId,
+                w.ProcessFullName, json, Convert.ToString(category["id"]), true,
+                string.IsNullOrWhiteSpace(w.Comment) ? "Published by k2wf" : w.Comment,
+                true, true, Guid.NewGuid(), true, true);
+            var result = JObject.Parse(Convert.ToString(response));
+            if ((bool?)result["Success"] != true || (int?)result["SavedId"] != expectedId)
+                throw new CliException("K2 publication failed: " + Convert.ToString(result["Errors"]));
+            try
+            {
+                Console.WriteLine("Published {0}, runtime ID {1}, version {2}", w.ProcessFullName, result["ProcID"], result["VersionNumber"]);
+                if (integration != null) integration.CheckInAfterIntegration(_smartForm);
+            }
+            finally { Unlock(expectedId); }
+            Verify();
+        }
+
         public void Unlock()
         {
             var id = GetProcessId();
@@ -77,7 +139,47 @@ namespace K2WorkflowCli
             Console.WriteLine("Released designer lock: " + _manifest.Workflow.ProcessFullName);
         }
 
-        public void Start(IDictionary<string, string> data)
+        private void AttachRequest(SourceCode.Workflow.Client.ProcessInstance instance, string key)
+        {
+            var update = _manifest.Workflow.RequestStatusUpdate;
+            if (_manifest.Workflow.SmartForms == null || update == null || string.IsNullOrWhiteSpace(key))
+                throw new CliException("--item requires a SmartForms request with a declared identifier.");
+            var references = instance.XmlFields["ItemReferences"];
+            var manager = new SourceCode.Workflow.ItemReferences.SmartObjectItem.SOItemReferenceManager(references.Value);
+            var reference = manager.GetSmartObjectItemReference(update.SmartObject);
+            if (reference == null || !reference.Primary || manager.GetItemCount(update.SmartObject) != 0)
+                throw new CliException("Expected one empty primary reference matching the status SmartObject.");
+            var server = new SourceCode.SmartObjects.Client.SmartObjectClientServer();
+            try
+            {
+                server.CreateConnection();
+                server.Connection.Open(K2Connection.BuildManagementConnectionString(_manifest.K2));
+                K2Connection.AssertAuthenticated(server.Connection,_manifest.K2,"Request Read");
+                var request = server.GetSmartObject(update.SmartObject);
+                request.MethodToExecute = "Read";
+                request.Properties[update.IdentifierProperty].Value = key;
+                var record = server.ExecuteScalar(request);
+                if (record == null || !string.Equals(record.Properties[update.IdentifierProperty].Value,key,StringComparison.OrdinalIgnoreCase))
+                    throw new CliException("Could not confirm the request key.");
+                // The SQL broker echoes the supplied identifier even for a missing row.
+                var status = record.Properties[update.StatusProperty].Value;
+                if (string.IsNullOrWhiteSpace(status) || status == "scnull" ||
+                    new[] { update.StatusValue, update.ApprovedStatusValue, update.RejectedStatusValue }
+                        .Contains(status,StringComparer.OrdinalIgnoreCase) ||
+                    (!string.IsNullOrWhiteSpace(update.ExpectedInitialStatus) &&
+                        !string.Equals(status,update.ExpectedInitialStatus,StringComparison.OrdinalIgnoreCase)))
+                    throw new CliException("Request missing, already processed, or outside its expected initial status.");
+            }
+            finally
+            {
+                if (server.Connection != null) { server.Connection.Close(); server.DeleteConnection(); }
+            }
+            var properties = new Dictionary<string,string> { { update.IdentifierProperty, key } };
+            manager.AddItem(update.SmartObject, new SourceCode.Workflow.ItemReferences.SmartObjectItem.SOItem(properties,new Dictionary<string,string>()));
+            references.Value = manager.ItemReferencesXml;
+        }
+
+        public void Start(IDictionary<string, string> data, string itemKey = null)
         {
             var workflowAssembly = Assembly.LoadFrom(Path.Combine(RuntimeAssemblyResolver.InstallDirectory, "Bin", "SourceCode.Workflow.Client.dll"));
             var connectionType = workflowAssembly.GetType("SourceCode.Workflow.Client.Connection", true);
@@ -89,6 +191,16 @@ namespace K2WorkflowCli
                     connectionType,
                     connection);
                 var instance = connectionType.GetMethod("CreateProcessInstance", new[] { typeof(string) }).Invoke(connection, new object[] { _manifest.Workflow.ProcessFullName });
+                if (itemKey != null)
+                {
+                    var update = _manifest.Workflow.RequestStatusUpdate;
+                    if (update != null && !string.IsNullOrEmpty(update.IdentifierDataField) &&
+                        data.ContainsKey(update.IdentifierDataField) && data[update.IdentifierDataField] != itemKey)
+                        throw new CliException("Conflicting workflow field and item reference identifiers.");
+                    AttachRequest((SourceCode.Workflow.Client.ProcessInstance)instance,itemKey);
+                }
+                else if (_manifest.Workflow.SmartForms != null && _manifest.Workflow.RequestStatusUpdate != null)
+                    throw new CliException("SmartForms requests require --item <existing primary key>.");
                 var fields = instance.GetType().GetProperty("DataFields").GetValue(instance, null);
                 var item = fields.GetType().GetProperty("Item", new[] { typeof(string) });
                 foreach (var pair in data)
@@ -191,6 +303,10 @@ namespace K2WorkflowCli
                     connectionType,
                     connection);
                 var item = connectionType.GetMethod("OpenWorklistItem", new[] { typeof(string) }).Invoke(connection, new object[] { serialNumber });
+                var process = item.GetType().GetProperty("ProcessInstance").GetValue(item, null);
+                if (!string.Equals(Convert.ToString(process.GetType().GetProperty("FullName").GetValue(process,null)),
+                    _manifest.Workflow.ProcessFullName, StringComparison.OrdinalIgnoreCase))
+                    throw new CliException("Worklist serial belongs to a different workflow.");
                 var actions = item.GetType().GetProperty("Actions").GetValue(item, null);
                 var action = actions.GetType().GetProperty("Item", new[] { typeof(string) }).GetValue(actions, new object[] { actionName });
                 if (action == null) throw new CliException("Worklist action was not found: " + actionName);
@@ -301,9 +417,11 @@ namespace K2WorkflowCli
                 var requiredComponents = new List<int> { 30011, 30009 };
                 if (_manifest.Workflow.Email == null || !_manifest.Workflow.Email.Enabled.HasValue || _manifest.Workflow.Email.Enabled.Value)
                     requiredComponents.Add(30004);
+                else if (components.Contains(30004)) throw new CliException("Email disabled but email event found.");
                 foreach (var required in requiredComponents)
                     if (!components.Contains(required)) throw new CliException("Saved request-approval workflow is missing event component " + required + ".");
-                if (_manifest.Workflow.ApprovalMatrix == null) VerifyManifestTaskAssignment(root, _manifest.Workflow.UserTask.Assignees);
+                if (_manifest.Workflow.ReviewCycle != null) WorkflowJsonBuilder.VerifyReviewCycle(root, _manifest.Workflow);
+                else if (_manifest.Workflow.ApprovalMatrix == null) VerifyManifestTaskAssignment(root, _manifest.Workflow.UserTask.Assignees);
                 else VerifyApprovalMatrixTaskAssignment(root);
                 var linkPaths = ((JArray)root["links"]).OfType<JObject>().Select(x =>
                 {
@@ -323,10 +441,11 @@ namespace K2WorkflowCli
                     var nodes = ((JArray)root["nodes"]).OfType<JObject>().ToArray();
                     var links = ((JArray)root["links"]).OfType<JObject>().ToArray();
                     var matrixEnabled = _manifest.Workflow.ApprovalMatrix != null;
-                    if ((!matrixEnabled && (nodes.Length != 6 || links.Length != 5)) || (matrixEnabled && (nodes.Length != 8 || links.Length != 8)) ||
+                    var cycleEnabled = _manifest.Workflow.ReviewCycle != null;
+                    if ((!cycleEnabled && !matrixEnabled && (nodes.Length != 6 || links.Length != 5)) || (matrixEnabled && (nodes.Length != 8 || links.Length != 8)) ||
                         !nodes.Any(x => string.Equals(Convert.ToString(x["systemName"]), "Decision", StringComparison.Ordinal)))
                         throw new CliException("Saved SmartForms request-approval workflow does not have the expected decision topology.");
-                    if (components.Count(x => x == 30011) != (matrixEnabled ? 4 : 3) || components.Count(x => x == 30004) != 3 || components.Count(x => x == 30009) != 1)
+                    if (components.Count(x => x == 30011) != (cycleEnabled ? 6 : matrixEnabled ? 4 : 3) || components.Count(x => x == 30004) != (_manifest.Workflow.Email.Enabled == false ? 0 : 3) || components.Count(x => x == 30009) != (cycleEnabled ? 3 : 1))
                         throw new CliException("Saved SmartForms request-approval workflow does not contain the expected status, resolver, email, and task events.");
                     var statusEvents = nodes.SelectMany(x => (x["children"] as JArray) == null ? Enumerable.Empty<JObject>() : ((JArray)x["children"]).OfType<JObject>())
                         .Where(x => (int?)x["componentId"] == 30011 && (_manifest.Workflow.ApprovalMatrix == null || !string.Equals(Convert.ToString(x["title"]), _manifest.Workflow.ApprovalMatrix.Name, StringComparison.Ordinal))).ToArray();
@@ -357,7 +476,7 @@ namespace K2WorkflowCli
                     }
                     if (matrixEnabled) VerifyApprovalMatrixResolver(root);
                     var taskEvent = nodes.SelectMany(x => (x["children"] as JArray) == null ? Enumerable.Empty<JObject>() : ((JArray)x["children"]).OfType<JObject>())
-                        .Single(x => (int?)x["componentId"] == 30009);
+                        .First(x => (int?)x["componentId"] == 30009);
                     if (_manifest.Workflow.UserTask.Notification != null && _manifest.Workflow.UserTask.Notification.Enabled)
                     {
                         var taskConfiguration = taskEvent["configuration"] as JObject;
@@ -371,8 +490,10 @@ namespace K2WorkflowCli
                             throw new CliException("The User Task notification body is not configured as rich text.");
                     }
                     var branchTitles = links.Select(x => Convert.ToString(x["title"])).Where(x => !string.IsNullOrWhiteSpace(x)).ToArray();
-                    if (!branchTitles.Contains("Approved") || !branchTitles.Contains("Rejected"))
-                        throw new CliException("Saved SmartForms request-approval workflow is missing Approved/Rejected decision branches.");
+                    var expectedBranches = matrixEnabled ? new[] { "Approved", "Rejected" } :
+                        _manifest.Workflow.UserTask.Actions.Select(WorkflowJsonBuilder.OutcomeTitle).ToArray();
+                    if (expectedBranches.Any(title => !branchTitles.Contains(title)))
+                        throw new CliException("Saved SmartForms request-approval workflow is missing configured decision branches.");
                     var items = root["configuration"]["itemReferences"] as JArray;
                     if (items == null || !items.OfType<JObject>().Any(x => (bool?)x["primary"] == true))
                         throw new CliException("Saved workflow is missing its primary SmartForms item reference.");
@@ -715,7 +836,7 @@ namespace K2WorkflowCli
             return matches.SingleOrDefault();
         }
 
-        private int? GetProcessId()
+        internal int? GetProcessId()
         {
             var value = Invoke("GetProcessId", _manifest.K2.DesignerHost, _manifest.Workflow.ProcessFullName);
             return value == null ? (int?)null : Convert.ToInt32(value);

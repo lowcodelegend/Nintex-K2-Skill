@@ -54,6 +54,8 @@ namespace K2SmartFormsCli
                 EnsureLookupSource(document, control, source);
                 EnsurePopulationAction(document, view, control, source);
             }
+            foreach(var binding in view.LookupControls.Where(x=>x.Cascade!=null && x.Cascade.ReloadOnChange))
+                CascadeRule(document,view,binding,sources,false);
             ApplyDefaultValues(document, view);
             ApplyReadOnly(document, view);
             return document.ToString(SaveOptions.DisableFormatting);
@@ -90,10 +92,84 @@ namespace K2SmartFormsCli
                     AssertProperty(properties, "ChildJoinProperty", binding.Cascade.ChildJoinProperty, view, binding);
                 }
                 VerifyLookupSource(document, view, control, source);
-                VerifyPopulationAction(document, view, control, source);
+                if(binding.Cascade!=null && binding.Cascade.ReloadOnChange)
+                    CascadeRule(document,view,binding,sources,true);
+                else VerifyPopulationAction(document, view, control, source);
             }
             VerifyDefaultValues(document, view);
             VerifyReadOnly(document, view);
+        }
+
+        private static void CascadeRule(XDocument doc, ViewDefinition view, LookupControlDefinition binding,
+            IDictionary<string,LookupRuntimeSource> sources, bool verify)
+        {
+            var link=binding.Cascade;
+            var parentBinding=view.LookupControls.Single(x=>string.Equals(x.Property,link.ParentProperty,StringComparison.OrdinalIgnoreCase));
+            var guarded=parentBinding.Cascade!=null || link.PendingText!=null;
+            if (view.Type!="capture" || (parentBinding.Cascade==null ? parentBinding.AllowEmptySelection : !parentBinding.Cascade.ReloadOnChange) ||
+                !binding.AllowEmptySelection || !string.Equals(sources[parentBinding.Lookup].ValuePropertyName,
+                    link.ParentJoinProperty,StringComparison.OrdinalIgnoreCase))
+                throw new CliException("Reloading cascades require a nonempty root or reloading parent, its value key, and an empty child option.");
+            var parent=FindEditableControl(doc,view,link.ParentProperty);
+            var child=FindEditableControl(doc,view,binding.Property);
+            var pid=(string)parent.Attribute("ID");
+            var cid=(string)child.Attribute("ID");
+            var pname=ChildValue(parent,"Name");
+            var cname=ChildValue(child,"Name");
+            var events=doc.Descendants("View").Single().Element("Events");
+            var change=events.Elements("Event").SingleOrDefault(e=>(string)e.Attribute("SourceID")==pid &&
+                (string)e.Attribute("Type")=="User" && (string)e.Element("Name")=="OnChange");
+            var init=PopulationActions(FindInitEvent(doc),cid).ToList();
+            if(verify)
+            {
+                var filtered=change==null ? null : PopulationActions(change,cid).SingleOrDefault();
+                var clear=filtered==null ? null : guarded ?
+                    RuntimeState.VerifyLookupGuard(change,pid,cid,filtered) : filtered.ElementsBeforeSelf("Action").LastOrDefault();
+                if((guarded && GetPropertyValue(child.Element("Properties"),"IsEnabled")!="false") || init.Count!=0 || filtered==null || !IsExpectedPopulationAction(filtered,doc,child,sources[binding.Lookup]) ||
+                    (string)filtered.Attribute("ExecutionType")!="Synchronous" || clear==null ||
+                    (string)clear.Attribute("Type")!="Transfer" || !clear.Descendants("Parameter").Any(p=>
+                        (string)p.Attribute("TargetID")==cid && (string)p.Attribute("SourceType")=="Value" &&
+                        (string)p.Attribute("TargetType")=="Control" && (string)p.Attribute("SourceID")=="Sources" && string.IsNullOrEmpty((string)p.Element("SourceValue"))) ||
+                    !filtered.Descendants("Parameter").Any(p=>(string)p.Attribute("SourceType")=="Control" &&
+                        (string)p.Attribute("SourceID")==pid && (string)p.Attribute("TargetType")=="ObjectProperty" &&
+                        (string)p.Attribute("TargetID")==link.ChildJoinProperty))
+                    throw new CliException("Missing clear and filtered reload for "+view.Name+"."+binding.Property);
+                return;
+            }
+            if(change==null)
+            {
+                change=new XElement("Event",new XAttribute("ID",Guid.NewGuid()),new XAttribute("DefinitionID",Guid.NewGuid()),
+                    new XAttribute("Type","User"),new XAttribute("SourceType","Control"),new XAttribute("SourceID",pid),
+                    new XAttribute("SourceName",pname),new XAttribute("SourceDisplayName",pname),
+                    new XElement("Name","OnChange"),new XElement("Handlers"));
+                events.Add(change);
+            }
+            if(init.Count!=1 || PopulationActions(change,cid).Any())
+                throw new CliException("Ambiguous population rules for "+binding.Property);
+            var list=init.Single();
+            list.Remove();
+            list.SetAttributeValue("ExecutionType","Synchronous");
+            if(list.Element("Parameters")!=null && list.Element("Parameters").HasElements)
+                throw new CliException("Existing population inputs require explicit review.");
+            list.Elements("Parameters").Remove();
+            list.Element("Results").AddBeforeSelf(new XElement("Parameters",new XElement("Parameter",
+                new XAttribute("SourceType","Control"),new XAttribute("SourceID",pid),
+                new XAttribute("SourceName",pname),new XAttribute("SourceDisplayName",pname),
+                new XAttribute("TargetType","ObjectProperty"),new XAttribute("TargetID",link.ChildJoinProperty),
+                new XAttribute("TargetName",link.ChildJoinProperty),new XAttribute("TargetDisplayName",link.ChildJoinProperty))));
+            var actions=EnsureUnconditionalActions(change);
+            actions.Add(new XElement("Action",new XAttribute("ID",Guid.NewGuid()),new XAttribute("DefinitionID",Guid.NewGuid()),
+                new XAttribute("Type","Transfer"),new XAttribute("ExecutionType","Synchronous"),
+                new XElement("Properties",new XElement("Property",new XElement("Name","Location"),new XElement("Value","View"))),
+                new XElement("Parameters",new XElement("Parameter",new XAttribute("SourceType","Value"),
+                    new XAttribute("SourceID","Sources"),new XAttribute("TargetType","Control"),new XAttribute("TargetID",cid),
+                    new XAttribute("TargetName",cname),new XAttribute("TargetDisplayName",cname),
+                    new XElement("SourceValue",new XAttribute(XNamespace.Xml+"space","preserve"),"")))),list);
+            if(guarded)
+            {
+                SetProperty(child.Element("Properties"),"IsEnabled","false","false",null);
+                RuntimeState.GuardLookup(change,parent,child,list);
+            }
         }
 
         private static void EnsureLookupSource(XDocument document, XElement control, LookupRuntimeSource source)

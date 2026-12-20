@@ -1,6 +1,6 @@
 # Import workflow drafts with JSONata
 
-Use this path to author a Designer draft from a k2wf manifest through the Workflow Import Service. The CLI resolves the manifest and any SmartObject metadata into a workflow graph, sends a versioned XML attachment to the dedicated `ConvertWorkflow` SmartObject method, and checks the returned workflow name, category and draft ID. The SDK file property supplies the attachment name and content. K2 validates the input against the bundled XSD and runs the matching JSONata spec to produce the Designer JSON. The existing graph generator supplies nodes, links and configuration for each workflow kind.
+Use this path to author a Designer draft from a k2wf manifest through the Workflow Import Service. The CLI resolves the manifest and any SmartObject metadata into a workflow graph, sends a versioned XML attachment to the dedicated `ConvertWorkflow` or `ConvertWorkflows` SmartObject method, and checks the returned workflow name, category and draft ID. The SDK file property supplies the attachment name and content. K2 validates the input against the bundled XSD and runs the matching JSONata spec to produce the Designer JSON. The existing graph generator supplies nodes, links and configuration for each workflow kind.
 
 ## Configure the environment once
 
@@ -26,6 +26,6 @@ Use an existing application root category. `workflow.publish` and `workflow.smar
 
 For standalone use, pass `--importer <SmartObject GUID>` to `k2wf.ps1 deploy`. Use a SmartObject from a dedicated instance configured with the bundled assets.
 
-Review the imported draft in K2 Designer, configure any required Start/Task rules there, then use **File > Deploy** to publish it. `import-draft` is an alias for `deploy`. SmartForms-enabled request approval and `stage-router` still use Designer metadata reads for graph construction and validation. An ambiguous response should be checked in Designer before retrying, especially with replacement enabled.
+For automated publication set workflow.publish=true and use deploy MANIFEST --activate --confirm. For an existing saved draft inspect it and use activate MANIFEST --id ID --confirm. Keep the form backup and receipt. The import-draft command remains draft-only. A partial failure can leave a draft or an integrated form. Inspect the recorded IDs before retrying. Designer deployment remains available for manual review.
 
 [Nintex Workflow Import Service](https://help.nintex.com/en-US/nintexautomation/UserGuide/current/Content/ServiceBrokers/WorkflowImport/WorkflowImport.htm) · [Deploy a workflow in K2 Designer](https://help.nintex.com/en-US/nintexautomation/userguide/current/Content/K2-Workflow-Designer/Deploy/Deploy.htm)

@@ -42,6 +42,15 @@
     <Reference Include="SourceCode.SmartObjects.Client">
       <HintPath>$(K2InstallDir)\Bin\SourceCode.SmartObjects.Client.dll</HintPath><Private>False</Private>
     </Reference>
+    <Reference Include="SourceCode.Workflow.Client">
+      <HintPath>$(K2InstallDir)\Bin\SourceCode.Workflow.Client.dll</HintPath><Private>False</Private>
+    </Reference>
+    <Reference Include="SourceCode.Workflow.ItemReferences.Base">
+      <HintPath>$(K2InstallDir)\Bin\SourceCode.Workflow.ItemReferences.Base.dll</HintPath><Private>False</Private>
+    </Reference>
+    <Reference Include="SourceCode.Workflow.ItemReferences.SmartObjectItem">
+      <HintPath>$(K2InstallDir)\Bin\SourceCode.Workflow.ItemReferences.SmartObjectItem.dll</HintPath><Private>False</Private>
+    </Reference>
     <Reference Include="Newtonsoft.Json">
       <HintPath>$(K2InstallDir)\K2 smartforms Designer\K2 workflow Designer\bin\Newtonsoft.Json.dll</HintPath>
       <Private>False</Private>
@@ -49,6 +58,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Cli.cs" />
+    <Compile Include="FormWorkflowRules.cs" />
     <Compile Include="K2Connection.cs" />
     <Compile Include="Manifest.cs" />
     <Compile Include="Program.cs" />
@@ -59,6 +69,7 @@
     <Compile Include="WorkflowJsonBuilder.cs" />
     <Compile Include="StageWorkflowManifest.cs" />
     <Compile Include="StageWorkflowBuilder.cs" />
+    <Compile Include="ReviewCycle.cs" />
     <Compile Include="WorkflowManager.cs" />
     <Compile Include="WorkflowRenderer.cs" />
     <Compile Include="WorkflowImporter.cs" />

@@ -84,6 +84,10 @@ namespace K2WorkflowCli
             if (string.Equals(Workflow.Kind, "json-file", StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(Workflow.DefinitionFile))
                 throw new CliException("workflow.definitionFile is required when workflow.kind is 'json-file'.");
             if (string.Equals(Workflow.Kind, "request-approval", StringComparison.OrdinalIgnoreCase)) ValidateRequestApproval();
+            if(Workflow.ReviewCycle!=null){
+                if(!string.Equals(Workflow.Kind,"request-approval",StringComparison.OrdinalIgnoreCase))throw new CliException("reviewCycle requires request-approval.");
+                Workflow.ReviewCycle.Validate(Workflow);
+            }
             if (string.Equals(Workflow.Kind, "call-subworkflow", StringComparison.OrdinalIgnoreCase)) ValidateCallSubWorkflow();
             if (string.Equals(Workflow.Kind, "case-lifecycle", StringComparison.OrdinalIgnoreCase)) ValidateCaseLifecycle();
             if (string.Equals(Workflow.Kind, "stage-router", StringComparison.OrdinalIgnoreCase)) ValidateStageRouter();
@@ -198,7 +202,7 @@ namespace K2WorkflowCli
             {
                 if (task.Assignees.Count == 0 || task.Assignees.Any(string.IsNullOrWhiteSpace))
                     throw new CliException("workflow.userTask.assignees must explicitly contain at least one K2 user/group identity for direct routing.");
-                var unsupportedAssignee = task.Assignees.FirstOrDefault(x => x.StartsWith("$", StringComparison.Ordinal) && !string.Equals(x, "$originator", StringComparison.OrdinalIgnoreCase));
+                var unsupportedAssignee = task.Assignees.FirstOrDefault(x => x.StartsWith("$", StringComparison.Ordinal) && !(Workflow.ReviewCycle!=null && ReviewCycleSettings.IsRole(x)) && !string.Equals(x, "$originator", StringComparison.OrdinalIgnoreCase));
                 if (unsupportedAssignee != null)
                     throw new CliException("Unsupported workflow.userTask.assignees token '" + unsupportedAssignee + "'. Direct routing supports $originator or explicit K2 identity strings.");
             }
@@ -329,6 +333,7 @@ namespace K2WorkflowCli
         [JsonProperty("caseLifecycle")] public CaseLifecycleSettings CaseLifecycle { get; set; }
         [JsonProperty("dataFields")] public List<WorkflowDataFieldSettings> DataFields { get; set; }
         [JsonProperty("stageRouter")] public StageRouterSettings StageRouter { get; set; }
+        [JsonProperty("reviewCycle")] public ReviewCycleSettings ReviewCycle { get; set; }
         [JsonProperty("stageTask")] public StageTaskSettings StageTask { get; set; }
         [JsonIgnore] public string ProcessFolderName { get; set; }
         [JsonIgnore] public string ProcessFullName { get { return ProcessFolderName + "\\" + Name; } }
@@ -383,6 +388,7 @@ namespace K2WorkflowCli
         [JsonProperty("identifierProperty")] public string IdentifierProperty { get; set; }
         [JsonProperty("identifierDataField")] public string IdentifierDataField { get; set; }
         [JsonProperty("statusProperty")] public string StatusProperty { get; set; }
+        [JsonProperty("expectedInitialStatus")] public string ExpectedInitialStatus { get; set; }
         [JsonProperty("statusValue")] public string StatusValue { get; set; }
         [JsonProperty("approvedStatusValue")] public string ApprovedStatusValue { get; set; }
         [JsonProperty("rejectedStatusValue")] public string RejectedStatusValue { get; set; }
@@ -397,6 +403,38 @@ namespace K2WorkflowCli
         [JsonProperty("subject")] public string Subject { get; set; }
         [JsonProperty("body")] public string Body { get; set; }
         [JsonProperty("html")] public bool Html { get; set; }
+    }
+
+    internal sealed class ReviewCycleSettings
+    {
+        [JsonProperty("correction")] public UserTaskSettings Correction { get; set; }
+        [JsonProperty("finalReview")] public UserTaskSettings FinalReview { get; set; }
+        [JsonProperty("correctionState")] public string CorrectionState { get; set; }
+        [JsonProperty("finalState")] public string FinalState { get; set; }
+        [JsonProperty("correctionStatus")] public string CorrectionStatus { get; set; }
+        [JsonProperty("finalStatus")] public string FinalStatus { get; set; }
+        public void Validate(WorkflowSettings w)
+        {
+            var f=w.SmartForms; var u=w.RequestStatusUpdate;
+            if(f==null || f.StartOnly || u==null || w.ApprovalMatrix!=null || w.Email==null || w.Email.Enabled!=false)
+                throw new CliException("reviewCycle requires a direct SmartForms request-approval with email disabled.");
+            var tasks=new[]{w.UserTask,FinalReview,Correction};
+            if(tasks.Any(t=>t==null || String.IsNullOrWhiteSpace(t.Name) || String.IsNullOrWhiteSpace(t.Instructions) ||
+               t.Actions==null || t.Actions.Count!=2 || t.Actions.Any(String.IsNullOrWhiteSpace) ||
+               t.Actions.Distinct(StringComparer.OrdinalIgnoreCase).Count()!=2 || t.Assignees==null || t.Assignees.Count!=1 ||
+               (t.Notification!=null && t.Notification.Enabled) || t.Assignees.Any(x=>String.IsNullOrWhiteSpace(x) ||
+                 (x!="$originator" && !IsRole(x) && (x.StartsWith("$") || !x.Contains(":"))))))
+                throw new CliException("Each reviewCycle task requires one qualified recipient, two distinct actions and no notification.");
+            if(Correction.Assignees[0]!="$originator")throw new CliException("Correction must return to $originator.");
+            foreach(var group in new[]{new[]{f.StartState,f.TaskState,FinalState,CorrectionState},
+                new[]{u.StatusValue,FinalStatus,CorrectionStatus,u.ApprovedStatusValue,u.RejectedStatusValue},tasks.Select(t=>t.Name).ToArray()})
+                if(group.Any(String.IsNullOrWhiteSpace)||group.Distinct(StringComparer.OrdinalIgnoreCase).Count()!=group.Length)
+                    throw new CliException("reviewCycle requires distinct task names, states and status values.");
+        }
+        public static bool IsRole(string x)
+        {
+            return x!=null && System.Text.RegularExpressions.Regex.IsMatch(x,@"^\$role:[A-Z]{3,4}\.[a-zA-Z][a-zA-Z0-9 .-]{0,90}$");
+        }
     }
 
     internal sealed class UserTaskSettings
@@ -448,6 +486,7 @@ namespace K2WorkflowCli
         [JsonProperty("startState")] public string StartState { get; set; }
         [JsonProperty("taskState")] public string TaskState { get; set; }
         [JsonProperty("startRuleContains")] public string StartRuleContains { get; set; }
+        [JsonProperty("lockAfterSave")] public bool LockAfterSave { get; set; }
         [JsonProperty("startButtonText")] public string StartButtonText { get; set; }
         [JsonProperty("startSuccessMessageTitle")] public string StartSuccessMessageTitle { get; set; }
         [JsonProperty("startSuccessMessageBody")] public string StartSuccessMessageBody { get; set; }

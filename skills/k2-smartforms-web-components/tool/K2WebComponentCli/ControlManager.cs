@@ -1,3 +1,4 @@
+using SourceCode.Forms.Management;
 using System;
 using System.Data;
 using System.IO;
@@ -24,6 +25,9 @@ namespace K2WebComponentCli
                 foreach (var method in required)
                     if (!available.Contains(method, StringComparer.OrdinalIgnoreCase))
                         throw new CliException("Modern custom-control management method is unavailable: " + method);
+                var list = smartObject.AllMethods.First(m => m.Name == "List");
+                if (!list.ReturnProperties.Cast<SmartProperty>().Any(p => p.Name == "ZipFile"))
+                    throw new CliException("Management List must return ZipFile for backup and verification.");
                 Console.WriteLine("K2 modern Web Component management: OK (" + _options.Host + ":" + _options.Port + ")");
                 return 0;
             });
@@ -37,14 +41,121 @@ namespace K2WebComponentCli
             Console.WriteLine("Registered modern controls: " + table.Rows.Count);
         }
 
-        public void Deploy(string packagePath, string tag)
+        public void Inspect(string tag)
         {
-            if (!File.Exists(packagePath)) throw new CliException("Package not found: " + packagePath);
-            if (!string.Equals(Path.GetExtension(packagePath), ".zip", StringComparison.OrdinalIgnoreCase))
-                throw new CliException("--package must be a .zip file.");
-            var bytes = File.ReadAllBytes(packagePath);
             WithServer(server =>
             {
+                var row = Find(server, tag);
+                if (row == null) throw new CliException("Unknown control " + tag);
+                if (_options.ExpectedId.HasValue) CheckTarget(row);
+                Console.WriteLine("Registered ZIP SHA-256={0}", RegisteredPackage.Hash(RegisteredPackage.Read(row)));
+                CheckDependencies(server, row, false);
+                return 0;
+            });
+        }
+
+        public void Backup(string tag)
+        {
+            WithServer(server =>
+            {
+                var row = Find(server, tag);
+                if (row == null) throw new CliException("Unknown control " + tag);
+                if (_options.ExpectedId.HasValue) CheckTarget(row);
+                RegisteredPackage.Backup(row, _options.Backup);
+                return 0;
+            });
+        }
+
+        private void CheckDependencies(SmartObjectClientServer server, DataRow row, bool updating)
+        {
+            var id = Value(row, "ID");
+            var dependency = server.GetSmartObject(ManagementSmartObject);
+            dependency.MethodToExecute = "Dependencies";
+            Set(dependency, "ID", id);
+            var table = server.ExecuteListDataTable(dependency);
+            Console.WriteLine("{0} [{1}] direct dependencies={2}", Value(row,"Name"), id, table.Rows.Count);
+            if (table.Rows.Count == 0)
+            {
+                if (updating && string.Equals(Value(row,"Usage"), "True", StringComparison.OrdinalIgnoreCase))
+                    throw new CliException("Usage and dependency inventory disagree. Check Management.");
+                return;
+            }
+            using (var manager = new FormsManager())
+            {
+                try
+                {
+                    manager.CreateConnection();
+                    manager.Connection.Open(ConnectionString());
+                    foreach (DataRow item in table.Rows)
+                    {
+                        var kind = Value(item, "Usage");
+                        var key = Guid.Parse(Value(item,"ID"));
+                        if (string.Equals(kind, "View", StringComparison.OrdinalIgnoreCase))
+                        {
+                            var view = manager.GetView(key);
+                            Console.WriteLine("View {0} [{1}] v{2} checkout={3}", view.Name, key, view.Version, view.IsCheckedOut);
+                            if (updating && view.IsCheckedOut) throw new CliException("Dependent View checked out.");
+                            foreach (FormInfo form in manager.GetFormsForView(key).Forms) ReportForm(form, updating);
+                        }
+                        else if (string.Equals(kind, "Form", StringComparison.OrdinalIgnoreCase))
+                            ReportForm(manager.GetForm(key), updating);
+                        else
+                            throw new CliException("Review unknown dependency type " + kind + " in Management.");
+                    }
+                }
+                finally
+                {
+                    if (manager.Connection != null) { manager.Connection.Close(); manager.DeleteConnection(); }
+                }
+            }
+        }
+
+        private static void ReportForm(FormInfo form, bool updating)
+        {
+            Console.WriteLine("Form {0} [{1}] v{2} checkout={3}", form.Name, form.Guid, form.Version, form.IsCheckedOut);
+            if (updating && form.IsCheckedOut) throw new CliException("Dependent Form checked out.");
+        }
+
+        private void CheckTarget(DataRow existing)
+        {
+            if (existing == null)
+            {
+                if (_options.ExpectedId.HasValue) throw new CliException("Expected an existing control. Refusing to create.");
+                return;
+            }
+            if (!_options.ExpectedId.HasValue || Guid.Parse(Value(existing, "ID")) != _options.ExpectedId.Value)
+                throw new CliException("Existing control. Inspect dependencies and back up the live ZIP, then pass its exact --expected-id for an authorized update.");
+        }
+
+        public void Deploy(string packagePath, string tag)
+        {
+            var bytes = PackageValidation.ReadValidated(packagePath, tag);
+            using (var archive = new System.IO.Compression.ZipArchive(new MemoryStream(bytes)))
+            {
+                var entry = archive.GetEntry("manifest.json");
+                if (entry == null || entry.Length > 1048576 || archive.Entries.Count(e => string.Equals(e.FullName, "manifest.json", StringComparison.OrdinalIgnoreCase)) != 1)
+                    throw new CliException("Expected a single root manifest.json (max 1 MiB).");
+                using (var reader = new StreamReader(entry.Open()))
+                {
+                    var json = new System.Web.Script.Serialization.JavaScriptSerializer();
+                    var manifest = json.Deserialize<System.Collections.Generic.Dictionary<string,object>>(reader.ReadToEnd());
+                    object title, name;
+                    if (!manifest.TryGetValue("displayName", out title) || !manifest.TryGetValue("tagName", out name) ||
+                        (string)name != tag || !(title is string) ||
+                        System.Text.RegularExpressions.Regex.Replace(((string)title).Trim().ToLowerInvariant(), @" +", "-") != tag)
+                        throw new CliException("Use matching --tag, manifest.tagName and displayName, e.g. service-case-gantt and Service Case Gantt.");
+                }
+            }
+            WithServer(server =>
+            {
+                var before = Find(server, tag);
+                CheckTarget(before);
+                string backupHash = null;
+                if (before != null)
+                {
+                    CheckDependencies(server, before, true);
+                    backupHash = RegisteredPackage.Backup(before, _options.Backup);
+                }
                 var draft = server.GetSmartObject(ManagementSmartObject);
                 draft.MethodToExecute = "UploadDraft";
                 SetFile(draft, "ZipFile", Path.GetFileName(packagePath), bytes);
@@ -56,6 +167,13 @@ namespace K2WebComponentCli
                 if (string.IsNullOrWhiteSpace(displayName)) throw new CliException("UploadDraft did not return the manifest display name.");
 
                 var existing = Find(server, tag);
+                CheckTarget(existing);
+                if (existing != null)
+                {
+                    if (RegisteredPackage.Hash(RegisteredPackage.Read(existing)) != backupHash)
+                        throw new CliException("Registered ZIP changed after backup. Inspect again.");
+                    CheckDependencies(server, existing, true);
+                }
                 var register = server.GetSmartObject(ManagementSmartObject);
                 register.MethodToExecute = "RegisterControl";
                 Set(register, "DisplayName", displayName);
@@ -68,6 +186,10 @@ namespace K2WebComponentCli
 
                 var live = Find(server, tag);
                 if (live == null) throw new CliException("Control registration completed but '" + tag + "' was not returned by List.");
+                if (existing != null && Guid.Parse(Value(live, "ID")) != _options.ExpectedId.Value)
+                    throw new CliException("Control identity changed during update. Inspect before continuing.");
+                if (RegisteredPackage.Hash(RegisteredPackage.Read(live)) != RegisteredPackage.Hash(bytes))
+                    throw new CliException("K2 returned different ZIP bytes after registration. Inspect before continuing.");
                 Console.WriteLine((existing == null ? "Registered" : "Updated") + " modern K2 Web Component: " + tag + " [" + Value(live, "ID") + "]");
                 return 0;
             });
@@ -79,6 +201,14 @@ namespace K2WebComponentCli
             {
                 var row = Find(server, tag);
                 if (row == null) throw new CliException("Registered modern control not found: " + tag);
+                if (_options.ExpectedId.HasValue) CheckTarget(row);
+                var hash = RegisteredPackage.Hash(RegisteredPackage.Read(row));
+                if (!string.IsNullOrWhiteSpace(_options.Package))
+                {
+                    if (!File.Exists(_options.Package) || RegisteredPackage.Hash(File.ReadAllBytes(_options.Package)) != hash)
+                        throw new CliException("Supplied ZIP does not match the registered package.");
+                    Console.WriteLine("Matched registered ZIP SHA-256={0}", hash);
+                }
                 Console.WriteLine("Verified modern K2 Web Component: " + Value(row, "Name") + " [" + Value(row, "ID") + "], " + Value(row, "DisplayName"));
                 return 0;
             });
@@ -90,6 +220,7 @@ namespace K2WebComponentCli
             {
                 var row = Find(server, tag);
                 if (row == null) { Console.WriteLine("Modern K2 Web Component is already absent: " + tag); return 0; }
+                CheckTarget(row);
                 var id = Value(row, "ID");
                 var dependencyObject = server.GetSmartObject(ManagementSmartObject);
                 dependencyObject.MethodToExecute = "Dependencies";
@@ -97,6 +228,15 @@ namespace K2WebComponentCli
                 var dependencies = server.ExecuteListDataTable(dependencyObject);
                 if (dependencies.Rows.Count > 0)
                     throw new CliException("Control '" + tag + "' has " + dependencies.Rows.Count + " dependency row(s); remove it from Forms and Views before cleanup.");
+                if (string.Equals(Value(row, "Usage"), "True", StringComparison.OrdinalIgnoreCase))
+                    throw new CliException("Usage and dependency inventory disagree. Check Management.");
+                var hash = RegisteredPackage.Backup(row, _options.Backup);
+                var current = Find(server, tag);
+                CheckTarget(current);
+                if (RegisteredPackage.Hash(RegisteredPackage.Read(current)) != hash)
+                    throw new CliException("Control changed after backup. Inspect before deleting.");
+                if (server.ExecuteListDataTable(dependencyObject).Rows.Count > 0)
+                    throw new CliException("Dependencies appeared after backup. Cleanup cancelled.");
                 var delete = server.GetSmartObject(ManagementSmartObject);
                 delete.MethodToExecute = "Delete";
                 Set(delete, "ID", id);

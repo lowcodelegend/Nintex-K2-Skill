@@ -411,6 +411,16 @@ WHERE i.is_primary_key=1 AND s.name=@schema AND t.name=@table AND c.name=@column
                     throw new CliException("Missing SQL " + type + ": " + (expected.Schema ?? "dbo") + "." + expected.Name);
                 }
             }
+            if (typeCode == "U")
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "SELECT c.name FROM sys.computed_columns c JOIN sys.tables t ON t.object_id=c.object_id JOIN sys.schemas s ON s.schema_id=t.schema_id WHERE t.name=@name AND s.name=@schema";
+                command.Parameters.AddWithValue("@name",expected.Name);
+                command.Parameters.AddWithValue("@schema",string.IsNullOrWhiteSpace(expected.Schema)?"dbo":expected.Schema);
+                using (var columns=command.ExecuteReader())
+                    while(columns.Read())
+                        Console.WriteLine("WARNING: computed column {0}.{1} can break generated Create or Update. Test an actual write or move the calculation to a read-only projection.",expected.Name,columns.GetString(0));
+            }
         }
 
         private void VerifyQuery(SqlConnection connection, QueryExpectation expected)

@@ -270,8 +270,18 @@ namespace K2SmartFormsCli
                     try
                     {
                         smartObject.MethodToExecute = method.Name;
-                        table = server.ExecuteListDataTable(smartObject, 1,
+                        // SmartObjectReader receives dot-decimal values even on comma-decimal desktops.
+                        var readerThread = System.Threading.Thread.CurrentThread;
+                        var previousCulture = readerThread.CurrentCulture;
+                        var readerCulture = (System.Globalization.CultureInfo)previousCulture.Clone();
+                        readerCulture.NumberFormat = System.Globalization.CultureInfo.InvariantCulture.NumberFormat;
+                        try
+                        {
+                            readerThread.CurrentCulture = readerCulture;
+                            table = server.ExecuteListDataTable(smartObject, 1,
                             lookupTextContracts.Count == 0 ? 1 : 10001);
+                        }
+                        finally { readerThread.CurrentCulture = previousCulture; }
                     }
                     catch (Exception ex)
                     {
@@ -432,6 +442,51 @@ namespace K2SmartFormsCli
             });
         }
 
+        public void RoundTripForm(string name,Guid expected,string backup)
+        {
+            var form=_manifest.Application.Forms.Single(f=>f.Name==name);
+            var category=_manifest.Application.GetFormCategoryPath(form);
+            WithFormsManager(delegate(FormsManager manager)
+            {
+                var info=manager.GetForm(name);
+                if(info.Guid!=expected || info.CategoryPath!=category)
+                    throw new CliException("Require exact development Form ID and category.");
+                var original=manager.GetFormDefinition(expected);
+                Func<string,string> signature=xml=>{
+                    var doc=XDocument.Parse(xml);
+                    foreach(var el in doc.Descendants().Where(e=>e.Attribute("DefinitionID")!=null &&
+                        new[]{"Event","Action","Handler","Condition"}.Contains(e.Name.LocalName)))el.SetAttributeValue("ID",null);
+                    return doc.ToString(SaveOptions.DisableFormatting);
+                };
+                var before=signature(original);
+                if(info.IsCheckedOut)throw new CliException("Round trip requires a checked-in Form.");
+                using(var stream=new FileStream(backup,FileMode.CreateNew,FileAccess.Write))
+                using(var writer=new StreamWriter(stream))writer.Write(original);
+                manager.CheckOutForm(expected);
+                try{
+                    var held=manager.GetForm(expected);
+                    if(!held.IsCheckedOut || !IsCurrentIdentity(Convert.ToString(held.CheckedOutBy)) ||
+                        signature(manager.GetFormDefinition(expected))!=before)throw new CliException("Changed during checkout.");
+                    manager.DeployForms(original,category,false);
+                    var draft=manager.GetForm(expected);
+                    if(!draft.IsCheckedOut || draft.Name!=name || draft.CategoryPath!=category ||
+                        !IsCurrentIdentity(Convert.ToString(draft.CheckedOutBy)) || signature(manager.GetFormDefinition(expected))!=before)
+                        throw new CliException("Draft changed. Inspect checkout and backup before continuing.");
+                    manager.CheckInForm(expected);
+                }catch{
+                    var held=manager.GetForm(expected);
+                    if(held.IsCheckedOut && IsCurrentIdentity(Convert.ToString(held.CheckedOutBy)) &&
+                        signature(manager.GetFormDefinition(expected))==before)manager.UndoFormCheckOut(expected);
+                    throw;
+                }
+                var current=manager.GetForm(expected);
+                if(current.Name!=name || current.CategoryPath!=category || current.IsCheckedOut ||
+                    signature(manager.GetFormDefinition(expected))!=before)throw new CliException("Checked-in Form changed. Inspect backup.");
+                Console.WriteLine("FormsManager round trip OK ({0}, v{1} to v{2}, {3} normalized characters)",name,info.Version,current.Version,before.Length);
+                return 0;
+            });
+        }
+
         public void CheckInForm(string formName)
         {
             if (!_manifest.Application.Forms.Any(x => string.Equals(x.Name, formName, StringComparison.OrdinalIgnoreCase)))
@@ -448,6 +503,7 @@ namespace K2SmartFormsCli
                 }
 
                 Console.WriteLine("Form: checking in (" + info.Name + ", " + info.Guid + ", v" + info.Version + ", checkedOutBy=" + info.CheckedOutBy + ")");
+                if(!IsCurrentIdentity(Convert.ToString(info.CheckedOutBy)))throw new CliException("Foreign Form checkout.");
                 manager.CheckInForm(info.Guid);
                 var checkedIn = manager.GetForm(info.Guid);
                 if (checkedIn.IsCheckedOut) throw new CliException("K2 Form remains checked out after CheckInForm: " + formName);
@@ -458,6 +514,7 @@ namespace K2SmartFormsCli
 
         public void ReconcileMasterDetail()
         {
+            var lookupSources = LoadLookupRuntimeSources();
             WithFormsManager(delegate(FormsManager manager)
             {
                 var styleProfile = ResolveStyleProfile(manager);
@@ -513,6 +570,13 @@ namespace K2SmartFormsCli
                         RedundantFrameworkGuids(desiredCommonHeader, removableCommonHeader), out frameworkChanged);
                     if (frameworkChanged) changes.Add("redundant common header/footer");
 
+                    if (form.PreFill.Enabled.HasValue)
+                    {
+                        var targets = ResolvedFormPreFill.Resolve(manager, form, _manifest.Application.Views, lookupSources);
+                        var adjusted = FormPreFillRules.Reconcile(reconciled, form, targets);
+                        if (adjusted != reconciled) changes.Add("test-only Pre-fill");
+                        reconciled = adjusted;
+                    }
                     var changed = changes.Count > 0;
                     if (!changed)
                     {
@@ -694,11 +758,16 @@ namespace K2SmartFormsCli
             definition = ViewPresentationDefinition.Apply(definition, view, isMaster, isDetail);
             definition = ViewChartLayoutDefinition.Apply(definition, view);
             definition = ViewMetricCardLayoutDefinition.Apply(definition, view);
+            definition = RuntimeState.QuotePanel(definition,view);
+            definition = RuntimeState.Batch(definition,view,false);
+            definition = RuntimeState.Workspace(definition,view,_manifest.Verification.RuntimeBaseUrl,false);
             definition = ViewLifecycleLayoutDefinition.Apply(definition, view);
             definition = ViewWebComponentLayoutDefinition.Apply(definition, view);
             if (isMaster || isDetail || reviewRelationships.Count > 0)
                 definition = MasterDetailRules.ConfigureViewRuleSeams(definition, view.Name,
                     masterRelationships, detailRelationships, reviewRelationships);
+            definition = RuntimeState.View(definition, view, _manifest.Application.DebugTables);
+            definition = RuntimeState.ServerLoad(definition, _manifest.Application, view);
             definition = LabelWrappingDefinition.Apply(definition);
             VerifyRenderedView(definition, view, lookupSources);
             return definition;
@@ -972,6 +1041,10 @@ namespace K2SmartFormsCli
                             definition = GuidedJourneyRules.Apply(definition, form, formCommonHeader);
                             var preFill = ResolvedFormPreFill.Resolve(deploymentManager, form, _manifest.Application.Views, lookupSources);
                             definition = FormPreFillRules.Apply(definition, form, preFill);
+                            definition = FormPreFillRules.Basket(definition,form,_manifest.Application.Views,deploymentManager,false);
+                            definition = FormPreFillRules.Navigation(definition,form,_manifest.Application.Forms,_manifest.Verification.RuntimeBaseUrl,false);
+                            definition = RuntimeState.Form(definition, form, masterDetail, _manifest.Application.DebugTables);
+                            definition = RuntimeState.ServerLoad(definition, _manifest.Application, null, id=>deploymentManager.GetViewDefinition(id));
                             definition = LabelWrappingDefinition.Apply(definition);
                             FormRuleReferenceDefinition.Verify(definition, form.Name);
                             deploymentManager.DeployForms(definition, _manifest.Application.GetFormCategoryPath(form), _manifest.Application.CheckIn);
@@ -1035,6 +1108,7 @@ namespace K2SmartFormsCli
                     if (!string.Equals(info.CategoryPath, expectedCategory, StringComparison.OrdinalIgnoreCase))
                         throw new CliException("K2 View is in category '" + info.CategoryPath + "', expected '" + expectedCategory + "': " + expected);
                     if (_manifest.Application.CheckIn && info.IsCheckedOut) throw new CliException("K2 View remains checked out: " + expected);
+                    RuntimeState.VerifyView(definition, declaredView, _manifest.Application.DebugTables);
                     ListSearchRules.Verify(definition, declaredView);
                     ViewLookupDefinition.Verify(definition, declaredView, lookupSources);
                     var masterRelationships = _manifest.Application.Forms.Where(f => f.MasterDetail != null &&
@@ -1052,6 +1126,8 @@ namespace K2SmartFormsCli
                         ViewPresentationDefinition.Verify(definition, declaredView, isMaster, isDetail);
                     ViewChartLayoutDefinition.Verify(definition, declaredView);
                     ViewMetricCardLayoutDefinition.Verify(definition, declaredView);
+                    RuntimeState.Batch(definition,declaredView,true);
+                    RuntimeState.Workspace(definition,declaredView,_manifest.Verification.RuntimeBaseUrl,true);
                     ViewLifecycleLayoutDefinition.Verify(definition, declaredView);
                     ViewWebComponentLayoutDefinition.Verify(definition, declaredView);
                     if (isDetail) MasterDetailRules.VerifyDetailViewLoads(definition, declaredView.Name, detailRelationships);
@@ -1089,11 +1165,15 @@ namespace K2SmartFormsCli
                         throw new CliException("K2 Form has style profile '" + actualStyleProfile.Name + "' but the manifest expects none: " + expected);
                     if (formStyleProfile != null && (actualStyleProfile == null || actualStyleProfile.Guid != formStyleProfile.Guid))
                         throw new CliException("K2 Form style profile does not match '" + formStyleProfile.DisplayName + "' [" + formStyleProfile.Name + "]: " + expected);
+                    RuntimeState.VerifyServerCalls(definition,_manifest.Application);
+                    RuntimeState.Verify(definition, "Form", _manifest.Application.DebugTables || declaredForm.HiddenVariables.Count > 0);
                     FormLayoutDefinition.Verify(definition, declaredForm, formCommonHeader, ResolveHeaderParameters(formCommonHeader, declaredForm), ResolveHeaderControlTransfers(formCommonHeader, declaredForm));
                     MasterDetailRules.Verify(definition, declaredForm, ResolvedMasterDetailRules.Resolve(manager, declaredForm, _manifest.Application.Views));
                     GuidedJourneyRules.Verify(definition, declaredForm, formCommonHeader);
                     var preFill = ResolvedFormPreFill.Resolve(manager, declaredForm, _manifest.Application.Views, lookupSources);
                     FormPreFillRules.Verify(definition, declaredForm, preFill);
+                    FormPreFillRules.Basket(definition,declaredForm,_manifest.Application.Views,manager,true);
+                    FormPreFillRules.Navigation(definition,declaredForm,_manifest.Application.Forms,_manifest.Verification.RuntimeBaseUrl,true);
                     foreach (var viewName in declaredForm.Views)
                     {
                         var viewGuid = manager.GetView(viewName).Guid.ToString();
@@ -1263,7 +1343,7 @@ namespace K2SmartFormsCli
 
         private static bool HasSpecializedBodyLayout(ViewDefinition view)
         {
-            return (view.WebComponents != null && view.WebComponents.Count > 0) ||
+            return view.BatchEditor || view.QuoteSummary || view.RoleMenu != null || view.ProjectTitle != null || (view.WebComponents != null && view.WebComponents.Count > 0) ||
                 (view.Charts != null && view.Charts.Count > 0) ||
                 (view.MetricCards != null && view.MetricCards.Count > 0) ||
                 (view.LifecycleTrackers != null && view.LifecycleTrackers.Count > 0);
@@ -1513,6 +1593,22 @@ namespace K2SmartFormsCli
             foreach (var pair in contracts)
             {
                 var validation = pair.Value;
+                if (pair.Key.ReuseExisting)
+                {
+                    // A shared View owns its pattern, regardless of the consumer manifest name.
+                    var view = XDocument.Parse(manager.GetViewDefinition(pair.Key.Name));
+                    var control = ViewPresentationDefinition.FindEditableFieldControl(view, pair.Key, validation.Property);
+                    Guid actual;
+                    if (!Guid.TryParse(FieldValidationDefinitionXml.PropertyValue(control, "ValidationPattern"), out actual))
+                        throw new CliException("Shared View has no validation pattern: " + pair.Key.Name + "." + validation.Property);
+                    var shared = live.SingleOrDefault(x => x.Guid == actual);
+                    if (shared == null || shared.Pattern != validation.ValidationPatternExpression ||
+                        (shared.Message ?? "") != (validation.Message ?? "") || (shared.Example ?? "") != (validation.Example ?? ""))
+                        throw new CliException("Shared View validation differs from requested contract: " + pair.Key.Name + "." + validation.Property);
+                    validation.ValidationPatternName = shared.Name;
+                    validation.ValidationPatternGuid = shared.Guid;
+                    continue;
+                }
                 var pattern = live.SingleOrDefault(x =>
                     string.Equals(x.Name, validation.ValidationPatternName, StringComparison.OrdinalIgnoreCase));
                 if (pattern == null)
@@ -1587,12 +1683,15 @@ namespace K2SmartFormsCli
             }
         }
 
-        private static bool IsCurrentIdentity(string owner)
+        private bool IsCurrentIdentity(string owner)
         {
-            if (string.IsNullOrWhiteSpace(owner)) return true;
-            var current = WindowsIdentity.GetCurrent().Name ?? string.Empty;
-            Func<string, string> normalize = value => (value ?? string.Empty).Trim().Replace("K2:", string.Empty).Replace("K2\\", string.Empty);
-            return string.Equals(normalize(owner), normalize(current), StringComparison.OrdinalIgnoreCase);
+            var k=_manifest.K2;
+            if(string.IsNullOrWhiteSpace(owner))return false;
+            var account=k.Integrated ? WindowsIdentity.GetCurrent().Name :
+                (string.IsNullOrEmpty(k.Domain)?"":k.Domain+"\\")+k.UserName;
+            var label=string.IsNullOrWhiteSpace(k.SecurityLabel)?"K2":k.SecurityLabel;
+            return string.Equals(owner.Trim(),label+":"+account,StringComparison.OrdinalIgnoreCase) ||
+                (k.Integrated && string.Equals(owner.Trim(),account,StringComparison.OrdinalIgnoreCase));
         }
 
         private static bool IsOwnedOrOrphanedCategory(string actual, string expected, bool manifestOnly)
@@ -1604,7 +1703,8 @@ namespace K2SmartFormsCli
 
         private void SmokeTestRuntime(string formName)
         {
-            var url = _manifest.Verification.RuntimeBaseUrl.TrimEnd('/') + "/Runtime/Form/" + System.Web.HttpUtility.UrlEncode(formName) + "/";
+            var root = _manifest.Verification.RuntimeBaseUrl.TrimEnd('/');
+            var url = root + (new Uri(root).AbsolutePath == "/" ? "/Runtime" : "") + "/Form/" + Uri.EscapeDataString(formName) + "/";
             var stopwatch = Stopwatch.StartNew();
             var request = (HttpWebRequest)WebRequest.Create(url);
             request.Method = "GET";
@@ -1633,6 +1733,12 @@ namespace K2SmartFormsCli
                             using (var reader = new StreamReader(stream))
                             {
                                 var content = reader.ReadToEnd();
+                                if(content.IndexOf("kc-form-login",StringComparison.OrdinalIgnoreCase)>=0 ||
+                                   content.IndexOf("type=\"password\"",StringComparison.OrdinalIgnoreCase)>=0)
+                                {
+                                    Console.WriteLine("Runtime route: reachable-authentication-required ("+formName+", login HTML, HTTP "+code+")");
+                                    return;
+                                }
                                 if (content.IndexOf("form could not be found", StringComparison.OrdinalIgnoreCase) >= 0 ||
                                     content.IndexOf("resource cannot be found", StringComparison.OrdinalIgnoreCase) >= 0)
                                     throw new CliException("K2 runtime reported that form was not found: " + formName);
@@ -1641,7 +1747,7 @@ namespace K2SmartFormsCli
                     }
                     if (code < 200 || code >= 400)
                         throw new CliException("K2 runtime returned HTTP " + code + " for form " + formName + ".");
-                    Console.WriteLine("Runtime render smoke test: OK (" + formName + ", HTTP " + code + ", " + stopwatch.ElapsedMilliseconds + " ms)");
+                    Console.WriteLine("Runtime route: reachable, interaction untested (" + formName + ", HTTP " + code + ", " + stopwatch.ElapsedMilliseconds + " ms)");
                 }
             }
             catch (WebException ex)

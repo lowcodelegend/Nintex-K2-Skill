@@ -15,6 +15,7 @@ namespace K2SmartFormsCli
             ApplyResponsiveTable(document, view);
             ApplySingleLineInputs(document, view);
             ApplyRequiredInputs(document, view);
+            ButtonStyles(document,view,false);
             FieldValidationDefinitionXml.Apply(document, view);
             RewriteHiddenControlMappings(document, view);
             ApplyHiddenProperties(document, view);
@@ -25,13 +26,15 @@ namespace K2SmartFormsCli
                 (view.Charts == null || view.Charts.Count == 0))
                 ApplyLabelAboveTwoColumnLayout(document, view);
             ApplySections(document, view);
+            if(view.Type=="capture" && view.LayoutColumns==2 && !UsesLabelsLeft(view) && view.Methods.Count==1 &&
+                string.Equals(view.Methods[0],"Create",StringComparison.OrdinalIgnoreCase))
+                AlignSingleCreate(document,view);
             ApplyHelp(document, view);
             if (view.Type == "capture" && (view.Charts == null || view.Charts.Count == 0))
             {
                 if (view.LayoutColumns == 4) ApplyFourColumnLayout(document, view.Name);
                 else ApplyTwoColumnLayout(document, view);
             }
-            if (view.HiddenVariables.Count > 0) AddHiddenVariables(document, view);
             foreach (var control in document.Descendants().Where(x => x.Name.LocalName == "Control"))
             {
                 var type = (string)control.Attribute("Type") ?? string.Empty;
@@ -62,6 +65,7 @@ namespace K2SmartFormsCli
             VerifyResponsiveTable(document, view);
             VerifySingleLineInputs(document, view);
             VerifyRequiredInputs(document, view);
+            ButtonStyles(document,view,true);
             FieldValidationDefinitionXml.Verify(document, view);
             VerifySections(document, view);
             VerifyHelp(document, view);
@@ -222,6 +226,34 @@ namespace K2SmartFormsCli
                     throw new CliException("View '" + view.Name + "' single-line property '" + property + "' is not a TextBox.");
         }
 
+        private static void ButtonStyles(XDocument doc,ViewDefinition view,bool verify)
+        {
+            if(view.Type!="capture" || view.ProjectTitle!=null || !view.SemanticButtons)return;
+            var buttons=doc.Descendants("View").Single().Element("Controls").Elements("Control")
+                .Where(c=>(string)c.Attribute("Type")=="Button").ToList();
+            foreach(var b in buttons)
+            {
+                var name=(string)b.Element("Name");
+                string style;
+                switch(name)
+                {
+                    case "Delete Button": style="destructiveaction";break;
+                    case "Cancel Button": case "Clear Button": style="quietaction";break;
+                    case "Create Button": case "Save Button": case "Update Button":
+                        if(view.Methods.Count!=1)continue;
+                        style="mainaction"; break;
+                    default:continue;
+                }
+                if(!verify)
+                {
+                    if(b.Element("Properties")==null)b.Add(new XElement("Properties"));
+                    SetProperty(b.Element("Properties"),"ButtonStyle",style);
+                }
+                else if(!String.Equals(PropertyValue(b,"ButtonStyle"),style,StringComparison.OrdinalIgnoreCase))
+                    throw new CliException("Unexpected native style on "+view.Name+" "+name);
+            }
+        }
+
         private static void ApplyRequiredInputs(XDocument document, ViewDefinition view)
         {
             foreach (var property in view.RequiredProperties)
@@ -253,10 +285,30 @@ namespace K2SmartFormsCli
                 controls.Add(Control(ns, rowId, "Row", section.Title + " Section Row", null, null));
                 controls.Add(Control(ns, cellId, "Cell", section.Title + " Section Cell", null, null));
                 controls.Add(Control(ns, labelId, "Label", section.Title + " Section Header", "Text", section.Title));
+                XElement sub=null;
+                if(!string.IsNullOrWhiteSpace(section.Subtitle))
+                {
+                    var subId=NewId();
+                    var subLabel=Control(ns,subId,"DataLabel",section.Title+" Section Subtitle","Text",section.Subtitle);
+                    var props=subLabel.Element(ns+"Properties");
+                    SetProperty(props,"LiteralVal","false");
+                    SetProperty(props,"WrapText","true");
+                    controls.Add(subLabel);
+                    sub=new XElement(ns+"Control",new XAttribute("ID",subId));
+                }
                 firstRow.AddBeforeSelf(new XElement(ns + "Row", new XAttribute("ID", rowId),
                     new XElement(ns + "Cells", new XElement(ns + "Cell", new XAttribute("ID", cellId),
                         new XAttribute("ColumnSpan", view.LayoutColumns == 4 ? "4" : "2"),
                         new XElement(ns + "Control", new XAttribute("ID", labelId))))));
+                if(sub!=null)
+                {
+                    var subRow=NewId();var subCell=NewId();
+                    controls.Add(Control(ns,subRow,"Row",section.Title+" Subtitle Row",null,null));
+                    controls.Add(Control(ns,subCell,"Cell",section.Title+" Subtitle Cell",null,null));
+                    firstRow.AddBeforeSelf(new XElement(ns+"Row",new XAttribute("ID",subRow),
+                        new XElement(ns+"Cells",new XElement(ns+"Cell",new XAttribute("ID",subCell),
+                            new XAttribute("ColumnSpan",view.LayoutColumns==4?"4":"2"),sub))));
+                }
             }
         }
 
@@ -266,6 +318,17 @@ namespace K2SmartFormsCli
             {
                 var firstRow = FindPropertyRow(document, view, section.Properties[0]);
                 var previous = firstRow.ElementsBeforeSelf().LastOrDefault(x => x.Name.LocalName == "Row");
+                if(!string.IsNullOrWhiteSpace(section.Subtitle))
+                {
+                    var subtitle=previous==null?null:previous.Descendants().Where(x=>x.Name.LocalName=="Control")
+                        .Select(x=>FindControlDefinition(document,(string)x.Attribute("ID")))
+                        .FirstOrDefault(x=>x!=null && ChildValue(x,"Name")==section.Title+" Section Subtitle");
+                    if(subtitle==null || PropertyValue(subtitle,"Text")!=section.Subtitle)
+                        throw new CliException("Missing section subtitle "+section.Title);
+                    // Existing projects can have both controls in one cell.
+                    if(previous.Descendants(previous.Name.Namespace+"Control").Count()==1)
+                        previous=previous.ElementsBeforeSelf().LastOrDefault(x=>x.Name.LocalName=="Row");
+                }
                 if (previous == null || !previous.Descendants().Where(x => x.Name.LocalName == "Control")
                     .Select(x => FindControlDefinition(document, (string)x.Attribute("ID")))
                     .Any(x => x != null && string.Equals((string)x.Attribute("Type"), "Label", StringComparison.OrdinalIgnoreCase) &&
@@ -770,6 +833,9 @@ namespace K2SmartFormsCli
                 var row = FindPropertyRow(document, view, label.Key);
                 var labelControl = FindPropertyLabelControl(document, view, label.Key, row);
                 var expected = EffectivePropertyLabel(view, label.Value);
+                // 0.91 projects kept an extra colon after question labels. Accept existing definitions.
+                if (!view.SemanticButtons && labelControl!=null && expected.EndsWith("?",StringComparison.Ordinal) &&
+                    PropertyValue(labelControl,"Text")==expected+":")continue;
                 if (labelControl == null || !string.Equals(PropertyValue(labelControl, "Text"), expected, StringComparison.Ordinal))
                     throw new CliException("View '" + view.Name + "' property '" + label.Key + "' does not use label '" + expected +
                         "' (found " + (labelControl == null ? "<none>" : ChildValue(labelControl, "Name") + "='" + PropertyValue(labelControl, "Text") + "'") + ").");
@@ -779,7 +845,7 @@ namespace K2SmartFormsCli
         private static string EffectivePropertyLabel(ViewDefinition view, string value)
         {
             if (!view.Options.Contains("colon-labels", StringComparer.OrdinalIgnoreCase) ||
-                string.IsNullOrEmpty(value) || value.EndsWith(":", StringComparison.Ordinal))
+                string.IsNullOrEmpty(value) || value.EndsWith(":", StringComparison.Ordinal) || value.EndsWith("?", StringComparison.Ordinal))
                 return value;
             return value + ":";
         }
@@ -795,7 +861,7 @@ namespace K2SmartFormsCli
                 if (label == null) continue;
                 var text = PropertyValue(label, "Text") ?? ChildValue(label, "DisplayName") ??
                     ChildValue(label, "Name") ?? property;
-                if (text.EndsWith(":", StringComparison.Ordinal)) continue;
+                if (EffectivePropertyLabel(view,text)==text) continue;
                 var properties = label.Elements().FirstOrDefault(x => x.Name.LocalName == "Properties");
                 if (properties == null)
                 {
@@ -806,7 +872,7 @@ namespace K2SmartFormsCli
             }
         }
 
-        private static XElement FindPropertyLabelControl(XDocument document, ViewDefinition view, string property, XElement row)
+        internal static XElement FindPropertyLabelControl(XDocument document, ViewDefinition view, string property, XElement row)
         {
             var field = document.Descendants().FirstOrDefault(x => x.Name.LocalName == "Field" &&
                 string.Equals(ChildValue(x, "FieldName"), property, StringComparison.OrdinalIgnoreCase));
@@ -826,7 +892,7 @@ namespace K2SmartFormsCli
             return null;
         }
 
-        private static XElement FindPropertyRow(XDocument document, ViewDefinition view, string property)
+        internal static XElement FindPropertyRow(XDocument document, ViewDefinition view, string property)
         {
             var field = document.Descendants().FirstOrDefault(x => x.Name.LocalName == "Field" && string.Equals(ChildValue(x, "FieldName"), property, StringComparison.OrdinalIgnoreCase));
             if (field == null) throw new CliException("View '" + view.Name + "' has no field for property label '" + property + "'.");
@@ -882,6 +948,28 @@ namespace K2SmartFormsCli
             }
         }
 
+        private static void AlignSingleCreate(XDocument document,ViewDefinition view)
+        {
+            var controls=document.Descendants("View").Single().Element("Controls");
+            var button=controls.Elements("Control").FirstOrDefault(c=>(string)c.Attribute("Type")=="Button" &&
+                (string)c.Element("Name")=="Create Button");
+            if(button==null)return;
+            var grid=FindBodyGrid(document,view.Name);
+            var row=grid.Elements("Rows").Elements("Row").SingleOrDefault(r=>r.Descendants("Control")
+                .Any(c=>(string)c.Attribute("ID")== (string)button.Attribute("ID")));
+            if(row==null || row.Descendants("Control").Count()!=1)return;
+            var cells=row.Element("Cells").Elements("Cell").ToList();
+            if(cells.Count!=2 || !cells[0].Elements("Control").Any())return;
+            var cell=controls.Elements("Control").Single(c=>(string)c.Attribute("ID")== (string)cells[0].Attribute("ID"));
+            var style=FormActionAlignment.CellControl("",(string)cell.Attribute("ID"),"Create Cell",FormActionAlignment.Right).Element("Styles");
+            cell.Elements("Styles").Remove();
+            cell.Add(style);
+            cells[0].SetAttributeValue("ColumnSpan","2");
+            var empty=controls.Elements("Control").SingleOrDefault(c=>(string)c.Attribute("ID")== (string)cells[1].Attribute("ID"));
+            cells[1].Remove();
+            if(empty!=null)empty.Remove();
+        }
+
         private static void ApplyTwoColumnLayout(XDocument document, ViewDefinition view)
         {
             var grid = FindBodyGrid(document, view.Name);
@@ -935,7 +1023,7 @@ namespace K2SmartFormsCli
             XElement pending = null;
             var pendingSection = int.MinValue;
             var pendingCount = 0;
-            foreach (var fieldCell in fieldCells)
+            foreach (var fieldCell in fieldCells.OrderBy(f=>view.Properties.FindIndex(p=>String.Equals(p,f.Property,StringComparison.OrdinalIgnoreCase))))
             {
                 if (fieldCell.Long)
                 {
@@ -1020,9 +1108,10 @@ namespace K2SmartFormsCli
                     throw new CliException("View '" + view.Name + "' property '" + property +
                         "' must place exactly one Label above its control in the same cell.");
                 if (view.Options.Contains("colon-labels", StringComparer.OrdinalIgnoreCase) &&
-                    !(PropertyValue(labels[0], "Text") ?? string.Empty).EndsWith(":", StringComparison.Ordinal))
+                    !(PropertyValue(labels[0], "Text") ?? string.Empty).EndsWith(":", StringComparison.Ordinal) &&
+                    !(PropertyValue(labels[0], "Text") ?? string.Empty).EndsWith("?", StringComparison.Ordinal))
                     throw new CliException("View '" + view.Name + "' property '" + property +
-                        "' label does not end with a colon.");
+                        "' label needs a colon or question mark.");
                 propertyCells[property] = cells[0];
             }
 
@@ -1060,7 +1149,7 @@ namespace K2SmartFormsCli
             SetProperty(properties, "Size", size);
         }
 
-        private static void SetBold(XElement control)
+        internal static void SetBold(XElement control)
         {
             var ns = control.Name.Namespace;
             var styles = control.Elements().FirstOrDefault(x => x.Name.LocalName == "Styles");
@@ -1107,37 +1196,6 @@ namespace K2SmartFormsCli
             var type = (string)control.Attribute("Type") ?? string.Empty;
             return type.IndexOf("Area", StringComparison.OrdinalIgnoreCase) >= 0 ||
                    string.Equals(type, "FilePostBack", StringComparison.OrdinalIgnoreCase);
-        }
-
-        private static void AddHiddenVariables(XDocument document, ViewDefinition view)
-        {
-            var root = document.Descendants().First(x => x.Name.LocalName == "View");
-            var controls = root.Elements().First(x => x.Name.LocalName == "Controls");
-            var grid = FindBodyGrid(document, view.Name); var ns = grid.Name.Namespace;
-            var tableId = NewId();
-            controls.Add(Control(ns, tableId, "Table", "tblDebug", "IsVisible", "false"));
-            var nestedRows = new XElement(ns + "Rows");
-            foreach (var variable in view.HiddenVariables)
-            {
-                var rowId = NewId(); var cellId = NewId(); var labelId = NewId();
-                controls.Add(Control(ns, rowId, "Row", variable.Name + " Debug Row", null, null));
-                controls.Add(Control(ns, cellId, "Cell", variable.Name + " Debug Cell", null, null));
-                var label = Control(ns, labelId, "DataLabel", variable.Name, "DataType", variable.DataType);
-                var props = label.Elements().First(x => x.Name.LocalName == "Properties");
-                props.Add(Property(ns, "LiteralVal", "false"));
-                if (variable.DefaultValue != null) props.Add(Property(ns, "Text", variable.DefaultValue));
-                controls.Add(label);
-                nestedRows.Add(new XElement(ns + "Row", new XAttribute("ID", rowId), new XElement(ns + "Cells",
-                    new XElement(ns + "Cell", new XAttribute("ID", cellId), new XElement(ns + "Control", new XAttribute("ID", labelId))))));
-            }
-            var outerRows = grid.Elements().First(x => x.Name.LocalName == "Rows");
-            var outerRowId = NewId(); var outerCellId = NewId();
-            controls.Add(Control(ns, outerRowId, "Row", "tblDebug Row", null, null));
-            controls.Add(Control(ns, outerCellId, "Cell", "tblDebug Cell", null, null));
-            outerRows.Add(new XElement(ns + "Row", new XAttribute("ID", outerRowId), new XElement(ns + "Cells",
-                new XElement(ns + "Cell", new XAttribute("ID", outerCellId), new XAttribute("ColumnSpan", view.LayoutColumns == 4 ? "4" : "2"),
-                    new XElement(ns + "Control", new XAttribute("ID", tableId), new XAttribute("LayoutType", "Grid"),
-                        new XElement(ns + "Columns", new XElement(ns + "Column", new XAttribute("ID", NewId()), new XAttribute("Size", "100%"))), nestedRows)))));
         }
 
         private static XElement FindBodyGrid(XDocument document, string viewName)

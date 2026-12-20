@@ -77,6 +77,14 @@ namespace K2SmartFormsCli
                         result.ManualProperties.Add(view.Name + "." + property);
                         continue;
                     }
+                    string example;
+                    if (form.PreFill.Values != null && form.PreFill.Values.TryGetValue(view.Name + "." + property, out example))
+                    {
+                        if (binding != null || !new[] { "TextBox", "TextArea" }.Contains((string)control.Attribute("Type"),StringComparer.OrdinalIgnoreCase)
+                            || string.IsNullOrWhiteSpace(example) || !FieldValidationDefinitionXml.SatisfiesTextConstraint(example, validation))
+                            throw new CliException("Invalid text demo example for " + view.Name + "." + property);
+                        value = example;
+                    }
                     result.Targets.Add(new ResolvedPreFillTarget
                     {
                         ViewGuid = info.Guid,
@@ -91,6 +99,10 @@ namespace K2SmartFormsCli
                     });
                 }
             }
+            if (form.PreFill.Values != null)
+                foreach (var key in form.PreFill.Values.Keys)
+                    if (!result.Targets.Any(x => x.ViewName + "." + x.Property == key))
+                        throw new CliException("Unresolved demo field: " + key);
             result.ManualProperties = result.ManualProperties
                 .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList();
             return result;
@@ -175,7 +187,7 @@ namespace K2SmartFormsCli
             switch (format.ToLowerInvariant())
             {
                 case "email":
-                    const string emailSuffix = "@b.co";
+                    const string emailSuffix = "@example.org";
                     var localLength = Math.Max(1, minimum - emailSuffix.Length);
                     if (maximum.HasValue && localLength + emailSuffix.Length > maximum.Value) return false;
                     value = new string('x', localLength) + emailSuffix;
@@ -289,45 +301,82 @@ namespace K2SmartFormsCli
         }
     }
 
-    internal static class FormPreFillRules
+    internal static partial class FormPreFillRules
     {
         internal const string ButtonName = "btnPreFill";
         internal const string ButtonText = "Pre-fill";
+
+        internal static XElement BaseState(XElement form)
+        {
+            var states = RequiredChild(form,"States").Elements().Where(x => x.Name.LocalName == "State").ToList();
+            if (states.Count == 1) return states[0];
+            var bases = states.Where(x => string.Equals((string)x.Attribute("IsBase"), "True", StringComparison.OrdinalIgnoreCase)).ToList();
+            if (bases.Count != 1) throw new CliException("Expected one authoritative base state.");
+            return bases[0];
+        }
+
+        public static string Reconcile(string xml, FormDefinition definition, ResolvedFormPreFill resolved)
+        {
+            var doc = XDocument.Parse(xml);
+            var form = doc.Descendants("Form").Single();
+            var controls = form.Element("Controls");
+            var button = controls.Elements("Control").SingleOrDefault(x => (string)x.Element("Name") == ButtonName);
+            if (button == null) return Apply(xml, definition, resolved);
+            try { Verify(xml, definition, resolved); return xml; }
+            catch (CliException) { /* Refresh only a complete generator-owned helper. */ }
+            var id = (string)button.Attribute("ID");
+            var area = form.Descendants("Area").Single(x => x.Descendants("Control").Any(c => (string)c.Attribute("ID") == id));
+            var ids = new HashSet<string>(area.DescendantsAndSelf().Select(x => (string)x.Attribute("ID")).Where(x => x != null));
+            var owned = controls.Elements("Control").Where(x => ids.Contains((string)x.Attribute("ID"))).ToList();
+            var names = new HashSet<string>(owned.Select(x => (string)x.Element("Name")));
+            var clicks = form.Descendants("Event").Where(x => (string)x.Attribute("SourceID") == id).ToList();
+            if (owned.Count != 6 || !names.SetEquals(new[] { "tblPreFillActions","Pre-fill Row","Pre-fill Cell",ButtonName,"Pre-fill Area","Pre-fill Area Item" }) ||
+                clicks.Where(x => (string)x.Attribute("Type")=="User").SelectMany(x=>x.Descendants("Action"))
+                    .Any(x => !new[] {"Transfer","ShowMessage"}.Contains((string)x.Attribute("Type"))))
+                throw new CliException("Refusing to replace a customized Pre-fill control.");
+            // The task state can hide the helper via a separate control-property action.
+            // Remove only the single-purpose visibility transfer we generated.
+            foreach (var action in form.Descendants("Action").Where(a =>
+                a.Descendants("Parameter").Any(p => (string)p.Attribute("TargetPath") == id)).ToList())
+            {
+                var targets = action.Descendants("Parameter").ToList();
+                if ((string)action.Attribute("Type") != "Transfer" || targets.Count != 1 ||
+                    ReadProperty(action,"ControlID") != id || ReadProperty(action,"DesignTemplate") != "SetControlProperties" ||
+                    (string)targets[0].Attribute("TargetID") != "IsVisible" || (string)targets[0].Element("SourceValue") != "false" ||
+                    !action.Parent.Elements("Action").Any(sibling => ReadProperty(sibling,"Method") == "LoadProcess"))
+                    throw new CliException("Customized rules reference Pre-fill. Review them before removal.");
+                action.Remove();
+            }
+            clicks.Remove();
+            area.Remove();
+            owned.Remove();
+            var result = Apply(doc.ToString(SaveOptions.DisableFormatting), definition, resolved);
+            Verify(result,definition,resolved);
+            return result;
+        }
 
         public static string Apply(string xml, FormDefinition definition, ResolvedFormPreFill resolved)
         {
             if (!definition.PreFill.EffectiveEnabled) return xml;
             var document = XDocument.Parse(xml);
             var form = document.Descendants().Single(x => x.Name.LocalName == "Form");
-            var controls = RequiredChild(form, "Controls");
-            if (controls.Elements().Any(x => x.Name.LocalName == "Control" &&
-                string.Equals(ChildValue(x, "Name"), ButtonName, StringComparison.OrdinalIgnoreCase)))
-                throw new CliException("Generated Form '" + definition.Name + "' already contains reserved control '" + ButtonName + "'.");
-
             var ns = form.Name.Namespace;
-            var tableId = NewId(); var rowId = NewId(); var cellId = NewId(); var buttonId = NewId();
-            var areaId = NewId(); var itemId = NewId();
-            controls.Add(Control(ns, tableId, "Table", "tblPreFillActions",
-                Property(ns, "IsResponsive", "true", "true", "true")));
-            controls.Add(Control(ns, rowId, "Row", "Pre-fill Row"));
-            controls.Add(FormActionAlignment.CellControl(ns, cellId, "Pre-fill Cell",
-                FormActionAlignment.Left));
-            controls.Add(Control(ns, buttonId, "Button", ButtonName,
-                Property(ns, "Text", ButtonText, ButtonText, ButtonText)));
-            controls.Add(Control(ns, areaId, "Area", "Pre-fill Area"));
-            controls.Add(Control(ns, itemId, "AreaItem", "Pre-fill Area Item"));
-
-            var area = new XElement(ns + "Area", new XAttribute("ID", areaId),
-                new XElement(ns + "Items", new XElement(ns + "Item", new XAttribute("ID", itemId),
-                    new XElement(ns + "Canvas",
-                        new XElement(ns + "Control", new XAttribute("ID", tableId), new XAttribute("LayoutType", "Grid"),
-                            new XElement(ns + "Columns", new XElement(ns + "Column",
-                                new XAttribute("ID", NewId()), new XAttribute("Size", "100%"))),
-                            new XElement(ns + "Rows", new XElement(ns + "Row", new XAttribute("ID", rowId),
-                                new XElement(ns + "Cells", new XElement(ns + "Cell", new XAttribute("ID", cellId),
-                                    new XElement(ns + "Control", new XAttribute("ID", buttonId)))))))))));
-            RequiredChild(SelectTargetPanel(form, definition), "Areas").Add(area);
+            var buttonId=AddActionButton(form, definition, ButtonName, ButtonText, "Pre-fill");
             AddRule(form, definition, resolved, buttonId);
+            foreach (var load in form.Descendants("Action").Where(a =>
+                (string)a.Attribute("Type") == "ExecuteWorkflow" && ReadProperty(a,"Method") == "LoadProcess" &&
+                a.Ancestors("Event").Any(e => (string)e.Element("Name") == "Init")).ToList())
+            {
+                load.Parent.Add(new XElement("Action", new XAttribute("ID",NewId()), new XAttribute("DefinitionID",NewId()),
+                    new XAttribute("Type","Transfer"), new XAttribute("ExecutionType","Synchronous"),
+                    new XElement("Properties", Property(ns,"Location","State",null,null),
+                        Property(ns,"DesignTemplate","SetControlProperties",null,null), Property(ns,"ControlID",buttonId,null,null),
+                        Property(ns,"FormID",(string)form.Attribute("ID"),null,null)),
+                    new XElement("Parameters", new XElement("Parameter", new XAttribute("SourceID","Sources"),
+                        new XAttribute("SourceType","Value"), new XAttribute("TargetPath",buttonId),
+                        new XAttribute("TargetPathType","Control"), new XAttribute("TargetID","IsVisible"),
+                        new XAttribute("TargetType","ControlProperty"), new XElement("SourceValue","false")))));
+            }
             var result = document.ToString(SaveOptions.DisableFormatting);
             Verify(result, definition, resolved);
             return result;
@@ -367,7 +416,7 @@ namespace K2SmartFormsCli
                     "' test-only Pre-fill button is not at the bottom of the " +
                     (definition.GuidedJourney == null ? "last visible panel." : "first guided-journey panel."));
 
-            var baseState = RequiredChild(form, "States").Elements().FirstOrDefault(x => x.Name.LocalName == "State");
+            var baseState = BaseState(form);
             if (baseState == null) throw new CliException("K2 Form definition has no base State.");
             ControlRuleDefinition.VerifySystemEvent(baseState, buttonId, "OnClick",
                 "K2 Form '" + definition.Name + "' test-only Pre-fill button");
@@ -414,24 +463,111 @@ namespace K2SmartFormsCli
                 : "Pre-fill: disabled on Form '" + definition.Name + "' (" + definition.PreFill.DisabledReason + ").";
         }
 
+        private static string AddActionButton(XElement form, FormDefinition definition, string name, string text, string prefix)
+        {
+            var controls = RequiredChild(form, "Controls");
+            if (controls.Elements().Any(x => x.Name.LocalName == "Control" &&
+                string.Equals(ChildValue(x, "Name"), name, StringComparison.OrdinalIgnoreCase)))
+                throw new CliException("Generated Form '" + definition.Name + "' already contains reserved control '" + name + "'.");
+
+            var ns = form.Name.Namespace;
+            var tableId = NewId(); var rowId = NewId(); var cellId = NewId(); var buttonId = NewId();
+            var areaId = NewId(); var itemId = NewId();
+            controls.Add(Control(ns, tableId, "Table", prefix=="Pre-fill"?"tblPreFillActions":"tbl"+prefix+"Actions",
+                Property(ns, "IsResponsive", "true", "true", "true")));
+            controls.Add(Control(ns, rowId, "Row", prefix+" Row"));
+            controls.Add(FormActionAlignment.CellControl(ns, cellId, prefix+" Cell",
+                FormActionAlignment.Left));
+            var style=prefix=="QuoteRemove"?"destructiveaction":prefix=="QuoteSubmit"?"mainaction":"quietaction";
+            controls.Add(Control(ns, buttonId, "Button", name,
+                Property(ns, "Text", text, text, text),
+                Property(ns, "ButtonStyle",style,style,style)));
+            controls.Add(Control(ns, areaId, "Area", prefix+" Area"));
+            controls.Add(Control(ns, itemId, "AreaItem", prefix+" Area Item"));
+
+            var area = new XElement(ns + "Area", new XAttribute("ID", areaId),
+                new XElement(ns + "Items", new XElement(ns + "Item", new XAttribute("ID", itemId),
+                    new XElement(ns + "Canvas",
+                        new XElement(ns + "Control", new XAttribute("ID", tableId), new XAttribute("LayoutType", "Grid"),
+                            new XElement(ns + "Columns", new XElement(ns + "Column",
+                                new XAttribute("ID", NewId()), new XAttribute("Size", "100%"))),
+                            new XElement(ns + "Rows", new XElement(ns + "Row", new XAttribute("ID", rowId),
+                                new XElement(ns + "Cells", new XElement(ns + "Cell", new XAttribute("ID", cellId),
+                                    new XElement(ns + "Control", new XAttribute("ID", buttonId)))))))))));
+            RequiredChild(SelectTargetPanel(form, definition), "Areas").Add(area);
+            return buttonId;
+        }
+
+        internal static void ValidateNavigation(FormDefinition definition, IEnumerable<FormDefinition> forms, string runtime)
+        {
+            var target=definition.NavigateToForm;
+            if(target==null)return;
+            Uri root;
+            if(String.IsNullOrWhiteSpace(target) || target==definition.Name || target=="." || target==".." ||
+                target.IndexOfAny(new[]{'/','\\','?','#','%'})>=0 || forms.Count(x=>x!=null && x.Name==target)!=1 ||
+                !Uri.TryCreate(runtime,UriKind.Absolute,out root) || root.Scheme!="https" ||
+                root.UserInfo!="" || root.Query!="" || root.Fragment!="" || root.AbsolutePath.Trim('/')=="")
+                throw new CliException("navigateToForm needs a different declared Form and an HTTPS Runtime path.");
+        }
+
+        internal static string Navigation(string xml, FormDefinition definition, IEnumerable<FormDefinition> forms, string runtime, bool verify)
+        {
+            var target=definition.NavigateToForm;
+            if(target==null)return xml;
+            ValidateNavigation(definition,forms,runtime);
+            var url=runtime.TrimEnd('/')+"/Form/"+Uri.EscapeDataString(target)+"/";
+            const string name="btnOpenForm";
+            var text="Open "+target.Substring(target.IndexOf('.')+1);
+            var doc=XDocument.Parse(xml);
+            var form=doc.Descendants("Form").Single();
+            if(verify){
+                var button=form.Element("Controls").Elements("Control").SingleOrDefault(c=>(string)c.Element("Name")==name);
+                if(button==null || ReadProperty(button,"Text")!=text)
+                    throw new CliException("Missing navigation button on "+definition.Name);
+                var action=BaseState(form).Descendants("Event").Where(e=>(string)e.Attribute("SourceID")== (string)button.Attribute("ID") &&
+                    (string)e.Element("Name")=="OnClick").SelectMany(e=>e.Descendants("Action")).SingleOrDefault(x=>(string)x.Attribute("Type")=="Navigate");
+                if(action==null || ReadProperty(action,"Target")!="_self" ||
+                    action.Descendants("Parameter").Single(x=>(string)x.Attribute("TargetID")=="BaseURL").Value!=url)
+                    throw new CliException("Unexpected navigation target on "+definition.Name);
+                return xml;
+            }
+            var id=AddActionButton(form,definition,name,text,"Navigation");
+            var go=RuleNavigation(url);
+            AddRule(form,definition,null,id,go,name,text);
+            return doc.ToString(SaveOptions.DisableFormatting);
+        }
+
+        private static XElement RuleNavigation(string url)
+        {
+            return new XElement("Action",new XAttribute("ID",NewId()),new XAttribute("DefinitionID",NewId()),
+                new XAttribute("Type","Navigate"),new XAttribute("ExecutionType","Synchronous"),
+                new XElement("Properties",Property("","Url","baseURL",null,null),Property("","Target","_self",null,null),Property("","Location","Form",null,null)),
+                new XElement("Parameters",new XElement("Parameter",new XAttribute("SourceID","Sources"),new XAttribute("SourceType","Value"),
+                    new XAttribute("TargetID","BaseURL"),new XAttribute("TargetName","BaseURL"),new XAttribute("TargetType","Value"),
+                    new XElement("SourceValue",new XAttribute(XNamespace.Xml+"space","preserve"),new XElement("Source",new XAttribute("SourceType","Value"),url)))));
+        }
+
         private static void AddRule(XElement form, FormDefinition definition,
-            ResolvedFormPreFill resolved, string buttonId)
+            ResolvedFormPreFill resolved, string buttonId, XElement custom=null, string name=ButtonName, string text=ButtonText)
         {
             var ns = form.Name.Namespace;
-            var state = RequiredChild(RequiredChild(form, "States"), "State");
+            var state = BaseState(form);
             var events = state.Elements().FirstOrDefault(x => x.Name.LocalName == "Events");
             if (events == null) { events = new XElement(ns + "Events"); state.Add(events); }
             var actions = new XElement(ns + "Actions");
-            if (resolved.Targets.Count > 0) actions.Add(BuildTransfer(form, resolved));
-            actions.Add(BuildMessage(ns, resolved));
+            if(custom!=null) actions.Add(custom);
+            else {
+                if (resolved.Targets.Count > 0) actions.Add(BuildTransfer(form, resolved));
+                actions.Add(BuildMessage(ns, resolved));
+            }
             events.Add(ControlRuleDefinition.BuildSystemEvent(ns, buttonId, "OnClick"));
             events.Add(new XElement(ns + "Event", new XAttribute("ID", NewId()),
                 new XAttribute("DefinitionID", NewId()), new XAttribute("Type", "User"),
                 new XAttribute("SourceID", buttonId), new XAttribute("SourceType", "Control"),
-                new XAttribute("SourceName", ButtonName), new XAttribute("SourceDisplayName", ButtonName),
+                new XAttribute("SourceName", name), new XAttribute("SourceDisplayName", name),
                 new XElement(ns + "Name", "OnClick"),
                 new XElement(ns + "Properties",
-                    Property(ns, "RuleFriendlyName", "When " + ButtonText + " is Clicked", null, null),
+                    Property(ns, "RuleFriendlyName", "When " + text + " is Clicked", null, null),
                     Property(ns, "Location", definition.Name, null, null)),
                 new XElement(ns + "Handlers",
                     new XElement(ns + "Handler", new XAttribute("ID", NewId()),

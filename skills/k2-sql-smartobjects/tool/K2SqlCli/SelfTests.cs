@@ -45,6 +45,19 @@ namespace K2SqlCli
                 "builder cleanup deletes Data before the application root");
             Assert(K2Manager.CleanupCategoryPaths(null, true).Count == 0,
                 "category cleanup is disabled without a configured application root");
+            var table = "<smartobjectroot><methods><method name='Create'><serviceinstances><serviceinstance><objects><object>" +
+                "<properties><property name='Actor' type='System.String' sotype='text'><mappings><mapping type='property'>" +
+                "<property name='Actor'/></mapping></mappings></property></properties><methods><method name='Create'>" +
+                "<input><property name='Actor'/></input></method></methods></object></objects></serviceinstance></serviceinstances>" +
+                "<input><property name='Actor'/></input></method></methods></smartobjectroot>";
+            var actor = new SmartObjectSystemValueMapping { SmartObject="Demo", Method="Create", Target="Actor", Value="ConnectedUserFQN" };
+            var mapped = K2Manager.ApplySystemValueMapping(table,actor);
+            Assert(mapped.Contains("ConnectedUserFQN") && K2Manager.ApplySystemValueMapping(mapped,actor)==mapped,
+                "Table property mapping must follow method input and converge");
+            bool refused = false;
+            try { K2Manager.ApplySystemValueMapping(table.Replace("input>", "return>"),actor); }
+            catch (CliException) { refused = true; }
+            Assert(refused, "Return-only properties cannot become system inputs");
             Console.WriteLine("SELFTEST SUCCEEDED: server-side ConnectedUserFQN SmartObject method mapping and bounded category cleanup paths");
         }
 

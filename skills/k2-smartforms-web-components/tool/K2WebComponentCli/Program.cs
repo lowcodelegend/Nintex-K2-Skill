@@ -20,13 +20,15 @@ namespace K2WebComponentCli
         public string UserName;
         public string PasswordEnvironmentVariable;
         public string Package;
+        public string Backup;
         public string Tag;
+        public Guid? ExpectedId;
         public bool Confirm;
     }
 
     internal static class Program
     {
-        private const string Version = "0.4.3";
+        private const string Version = "0.7.0";
 
         public static int Main(string[] args)
         {
@@ -39,8 +41,16 @@ namespace K2WebComponentCli
                 var manager = new ControlManager(options);
                 switch (options.Command)
                 {
+                    case "check-package":
+                        Require(options.Package, "--package");
+                        Require(options.Tag, "--tag");
+                        PackageValidation.ReadValidated(Path.GetFullPath(options.Package), options.Tag);
+                        Console.WriteLine("Control package validated offline: " + options.Tag);
+                        break;
                     case "doctor": manager.Doctor(); break;
                     case "list": manager.List(); break;
+                    case "inspect": Require(options.Tag,"--tag"); manager.Inspect(options.Tag); break;
+                    case "backup": Require(options.Tag, "--tag"); manager.Backup(options.Tag); break;
                     case "deploy":
                         Require(options.Package, "--package");
                         Require(options.Tag, "--tag");
@@ -50,6 +60,7 @@ namespace K2WebComponentCli
                     case "verify": Require(options.Tag, "--tag"); manager.Verify(options.Tag); break;
                     case "cleanup":
                         Require(options.Tag, "--tag");
+                        if (!options.ExpectedId.HasValue) throw new CliException("Inspect first and specify the exact --expected-id for cleanup.");
                         if (!options.Confirm) throw new CliException("cleanup deletes a registered control; pass --confirm.");
                         manager.Cleanup(options.Tag);
                         break;
@@ -92,6 +103,12 @@ namespace K2WebComponentCli
                     case "--user": result.UserName = value; result.Integrated = false; break;
                     case "--password-env": result.PasswordEnvironmentVariable = value; result.Integrated = false; break;
                     case "--package": result.Package = value; break;
+                    case "--backup": result.Backup = value; break;
+                    case "--expected-id":
+                        Guid controlId;
+                        if (!Guid.TryParse(value, out controlId) || controlId == Guid.Empty) throw new CliException("Expected an exact control GUID.");
+                        result.ExpectedId = controlId;
+                        break;
                     case "--tag": result.Tag = value; break;
                     default: throw new CliException("Unknown option '" + key + "'.");
                 }
@@ -109,7 +126,11 @@ namespace K2WebComponentCli
         {
             Console.WriteLine("k2controls " + Version);
             Console.WriteLine("Modern K2 5.9+ Web Component control registration.");
-            Console.WriteLine("Commands: doctor | list | deploy --package control.zip --tag element-name --confirm | verify --tag element-name | cleanup --tag element-name --confirm");
+            Console.WriteLine("Offline: check-package --package control.zip --tag element-name");
+            Console.WriteLine("Read: doctor | list | inspect --tag TAG | verify --tag TAG [--package control.zip] | backup --tag TAG [--backup new.zip]");
+            Console.WriteLine("Register: deploy --package control.zip --tag TAG [--expected-id GUID] [--backup new.zip] --confirm");
+            Console.WriteLine("Delete: cleanup --tag TAG --expected-id GUID [--backup new.zip] --confirm");
+            Console.WriteLine("Updates and deletes save the current ZIP and checksum automatically.");
             Console.WriteLine("Connection: --host localhost --port 5555 --integrated");
             Console.WriteLine("Non-integrated: --security-label K2 --domain DOMAIN --user name --password-env ENV_NAME");
         }

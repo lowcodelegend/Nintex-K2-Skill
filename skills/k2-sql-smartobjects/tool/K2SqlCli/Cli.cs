@@ -190,7 +190,7 @@ namespace K2SqlCli
 
         private static void PrintVersion()
         {
-            Console.WriteLine("k2sql 0.8.1");
+            Console.WriteLine("k2sql 0.10.0");
         }
 
         private static void PrintHelp()

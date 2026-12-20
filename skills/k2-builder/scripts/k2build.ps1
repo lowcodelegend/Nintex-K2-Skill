@@ -11,13 +11,14 @@ param(
 
     [switch]$Confirm,
     [switch]$Resume,
+    [switch]$ActivateWorkflows,
     [switch]$DropDatabase
 )
 
 $ErrorActionPreference = 'Stop'
 
 if ($Command -eq 'version') {
-    Write-Output 'k2build 0.28.5'
+    Write-Output 'k2build 0.41.0'
     return
 }
 
@@ -129,6 +130,14 @@ catch {
 }
 
 $manifestDirectory = Split-Path -Parent $manifestPath
+$accessPaths=[Collections.Generic.List[string]]::new()
+function Test-ComponentAccess([string]$Stage,[string]$File){
+    $check=Join-Path $PSScriptRoot 'Invoke-K2DataPreflight.ps1'
+    $contract=& $check -Stage $Stage -Manifest $File -Operation $Command -ReturnPath
+    if($accessPaths.Count -and $accessPaths[0] -ne [string]$contract){throw 'All components must reference the same data access contract.'}
+    $accessPaths.Add([string]$contract)
+    if($contract){& $check -Stage $Stage -Manifest $File -Operation $Command}
+}
 $solution = Read-JsonFile $manifestPath 'Solution'
 if ($null -eq $solution) {
     throw ($issues -join [Environment]::NewLine)
@@ -199,6 +208,7 @@ if ($null -ne $smartObjects) {
     $smartObjectsPath = Resolve-ComponentManifest $smartObjects 'components.smartObjects'
     if ($null -ne $smartObjectsPath) {
         $smartObjectsManifest = Read-JsonFile $smartObjectsPath 'SmartObjects'
+        if ($smartObjectsManifest) { Test-ComponentAccess $smartObjectBackend $smartObjectsPath }
         $smartObjectSkill = if ($smartObjectBackend -eq 'smartbox') { 'k2-smartbox-smartobjects' } else { 'k2-sql-smartobjects' }
         $smartObjectWrapper = if ($smartObjectBackend -eq 'smartbox') { 'k2smartbox.ps1' } else { 'k2sql.ps1' }
         $planItems.Add([pscustomobject]@{
@@ -258,6 +268,7 @@ if ($null -ne $forms) {
     $formsPath = Resolve-ComponentManifest $forms 'components.forms'
     if ($null -ne $formsPath) {
         $formsManifest = Read-JsonFile $formsPath 'SmartForms'
+        if ($formsManifest) { Test-ComponentAccess Forms $formsPath }
         $formDependencies = Get-DependencyNames $forms
         foreach ($dependency in $formDependencies) {
             if ($dependency -ne 'smartObjects') { Add-Issue "components.forms has unknown dependency '$dependency'." }
@@ -570,6 +581,7 @@ foreach ($workflowComponent in $workflows) {
     $workflowPath = Resolve-ComponentManifest $workflowComponent "workflow '$declaredName'"
     if ($null -eq $workflowPath) { continue }
     $workflowManifest = Read-JsonFile $workflowPath "Workflow '$declaredName'"
+    if ($workflowManifest) { Test-ComponentAccess Workflow $workflowPath }
     $workflowManifests[$declaredName] = [pscustomobject]@{ Path = $workflowPath; Value = $workflowManifest }
 
     $workflowDependencies = Get-DependencyNames $workflowComponent
@@ -811,8 +823,9 @@ if ($Command -in @('deploy', 'verify', 'cleanup')) {
         if (-not (Test-Path -LiteralPath $scriptPath -PathType Leaf)) { throw "Specialist wrapper not found: $scriptPath" }
 
         if ($Item.skill -eq 'k2-workflows') {
-            $workflowAction = if ($Action -eq 'deploy') { 'import-draft' } else { $Action }
+            $workflowAction = if ($Action -eq 'deploy' -and !$ActivateWorkflows) { 'import-draft' } else { $Action }
             $arguments = @($workflowAction, $Item.manifest)
+            if ($ActivateWorkflows -and $Action -eq 'deploy') { $arguments += '--activate' }
             if ($Action -in @('deploy', 'cleanup')) { $arguments += '--confirm' }
             if ($Action -eq 'cleanup') {
                 $arguments += '--delete-deployed'
@@ -895,7 +908,7 @@ if ($Command -in @('deploy', 'verify', 'cleanup')) {
         }
         Write-Output "Deploying checkpoint: $($item.component)"
         Invoke-Specialist $item 'deploy' -ResumeForms:($Resume -and $item.skill -eq 'k2-smartforms')
-        if ($item.skill -eq 'k2-workflows') { $pendingDrafts += $item.component }
+        if ($item.skill -eq 'k2-workflows' -and !$ActivateWorkflows) { $pendingDrafts += $item.component }
     }
     if ($pendingDrafts.Count -gt 0) {
         Write-Output "Workflow drafts imported: $($pendingDrafts -join ', ')"

@@ -1,5 +1,9 @@
 # SmartBox design boundary
 
+Before DDL or publication apply [data-first access](../../k2-builder/references/data-first.md).
+
+For dashboards prefer native [Query methods in K2 5.10](https://help.nintex.com/en-US/nintexautomation/userguide/5.10/Content/Create/SmartObjects/AdvancedSmartObjectsQueryMethods.htm). Each method reads one SmartObject via its List output. Subqueries share that source. Joins and unions are unsupported. Separate metrics can use separate methods on a reporting SmartObject. For cross-object calculations assess a protected projection, a dedicated external reporting/procedure database alongside SmartBox using supported access, or SQL storage. Check caller scope before aggregation and record extra deployment dependencies. Never modify K2 system tables. Recheck limitations on upgrade independently of ADO.NET provider capabilities.
+
 SmartBox stores data inside K2 and is well suited to small, application-owned records that need ordinary CRUD with little infrastructure.
 
 ## Prefer SmartBox

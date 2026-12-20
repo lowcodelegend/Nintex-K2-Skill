@@ -56,7 +56,7 @@ class RoutePlanner:
 
     def endpoint(node, key, distance=28):
         side, index = key.rsplit('_', 1)
-        x, y = node['ui']['x'], node['ui']['y']
+        x, y = node['ui'].get('x',0), node['ui']['y']
         delta = (int(index)-1)*14
         return {'topPorts': (x+delta,y-distance), 'bottomPorts': (x+delta,y+distance), 'leftPorts': (x-distance,y+delta), 'rightPorts': (x+distance,y+delta)}[side]
 
@@ -65,11 +65,11 @@ class RoutePlanner:
         a = self.endpoint(edge['source'], edge['out_port']); b = self.endpoint(edge['source'], edge['out_port'],48)
         z = self.endpoint(edge['target'], edge['in_port']); y = self.endpoint(edge['target'], edge['in_port'],48)
         # Visibility-grid A*: preserve clear body corridors, favor few bends, penalize crossing existing routes.
-        boxes = [(n['ui']['x']-38,n['ui']['y']-38,n['ui']['x']+38,n['ui']['y']+38,n) for n in self.nodes]
+        boxes = [(n['ui'].get('x',0)-38,n['ui']['y']-38,n['ui'].get('x',0)+38,n['ui']['y']+38,n) for n in self.nodes]
         for n in self.nodes:
-            cx=n['ui']['x']+n['ui']['labelX'];cy=n['ui']['y']+42+n['ui']['labelY']
+            cx=n['ui'].get('x',0)+n['ui'].get('labelX',0);cy=n['ui']['y']+42+n['ui'].get('labelY',0)
             boxes.append((cx-102,cy-18,cx+102,cy+18,n))
-        xs = sorted({a[0],b[0],y[0],z[0]} | {n['ui']['x']+offset for n in self.nodes for offset in (-168,-84,0,84,168)})
+        xs = sorted({a[0],b[0],y[0],z[0]} | {n['ui'].get('x',0)+offset for n in self.nodes for offset in (-168,-84,0,84,168)})
         if edge['channel_x'] is not None:xs=sorted(set(xs)|{edge['channel_x']})
         ys = sorted({a[1],b[1],y[1],z[1]} | {n['ui']['y']+offset for n in self.nodes for offset in (-84,0,84)})
         def blocked(p,q):

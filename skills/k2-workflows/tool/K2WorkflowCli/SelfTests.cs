@@ -45,6 +45,10 @@ namespace K2WorkflowCli
             Assert(WorkflowManager.IsOwnedWorkflowCategoryLink("Workflow", @"APP.Loans WFs\APP.Test", "APP.Test", @"APP.Loans WFs\APP.Test", "APP.Test"), "exact stale workflow category link recognized");
             Assert(!WorkflowManager.IsOwnedWorkflowCategoryLink("Form", @"APP.Loans WFs\APP.Test", "APP.Test", @"APP.Loans WFs\APP.Test", "APP.Test"), "cleanup retains other artifact kinds");
             Assert(!WorkflowManager.IsOwnedWorkflowCategoryLink("Workflow", @"APP.Loans WFs\APP.Foreign", "APP.Foreign", @"APP.Loans WFs\APP.Test", "APP.Test"), "cleanup retains undeclared workflow links");
+            Assert(WorkflowImporter.IsConverter("ConvertWorkflow") && WorkflowImporter.IsConverter("ConvertWorkflows") &&
+                !WorkflowImporter.IsConverter("ConvertWorkflowTest"), "exact supported converter names");
+            Assert(WorkflowJsonBuilder.OutcomeTitle("Resolve") == "Resolve" &&
+                WorkflowJsonBuilder.OutcomeTitle("Approve") == "Approved", "custom workflow decisions");
             var stageNames = new List<string>();
             var stageIds = new Dictionary<string, int>();
             for (var index = 0; index < 8; index++)
@@ -181,6 +185,30 @@ namespace K2WorkflowCli
                 .Where(x => (int?)x["componentId"] == 30011).Select(x => x["configuration"]["controlValues"]["pmInputs"]["values"]).ToArray();
             Assert(statusMappings.Length == 3 && statusMappings.All(x => x["Title"] != null && x["CreatedOn"] == null), "all outcome status events supply required fields without writing optional empty dates");
             Assert(statusMappings.All(x => (int?)x["Id"]["value"]["smartFields"][0]["componentId"] == 10011), "SmartForms status identifiers come from the primary request reference");
+            approval.Email.Enabled=false;
+            approval.SmartForms.StartState="Submit";
+            approval.UserTask.Actions=new List<string>{"Advance","Return"};
+            approval.ReviewCycle=new ReviewCycleSettings{
+                CorrectionStatus="Correction", FinalStatus="Final", CorrectionState="Correct", FinalState="Decide",
+                Correction=new UserTaskSettings{Name="Correct", Instructions="Correct",Assignees=new List<string>{"$originator"},Actions=new List<string>{"Resubmit","Withdraw"}},
+                FinalReview=new UserTaskSettings{Name="Decide", Instructions="Decide",Assignees=new List<string>{"$role:TST.Coordinators"},Actions=new List<string>{"Approve","Reject"}}
+            };
+            approval.ReviewCycle.Validate(approval);
+            var cycle=JObject.Parse(WorkflowJsonBuilder.BuildRequestApproval(approval,requestObject,approvalForm,null));
+            WorkflowJsonBuilder.VerifyReviewCycle(cycle,approval);
+            foreach(var change in new Action<JObject>[] {
+                o=>o["links"][11]["toInternalId"]=3,
+                o=>o["nodes"][6]["children"][0]["configuration"]["destinationSets"][0]["destinationItems"][0]["type"]="User",
+                o=>o["nodes"][8]["children"][0]["configuration"]["controlValues"]["pmInputs"]["values"]["Status"]["value"]["smartFields"][0]["text"]="Rejected",
+                o=>o["nodes"][7]["configuration"]["outcomes"][0]["title"]="Reject"
+            }){
+                var altered=(JObject)cycle.DeepClone();
+                change(altered);
+                bool rejected=false;
+                try{WorkflowJsonBuilder.VerifyReviewCycle(altered,approval);}catch(CliException){rejected=true;}
+                Assert(rejected,"review cycle drift");
+            }
+            Console.WriteLine("SELFTEST review cycle: three tasks, role, outcome, status and loop drift passed.");
             Console.WriteLine("SELFTEST SUCCEEDED: task routing, lifecycle generation, authentication guards, category display paths, submission presentation verification, request-reference binding, child-component validation, and required status inputs without optional dates");
         }
 

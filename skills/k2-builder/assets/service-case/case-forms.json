@@ -1,0 +1,690 @@
+{
+  "name": "CSD.ServiceCases",
+  "k2": {
+    "securityLabel": "K2SQL",
+    "integrated": false,
+    "userName": "ExampleUser",
+    "host": "localhost",
+    "passwordEnvironmentVariable": "K2_DEPLOYMENT_PASSWORD",
+    "port": 5555
+  },
+  "application": {
+    "rootCategoryPath": "K2 Skills\\CSD.ServiceCases",
+    "theme": "Lithium",
+    "styleProfile": "CSD.Case Desk",
+    "replaceExisting": false,
+    "checkIn": true,
+    "views": [
+      {
+        "name": "CSD.Case Intake",
+        "smartObject": "CSD_ServiceSql_CSD_CaseRecord",
+        "type": "capture",
+        "properties": [
+          "CaseId",
+          "CategoryCode",
+          "Subject",
+          "Details",
+          "Remedy"
+        ],
+        "methods": [
+          "Create"
+        ],
+        "options": [
+          "editable",
+          "toolbar"
+        ],
+        "validations": [
+          {
+            "property": "Subject",
+            "required": true,
+            "maxLength": 160,
+            "minLength": 3,
+            "sourceConstraint": "CK_Case_Subject",
+            "message": "Enter at least 3 characters."
+          },
+          {
+            "property": "Details",
+            "required": true,
+            "maxLength": 2000,
+            "minLength": 10,
+            "sourceConstraint": "CK_Case_Details",
+            "message": "Describe the issue in at least 10 characters."
+          },
+          {
+            "property": "CategoryCode",
+            "required": true,
+            "maxLength": 24
+          },
+          {
+            "property": "Remedy",
+            "maxLength": 400
+          }
+        ],
+        "requiredProperties": [
+          "Subject",
+          "Details",
+          "CategoryCode"
+        ],
+        "readOnlyProperties": [
+          "CaseId"
+        ],
+        "lookupControls": [
+          {
+            "property": "CategoryCode",
+            "lookup": "Service"
+          }
+        ],
+        "lookupRequiredProperties": [
+          "CategoryCode"
+        ],
+        "propertyLabels": {
+          "CategoryCode": "Service category",
+          "Subject": "Short summary",
+          "Details": "What needs attention?",
+          "CaseId": "Case reference",
+          "Remedy": "Requested remedy"
+        },
+        "singleLineProperties": [
+          "Subject"
+        ],
+        "sections": [
+          {
+            "title": "Request information",
+            "subtitle": "Choose the service that best matches the request.",
+            "properties": [
+              "CaseId",
+              "CategoryCode"
+            ]
+          },
+          {
+            "title": "Description",
+            "subtitle": "Include the impact and what you need next.",
+            "properties": [
+              "Subject",
+              "Details",
+              "Remedy"
+            ]
+          }
+        ],
+        "guidance": [
+          {
+            "name": "Incident guidance",
+            "property": "CategoryCode",
+            "value": "Incident",
+            "text": "Describe the affected service, who is blocked and when the issue began."
+          },
+          {
+            "name": "Complaint guidance",
+            "property": "CategoryCode",
+            "value": "Complaint",
+            "text": "Include the outcome you are requesting."
+          }
+        ],
+        "conditionalFields": [
+          {
+            "property": "CategoryCode",
+            "value": "Complaint",
+            "target": "Remedy",
+            "requiredWhenVisible": true,
+            "whenHidden": "retain"
+          }
+        ]
+      },
+      {
+        "name": "CSD.Service Editor",
+        "smartObject": "CSD_ServiceSql_CSD_Category",
+        "type": "capture",
+        "properties": [
+          "CategoryCode",
+          "CategoryName",
+          "TargetHours"
+        ],
+        "methods": [
+          "Create",
+          "Read",
+          "Update",
+          "Delete"
+        ],
+        "options": [
+          "editable",
+          "toolbar"
+        ],
+        "validations": [
+          {
+            "property": "CategoryCode",
+            "required": true,
+            "maxLength": 24
+          },
+          {
+            "property": "CategoryName",
+            "required": true,
+            "maxLength": 80
+          },
+          {
+            "property": "TargetHours",
+            "required": true,
+            "sourceConstraint": "CK_Category_Target",
+            "message": "Enter 1 to 8760 hours.",
+            "minimum": 1,
+            "maximum": 8760
+          }
+        ],
+        "requiredProperties": [
+          "CategoryCode",
+          "CategoryName",
+          "TargetHours"
+        ],
+        "area": "admin"
+      },
+      {
+        "name": "CSD.Services",
+        "smartObject": "CSD_ServiceSql_CSD_Category",
+        "type": "list",
+        "properties": [
+          "CategoryCode",
+          "CategoryName",
+          "TargetHours"
+        ],
+        "methods": [],
+        "options": [
+          "toolbar"
+        ],
+        "defaultListMethod": "List",
+        "area": "admin"
+      },
+      {
+        "name": "CSD.Service Levels",
+        "smartObject": "CSD_ServiceSql_CSD_DeskSummary",
+        "type": "capture",
+        "properties": [
+          "TotalCases",
+          "OpenCases",
+          "Overdue",
+          "ClosedOnTime"
+        ],
+        "methods": [],
+        "options": [],
+        "defaultListMethod": "List",
+        "metricCards": [
+          {
+            "property": "TotalCases",
+            "label": "Cases",
+            "tone": "neutral",
+            "explanation": "All recorded cases."
+          },
+          {
+            "property": "OpenCases",
+            "label": "Open",
+            "tone": "info",
+            "explanation": "Cases outside terminal stages."
+          },
+          {
+            "property": "Overdue",
+            "label": "Past due",
+            "tone": "critical",
+            "explanation": "Open cases past their original UTC target."
+          },
+          {
+            "property": "ClosedOnTime",
+            "label": "On time",
+            "tone": "positive",
+            "explanation": "Cases closed at or before the target."
+          }
+        ]
+      },
+      {
+        "name": "CSD.Case Register",
+        "smartObject": "CSD_ServiceSql_CSD_CaseRecord",
+        "type": "list",
+        "properties": [
+          "CaseId",
+          "Subject",
+          "CategoryCode",
+          "StageCode",
+          "Reporter",
+          "DueUtc"
+        ],
+        "methods": [],
+        "options": [
+          "toolbar"
+        ],
+        "defaultListMethod": "List"
+      },
+      {
+        "name": "CSD.Case Editor",
+        "smartObject": "CSD_ServiceSql_CSD_CaseRecord",
+        "type": "capture",
+        "properties": [
+          "CaseId",
+          "StageCode",
+          "CategoryCode",
+          "Subject",
+          "Details",
+          "Remedy",
+          "CreatedUtc",
+          "DueUtc"
+        ],
+        "methods": [
+          "Create",
+          "Read",
+          "Update"
+        ],
+        "options": [
+          "editable",
+          "toolbar"
+        ],
+        "validations": [
+          {
+            "property": "Subject",
+            "required": true,
+            "maxLength": 160,
+            "minLength": 3,
+            "sourceConstraint": "CK_Case_Subject",
+            "message": "Enter at least 3 characters."
+          },
+          {
+            "property": "Details",
+            "required": true,
+            "maxLength": 2000,
+            "minLength": 10,
+            "sourceConstraint": "CK_Case_Details",
+            "message": "Describe the issue in at least 10 characters."
+          },
+          {
+            "property": "CategoryCode",
+            "required": true,
+            "maxLength": 24
+          },
+          {
+            "property": "Remedy",
+            "maxLength": 400
+          }
+        ],
+        "requiredProperties": [
+          "Subject",
+          "Details",
+          "CategoryCode"
+        ],
+        "lookupControls": [
+          {
+            "property": "CategoryCode",
+            "lookup": "Service"
+          }
+        ],
+        "lookupRequiredProperties": [
+          "CategoryCode"
+        ],
+        "propertyLabels": {
+          "CategoryCode": "Service category",
+          "Subject": "Short summary",
+          "Details": "What needs attention?",
+          "Remedy": "Requested remedy"
+        },
+        "readOnlyProperties": [
+          "CaseId",
+          "StageCode",
+          "CreatedUtc",
+          "DueUtc"
+        ],
+        "singleLineProperties": [
+          "Subject"
+        ],
+        "conditionalFields": [
+          {
+            "property": "CategoryCode",
+            "value": "Complaint",
+            "target": "Remedy",
+            "requiredWhenVisible": true,
+            "whenHidden": "retain"
+          }
+        ]
+      },
+      {
+        "name": "CSD.Activity Rows",
+        "smartObject": "CSD_ServiceSql_CSD_Activity",
+        "type": "capture-list",
+        "properties": [
+          "ActivityId",
+          "TaskName",
+          "StartDate",
+          "EndDate",
+          "Progress"
+        ],
+        "methods": [
+          "Create",
+          "Update",
+          "Delete",
+          "List"
+        ],
+        "options": [
+          "editable",
+          "toolbar"
+        ],
+        "validations": [
+          {
+            "property": "TaskName",
+            "required": true,
+            "maxLength": 120,
+            "minLength": 3,
+            "sourceConstraint": "CK_Activity_Name",
+            "message": "Use a descriptive task name."
+          },
+          {
+            "property": "StartDate",
+            "required": true
+          },
+          {
+            "property": "EndDate",
+            "required": true
+          },
+          {
+            "property": "Progress",
+            "required": true,
+            "sourceConstraint": "CK_Activity_Progress",
+            "message": "Enter a percentage from 0 to 100.",
+            "minimum": 0,
+            "maximum": 100
+          }
+        ],
+        "requiredProperties": [
+          "TaskName",
+          "StartDate",
+          "EndDate",
+          "Progress"
+        ],
+        "defaultListMethod": "List"
+      },
+      {
+        "name": "CSD.Contact Rows",
+        "smartObject": "CSD_ServiceSql_CSD_Contact",
+        "type": "capture-list",
+        "properties": [
+          "ContactId",
+          "ContactName",
+          "Email"
+        ],
+        "methods": [
+          "Create",
+          "Update",
+          "Delete",
+          "List"
+        ],
+        "options": [
+          "editable",
+          "toolbar"
+        ],
+        "validations": [
+          {
+            "property": "ContactName",
+            "required": true,
+            "maxLength": 120,
+            "minLength": 2,
+            "sourceConstraint": "CK_Contact_Name",
+            "message": "Enter the full contact name."
+          },
+          {
+            "property": "Email",
+            "required": true,
+            "maxLength": 254,
+            "message": "Enter a valid email address.",
+            "format": "email"
+          }
+        ],
+        "requiredProperties": [
+          "ContactName",
+          "Email"
+        ],
+        "defaultListMethod": "List"
+      },
+      {
+        "name": "CSD.Activity Schedule",
+        "smartObject": "CSD_ServiceSql_CSD_MyTimeline",
+        "type": "capture",
+        "properties": [
+          "ActivityId",
+          "CaseId",
+          "TaskName",
+          "StartDate",
+          "EndDate",
+          "Progress"
+        ],
+        "methods": [],
+        "options": [],
+        "defaultListMethod": "List",
+        "webComponents": [
+          {
+            "name": "Service Case Gantt",
+            "controlType": "service-case-gantt",
+            "replaceBody": true,
+            "properties": {
+              "TagName": "service-case-gantt",
+              "RuntimeScriptFileNames": "service-case-gantt-runtime.js",
+              "DesigntimeScriptFileNames": "service-case-gantt-designtime.js",
+              "RuntimeStyleFileNames": "service-case-gantt-runtime.css",
+              "DesigntimeStyleFileNames": "service-case-gantt-designtime.css",
+              "Icon": "service-case-gantt-icon.svg",
+              "Width": "100%",
+              "Height": "400px",
+              "Data": "[]"
+            },
+            "dataBinding": {
+              "property": "Data",
+              "method": "List",
+              "serverUserScoped": true,
+              "loadOnVisible": true
+            }
+          }
+        ]
+      },
+      {
+        "name": "CSD.My Requests",
+        "smartObject": "CSD_ServiceSql_CSD_MyCases",
+        "type": "list",
+        "properties": [
+          "CaseId",
+          "Subject",
+          "StageCode",
+          "CreatedUtc",
+          "DueUtc"
+        ],
+        "methods": [],
+        "options": [
+          "toolbar"
+        ],
+        "defaultListMethod": "List"
+      }
+    ],
+    "forms": [
+      {
+        "name": "CSD.Report a Case",
+        "useLegacyTheme": false,
+        "useStyleProfile": true,
+        "useCommonFooter": false,
+        "views": [
+          "CSD.Case Intake"
+        ],
+        "viewTitles": {
+          "CSD.Case Intake": "Request help"
+        },
+        "options": [
+          "no-tabs"
+        ],
+        "preFill": {
+          "enabled": true,
+          "values": {
+            "CSD.Case Intake.Subject": "Damaged shipment",
+            "CSD.Case Intake.Details": "The replacement arrived with a broken seal. Please arrange a collection.",
+            "CSD.Case Intake.Remedy": "Collect and replace the damaged item."
+          }
+        }
+      },
+      {
+        "name": "CSD.Service Settings",
+        "useLegacyTheme": false,
+        "useStyleProfile": true,
+        "useCommonFooter": false,
+        "views": [
+          "CSD.Service Editor",
+          "CSD.Services"
+        ],
+        "viewTitles": {
+          "CSD.Service Editor": "Service and response target in hours",
+          "CSD.Services": "Select a service to edit"
+        },
+        "options": [
+          "no-tabs"
+        ],
+        "preFill": {
+          "enabled": false,
+          "disabledReason": "Operational data is maintained here."
+        },
+        "area": "admin",
+        "behaviors": [
+          "load-form-list-click",
+          "refresh-list-form-submit",
+          "refresh-list-form-load"
+        ]
+      },
+      {
+        "name": "CSD.Case Desk",
+        "useLegacyTheme": false,
+        "useStyleProfile": true,
+        "useCommonFooter": false,
+        "views": [
+          "CSD.Service Levels",
+          "CSD.Case Register",
+          "CSD.Case Editor",
+          "CSD.Activity Rows",
+          "CSD.Contact Rows"
+        ],
+        "viewTitles": {
+          "CSD.Service Levels": "Service levels",
+          "CSD.Case Register": "Select a case to review",
+          "CSD.Case Editor": "Case details",
+          "CSD.Activity Rows": "Activities and dates",
+          "CSD.Contact Rows": "Contacts"
+        },
+        "options": [],
+        "preFill": {
+          "enabled": false,
+          "disabledReason": "Operational data is maintained here."
+        },
+        "behaviors": [
+          "load-form-list-click",
+          "refresh-list-form-submit"
+        ],
+        "tabs": [
+          {
+            "name": "Register",
+            "views": [
+              "CSD.Service Levels",
+              "CSD.Case Register"
+            ]
+          },
+          {
+            "name": "Case file",
+            "views": [
+              "CSD.Case Editor",
+              "CSD.Activity Rows",
+              "CSD.Contact Rows"
+            ]
+          }
+        ],
+        "listClickTabNavigation": [
+          {
+            "sourceView": "CSD.Case Register",
+            "targetTab": "Case file"
+          }
+        ],
+        "masterDetail": {
+          "masterView": "CSD.Case Editor",
+          "masterKeyProperty": "CaseId",
+          "masterCreateMethod": "Create",
+          "masterUpdateMethod": "Update",
+          "masterReadMethod": "Read",
+          "saveButtonText": "Save case",
+          "successMessageTitle": "Case saved",
+          "successMessageBody": "The case, activities and contacts were saved.",
+          "details": [
+            {
+              "view": "CSD.Activity Rows",
+              "foreignKeyProperty": "CaseId",
+              "createMethod": "Create",
+              "updateMethod": "Update",
+              "deleteMethod": "Delete",
+              "listMethod": "List"
+            },
+            {
+              "view": "CSD.Contact Rows",
+              "foreignKeyProperty": "CaseId",
+              "createMethod": "Create",
+              "updateMethod": "Update",
+              "deleteMethod": "Delete",
+              "listMethod": "List"
+            }
+          ]
+        }
+      },
+      {
+        "name": "CSD.My Cases",
+        "useLegacyTheme": false,
+        "useStyleProfile": true,
+        "useCommonFooter": false,
+        "views": [
+          "CSD.My Requests",
+          "CSD.Activity Schedule"
+        ],
+        "viewTitles": {
+          "CSD.My Requests": "My latest cases",
+          "CSD.Activity Schedule": "My open case activities"
+        },
+        "options": [],
+        "preFill": {
+          "enabled": false,
+          "disabledReason": "Operational data is maintained here."
+        },
+        "tabs": [
+          {
+            "name": "My cases",
+            "views": [
+              "CSD.My Requests"
+            ]
+          },
+          {
+            "name": "Schedule",
+            "views": [
+              "CSD.Activity Schedule"
+            ]
+          },
+          {
+            "name": "My tasks",
+            "worklist": {
+              "rows": 10,
+              "showToolbar": true,
+              "showFilter": true,
+              "showSearch": false,
+              "refreshIntervalSeconds": 300
+            }
+          }
+        ],
+        "behaviors": [
+          "refresh-list-form-load"
+        ]
+      }
+    ],
+    "lookups": [
+      {
+        "name": "Service",
+        "smartObject": "CSD_ServiceSql_CSD_Category",
+        "method": "List",
+        "valueProperty": "CategoryCode",
+        "displayProperty": "CategoryName",
+        "adminForm": "CSD.Service Settings"
+      }
+    ]
+  },
+  "verification": {
+    "smokeTestRuntime": true,
+    "runtimeBaseUrl": "https://example.org/Runtime"
+  }
+}

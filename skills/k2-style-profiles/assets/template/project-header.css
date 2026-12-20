@@ -1,0 +1,47 @@
+html:not(.designer) .runtime-form [data-k2-project-header] {
+  border-block-end: 1px solid var(--k2sp-border);
+  padding-block: .5rem;
+  margin-block-end: .5rem;
+}
+html:not(.designer) .runtime-form [name="dlbApplicationTitle"],
+html:not(.designer) .runtime-form [name$=" Section Header"] {
+  display: block;
+  font-size: 1.2rem;
+  font-weight: 600;
+  white-space: normal;
+  padding-block-start: .65rem;
+  border-block-start: 1px solid var(--k2sp-border);
+}
+html:not(.designer) .runtime-form [name$=" Section Subtitle"] {
+  display: block;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  color: #40546b;
+  margin-block: .25rem .5rem;
+}
+html:not(.designer) .runtime-form a:focus-visible {
+  outline: 2px solid #056561;
+  outline-offset: 3px;
+}
+
+html:not(.designer) .runtime-form [name="tblDebug Cell"]:has(> [name="tblDebug"][style*="display:none"]),
+html:not(.designer) .runtime-form [name="tblDebug Cell"]:has(> [name="tblDebug"][style*="display: none"]),
+html:not(.designer) .runtime-form [name$=" guidance Cell"]:has(> .hidden) {
+  display: none;
+}
+
+html:not(.designer) .runtime-form .editor-cell:has(> [name$=" Section Subtitle"]) {
+  flex-direction: column;
+  align-items: stretch;
+}
+html:not(.designer) .runtime-form .editor-cell > [name$=" Section Header"] {
+  width: 100%;
+}
+html:not(.designer) .runtime-form .editor-cell > a[name="Create Button"]:only-child {
+  margin-inline-start: auto;
+}
+html:not(.designer) .runtime-form a[name="btnPreFill"] {
+  background: transparent;
+  color: #094744;
+  border: 1px solid currentColor;
+}

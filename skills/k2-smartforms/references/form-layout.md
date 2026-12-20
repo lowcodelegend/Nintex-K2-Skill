@@ -1,0 +1,42 @@
+# View titles, capture properties and layout
+
+## Form view titles
+
+Every view added to a form receives a K2 view-instance title. The default is the declared view name. Use `viewTitles` for friendlier visible labels:
+
+```json
+{
+  "name": "EXP.Expense Management",
+  "views": ["EXP.Expense Editor", "EXP.Expense List"],
+  "viewTitles": {
+    "EXP.Expense Editor": "Expense Details",
+    "EXP.Expense List": "Expenses"
+  }
+}
+```
+
+If a deliberate layout should have no title, use `untitledViews` and provide the reason as its value. A view cannot appear in both maps.
+
+```json
+{
+  "untitledViews": {
+    "EXP.Inline Summary": "The surrounding summary card already provides the same heading."
+  }
+}
+```
+
+Blank `viewTitles` values are invalid. Deployment writes the `Title` property on the view's AreaItem control, and verification checks every effective title or explicit suppression.
+
+For capture and capture-list views, `properties` must contain every required input property reported by every method in `methods`. The `all-properties` option also satisfies this check. A detail foreign key supplied by `form.masterDetail` is the supported exception. SQL column defaults are not treated as SmartObject input defaults.
+
+Supported view types are `capture`, `list`, `content`, and `capture-list`. Supported options are `display-controls`, `all-properties`, `all-methods`, `labels-left`, `colon-labels`, `toolbar`, and `editable`. Editable types require `editable`.
+
+`readOnlyProperties` names selected capture/capture-list properties whose controls remain visible with K2 `IsReadOnly=true`. Use it for generated keys, workflow status, audit timestamps/users, and calculated values. It does not supply required method inputs.
+
+`defaultValues` maps selected non-lookup capture/capture-list properties to literal initial values and literal SmartObject Create-rule parameters. Use it when a Create input is intentionally system-managed, such as `{ "Status": "Draft", "PreferredLanguageCode": "en" }`; normally also put that property in `hiddenProperties`. The literal rule mapping is authoritative—the save does not depend on a hidden control or SQL default. The CLI rejects a required read-only Create input without this mapping or a `form.masterDetail` foreign-key supply. Keep lookup/user-selectable values editable and never put secrets in defaults.
+
+`layoutColumns` defaults to `2`. Capture Views use K2 label-above mode, a native Table with `IsResponsive=true`, two 50% field cells, and bold colon-suffixed Labels stacked above their controls. TextArea and File rows span both columns, section boundaries restart pairing, and hiding one field preserves its adjacent cell. `colon-labels` is added automatically for capture Views.
+
+Native `Label` controls generated on Views and Forms have `WrapText=true` by default. This applies to field captions, section headings and explanatory labels without a manifest option or custom styling. The stored Boolean property includes `DisplayValue`, `NameValue`, and `Value`, all `true`. Existing deployed definitions are not silently mutated by upgrading the CLI; regenerate or use guarded `repair-view` after a disposable proof when applying the new default to an owned View.
+
+For an explicit dense-desktop exception, set `layoutColumns: 4` with `labels-left`; the CLI normalizes this to 20/30/20/30 label/control pairs. `labels-left` with `layoutColumns: 2` retains a deliberate 40/60 single-field row. Omit `labels-left` for the default.

@@ -50,6 +50,8 @@ namespace K2SmartFormsCli
         {
             if (K2 == null) K2 = new K2ConnectionOptions();
             if (Application == null) Application = new ApplicationOptions();
+            if (Application.Initialization != null && Application.Initialization != "server" && Application.Initialization != "client")
+                throw new CliException("application.initialization must be server or client.");
             if (Verification == null) Verification = new VerificationOptions();
             if (Application.Views == null) Application.Views = new List<ViewDefinition>();
             if (Application.Forms == null) Application.Forms = new List<FormDefinition>();
@@ -124,6 +126,22 @@ namespace K2SmartFormsCli
                 if (view.Help == null) view.Help = new List<ViewHelpDefinition>();
                 if (view.HiddenVariables == null) view.HiddenVariables = new List<HiddenVariableDefinition>();
                 if (view.Charts == null) view.Charts = new List<ViewChartDefinition>();
+                if(view.QuoteSummary && (view.Type!="capture" || view.DefaultListMethod!="List" || view.ProjectTitle!=null ||
+                    view.RoleMenu!=null || view.Properties==null || view.Properties.Count!=8 ||
+                    new[]{"QuoteId","Revision","NextToken","Total","Stage","Notice","Editable","NeedReason"}.Except(view.Properties).Any()))
+                    throw new CliException("Quote summary requires the exact EditQuote output schema.");
+                if(view.BatchEditor && (view.Type!="capture" || view.DefaultListMethod!="List" || view.RoleMenu!=null || view.QuoteSummary ||
+                    view.Properties==null || view.Properties.Count!=1 || view.Properties[0]!="DraftState"))
+                    throw new CliException("Batch editor requires a dedicated DraftState capture View.");
+                if(view.RoleMenu!=null){
+                    if(view.Type!="capture" || view.DefaultListMethod!="List" || !view.RoleMenu.ContainsKey("Requester") || view.RoleMenu.Count>8)
+                        throw new CliException("roleMenu requires capture, List and Requester.");
+                    foreach(var pair in view.RoleMenu){
+                        if(!System.Text.RegularExpressions.Regex.IsMatch(pair.Key,"^[A-Za-z][A-Za-z0-9]{0,31}$") || string.IsNullOrWhiteSpace(pair.Value))
+                            throw new CliException("Invalid roleMenu key or destination.");
+                        FormPreFillRules.ValidateNavigation(new FormDefinition{Name=view.Name,NavigateToForm=pair.Value},Application.Forms,Verification.RuntimeBaseUrl);
+                    }
+                }
                 if (view.MetricCards == null) view.MetricCards = new List<ViewMetricCardDefinition>();
                 if (view.LifecycleTrackers == null) view.LifecycleTrackers = new List<ViewLifecycleDefinition>();
                 if (view.WebComponents == null) view.WebComponents = new List<ViewWebComponentDefinition>();
@@ -206,8 +224,16 @@ namespace K2SmartFormsCli
                     Require(variable.Name, "view.hiddenVariables.name");
                     Require(variable.DataType, "view.hiddenVariables.dataType");
                 }
-                if (view.HiddenVariables.Count > 0 && view.Type != "capture")
-                    throw new CliException("View '" + view.Name + "' hiddenVariables are currently supported only on capture/item views.");
+                RuntimeState.ValidateFields(view);
+                if(view.Guidance==null)view.Guidance=new List<GuidanceDefinition>();
+                EnsureUniqueValues(view.Guidance.Select(g=>g==null?null:g.Name),"guidance control",view.Name);
+                foreach(var g in view.Guidance)
+                    if(g==null || view.Type!="capture" || view.ProjectTitle!=null || string.IsNullOrWhiteSpace(g.Name) ||
+                        !view.Properties.Contains(g.Property) || view.HiddenProperties.Contains(g.Property) ||
+                        string.IsNullOrWhiteSpace(g.Value) || string.IsNullOrWhiteSpace(g.Text))
+                        throw new CliException("Guidance requires a visible capture property, unique name, text and comparison value.");
+                if (view.ProjectTitle != null && (view.Type != "capture" || string.IsNullOrWhiteSpace(view.ProjectTitle)))
+                    throw new CliException("A project header requires a capture shell and nonempty projectTitle.");
                 EnsureUniqueValues(view.Charts.Select(x => x == null ? null : x.Name), "chart", view.Name);
                 foreach (var chart in view.Charts)
                 {
@@ -257,6 +283,12 @@ namespace K2SmartFormsCli
                         throw new CliException("View '" + view.Name + "' Web Component properties contains an empty name.");
                     if (control.DataBinding != null)
                     {
+                        if(control.DataBinding.LoadOnVisible)
+                        {
+                            if(control.Events!=null && control.Events.Any(e=>e!=null && e.Name=="LoadRequested"))
+                                throw new CliException("LoadRequested is reserved for the deferred list binding.");
+                            control.Properties["LoadOnVisible"]="true";
+                        }
                         Require(control.DataBinding.Property, "view.webComponents.dataBinding.property");
                         Require(control.DataBinding.Method, "view.webComponents.dataBinding.method");
                         if (!control.DataBinding.ServerUserScoped)
@@ -405,6 +437,22 @@ namespace K2SmartFormsCli
                     }
                 }
                 var lookupProperties = new HashSet<string>(view.LookupControls.Select(x => x.Property), StringComparer.OrdinalIgnoreCase);
+                foreach(var binding in view.LookupControls)
+                {
+                    var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    var cursor=binding;
+                    while(cursor.Cascade!=null)
+                    {
+                        if(!seen.Add(cursor.Property))
+                            throw new CliException("Cyclic lookup chain in "+view.Name+" at "+cursor.Property);
+                        var parent=cursor.Cascade.ParentProperty;
+                        cursor=view.LookupControls.SingleOrDefault(x=>String.Equals(x.Property,parent,StringComparison.OrdinalIgnoreCase));
+                        if(cursor==null)throw new CliException("Missing parent lookup "+parent+" in "+view.Name);
+                        if(binding.Cascade.PendingText!=null &&
+                            (!binding.Cascade.ReloadOnChange || string.IsNullOrWhiteSpace(binding.Cascade.PendingText)))
+                            throw new CliException("pendingText requires a reloading lookup in "+view.Name);
+                    }
+                }
                 var missingLookups = view.LookupRequiredProperties.Where(x => !lookupProperties.Contains(x)).ToList();
                 if (missingLookups.Count > 0)
                     throw new CliException("View '" + view.Name + "' requires declared lookupControls for controlled properties: " + string.Join(", ", missingLookups.ToArray()) + ".");
@@ -422,11 +470,27 @@ namespace K2SmartFormsCli
             foreach (var form in Application.Forms)
             {
                 if (form == null) throw new CliException("application.forms cannot contain null entries.");
+                if(form.QuoteBasket!=null){
+                    var basket=form.QuoteBasket;
+                    var required=new[]{basket.Editor,basket.Lines,basket.Summary};
+                    if(form.Views==null || required.Distinct().Count()!=3 || required.Except(form.Views).Any() ||
+                       !Application.Views.Any(x=>x.Name==basket.Summary && x.QuoteSummary) ||
+                       !Application.Views.Any(x=>x.Name==basket.Lines && x.Type=="list") ||
+                       !Application.Views.Any(x=>x.Name==basket.Editor && x.Type=="capture" &&
+                         !new[]{"FamilyCode","ItemCode","VariantCode","Units","DeliverySite","DeliveryNote","Justification"}.Except(x.Properties).Any()))
+                        throw new CliException("Quote basket requires distinct editor, lines and summary Views.");
+                }
+                FormPreFillRules.ValidateNavigation(form, Application.Forms, Verification == null ? null : Verification.RuntimeBaseUrl);
                 if (form.Views == null) form.Views = new List<string>();
                 if (form.Options == null) form.Options = new List<string>();
                 if (form.Behaviors == null) form.Behaviors = new List<string>();
                 if (form.Tabs == null) form.Tabs = new List<FormTabDefinition>();
                 if (form.ListClickTabNavigation == null) form.ListClickTabNavigation = new List<ListClickTabNavigationDefinition>();
+                if (form.HiddenVariables == null) form.HiddenVariables = new List<HiddenVariableDefinition>();
+                EnsureUniqueValues(form.HiddenVariables.Select(x => x == null ? null : x.Name), "hidden variable", form.Name);
+                foreach(var field in form.HiddenVariables)
+                    if(field==null||string.IsNullOrWhiteSpace(field.Name)||string.IsNullOrWhiteSpace(field.DataType))
+                        throw new CliException("Form diagnostic fields require name and dataType.");
                 if (form.MasterDetail != null && form.MasterDetail.Details == null) form.MasterDetail.Details = new List<MasterDetailChildDefinition>();
                 if (form.GuidedJourney != null && form.GuidedJourney.Steps == null) form.GuidedJourney.Steps = new List<GuidedJourneyStepDefinition>();
                 if (form.ViewTitles == null) form.ViewTitles = new Dictionary<string, string>();
@@ -514,7 +578,7 @@ namespace K2SmartFormsCli
         private static readonly HashSet<string> AllowedAreas = NewSet("application", "admin");
         private static readonly HashSet<string> AllowedWorklistActions = NewSet("viewWorkflow", "sleep", "redirect", "release", "share");
         private static readonly HashSet<string> AllowedChartTypes = NewSet("column", "bar", "line", "area", "pie", "donut");
-        private static readonly HashSet<string> AllowedMetricTones = NewSet("neutral", "positive", "warning", "critical");
+        private static readonly HashSet<string> AllowedMetricTones = NewSet("neutral", "positive", "warning", "critical", "info");
 
         private static void ValidateMasterDetail(FormDefinition form, IEnumerable<ViewDefinition> views)
         {
@@ -882,6 +946,8 @@ namespace K2SmartFormsCli
     {
         public string RootCategoryPath { get; set; }
         public string CategoryPath { get; set; }
+        public string Initialization { get; set; }
+        public bool DebugTables { get; set; }
         public string Theme { get; set; }
         public string StyleProfile { get; set; }
         public string SolutionCode { get; set; }
@@ -952,6 +1018,10 @@ namespace K2SmartFormsCli
 
     public sealed class ViewDefinition
     {
+        public List<CalculationDefinition> CalculatedFields { get; set; }
+        public List<ConditionalFieldDefinition> ConditionalFields { get; set; }
+        public List<GuidanceDefinition> Guidance { get; set; }
+        public string ProjectTitle { get; set; }
         public string Name { get; set; }
         public bool ReuseExisting { get; set; }
         public string SmartObject { get; set; }
@@ -968,6 +1038,7 @@ namespace K2SmartFormsCli
         public Dictionary<string, string> PropertyLabels { get; set; }
         public Dictionary<string, string> DefaultValues { get; set; }
         public int? LayoutColumns { get; set; }
+        public bool SemanticButtons { get; set; }
         public bool Responsive { get; set; }
         public List<string> SingleLineProperties { get; set; }
         public List<string> RequiredProperties { get; set; }
@@ -978,6 +1049,9 @@ namespace K2SmartFormsCli
         public List<ViewHelpDefinition> Help { get; set; }
         public List<HiddenVariableDefinition> HiddenVariables { get; set; }
         public List<ViewChartDefinition> Charts { get; set; }
+        public bool BatchEditor {get;set;}
+        public bool QuoteSummary { get; set; }
+        public Dictionary<string,string> RoleMenu { get; set; }
         public List<ViewMetricCardDefinition> MetricCards { get; set; }
         public List<ViewLifecycleDefinition> LifecycleTrackers { get; set; }
         public List<ViewWebComponentDefinition> WebComponents { get; set; }
@@ -1003,6 +1077,9 @@ namespace K2SmartFormsCli
             ValidationMethods = new List<string>();
             Sections = new List<ViewSectionDefinition>();
             Help = new List<ViewHelpDefinition>();
+            CalculatedFields = new List<CalculationDefinition>();
+            ConditionalFields = new List<ConditionalFieldDefinition>();
+            Guidance = new List<GuidanceDefinition>();
             HiddenVariables = new List<HiddenVariableDefinition>();
             Charts = new List<ViewChartDefinition>();
             MetricCards = new List<ViewMetricCardDefinition>();
@@ -1039,8 +1116,44 @@ namespace K2SmartFormsCli
         public string ValidationPatternExpression { get; set; }
     }
 
+    public sealed class ConditionalFieldDefinition
+    {
+        public string Property { get; set; }
+        public string Value { get; set; }
+        public string Target { get; set; }
+        public string WhenHidden { get; set; }
+        public bool RequiredWhenVisible { get; set; }
+    }
+
+    public sealed class GuidanceDefinition
+    {
+        public string Name { get; set; }
+        public string Property { get; set; }
+        public string Value { get; set; }
+        public string Text { get; set; }
+    }
+
+    public sealed class CalculationDefinition
+    {
+        public string Name { get; set; }
+        public string Label { get; set; }
+        public string Operation { get; set; }
+        public string Left { get; set; }
+        public string Right { get; set; }
+    }
+
+    public sealed class SectionCondition
+    {
+        public string Property { get; set; }
+        public string Value { get; set; }
+        public string WhenHidden { get; set; }
+        public List<string> RequiredWhenVisible { get; set; }
+    }
+
     public sealed class ViewSectionDefinition
     {
+        public SectionCondition VisibleWhen { get; set; }
+        public string Subtitle { get; set; }
         public string Title { get; set; }
         public List<string> Properties { get; set; }
         public ViewSectionDefinition() { Properties = new List<string>(); }
@@ -1102,6 +1215,7 @@ namespace K2SmartFormsCli
 
     public sealed class FormDefinition
     {
+        public List<HiddenVariableDefinition> HiddenVariables { get; set; }
         public string Name { get; set; }
         public bool UseLegacyTheme { get; set; }
         public bool? UseStyleProfile { get; set; }
@@ -1118,6 +1232,8 @@ namespace K2SmartFormsCli
         public WorkflowStartButtonDefinition WorkflowStartButton { get; set; }
         public CompletionButtonDefinition CompletionButton { get; set; }
         public FormPreFillDefinition PreFill { get; set; }
+        public QuoteBasketDefinition QuoteBasket { get; set; }
+        public string NavigateToForm { get; set; }
         public Dictionary<string, string> ViewTitles { get; set; }
         public Dictionary<string, string> UntitledViews { get; set; }
 
@@ -1163,6 +1279,7 @@ namespace K2SmartFormsCli
         public string Property { get; set; }
         public string Method { get; set; }
         public bool ServerUserScoped { get; set; }
+        public bool LoadOnVisible { get; set; }
     }
 
     public sealed class ViewWebComponentEventDefinition
@@ -1180,6 +1297,7 @@ namespace K2SmartFormsCli
 
     public sealed class FormPreFillDefinition
     {
+        public Dictionary<string, string> Values { get; set; }
         public bool? Enabled { get; set; }
         public string DisabledReason { get; set; }
 
@@ -1350,6 +1468,8 @@ namespace K2SmartFormsCli
     public sealed class CascadeDefinition
     {
         public string ParentProperty { get; set; }
+        public bool ReloadOnChange { get; set; }
+        public string PendingText { get; set; }
         public string ParentJoinProperty { get; set; }
         public string ChildJoinProperty { get; set; }
     }

@@ -3,9 +3,9 @@
 This project-local log captures reusable evidence for improving the K2 skills that created or maintained this solution. It is a handoff queue, not authorization to edit installed skills.
 
 - Initialized: 2026-10-28
-- Last reviewed: 2026-12-17
-- Next learning ID: `K2L-0019`
-- Active skill owners: $k2-builder, $k2-smartbox-smartobjects, $k2-smartforms, $k2-workflows
+- Last reviewed: 2026-12-20
+- Next learning ID: `K2L-0044`
+- Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
 
@@ -19,6 +19,12 @@ IDs are immutable and never reused. Before adding a learning, search for equival
 
 | ID | Status | Priority | Affected skill owners | Disposition | Summary |
 |---|---|---|---|---|---|
+| K2L-0026 | implemented-locally | high | $k2-smartforms | local-commit | Preserve staged children during master hydration |
+| K2L-0027 | implemented-locally | high | $k2-smartforms, $k2-sql-smartobjects | local-commit | Exercise native filters and visible requirements |
+| K2L-0029 | implemented-locally | high | $k2-smartforms, $k2-style-profiles | undecided | Check actual focusable controls and generated asset revisions |
+| K2L-0028 | implemented-locally | high | $k2-builder, $k2-package-deployment | local-commit | Verify ownership and recovery at each boundary |
+| K2L-0030 | implemented-locally | high | $k2-smartforms, $k2-builder | undecided | Guard dependent lookups and group section rules |
+| K2L-0031 | implemented-locally | high | $k2-sql-smartobjects, $k2-smartforms | undecided | Exercise decimal readers on populated rows |
 | K2L-0001 | implemented-locally | high | $k2-smartbox-smartobjects, $k2-smartforms | local-commit | Native SmartBox financial and Form generation coverage |
 | K2L-0002 | implemented-locally | medium | $k2-smartforms | local-commit | Use native text wrapping by default on generated labels |
 | K2L-0015 | implemented-locally | high | $k2-smartforms | local-commit | Scope Form validation expression sources and verify embedded View property-action context |
@@ -331,3 +337,331 @@ Reviewed open items for suite 0.88.0. Prioritize the live required-parameter fix
 - Evidence: a JSSP fixture reproduced the false rejection of ShowId with display Name equal to Show ID and FieldName equal to ShowId.
 - Acceptance: prefer FieldName, retain a Name fallback, reject incorrect and duplicate targets and identify the affected property.
 - Feedback history: verified both grid configurations, capture Read and SQL List on K2. See RELEASE-0.88.1.md.
+
+### K2L-0019 - Verify authoring and execution independently
+
+- Status: implemented-locally
+- Affected skill owners: $k2-workflows, $k2-builder
+- Disposition: local-commit
+- Evidence: K2 accepted a plural converter and returned an empty category field. A Designer publication succeeded while the configured deployment user lacked Start. The SQL broker echoed the ID for a nonexistent key.
+- Acceptance criteria: verify the exact saved graph and ID, use explicit activation, check Start for the named caller, read back initial status, create the primary item reference and exercise both outcomes with notifications disabled.
+- Feedback history: 2026-12-19 - Published and verified disposable request workflows and confirmed server-side rejection by the CLI for missing and completed items after closing the initial negative probe. Treat Designer SaveKprx and provider metadata calls as version-dependent. See K2L-0013.
+
+### K2L-0020 - Preserve integrated Forms during small changes
+
+- Status: implemented-locally
+- Affected skill owners: $k2-smartforms, $k2-workflows, $k2-sql-smartobjects
+- Disposition: local-commit
+- Evidence: inherited IDs changed on repeated reads. An ambient Designer identity locked a test Form. SQL Create keys used bound control FieldID. Identity mapping was missing on object-backed method inputs.
+- Acceptance criteria: use one authenticated FormsManager, preserve DefinitionID while comparing inherited rules, test unchanged replay, refusal on foreign checkout, task visibility after helper replacement, both child keys and spoofed reporter.
+- Feedback history: 2026-12-19 - Pre-fill removal and re-addition preserved Form GUID and verified workflow bindings. Rollback restored an unchanged Form and retained the existing helper. A provider-created checkout remains outside the selected identity.
+
+### K2L-0021 - Check actual control registration and data shape
+
+- Status: implemented-locally
+- Affected skill owners: $k2-smartforms-web-components, $k2-builder
+- Disposition: local-commit
+- Evidence: K2 registered a display-name-derived slug. Two package tags mapped to the same registration name.
+- Acceptance criteria: enforce matching display name and tag before upload. Validate a scoped Gantt with real ISO date rows, duplicate and invalid inputs, keyboard selection and narrow widths.
+- Feedback history: 2026-12-19 - Mismatch rejected. Actual scoped SmartObject data rendered in the isolated Edge test. Authenticated in-Form binding still needs a browser pass.
+
+## Review history - 2026-12-19
+
+Reviewed open learnings for the 0.89.0 development bundle. Existing samples under K2L-0011 and support classification under K2L-0013 remain open. Three recommended changes follow.
+
+1. Local focused commit for $k2-builder, $k2-workflows and the affected specialists. Preserve the paired release, tests and guarded cleanup demonstrated by K2L-0019 through K2L-0021. Require clean builds, both worklist outcomes and a no-op verification replay.
+2. Upstream code PR for $k2-smartforms and $k2-smartforms-web-components. K2L-0021 lacks a signed-in browser test. Require two identities, row-level denials, correct Gantt rows and reload after child edits.
+3. Upstream documentation PR for $k2-workflows and $k2-builder. K2L-0013 covers version-sensitive provider calls. Record the tested K2 build, distinguish documented APIs from observed behavior, and retain a Designer handoff option.
+
+### K2L-0022 - Measure task context and command output independently
+
+- Status: implemented-locally
+- Affected skill owners: $k2-builder and all nine maintained specialists
+- Disposition: local-commit
+- Evidence: 16,227 core tokens fell to 4,814. A verbose service-case log used 9,326 tokens, reduced to 1,761 for the summarized console stream. See RELEASE-0.90.0.md.
+- Acceptance criteria: measure normalized text, enforce budgets before packaging, keep references reachable, preserve all output in a private log and keep failures visible.
+- Feedback history: 2026-12-19 - Reviewed open items at 0.90.0. Packaging, installation, generation and negative budget and diagnostic tests passed. The 0.89.0 browser acceptance and API support items remain open.
+
+## Review history - 2026-12-19 context release
+
+1. Local focused commit for $k2-builder and the specialist documentation. Require the measured budget gate, linked references, package self-tests and installed-source parity.
+2. Upstream code PR for $k2-builder. Compare equivalent task traces across releases, including reference reads and tool output. Require fewer tokens without lost warnings or missing deliverables.
+3. Upstream documentation PR for $k2-workflows and $k2-smartforms. Keep the K2L-0013 build-specific support distinctions and K2L-0021 signed-in test gaps visible when compacting references.
+
+
+### K2L-0023 - Prove the complete signed-in path
+
+- Last reviewed: 2026-12-19
+- Status: implemented-locally
+- Owners: $k2-builder, $k2-smartforms, $k2-workflows, $k2-smartforms-web-components and $k2-style-profiles
+- Evidence: a same-path HTTP 200 login passed the old route check. K2 rejected a browser user's Start with 24408 after Create. The separate Runtime Start identity allowed a signed-in submission, matching Worklist task and verified decision. The browser caught missing Handler Type=Else, the control event display name mismatch and noninteractive hidden inputs inside headers. The extender registration error cleared after waiting without another IIS recycle.
+- Acceptance: verify the actual identity and route, visible controls, saved key, child filtering, registration, decisions and persisted history. Never retry an uncertain write. Use a new test directory per run.
+- Feedback history: 2026-12-19 - Followed K2L-0019 through K2L-0022 from SDK checks to authenticated Edge. Reviewed the open support and package issues. The API support boundary in K2L-0013 and target promotion work in K2L-0016 remain.
+
+## Review history - 2026-12-19 Runtime release
+
+1. Local focused change for $k2-smartforms and $k2-builder. Require real readback and the browser case journey, including zero active tasks after Resolve. Keep screenshots and local identity files out of source.
+2. Upstream code proposal for $k2-workflows. Reconcile incomplete starts against durable references, simulate failure after persistence, prove no duplicate K2 instance during recovery.
+3. Upstream documentation proposal for $k2-smartforms-web-components. Document registration latency and matching event IDs and display names after checking on another K2 version. Keep supported APIs separate from observations.
+
+### K2L-0024 - Validate editable rows while the editor is active
+
+- Last reviewed: 2026-12-19
+- Status: implemented-locally
+- Owners: $k2-smartforms
+- Evidence: Runtime showed aggregate success with zero contacts. Batch validation had marked hidden controls invalid. Moving validation before ListItemAdded and ListItemChanged AcceptItem kept a blank name open and persisted both an insert and an edit, confirmed in SQL.
+- Acceptance: require one matching AcceptItem per validated row event. Verify staged values after reload and against the store. Check missing event, invalid row and changed row paths.
+- Feedback history: 2026-12-19 - Extended K2L-0023 to distinguish browser writes from SDK exercises.
+
+### K2L-0025 - Verify the populated schedule in Runtime
+
+- Last reviewed: 2026-12-19
+- Status: implemented-locally
+- Owners: $k2-smartforms-web-components and $k2-smartforms
+- Evidence: Runtime returned a Date object from Date.parse, causing three valid activities to be omitted. Normalize using the ISO Date constructor and getTime. Reproduce the override in the isolated test.
+- Acceptance: check the live resource, populated callback and matching visible task count on first load and refresh.
+- Feedback history: 2026-12-19 - Extended K2L-0023 beyond successful load events.
+
+## Review history - 2026-12-19 suite 0.92.0
+
+Local review completed for the Runtime, SQL and recovery changes. Keep separate-target promotion, scanner integration and Designer round trips open for future review.
+
+### K2L-0026 - Preserve staged children during master hydration
+
+- Last reviewed: 2026-12-19
+- Status: implemented-locally
+- Owners: $k2-smartforms
+- Evidence: The internal Read following Create reloaded child lists and erased pending rows. Exclude it during generation, reconciliation and verification.
+- Acceptance: Create with two staged child types, reopen and edit a contact. Reconcile twice without version churn.
+- Feedback history: 2026-12-19 - Implemented and exercised on the local development server.
+
+### K2L-0027 - Exercise native filters and visible requirements
+
+- Last reviewed: 2026-12-19
+- Status: implemented-locally
+- Owners: $k2-smartforms, $k2-sql-smartobjects
+- Evidence: Parent metadata left stale choices. An invisible required control blocked valid saves. Use change-driven filtered population and check visible inputs plus service constraints.
+- Acceptance: Change category twice, include empty results, reject missing visible remedy and save an incident.
+- Feedback history: 2026-12-19 - Implemented and exercised on the local development server.
+
+### K2L-0028 - Verify ownership and recovery at each boundary
+
+- Last reviewed: 2026-12-19
+- Status: implemented-locally
+- Owners: $k2-builder, $k2-package-deployment
+- Evidence: A denial page returned HTTP 200. The broker supplied an ambient transaction. An interrupted workflow start could leave an unbound task.
+- Acceptance: Check two identities, restore Execute, prove stale rejection, recover one exact process and distinguish package plans from deployment evidence.
+- Feedback history: 2026-12-19 - Implemented and exercised on the local development server.
+
+- Feedback history: 2026-12-19 - K2L-0028 now covers completed task recovery. The reporting SmartObjects required View Participate. Both interrupted decisions converged once and a second recovery verified unchanged revision 2.
+
+### K2L-0029 - Verify accessible controls and generated assets
+
+- Last reviewed: 2026-12-19
+- Status: implemented-locally
+- Owners: $k2-smartforms, $k2-style-profiles, $k2-builder
+- Evidence: Six search and pager controls lacked labels and one read-only field failed contrast. Replacing hosted bytes left the browser using cached code.
+- Acceptance: Use an isolated route preview. Confirm existing labels and foreign Views survive refresh, compare 12 automated rules and visible keyboard stops, and verify generated filenames contain the actual digest.
+- Feedback history: 2026-12-19 - Installed preview passed all four default screens. Original CARE assets restored.
+
+- Feedback history: 2026-12-19 - 0.94.0 added keyboard validation, error correction and modal focus checks. Native invalid text areas used a wrapper. A hidden modal must not suppress an announcement. Installed preview passed while both unchanged baselines reproduced the original issues.
+
+## Review history - 2026-12-19 suite 0.93.0
+
+1. Local follow-up for $k2-smartforms. Check dialog focus return and error announcements on actual states. Current checks cover initial screens only.
+2. Upstream code candidate for $k2-builder. Extend outcome proof beyond the tested single assigned stage only after verifying reassignment and multiple activity histories. Ambiguity must continue to stop recovery.
+
+## Review history - 2026-12-19 suite 0.94.0
+
+Reviewed K2L-0029 and the previous recovery follow-up. Keep stage recovery scoped to verified single-stage history.
+
+1. Local SmartForms follow-up. The K2 filter dialog needed a server request. Verify a disposable server-backed dialog with explicit read-only rules and focus return before extending coverage beyond local modals.
+2. Style Profiles documentation candidate. Live DOM evidence proved the count changed from two to zero. Verify wording with an actual screen reader before making claims about spoken output.
+
+### K2L-0030 - Guard dependent lookups and group section rules
+
+- Last reviewed: 2026-12-19
+- Status: implemented-locally
+- Owners: $k2-smartforms, $k2-builder
+- Evidence: An empty intermediate key returned every specification. A failed request left the client without a message. Desktop captions touched subtitles and the total followed Create.
+- Acceptance: Clear and disable before filtering. Reject blank parents, show pending text until success, verify one section comparison per event and total before Create at two widths.
+- Feedback history: 2026-12-19 - Verified on the local 0.95.2 quotation release.
+
+### K2L-0031 - Exercise decimal readers on populated rows
+
+- Last reviewed: 2026-12-19
+- Status: implemented-locally
+- Owners: $k2-sql-smartobjects, $k2-smartforms
+- Evidence: SmartObjectReader failed on a populated dot-decimal row under en-DE. Empty verification passed.
+- Acceptance: Use invariant number formatting scoped to the SDK read. Verify 37.05 in a populated list, restore the original culture and block a repeated exercise.
+- Feedback history: 2026-12-19 - Verified on the local 0.95.2 quotation release.
+
+## Review history - 2026-12-19 suite 0.95.2
+
+Reviewed the existing accessibility and recovery follow-ups. Keep previous limits for server-backed modals, screen readers and reassigned tasks.
+
+1. Local SmartForms follow-up. The simulated 503 left a Runtime console exception. Preserve blocking behavior while testing delayed, out-of-order and interrupted reads across builds.
+2. Upstream SQL test candidate. Include populated fractional values under comma-decimal and dot-decimal host settings, asserting exact amounts and culture restoration.
+
+### K2L-0032 - Verify the full review cycle and distinguish task handoffs
+
+- Last reviewed: 2026-12-19
+- Status: implemented-locally
+- Owners: $k2-builder, $k2-workflows, $k2-smartforms
+- Evidence: Layout and structural checks caught caption intersections and a final outcome mismatch. Two dedicated accounts completed correction, role approval and rejection. The SDK included the owner in DelegatedUsers even before any delegation. A Return-only delegate had no Advance option. The management redirect refused early and stale tasks.
+- Acceptance: Verify request values, read-only fields, per-state workflow bindings, exact recipients, task outcomes and ordered histories. Distinguish one-action delegation with retained ownership from an overdue redirect. Guard assignment and repeat attempts.
+- Feedback history: 2026-12-19 - Verified in three temporary deployments. Added workflow drift checks and a two-account Runtime runner. Removed all three server fixtures.
+
+## Review history - 2026-12-19 suite 0.96.0
+
+Reviewed earlier follow-ups on reassignment, recovery and accessibility. One-task handoffs now have live coverage. Interrupted task decisions and assistive technology remain separate tests.
+
+1. Upstream workflow test candidate. The handoff test used one available item. Race a claim against redirect on a disposable request and require a single final actor and one history event.
+2. Local builder improvement. Corrections currently use Case Desk. Add an owner-scoped correction command with concurrency protection and prove that a peer and a stale edit both fail.
+3. Upstream SmartForms test candidate. A task can be allocated when opened. Exercise a lost response after submission and require read-only reconciliation by request and activity before any retry.
+
+### K2L-0033 - Test both K2 authorization and the data boundary
+
+- Last reviewed: 2026-12-19
+- Status: implemented-locally
+- Owners: $k2-builder, $k2-smartforms, $k2-sql-smartobjects
+- Evidence: K2 served named Form and View authorization failures with HTTP 200. One signed-in account returned unrestricted rights (-1). The ordinary account saw the correct menu and its own draft. The privileged account reached restricted pages but the facade rejected data retrieval. A valid requester could not read lines or change a peer draft.
+- Acceptance: Verify exact per-role object grants, connected caller binding, approved fields and cross-owner denials. Require a specific denial, never a timeout or empty result. Count unrestricted overrides separately.
+- Feedback history: 2026-12-19 - Added the role-access recipe, multi-object policy receipt, native navigation rule, SQL snapshot, direct SDK tests and role-access browser journey. Verified all four roles in two projects under version 0.97.0.
+
+## Review history - 2026-12-19 suite 0.97.0
+
+Reviewed previous handoff and correction follow-ups. Claims owner checks are verified. The service-case correction workflow still requires its own scoped command.
+
+1. Local builder improvement. Static direct-user membership currently requires coordinated changes. Add a reviewed membership migration with explicit revocation first, crash recovery and denial tests against warm and fresh sessions.
+2. Upstream SmartForms test candidate. K2 returned HTTP 200 on English authorization screens. Verify localized denials with stable platform error identifiers, separate from missing artifacts and expired sessions.
+3. Upstream workflow test candidate. Combine role revocation and pending tasks in a disposable workflow. Verify previously authorized actors lose decision rights while an approved successor can action once.
+
+### K2L-0034 - Recheck role changes at the write boundary
+
+- Last reviewed: 2026-12-19
+- Status: implemented-locally
+- Owners: $k2-builder, $k2-smartforms, $k2-sql-smartobjects, $k2-workflows
+- Evidence: A staged edit survived an entitlement change in an open tab. The next save cleared the editor, rejected the update and preserved the prior note. Removing the last role denied all 29 objects. A separate first-review handoff retained its task IDs but changed destination. The successor advanced it. A stale plan was rejected after completion.
+- Acceptance: Check server ownership and revision, refresh all role flags together, explicitly verify departing users even with no remaining memberships, and reconcile actual task destinations before redirect. Never replay an uncertain task action.
+- Feedback history: 2026-12-19 - Verified native shared workspace, journaled member replacement, deliberate pause and resume, warm-session denial and single-task transfer on local 0.98.0. The installed package repeated the live browser checks.
+
+## Review history - 2026-12-19 suite 0.98.0
+
+Reviewed the 0.97 follow-ups. One-member revocation and pending review transfer now have live coverage. Localized error pages, bulk changes and concurrent allocation remain open.
+
+1. Builder test candidate. Interrupt after each persistent handoff step and require a consistent restart without duplicating a change or granting access early.
+2. Workflow test candidate. Race a claim against role reassignment on a new isolated process. Require one actor and one terminal decision or a clearly reported conflict.
+3. SmartForms follow-up. Measure a supported idle-session refresh with unsaved edits. Require explicit notice before discarding input and no stale write.
+
+### K2L-0035 - Verify receipts and line totals independently after a lost reply
+
+- Last reviewed: 2026-12-19
+- Status: implemented-locally
+- Owners: $k2-builder, $k2-smartforms, $k2-sql-smartobjects
+- Evidence: A test using an extra HTTP fetch hit a development certificate error while the quote committed. A response-stage interruption in the dedicated browser then reproduced acknowledgement loss without reissuing a request. A separate read showed two lines, total 139.80, Submitted, six revisions and six receipts.
+- Acceptance: Exercise real numeric keyboard events, conditional delivery, stale revisions, changed payloads, late rollback, authority of catalogue prices, queued writers, cross-view totals and terminal state. Never retry submission on missing confirmation.
+- Feedback history: 2026-12-19 - Installed 0.99.0 and verified the persisted rules, read-only reconciliation and repeat-exercise guard. SQL race checks and both authenticated browser tabs passed.
+
+## Review history - 2026-12-19 suite 0.99.0
+
+Reviewed last release follow-ups. The quote test covers lost HTTP replies and concurrent SQL edits. Competing workflow allocations and interrupted membership transfers remain separate follow-ups.
+
+1. Builder follow-up. The demo holds one quote per caller. Add a scoped list of multiple independent drafts and prove two tabs can edit different drafts without sharing a key.
+2. SQL follow-up. Each specification is one line. Introduce immutable line identifiers for repeat products with different destinations, and test atomic replacement of a complete revision.
+3. SmartForms follow-up. Test a dependent-lookup change during a delayed response and ensure that the newest selection wins. Keep SQL validation authoritative.
+
+### K2L-0036 - Qualify bulk edits at both the browser and SQL boundaries
+
+- Last reviewed: 2026-12-19
+- Status: implemented-locally
+- Owners: $k2-builder, $k2-smartforms, $k2-sql-smartobjects
+- Evidence: A first-use SQL projection omitted an empty nested array. A signed-in draft and PDF succeeded after an explicit empty array fallback. A rollback-only SQL test returned 25 lines and 50 splits. A two-page offline Edge fixture verified conflicts, cancellation, mismatched replies and focus.
+- Acceptance: Derive the caller on the server. Reject stale writes and conflicting replay. Require a matching response before clearing pending edits. Keep binary data out of receipts.
+- Feedback history: 2026-12-19 added batch control mappings, atomic procedures and separate SQL, offline and attended checks.
+
+### K2L-0037 - Compare FormsManager definitions using stable identifiers
+
+- Last reviewed: 2026-12-19
+- Status: implemented-locally
+- Owners: $k2-smartforms
+- Evidence: Consecutive definition reads generated different rule instance IDs under stable DefinitionIDs. Windows-only checkout comparisons failed for a labeled connection. The checked-in expense Form passed a version 2 to 3 round trip.
+- Acceptance: Require the exact declared ID, category, no existing checkout and an exclusive backup path. Compare normalized XML including rule order before and after check-in. Do not silently undo modified drafts.
+- Feedback history: 2026-12-19 added roundtrip-form and labeled account matching. Visual Designer automation remains separate.
+
+### K2L-0038 - Reconcile shared styles across category plans
+
+- Last reviewed: 2026-12-19
+- Status: implemented-locally
+- Owners: $k2-package-deployment, $k2-builder
+- Evidence: Two module plans omitted a referenced profile included in the first category. Three local plans resolved 14 Forms, 22 Views and one profile.
+- Acceptance: Check a named external profile against a complete separate definition plan. Missing and ambiguous references must fail.
+- Feedback history: 2026-12-19 added ProfilePlan and Test-MeridianPlan. Preserve independent deployment requirements for data, principals and hosted assets.
+
+## Review history - 2026-12-19 suite 1.0.0
+
+Reviewed the 0.99 recommendations. Multi-draft and nested line identity support is in the expenses pattern. Quotation still uses one basket per caller and one line per specification. Delayed response coverage targets draft acknowledgements. Older role-transfer race and interruption tests remain open.
+
+1. SmartForms upstream test candidate. Add attended Designer open, edit, revert and check-in on a disposable generated Form. Require unchanged bindings and a passing Runtime journey after the save.
+2. Builder upstream test candidate. Repeat the integrated run with fresh ordinary identities and record the elapsed time, interventions and failures for the four-paragraph prompt. Require two clean builds to claim repeatability.
+3. SmartForms upstream test candidate. Inject delayed catalogue reads during fast parent changes. Verify that older replies cannot restore a stale child and SQL rejects invalid combinations.
+
+### K2L-0039 - Check the Designer document and shared style cache
+
+- Owners: $k2-smartforms-web-components, $k2-smartforms, $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: Designer linked both Gantt styles with no instances. Unqualified rules changed 160 visible divs. Reversing registration order in a temporary tab reversed which shadow preview lost its styling. The cache matched by filename.
+- Acceptance: Reject either original package at source, ZIP and direct deployment. Preserve existing IDs and checked-in consumers. Verify zero affected siblings and correct styles in both orders.
+- Feedback history: 2026-12-20. The release adds parsed selector checks, tag-prefixed resources, light DOM previews, backups and browser tests. The installed check reported zero changes among 699 Designer nodes. Signed-in Runtime verified all five activities across two apps, closing the binding evidence gap in K2L-0021.
+
+## Review history - 2026-12-20 suite 1.0.1
+
+Reviewed the open 1.0.0 follow-ups. New checks cover landing and Runtime behavior. Disposable edit and check-in, fresh identity repeatability and delayed catalogue tests remain open.
+
+1. Web Components upstream code PR. Include K2L-0039 with the original CSS calibration and require passing host, ZIP and dual-order checks.
+2. SmartForms upstream test PR. Extend the read-only Designer test to a disposable save and reopen exercise on an authorized fixture. Require unchanged bindings and a passing schedule check.
+3. Package Deployment upstream test PR. Manual promotion can bypass CLI checks. Verify packaged control resources against the validated source on a separate authorized target before claiming deployment parity.
+
+### K2L-0040 - Separate membership, screen authorization and record security
+
+- Owners: $k2-builder, $k2-smartforms, $k2-sql-smartobjects, $k2-smartbox-smartobjects
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: Nintex Authorization Framework excludes SmartObject runtime rights despite SDK object entries. K2-managed mode audited 17 Form and View ACLs with 11 allows and six denials. The ordinary probe resolved Requester and Reviewer destinations. Thirteen data targets remain distinct from screen permissions.
+- Acceptance: Never count SmartObject ACLs as direct-call protection. Reject missing trusted SQL mappings and invalid SmartBox policy declarations. No membership synchronization into SQL for new applications.
+- Feedback history: 2026-12-20. Installed suite 1.0.2 changes passed the mixed policy tests and read-only audit. Existing applications remain unchanged.
+
+## Review history - 2026-12-20 access policy
+
+Reviewed the previous open follow-ups. Designer round trips, integration repeatability and promotion remain separate.
+1. Builder upstream test. Exercise fresh Apply and Undo on disposable role-bound pages with two ordinary users and a revoked member.
+2. Broker upstream adapter. Bind the menu projection to a trusted connected identity and prove direct method denial on a privileged operation.
+3. SmartBox upstream integration. Exercise native Limited access with associations, including direct read and write tests, before offering automated provisioning.
+
+### K2L-0041 - Choose navigation per application
+
+- Owner: $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: UMUser.Get_Roles_for_User matched both Meridian fixture memberships in one call each. The ordinary user's four flags agreed with effective Form rights. FormOnly and RoleMenu both passed 17 Form and View checks.
+- Acceptance: No runtime lookup for FormOnly. Derive the optional menu from the same policy. Audit divergence before release.
+- Feedback history: 2026-12-20 reviewed K2L-0040. Prefer the native URM overlay ahead of any broker project. Next upstream integration test should exercise a published connected-user overlay with an ordinary user, group exclusions and spoofed inputs. Direct data checks remain separate.
+
+### K2L-0042 - Connect server-load rules to their parent Forms
+
+- Owner: $k2-smartforms, $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: The disposable ZRA View server event persisted but its List returned no rows on the Form until the generator explicitly invoked it by instance and rule definition. Signed-in Runtime then displayed the project roles with zero ajaxcall requests versus one on client Init. Form and View debug tables followed the inherited Boolean. Conflicting URL caller values left project roles unchanged. The SDK overlay returned the same eight names as the profile lookup. Removed the three artifacts and the project category.
+- Acceptance: Require exactly one Form invocation for each generated embedded server rule. Keep mapped and deferred List reads on their existing paths. Keep authorization at each operation. The SQL ownership fixture passed including child rollback. SmartBox checks covered plans only.
+- Feedback history: 2026-12-20 reviewed K2L-0041. Further release testing should cover ordinary-user group exclusions and revocation in two sessions, native SmartBox readback and direct write denials, and header-specific menu rendering.
+
+### K2L-0043 - Validate access before UI and role provisioning
+
+- Owner: $k2-builder, $k2-sql-smartobjects, $k2-smartbox-smartobjects, $k2-smartforms, $k2-workflows
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: Native ACL checks require named targets and role IDs. With the data contract, design and handoff tests passed on PowerShell 5.1 and 7. The five installed wrappers rejected missing ownership. A SmartBox project passed Builder validation with and without the companion document.
+- Acceptance: Preserve lightweight shared reads and personal ownership without RBAC. Reject inconsistent caller mappings, undeclared methods, parent cycles, workflow reuse and policy drift. Deployment requires resolution of deferred decisions.
+- Feedback history: 2026-12-20 reviewed K2L-0041 and K2L-0042. Recommend upstream coverage comparing declared operations to live generated methods and effective SmartBox rights. Require actual direct-call evidence before reporting enforcement.

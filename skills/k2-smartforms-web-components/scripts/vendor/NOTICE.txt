@@ -1,0 +1,17 @@
+Offline Python dependencies for control_css.py
+
+The validator reads the unmodified pure-Python wheels directly with zipimport and checks their SHA-256 before import. No installation or network access is required.
+
+tinycss2 1.5.1
+https://pypi.org/project/tinycss2/1.5.1/
+Wheel tinycss2-1.5.1-py3-none-any.whl
+SHA-256 3415ba0f5839c062696996998176c4a3751d18b7edaaeeb658c9ce21ec150661
+See tinycss2-LICENSE.txt.
+
+webencodings 0.5.1
+https://pypi.org/project/webencodings/0.5.1/
+Wheel webencodings-0.5.1-py2.py3-none-any.whl
+SHA-256 a0af1213f3c2226497a97e2b3aa01a7e4bee4f403f95be16fc9acd2947514a78
+See webencodings-LICENSE.txt.
+
+Review upstream licenses and hashes before updating the wheels or pins. Run the parser and browser regression suites after updating.

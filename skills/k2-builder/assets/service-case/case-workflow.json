@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "name": "CSD.Case Review",
+  "k2": {
+    "securityLabel": "K2SQL",
+    "integrated": false,
+    "userName": "ExampleUser",
+    "host": "localhost",
+    "passwordEnvironmentVariable": "K2_DEPLOYMENT_PASSWORD",
+    "port": 5555,
+    "designerHost": "smartforms",
+    "workflowPort": 5252
+  },
+  "application": {
+    "rootCategoryPath": "K2 Skills\\CSD.ServiceCases",
+    "workflowCategoryName": "CSD.ServiceCases WFs"
+  },
+  "workflow": {
+    "name": "CSD.Case Review",
+    "kind": "request-approval",
+    "publish": true,
+    "replaceExisting": false,
+    "comment": "Review a service case",
+    "requestStatusUpdate": {
+      "name": "Begin review",
+      "smartObject": "CSD_ServiceSql_CSD_CaseRecord",
+      "method": "Update",
+      "identifierProperty": "CaseId",
+      "statusProperty": "StageCode",
+      "expectedInitialStatus": "New",
+      "statusValue": "Review",
+      "approvedStatusValue": "Resolved",
+      "rejectedStatusValue": "Closed"
+    },
+    "email": {
+      "enabled": false
+    },
+    "userTask": {
+      "name": "Review service case",
+      "assignees": [
+        "$originator"
+      ],
+      "instructions": "Resolve when the work is complete. Close to end the case without resolution.",
+      "actions": [
+        "Resolve",
+        "Close"
+      ],
+      "notification": {
+        "enabled": false
+      }
+    },
+    "smartForms": {
+      "form": "CSD.Report a Case",
+      "primarySmartObject": "CSD_ServiceSql_CSD_CaseRecord",
+      "startState": "CSD.Submit",
+      "taskState": "CSD.Review",
+      "startButtonText": "Submit case",
+      "lockAfterSave": true,
+      "startSuccessMessageTitle": "Case submitted",
+      "startSuccessMessageBody": "Your case is in review. Open My Cases to follow its progress.",
+      "startRuleContains": "Create Button",
+      "makeStartStateDefault": true,
+      "workflowStripLocation": "bottom"
+    }
+  }
+}

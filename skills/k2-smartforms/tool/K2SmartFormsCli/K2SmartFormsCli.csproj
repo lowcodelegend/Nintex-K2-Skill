@@ -91,6 +91,12 @@
     <Compile Include="ViewChartDefinition.cs" />
     <Compile Include="ViewMetricCardDefinition.cs" />
     <Compile Include="ViewLifecycleDefinition.cs" />
+    <Compile Include="ServerLoad.cs" />
+    <Compile Include="RuntimeState.cs" />
+    <Compile Include="QuoteBasket.cs" />
+    <Compile Include="AdaptiveWorkspace.cs" />
+    <Compile Include="BatchEditor.cs" />
+    <Compile Include="BusinessRules.cs" />
     <Compile Include="ViewPresentationDefinition.cs" />
     <Compile Include="ViewWebComponentDefinition.cs" />
   </ItemGroup>

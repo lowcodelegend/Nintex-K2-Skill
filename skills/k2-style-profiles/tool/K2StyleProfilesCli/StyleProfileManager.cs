@@ -51,7 +51,6 @@ namespace K2StyleProfilesCli
 
         public void Deploy()
         {
-            _assets.Deploy();
             var savedGuid = WithFormsManager(manager =>
             {
                 var authoring = new FormsManagerStyleProfileAuthoringSession(manager);
@@ -72,6 +71,7 @@ namespace K2StyleProfilesCli
                             existing.Guid);
                         if (!existing.IsCheckedOut && DefinitionMatches(existing, currentJson))
                         {
+                            _assets.Deploy();
                             Console.WriteLine("Style Profile is already current: " + existing.DisplayName + " (" + existing.Guid + ", v" + existing.Version + ")");
                             return existing.Guid;
                         }
@@ -82,6 +82,7 @@ namespace K2StyleProfilesCli
                         }
                     }
                     var definition = BuildDefinition(currentJson);
+                    _assets.Deploy();
                     var saved = AuthenticatedStyleProfileGateway.DeployAndCheckIn(
                         authoring,
                         definition,

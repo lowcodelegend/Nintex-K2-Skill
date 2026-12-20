@@ -230,6 +230,10 @@ $outputRootPath = Get-FullPath $OutputRoot $repositoryRoot
 if ($outputRootPath.TrimEnd('\') -eq $repositoryRoot.TrimEnd('\')) {
     throw 'OutputRoot cannot be the repository root.'
 }
+# Check before replacing an existing release. Scope matches the complete maintained suite.
+& python (Join-Path $PSScriptRoot 'measure-skills.py') --check
+if ($LASTEXITCODE -ne 0) { throw 'Skill context checks failed. Use Python 3.10+ with tiktoken and review the reported budgets.' }
+
 $versionOutput = Join-Path $outputRootPath $configuration.suiteVersion
 Assert-ChildPath $versionOutput $outputRootPath 'Version output directory'
 if (Test-Path -LiteralPath $versionOutput) {

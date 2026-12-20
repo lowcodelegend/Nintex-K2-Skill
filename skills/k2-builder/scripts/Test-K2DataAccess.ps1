@@ -1,0 +1,176 @@
+# Offline design and handoff check. Runs without SDKs, credentials or deployed artifacts.
+[CmdletBinding()]
+param(
+ [Parameter(Mandatory)][string]$Path,
+ [ValidateSet('Design','SQL','SmartBox','Forms','Workflow','Policy')][string]$Stage='Design',
+ [string]$Manifest,[switch]$RequireResolved,[switch]$Quiet
+)
+$ErrorActionPreference='Stop'
+# Input documents use optional JSON members, including on Windows PowerShell 5.1.
+Set-StrictMode -Off
+function Read-Document($file){Get-Content -LiteralPath $file -Raw -Encoding UTF8|ConvertFrom-Json -ErrorAction Stop}
+$c=Read-Document $Path
+if($c.schemaVersion -ne 1 -or $c.code -cnotmatch '^[A-Z]{3,4}$' -or $c.objects -isnot [array] -or !$c.objects.Count -or $c.roles -isnot [array]){
+ throw 'Expected v1 data access contract with project code, roles array and objects.'
+}
+if($c.deferred -and $c.deferred -isnot [array]){throw 'Use an array for deferred decisions.'}
+$actors=@('Authenticated','Owner','Workflow')
+foreach($role in $c.roles){
+ if($role -isnot [string] -or $role -cnotmatch '^[A-Za-z][A-Za-z0-9 -]+$' -or $role.Trim() -cne $role -or $role -in $actors){throw 'Use unique logical K2 role names without members or GUIDs.'}
+ $actors+=$role
+}
+$index=@{}
+foreach($o in $c.objects){
+ if($o.name -cnotmatch ('^'+$c.code+'[._].+') -or $index.ContainsKey($o.name) -or $o.store -cnotin 'SQL','SmartBox' -or !$o.key){throw 'Invalid data object, key, store or duplicate name.'}
+ $index[$o.name]=$o
+}
+function Find-Object([string]$name){
+ if(!$index.ContainsKey($name) -or $index[$name].name -cne $name){throw "Unclassified SmartObject $name"}
+ $index[$name]
+}
+function Find-Method($object,[string]$method){
+ $matchesForName=@($object.operations|Where-Object {$_.method -ceq $method})
+ if($matchesForName.Count -ne 1){throw "Undeclared method $($object.name).$method"}
+ $matchesForName[0]
+}
+function Find-Endpoint([string]$name){
+ $facades=@($c.objects|Where-Object {$_.facade -and $_.facade -ceq $name})
+ if($facades.Count -eq 1){return $facades[0]}
+ $o=Find-Object $name
+ if($o.facade){throw "Raw SmartBox binding on $name"}
+ $o
+}
+$endpoints=@{}
+foreach($o in $c.objects){
+ $name=$o.name
+ if($o.store -eq 'SmartBox' -and $o.boundary -eq 'ProtectedService'){
+  if($o.facade -cnotmatch ('^'+$c.code+'[._].+') -or $index.ContainsKey($o.facade) -or $endpoints.ContainsKey($o.facade)){throw "Missing or ambiguous SmartBox facade on $name"}
+  $endpoints[$o.facade]=$true
+ }elseif($o.facade){throw 'Unexpected facade.'}
+ $scope=$o.scope
+ if($scope -cnotin 'all','owner','parent','partition' -or $o.operations -isnot [array] -or !$o.operations.Count){throw "Specify scope and allowed operations for $name"}
+ if($scope -ceq 'owner' -and !$o.owner){throw "Missing owner field for $name"}
+ if($scope -ceq 'partition' -and !$o.partition){throw "Missing partition property for $name"}
+ if($scope -ceq 'parent' -and (!$o.parent -or !$o.foreignKey -or $o.owner)){throw "Specify parent and foreignKey without duplicate owner on $name"}
+ if($scope -cne 'parent' -and ($o.parent -or $o.foreignKey)){throw "Inconsistent inheritance for $name"}
+ if($scope -ceq 'parent' -and $o.store -eq 'SmartBox' -and $o.boundary -ne 'ProtectedService'){throw 'Child SmartBox scope needs protected service.'}
+ $root=$o
+ $seen=@{}
+ while($root.scope -ceq 'parent'){
+  if($seen.ContainsKey($root.name)){throw "Parent cycle at $name"}
+  $seen[$root.name]=$true
+  $root=Find-Object $root.parent
+ }
+ if($o.boundary -cnotin 'ProtectedService','SmartBoxDataAccess','Shared'){throw "Missing enforcement boundary for $name"}
+ if($o.boundary -ceq 'Shared' -and $scope -cne 'all'){throw "Shared requires all rows on $name"}
+ if($o.boundary -ceq 'SmartBoxDataAccess' -and ($o.store -cne 'SmartBox' -or $scope -cnotin 'partition','all')){throw "Native SmartBox cannot prove this scope on $name"}
+ if($o.store -ceq 'SQL' -and !$o.serviceObject){throw "Specify SQL serviceObject on $name"}
+ $methods=@()
+ foreach($op in $o.operations){
+  if(!$op.method -or $op.method -in $methods -or $op.allow -isnot [array] -or !$op.allow.Count -or $op.action -cnotin 'read','create','update','delete','approve'){throw "Invalid operation for $name"}
+  $standard=@{List='read';Read='read';GetList='read';Load='read';Save='update';Update='update';Delete='delete';Create='create';Approve='approve'}
+  if($standard[$op.method] -and $standard[$op.method] -cne $op.action){throw "Mislabeled standard operation on $name"}
+  $methods+=$op.method
+  foreach($a in $op.allow){
+   if($a -cnotin $actors -or ($a -ceq 'Owner' -and $root.scope -cne 'owner')){throw "Invalid principal on $name.$($op.method)"}
+  }
+  if($op.allow.Count -gt 1 -and 'Authenticated' -in $op.allow){throw "Ambiguous unrestricted grant on $name"}
+  if($o.boundary -ceq 'Shared' -and ($op.action -cne 'read' -or $op.allow[0] -cne 'Authenticated')){throw "Shared is for authenticated reference reads only on $name"}
+  if($o.boundary -ceq 'SmartBoxDataAccess' -and ($op.action -cne 'read' -or @($op.allow|Where-Object {$_ -cnotin $c.roles}).Count)){throw "Use named roles for native SmartBox reads and protected services for writes on $name"}
+  if($o.boundary -ceq 'ProtectedService' -and (!$op.caller -or $op.caller -isnot [string] -or !$op.caller.Trim())){throw "Specify trusted caller input for $name.$($op.method)"}
+  if($op.states -and !($o.state -or $root.state)){throw "Missing state property for $name"}
+  if($op.action -in 'update','delete','approve' -and ($o.state -or $root.state -or $op.action -eq 'approve')){
+   if(!($o.state -or $root.state) -or $op.states -isnot [array] -or !$op.states.Count -or @($op.states|Where-Object {!$_ -or $_ -eq '*'}).Count){throw "Require explicit source states for $name.$($op.method)"}
+  }
+ }
+}
+if($c.deferred.Count){
+ if($RequireResolved -or $Stage -eq 'Policy'){throw 'Resolve deferred security decisions before deployment or role binding.'}
+ Write-Warning "Open access decisions: $($c.deferred -join ', ')"
+}
+if($Stage -ne 'Design'){
+ if(!$Manifest){throw 'Supply the consuming manifest.'}
+ $m=Read-Document $Manifest
+ if(($m.code -and $m.code -cne $c.code) -or ($m.application.rootCategoryPath -and ($m.application.rootCategoryPath -split '\\')[-1] -cnotmatch ('^'+$c.code+'\.'))){throw 'Access contract project mismatch.'}
+}
+switch($Stage){
+ 'SQL' {
+  $sql=@($c.objects|Where-Object store -ceq SQL)
+  if(!$sql.Count -or !$m.verification.smartObjectServiceObjects.Count){throw 'Inventory SQL verification.smartObjectServiceObjects first.'}
+  foreach($service in $m.verification.smartObjectServiceObjects){
+   if(@($sql|Where-Object serviceObject -ceq $service).Count -ne 1){throw "Unclassified SQL service object $service"}
+  }
+  foreach($o in $sql){
+   if($o.serviceObject -cnotin $m.verification.smartObjectServiceObjects){throw "Missing SQL service object $($o.serviceObject)"}
+   foreach($op in $o.operations){
+    if($o.boundary -cne 'ProtectedService'){continue}
+    $binding=@($m.k2.smartObjects.systemValueMappings|Where-Object {$_.smartObject -ceq $o.name -and $_.method -ceq $op.method -and $_.target -ceq $op.caller})
+    if($binding.Count -ne 1 -or $binding[0].value -cne 'ConnectedUserFQN'){throw "Expected ConnectedUserFQN on $($o.name).$($op.method)"}
+   }
+  }
+ }
+ 'SmartBox' {
+  $box=@($c.objects|Where-Object store -ceq SmartBox)
+  if(!$box.Count -or $box.Count -ne $m.smartObjects.Count){throw 'SmartBox inventory mismatch.'}
+  foreach($o in $box){
+   $actual=@($m.smartObjects|Where-Object systemName -ceq $o.name)
+   if($actual.Count -ne 1){throw "Missing SmartBox object $($o.name)"}
+   if(@($actual[0].properties|Where-Object {$_.key -eq $true -and $_.name -ceq $o.key}).Count -ne 1){throw 'SmartBox key mismatch.'}
+   foreach($field in @($o.key,$o.partition,$o.owner,$o.state,$o.foreignKey)){
+    if($field -and $field -cnotin $actual[0].properties.name){throw "Missing SmartBox field $field on $($o.name)"}
+   }
+   if($o.boundary -ceq 'ProtectedService' -and (!$o.facade -or $o.facade -eq $o.name)){throw 'SmartBox protected access requires a separate trusted facade.'}
+  }
+ }
+ 'Forms' {
+  foreach($v in $m.application.views){
+   if(!$v.smartObject){continue}
+   if('all-methods' -in $v.options){throw "Explicit methods required on $($v.name)"}
+   if($v.smartObject -ceq ($c.code+'_CurrentRoles') -and $c.roles.Count -and $v.type -eq 'list' -and
+       (!$v.defaultListMethod -or $v.defaultListMethod -ceq 'List') -and !@($v.methods|Where-Object {$_ -cne 'List'}).Count){continue}
+   $o=Find-Endpoint $v.smartObject
+   if($o.owner -and $o.owner -in $v.properties -and $v.type -notin 'list','content' -and $o.owner -notin $v.readOnlyProperties){throw "Owner must be server-owned on $($v.name)"}
+   $selected=@($v.methods|Where-Object {$_})
+   if($v.type -in 'list','content'){$selected+=if($v.defaultListMethod){$v.defaultListMethod}else{'List'}}
+   foreach($method in $selected){
+    $op=Find-Method $o $method
+    if(!@($op.allow|Where-Object {$_ -ne 'Workflow'}).Count){throw "Workflow-only method on $($v.name)"}
+   }
+  }
+ }
+ 'Workflow' {
+  if($m.workflow.smartForms.primarySmartObject){$null=Find-Endpoint $m.workflow.smartForms.primarySmartObject}
+  $life=$m.workflow.caseLifecycle
+  $matrix=$m.workflow.approvalMatrix
+  foreach($binding in @(@($life.resolverSmartObject,$life.resolverMethod),@($life.stateSmartObject,$life.stateMethod),@($matrix.smartObject,$matrix.method))){
+   if(!$binding[0]){continue}
+   $op=Find-Method (Find-Endpoint $binding[0]) $binding[1]
+   if('Workflow' -cnotin $op.allow){throw 'Workflow resolver or state method is outside the contract.'}
+  }
+  $u=$m.workflow.requestStatusUpdate
+  if($u){
+   $o=Find-Endpoint $u.smartObject
+   $op=Find-Method $o $u.method
+   if($o.key -cne $u.identifierProperty -or !$o.state -or $o.state -cne $u.statusProperty -or 'Workflow' -cnotin $op.allow -or $op.action -cnotin 'update','approve'){throw 'Workflow key, state or execution principal mismatch.'}
+  }
+ }
+ 'Policy' {
+  if($m.code -cne $c.code -or $m.roleSource -cne 'K2'){throw 'Require same-project native policy.'}
+  foreach($r in $c.roles){if(($c.code+'.'+$r) -cnotin $m.roles.name){throw "Missing K2 role $r"}}
+  foreach($o in $c.objects){
+   $t=@($m.targets|Where-Object {$_.kind -ceq 'SmartObject' -and $_.name -ceq $o.name})
+   $rows=if($o.scope -eq 'all'){'all'}elseif($o.boundary -eq 'SmartBoxDataAccess'){'limited'}else{'caller'}
+   if($t.Count -ne 1 -or $t[0].store -cne $o.store -or $t[0].rows -cne $rows -or ($o.boundary -ne 'Shared' -and $t[0].enforcement -cne $o.boundary)){throw "Access policy drift on $($o.name)"}
+   $t=$t[0]
+   $roles=@($o.operations.allow|Where-Object {$_ -cin $c.roles}|Sort-Object -Unique)
+   if($roles.Count -and ($roles.Count -ne $t.roles.Count -or @($roles|Where-Object {$_ -cnotin $t.roles}).Count)){throw "Role drift on $($o.name)"}
+   if($rows -eq 'limited' -and @($t.grants|Where-Object {$_.access -eq 'Limited' -and $_.property -cne $o.partition}).Count){throw 'SmartBox partition mismatch.'}
+   if($o.store -eq 'SQL' -and $rows -eq 'caller'){
+    foreach($op in $o.operations){
+     if(!@($t.bindings|Where-Object {$_.method -ceq $op.method -and $_.target -ceq $op.caller}).Count){throw "Missing policy binding on $($o.name)"}
+    }
+   }
+  }
+ }
+}
+if(!$Quiet){"PASS $Stage access checks for $($c.code), $($c.objects.Count) objects. Live enforcement unverified."}

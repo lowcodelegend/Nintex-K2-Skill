@@ -141,12 +141,12 @@ if ($agentContent -notmatch '(?m)^\s*default_prompt:\s*"Use \$k2-builder .+"\s*$
 }
 
 $actualVersion = (& $entryPoint version | Out-String).Trim()
-if ($actualVersion -cne 'k2build 0.28.5') {
+if ($actualVersion -cne 'k2build 0.41.0') {
     throw "Unexpected k2build version output: $actualVersion"
 }
 $environmentExecutable = Join-Path $skillRoot "tool\K2EnvironmentCli\bin\$Configuration\k2env.exe"
 $environmentVersion = (& $environmentExecutable version | Out-String).Trim()
-if ($environmentVersion -cne 'k2env 0.10.0') {
+if ($environmentVersion -cne 'k2env 0.11.0') {
     throw "Unexpected k2env version output: $environmentVersion"
 }
 
@@ -240,4 +240,6 @@ finally {
     }
 }
 
-Write-Output "k2-builder 0.28.5 validation passed ($Configuration); k2env 0.10.0 built at $environmentExecutable."
+& "$PSScriptRoot/test-native-access.ps1"
+& "$PSScriptRoot/test-data-contract.ps1"
+Write-Output "k2-builder 0.41.0 validation passed ($Configuration); k2env 0.11.0 built at $environmentExecutable."

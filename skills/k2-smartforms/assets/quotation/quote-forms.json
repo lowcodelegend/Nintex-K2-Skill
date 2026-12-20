@@ -1,0 +1,192 @@
+{
+  "name": "QLX.Quotations",
+  "k2": {
+    "securityLabel": "K2SQL",
+    "integrated": false,
+    "userName": "ExampleUser",
+    "host": "localhost",
+    "passwordEnvironmentVariable": "K2_DEPLOYMENT_PASSWORD",
+    "port": 5555
+  },
+  "application": {
+    "rootCategoryPath": "K2 Skills\\QLX.Quotations",
+    "theme": "Lithium",
+    "replaceExisting": false,
+    "checkIn": true,
+    "lookups": [
+      {
+        "name": "Family",
+        "smartObject": "QLX_QuoteSql_QLX_Family",
+        "displayProperty": "FamilyName",
+        "method": "List",
+        "valueProperty": "FamilyCode"
+      },
+      {
+        "name": "Item",
+        "smartObject": "QLX_QuoteSql_QLX_Item",
+        "displayProperty": "ItemName",
+        "method": "List",
+        "valueProperty": "ItemCode"
+      },
+      {
+        "name": "Variant",
+        "smartObject": "QLX_QuoteSql_QLX_Variant",
+        "displayProperty": "VariantName",
+        "valueProperty": "VariantCode",
+        "method": "List"
+      }
+    ],
+    "views": [
+      {
+        "name": "QLX.Quote",
+        "smartObject": "QLX_QuoteSql_QLX_Quotation",
+        "type": "capture",
+        "properties": [
+          "FamilyCode",
+          "ItemCode",
+          "VariantCode",
+          "Units",
+          "UnitCost",
+          "DeliverySite",
+          "DeliveryNote"
+        ],
+        "methods": [
+          "Create"
+        ],
+        "options": [
+          "editable",
+          "toolbar"
+        ],
+        "requiredProperties": [
+          "FamilyCode",
+          "ItemCode",
+          "VariantCode",
+          "Units",
+          "UnitCost"
+        ],
+        "lookupControls": [
+          {
+            "property": "FamilyCode",
+            "lookup": "Family"
+          },
+          {
+            "cascade": {
+              "parentJoinProperty": "FamilyCode",
+              "parentProperty": "FamilyCode",
+              "childJoinProperty": "FamilyCode",
+              "reloadOnChange": true,
+              "pendingText": "Waiting for items. If this persists, select the category again."
+            },
+            "lookup": "Item",
+            "allowEmptySelection": true,
+            "property": "ItemCode"
+          },
+          {
+            "property": "VariantCode",
+            "lookup": "Variant",
+            "allowEmptySelection": true,
+            "cascade": {
+              "parentJoinProperty": "ItemCode",
+              "parentProperty": "ItemCode",
+              "childJoinProperty": "ItemCode",
+              "reloadOnChange": true,
+              "pendingText": "Waiting for specifications. If this persists, select the item again."
+            }
+          }
+        ],
+        "propertyLabels": {
+          "Units": "Quantity",
+          "ItemCode": "Choose an item",
+          "FamilyCode": "Equipment category",
+          "UnitCost": "Unit cost",
+          "DeliverySite": "Delivery site",
+          "DeliveryNote": "Delivery instructions",
+          "VariantCode": "Select specification"
+        },
+        "sections": [
+          {
+            "subtitle": "Choose a category to filter the available items.",
+            "title": "Equipment",
+            "properties": [
+              "FamilyCode",
+              "ItemCode",
+              "VariantCode"
+            ]
+          },
+          {
+            "properties": [
+              "Units",
+              "UnitCost"
+            ],
+            "title": "Estimated price"
+          },
+          {
+            "title": "Mobile delivery",
+            "subtitle": "Tell us where to send the equipment.",
+            "properties": [
+              "DeliverySite",
+              "DeliveryNote"
+            ],
+            "visibleWhen": {
+              "property": "FamilyCode",
+              "value": "Mobile",
+              "whenHidden": "retain",
+              "requiredWhenVisible": [
+                "DeliverySite"
+              ]
+            }
+          }
+        ],
+        "semanticButtons": true,
+        "calculatedFields": [
+          {
+            "name": "EstimatedTotal",
+            "label": "Estimated total",
+            "operation": "Multiply",
+            "left": "Units",
+            "right": "UnitCost"
+          }
+        ]
+      },
+      {
+        "name": "QLX.Application Header",
+        "type": "capture",
+        "smartObject": "QLX_QuoteSql_QLX_Quotation",
+        "properties": [
+          "FamilyCode"
+        ],
+        "projectTitle": "Equipment quotes",
+        "options": [],
+        "methods": []
+      }
+    ],
+    "forms": [
+      {
+        "name": "QLX.Request",
+        "views": [
+          "QLX.Application Header",
+          "QLX.Quote"
+        ],
+        "options": [
+          "no-tabs"
+        ],
+        "useStyleProfile": false,
+        "useLegacyTheme": false,
+        "useCommonFooter": false,
+        "preFill": {
+          "enabled": false,
+          "disabledReason": "Interactive cascade test"
+        },
+        "viewTitles": {
+          "QLX.Application Header": "Request",
+          "QLX.Quote": "Quote details"
+        }
+      }
+    ],
+    "debugTables": true
+  },
+  "verification": {
+    "smokeTestRuntime": true,
+    "runtimeBaseUrl": "https://k2.example/Runtime"
+  }
+}

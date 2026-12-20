@@ -23,7 +23,6 @@ namespace K2WorkflowCli
         private readonly object _client;
         private readonly string _host;
         private readonly Type _dataType;
-        private readonly Type _managementType;
         private readonly K2Settings _k2;
 
         public SmartFormsIntegrationManager(object client, string host, K2Settings k2)
@@ -35,7 +34,6 @@ namespace K2WorkflowCli
             RuntimeAssemblyResolver.AssertAssemblyReadable(path);
             var assembly = Assembly.LoadFrom(path);
             _dataType = assembly.GetType("SourceCode.K2Designer.Providers.Legacy.SmartFormsDataProvider", true);
-            _managementType = assembly.GetType("SourceCode.K2Designer.Providers.Legacy.SmartFormsManagementProvider", true);
         }
 
         public SmartFormsIntegrationDescriptor Load(WorkflowSettings workflow)
@@ -179,7 +177,46 @@ namespace K2WorkflowCli
             });
         }
 
-        private void AssertCheckedIn(SmartFormsIntegrationDescriptor form)
+        public void Integrate(WorkflowSettings workflow, SmartFormsIntegrationDescriptor form)
+        {
+            WithFormsManager(delegate(FormsManager manager)
+            {
+                var id = new Guid(form.FormId);
+                var info = manager.GetForm(id);
+                if (info.IsCheckedOut) throw new CliException("Check in the target Form first: " + info.CheckedOutBy);
+                var original = manager.GetFormDefinition(id);
+                var updated = FormWorkflowRules.Bind(manager, workflow, original);
+                if (updated == original) return 0;
+                var backup = System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), "form-" + id + "-v" + info.Version + ".xml");
+                if (System.IO.File.Exists(backup) && Digest(System.IO.File.ReadAllText(backup)) != Digest(original))
+                    throw new CliException("Conflicting Form backup: " + backup);
+                System.IO.File.WriteAllText(backup, original);
+                Console.WriteLine("Form backup: " + backup);
+                manager.CheckOutForm(id);
+                try
+                {
+                    if (Convert.ToInt32(manager.GetForm(id).Version) != Convert.ToInt32(info.Version) + 1) throw new CliException("Form version changed while preparing integration.");
+                    manager.DeployForms(updated, info.CategoryPath, true);
+                    var persisted = manager.GetFormDefinition(id);
+                    VerifyWorkflowReferenceBindings(persisted, workflow);
+                    System.IO.File.WriteAllText(backup + ".receipt", Digest(original) + ":" + Digest(persisted));
+                }
+                catch
+                {
+                    var current = manager.GetForm(id);
+                    if (current.IsCheckedOut && IsCurrentIdentity(current.CheckedOutBy)) manager.UndoFormCheckOut(id);
+                    throw;
+                }
+                return 0;
+            });
+        }
+
+        public void CheckInAfterIntegration(SmartFormsIntegrationDescriptor form)
+        {
+            CheckInOwnedForm(form, "integration");
+        }
+
+        internal void AssertCheckedIn(SmartFormsIntegrationDescriptor form)
         {
             WithFormsManager(delegate(FormsManager manager)
             {
@@ -227,64 +264,52 @@ namespace K2WorkflowCli
         public void Remove(WorkflowSettings workflow, SmartFormsIntegrationDescriptor form)
         {
             if (form == null) return;
-            // A previous interrupted provider call may have left a tool-owned draft. Publish it once
-            // before continuing so the next provider call starts from a stable Form version.
-            CheckInOwnedForm(form, "cleanup recovery");
-            if (!workflow.SmartForms.StartOnly) RemoveOne(form, workflow.ProcessFullName + "\\Task", false, workflow.SmartForms.TaskState);
-            RemoveOne(form, workflow.ProcessFullName, true, workflow.SmartForms.StartState);
+            WithFormsManager(delegate(FormsManager manager)
+            {
+                var id = new Guid(form.FormId);
+                var info = manager.GetForm(id);
+                if (info.IsCheckedOut) throw new CliException("Check in the target Form first.");
+                var xml = manager.GetFormDefinition(id);
+                if (!XDocument.Parse(xml).Descendants("Action").Any(a =>
+                    ReadProperty(a,"ProcessName") == workflow.ProcessFullName ||
+                    ReadProperty(a,"ActivityFullName") == workflow.ProcessFullName + "\\Task")) return 0;
+                VerifyWorkflowReferenceBindings(xml,workflow);
+                var version = Convert.ToInt32(info.Version);
+                var path = "form-" + id + "-v" + (version - 1) + ".xml";
+                if (!System.IO.File.Exists(path) || !System.IO.File.Exists(path + ".receipt"))
+                    throw new CliException("Missing exact pre-integration backup. Remove states in Designer or clean up a manifest-owned Form.");
+                var original = System.IO.File.ReadAllText(path);
+                if (System.IO.File.ReadAllText(path + ".receipt") != Digest(original) + ":" + Digest(xml))
+                    throw new CliException("Form changed after integration. Automatic restore refused.");
+                manager.CheckOutForm(id);
+                try
+                {
+                    if (Convert.ToInt32(manager.GetForm(id).Version) != version + 1) throw new CliException("Form version changed.");
+                    manager.DeployForms(original,info.CategoryPath,true);
+                    if (manager.GetForm(id).IsCheckedOut) manager.CheckInForm(id);
+                }
+                catch
+                {
+                    var current = manager.GetForm(id);
+                    if (current.IsCheckedOut && IsCurrentIdentity(current.CheckedOutBy)) manager.UndoFormCheckOut(id);
+                    throw;
+                }
+                return 0;
+            });
             AssertCheckedIn(form);
         }
 
-        private void RemoveOne(SmartFormsIntegrationDescriptor form, string fqn, bool start, string expectedStateName)
+        private static string Digest(string xml)
         {
-            const int maximumAttempts = 6;
-            for (var attempt = 1; attempt <= maximumAttempts; attempt++)
-            {
-                var content = GetContent(form.FormId, fqn, start);
-                var actionId = Nested(content, "workflowAction", "id");
-                var stateId = Convert.ToString(content["workflowActionStateId"]);
-                if (string.IsNullOrWhiteSpace(actionId))
-                {
-                    Console.WriteLine((attempt == 1 ? "SmartForm integration already absent: " : "Removed SmartForm integration: ") + fqn);
-                    return;
-                }
-
-                var states = JArray.Parse(InvokeData("GetFormStates", _host, form.FormId));
-                var state = states.OfType<JObject>().FirstOrDefault(x => string.Equals(Convert.ToString(x["id"]), stateId, StringComparison.OrdinalIgnoreCase));
-                var deleteState = state != null && string.Equals(Convert.ToString(state["name"]), expectedStateName, StringComparison.Ordinal);
-                CliException providerFailure = null;
-                try
-                {
-                    InvokeManagement("RemoveWorkflowIntegration", _host, form.FormId, actionId, stateId, true, deleteState, true, fqn);
-                }
-                catch (CliException ex)
-                {
-                    providerFailure = ex;
-                }
-
-                // K2 can commit part of RemoveWorkflowIntegration and then report its own checkout as
-                // foreign. Check in only this identity's draft, re-read the exact action, and continue
-                // in-process instead of requiring a full agent/CLI retry for every Form version.
-                var recoveredCheckout = CheckInOwnedForm(form, "cleanup recovery");
-                var remaining = GetContent(form.FormId, fqn, start);
-                if (string.IsNullOrWhiteSpace(Nested(remaining, "workflowAction", "id")))
-                {
-                    Console.WriteLine("Removed SmartForm integration: " + fqn);
-                    return;
-                }
-
-                if (!recoveredCheckout)
-                {
-                    if (providerFailure != null) throw providerFailure;
-                    throw new CliException("SmartForms provider reported success but the workflow integration remains: " + fqn + ".");
-                }
-                if (attempt == maximumAttempts)
-                {
-                    var detail = providerFailure == null ? string.Empty : " Last provider error: " + providerFailure.Message;
-                    throw new CliException("SmartForm workflow integration did not converge after " + maximumAttempts + " bounded recovery attempts: " + fqn + "." + detail);
-                }
-                Console.WriteLine("Retrying SmartForm integration removal after owned-draft check-in (attempt " + (attempt + 1) + "/" + maximumAttempts + "): " + fqn);
-            }
+            // K2 regenerates inherited rule instance IDs on every read. Retain definition
+            // identities, controls, references, user actions, ordering and all values.
+            var doc = XDocument.Parse(xml, LoadOptions.PreserveWhitespace);
+            foreach (var rule in doc.Descendants().Where(x => (string)x.Attribute("IsInherited") == "True" &&
+                x.Attribute("DefinitionID") != null && new[] { "Event", "Handler", "Action", "Condition" }.Contains(x.Name.LocalName)))
+                rule.SetAttributeValue("ID", null);
+            xml = doc.ToString(SaveOptions.DisableFormatting);
+            using (var hash = System.Security.Cryptography.SHA256.Create())
+                return Convert.ToBase64String(hash.ComputeHash(System.Text.Encoding.UTF8.GetBytes(xml)));
         }
 
         private HashSet<string> GetDefaultStateIds(string formId)
@@ -317,10 +342,22 @@ namespace K2WorkflowCli
                 throw new CliException("Workflow StartProcess must bind exactly one start to the configured request reference: " + expected);
             VerifyStartPresentation(document, starts[0], workflow.SmartForms);
             if (workflow.SmartForms.StartOnly) return;
-            var loads = actions.Where(x => ReadProperty(x, "Method") == "LoadProcess" && ReadProperty(x, "ActivityFullName") == workflow.ProcessFullName + "\\Task").ToArray();
-            if (loads.Length != 1 || !loads[0].Descendants().Any(x => x.Name.LocalName == "Result"
-                && (string)x.Attribute("SourceType") == "ProcessItemReference" && (string)x.Attribute("SourceID") == expected))
-                throw new CliException("Workflow task LoadProcess must bind to the configured request reference: " + expected);
+            foreach (var entry in FormWorkflowRules.TaskStates(workflow))
+            {
+                var scoped = actions.Where(a => a.Ancestors("State").Any(x => (string)x.Element("Name") == entry.Key));
+                var loads = scoped.Where(x => ReadProperty(x, "Method") == "LoadProcess" && ReadProperty(x, "ActivityFullName") == workflow.ProcessFullName + "\\" + entry.Value).ToArray();
+                if (loads.Length != 1 || !loads[0].Descendants().Any(x => x.Name.LocalName == "Result"
+                    && (string)x.Attribute("SourceType") == "ProcessItemReference" && (string)x.Attribute("SourceID") == expected))
+                    throw new CliException("Workflow task LoadProcess must bind to the configured request reference: " + expected);
+                var submits = scoped.Where(x => ReadProperty(x, "Method") == "ActionProcess" &&
+                    ReadProperty(x, "ActivityFullName") == workflow.ProcessFullName + "\\" + entry.Value).ToArray();
+                if (submits.Length != 1 || !submits[0].Ancestors("Event").Any(e => (string)e.Element("Name") == "WorkflowSubmit") ||
+                    !submits[0].Descendants("Parameter").Any(p => (string)p.Attribute("SourceID") == "CurrentWorkflowActionName" &&
+                        (string)p.Attribute("TargetID") == "ActionName") ||
+                    !new[] { loads[0], submits[0] }.All(a => a.Descendants("Parameter").Any(p =>
+                        (string)p.Attribute("SourceID") == "SerialNo" && (string)p.Attribute("TargetID") == "SerialNumber")))
+                    throw new CliException("Expected one task submit rule with serial and selected action bindings.");
+            }
         }
 
         private static void VerifyStartPresentation(XDocument document, XElement start, SmartFormsSettings settings)
@@ -333,8 +370,11 @@ namespace K2WorkflowCli
             var controlId = rule == null ? null : (string)rule.Attribute("SourceID");
             var button = string.IsNullOrWhiteSpace(controlId) ? null : document.Descendants().SingleOrDefault(x =>
                 x.Name.LocalName == "Control" && (string)x.Attribute("Type") == "Button" && (string)x.Attribute("ID") == controlId);
-            if (button == null) throw new CliException("Submission text requires a native Button on the workflow Start rule.");
-            if (!string.IsNullOrWhiteSpace(settings.StartButtonText) && ReadProperty(button, "Text") != settings.StartButtonText)
+            var state = start.Ancestors("State").FirstOrDefault();
+            var captionOverride = controlId != null && state != null && state.Descendants("Parameter").Any(p =>
+                (string)p.Attribute("TargetID") == "Text" && (string)p.Attribute("TargetType") == "ControlProperty" &&
+                (string)p.Attribute("TargetPath") == controlId && (string)p.Element("SourceValue") == settings.StartButtonText);
+            if (!string.IsNullOrWhiteSpace(settings.StartButtonText) && !captionOverride && (button == null || ReadProperty(button, "Text") != settings.StartButtonText))
                 throw new CliException("SmartForm submission Button text differs from smartForms.startButtonText.");
 
             var parameters = document.Descendants().Where(x => x.Name.LocalName == "Event" && (string)x.Attribute("SourceID") == controlId)
@@ -354,7 +394,6 @@ namespace K2WorkflowCli
         }
 
         private string InvokeData(string name, params object[] args) { return Convert.ToString(InvokeProvider(_dataType, name, args)); }
-        private void InvokeManagement(string name, params object[] args) { InvokeProvider(_managementType, name, args); }
 
         private object InvokeProvider(Type type, string name, object[] args)
         {

@@ -1,0 +1,17 @@
+:host({{TAG_NAME}}) {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: 64px;
+  box-sizing: border-box;
+}
+
+:host({{TAG_NAME}}) button {
+  width: 100%;
+  min-height: 40px;
+}
+
+:host({{TAG_NAME}}) button:focus-visible {
+  outline: 2px solid var(--icon-accent-color, #1264a3);
+  outline-offset: -3px;
+}

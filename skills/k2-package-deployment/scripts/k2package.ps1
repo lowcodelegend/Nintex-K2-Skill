@@ -2,7 +2,7 @@ param(
     [Parameter(Mandatory = $true, Position = 0)]
     [ValidateSet('version', 'doctor', 'plan', 'package', 'plan-deploy', 'deploy')]
     [string]$Action,
-    [string]$Manifest,
+    [Parameter(Position = 1)][string]$Manifest,
     [string]$PackageFile,
     [string]$ConfigFile,
     [switch]$Confirm,
@@ -12,7 +12,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2.0
 
-$script:ToolVersion = '0.1.2'
+$script:ToolVersion = '0.1.4'
 $script:SmartBoxServiceClass = 'SourceCode.SmartObjects.Services.SmartBox.SBService'
 $script:SqlServiceClass = 'SourceCode.SmartObjects.Services.SQL.SqlServerService'
 $script:SmartBoxServiceTypeGuid = [Guid]'bb835c3f-aecb-4182-9ab3-26724c3a8860'

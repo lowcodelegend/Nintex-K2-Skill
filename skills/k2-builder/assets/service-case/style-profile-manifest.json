@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "name": "CSD.Case Desk",
+  "k2": {
+    "securityLabel": "K2SQL",
+    "integrated": false,
+    "userName": "ExampleUser",
+    "host": "localhost",
+    "passwordEnvironmentVariable": "K2_DEPLOYMENT_PASSWORD",
+    "port": 5555
+  },
+  "styleProfile": {
+    "systemName": "CSD.Case Desk",
+    "displayName": "CSD.Case Desk",
+    "description": "Service case workspace",
+    "categoryPath": "K2 Skills\\CSD.ServiceCases",
+    "previewFormId": null,
+    "replaceExisting": false,
+    "files": [
+      {
+        "type": "css",
+        "source": "k2-color-scheme.min.css",
+        "target": "k2-color-scheme.v1.min.css"
+      },
+      {
+        "type": "css",
+        "source": "style-profile.css",
+        "target": "style-profile.css"
+      },
+      {
+        "type": "js",
+        "source": "style-profile.js",
+        "target": "style-profile.js"
+      }
+    ]
+  },
+  "hosting": {
+    "enabled": true,
+    "configureIis": true,
+    "siteName": "K2",
+    "applicationPath": "K2/",
+    "virtualPath": "/CSDCaseAssets",
+    "physicalPath": "C:\\inetpub\\CSDCaseAssets",
+    "baseUrl": "https://example.org/CSDCaseAssets",
+    "additionalFiles": []
+  },
+  "verification": {
+    "requireHttps": true,
+    "requireDesignerIsolation": true,
+    "verifyHttp": true,
+    "httpTimeoutSeconds": 20
+  }
+}

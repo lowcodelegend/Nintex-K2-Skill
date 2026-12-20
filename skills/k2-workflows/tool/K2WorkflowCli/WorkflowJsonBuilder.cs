@@ -271,6 +271,8 @@ namespace K2WorkflowCli
         private static string BuildRequestApprovalWithoutEmail(WorkflowSettings workflow, SmartObjectDescriptor smartObject)
         {
             var update = workflow.RequestStatusUpdate;
+            if (workflow.UserTask.Actions.Count != 2)
+                throw new CliException("Two actions are required for a status decision.");
             var approved = CopyStatus(update, Default(update.ApprovedStatusValue, "Approved"), "Status Update - Approved");
             var rejected = CopyStatus(update, Default(update.RejectedStatusValue, "Rejected"), "Status Update - Rejected");
             var nodes = Arr(
@@ -279,7 +281,7 @@ namespace K2WorkflowCli
                     LinkReference(1), LinkReference(2), SmartObjectEvent(Default(update.Name, "Set Request Status"), update, smartObject, 2, false), null),
                 Activity(workflow.UserTask.Name, 3, 336, "DefaultStep", "userTaskStep", false, false,
                     LinkReference(2), LinkReference(3), UserTaskEvent(workflow.UserTask, update.IdentifierDataField, 3, smartObject, null, 0, null, 0), UserTaskActivityConfiguration(workflow.UserTask, 3, false)),
-                DecisionActivity(4, 504),
+                DecisionActivity(3, 4, 504, 4, 5, OutcomeTitle(workflow.UserTask.Actions[0]), OutcomeTitle(workflow.UserTask.Actions[1])),
                 BranchActivity("Status Update - Rejected", 5, 252, 504, "leftPorts", LinkReference(5),
                     SmartObjectEvent(rejected.Name, rejected, smartObject, 2, false), null),
                 BranchActivity("Status Update - Approved", 6, -196, 504, "rightPorts", LinkReference(4),
@@ -288,7 +290,7 @@ namespace K2WorkflowCli
                 "nodes", nodes,
                 "links", Arr(
                     Link(1, 1, 56, 2, 168), Link(2, 2, 168, 3, 336), Link(3, 3, 336, 4, 504),
-                    SideLink(4, 4, 6, true, "Approved", -196), SideLink(5, 4, 5, false, "Rejected", 252)),
+                    SideLink(4, 4, 6, true, OutcomeTitle(workflow.UserTask.Actions[0]), -196), SideLink(5, 4, 5, false, OutcomeTitle(workflow.UserTask.Actions[1]), 252)),
                 "configuration", ProcessConfiguration(Arr(DataField(update.IdentifierDataField, 1, false, 0)), Arr()),
                 "ui", Component(50004),
                 "externalReferenceDefinitions", Arr(SmartObjectServiceFunctions(1), ExternalSmartObject(smartObject, false, 2)),
@@ -310,16 +312,16 @@ namespace K2WorkflowCli
                 Activity("Start", 1, 56, "StartStep", null, true, false, null, LinkReference(1), null, null),
                 MultiStepActivity("Status Update - Pending", 2, null, 168, LinkReference(1), LinkReference(2),
                     SmartObjectEvent(Default(update.Name, "Status Update - Pending"), update, smartObject, 1, true),
-                    EmailEvent(workflow.Email, 3)),
+                    workflow.Email.Enabled == false ? null : EmailEvent(workflow.Email, 3)),
                 resolver,
                 MatrixDecisionActivity(4, 504),
                 Activity(workflow.UserTask.Name, 5, 672, "DefaultStep", "userTaskStep", false, false,
                     LinkReference(4), LinkReference(6), UserTaskEvent(workflow.UserTask, update.IdentifierDataField, 5, smartObject, smartForm, 4, workflow.SmartForms.TaskState, 3, 3), UserTaskActivityConfiguration(workflow.UserTask, 5, true)),
                 DecisionActivity(5, 6, 840, 7, 8),
                 MatrixBranchActivity("Status Update - Approved", 7, 252, 504, "leftPorts", LinkReference(5),
-                    SmartObjectEvent(approved.Name, approved, smartObject, 1, true), EmailEvent(OutcomeEmail(workflow.Email, "Approved"), 3)),
+                    SmartObjectEvent(approved.Name, approved, smartObject, 1, true), workflow.Email.Enabled == false ? null : EmailEvent(OutcomeEmail(workflow.Email, OutcomeTitle(workflow.UserTask.Actions[0])), 3)),
                 MatrixBranchActivity("Status Update - Rejected", 8, 252, 840, "leftPorts", LinkReference(8),
-                    SmartObjectEvent(rejected.Name, rejected, smartObject, 1, true), EmailEvent(OutcomeEmail(workflow.Email, "Rejected"), 3)));
+                    SmartObjectEvent(rejected.Name, rejected, smartObject, 1, true), workflow.Email.Enabled == false ? null : EmailEvent(OutcomeEmail(workflow.Email, OutcomeTitle(workflow.UserTask.Actions[1])), 3)));
             var root = Obj(
                 "nodes", nodes,
                 "links", Arr(
@@ -332,41 +334,64 @@ namespace K2WorkflowCli
                     DataField("Approval Matrix Approver", 3, true, 0, 6),
                     DataField("Approval Matrix Approver Type", 4, true, 0, 6)), Arr(ItemReference(smartObject, smartForm))),
                 "ui", Component(50004),
-                "externalReferenceDefinitions", Arr(ExternalSmartObject(smartObject, true, 1), SmartObjectServiceFunctions(2), EnvironmentField(EnvironmentFieldName(workflow.Email.From), 3), SmartFormReference(smartForm, 4), ExternalApprovalMatrix(matrixMethod, 5)),
+                "externalReferenceDefinitions", Arr(ExternalSmartObject(smartObject, true, 1), SmartObjectServiceFunctions(2), EnvironmentField(EnvironmentFieldName(workflow.Email.From ?? "$environment:From Address"), 3), SmartFormReference(smartForm, 4), ExternalApprovalMatrix(matrixMethod, 5)),
                 "trackedReferences", DecisionTrackedReferences(5, 6, 7, 8),
                 "systemName", workflow.Name, "title", workflow.Name, "componentId", 50001);
+            foreach (var node in root["nodes"].OfType<JObject>())
+            {
+                var ui = node["ui"];
+                if (ui["x"] == null) ui["x"] = 0;
+                ui["labelX"] = 0; ui["labelY"] = 10;
+                if ((int)node["internalId"] <= 4)
+                {
+                    ui["labelX"] = -145;
+                    ui["labelY"] = (int)node["internalId"] == 4 ? -100 : -42;
+                }
+            }
             return root.ToString(Formatting.None);
         }
 
         private static string BuildSmartFormsApproval(WorkflowSettings workflow, SmartObjectDescriptor smartObject, SmartFormsIntegrationDescriptor smartForm)
         {
             var update = workflow.RequestStatusUpdate;
-            var approved = CopyStatus(update, Default(update.ApprovedStatusValue, "Approved"), "Status Update - Approved");
-            var rejected = CopyStatus(update, Default(update.RejectedStatusValue, "Rejected"), "Status Update - Rejected");
+            var approved = CopyStatus(update, Default(update.ApprovedStatusValue, "Approved"), "Status Update - " + OutcomeTitle(workflow.UserTask.Actions[0]));
+            var rejected = CopyStatus(update, Default(update.RejectedStatusValue, "Rejected"), "Status Update - " + OutcomeTitle(workflow.UserTask.Actions[1]));
             var nodes = Arr(
                 Activity("Start", 1, 56, "StartStep", null, true, false, null, LinkReference(1), null, null),
-                MultiStepActivity("Status Update - Pending", 2, null, 168, LinkReference(1), LinkReference(2),
+                MultiStepActivity(Default(update.Name, "Status Update - Pending"), 2, null, 168, LinkReference(1), LinkReference(2),
                     SmartObjectEvent(Default(update.Name, "Status Update - Pending"), update, smartObject, 1, true, 2, 2, true),
-                    EmailEvent(workflow.Email, 3)),
+                    workflow.Email.Enabled == false ? null : EmailEvent(workflow.Email, 3)),
                 Activity(workflow.UserTask.Name, 3, 336, "DefaultStep", "userTaskStep", false, false,
                     LinkReference(2), LinkReference(3), UserTaskEvent(workflow.UserTask, update.IdentifierDataField, 3, smartObject, smartForm, 4, workflow.SmartForms.TaskState, 3), UserTaskActivityConfiguration(workflow.UserTask, 3, true)),
-                DecisionActivity(4, 504),
-                BranchActivity("Status Update - Rejected", 5, 252, 504, "leftPorts", LinkReference(5),
+                DecisionActivity(3, 4, 504, 4, 5, OutcomeTitle(workflow.UserTask.Actions[0]), OutcomeTitle(workflow.UserTask.Actions[1])),
+                BranchActivity("Status Update - " + OutcomeTitle(workflow.UserTask.Actions[1]), 5, 252, 504, "leftPorts", LinkReference(5),
                     SmartObjectEvent(rejected.Name, rejected, smartObject, 1, true, 2, 2, true),
-                    EmailEvent(OutcomeEmail(workflow.Email, "Rejected"), 3)),
-                BranchActivity("Status Update - Approved", 6, -196, 504, "rightPorts", LinkReference(4),
+                    workflow.Email.Enabled == false ? null : EmailEvent(OutcomeEmail(workflow.Email, OutcomeTitle(workflow.UserTask.Actions[1])), 3)),
+                BranchActivity("Status Update - " + OutcomeTitle(workflow.UserTask.Actions[0]), 6, -196, 504, "rightPorts", LinkReference(4),
                     SmartObjectEvent(approved.Name, approved, smartObject, 1, true, 2, 2, true),
-                    EmailEvent(OutcomeEmail(workflow.Email, "Approved"), 3)));
+                    workflow.Email.Enabled == false ? null : EmailEvent(OutcomeEmail(workflow.Email, OutcomeTitle(workflow.UserTask.Actions[0])), 3)));
             var root = Obj(
                 "nodes", nodes,
                 "links", Arr(
                     Link(1, 1, 56, 2, 168), Link(2, 2, 168, 3, 336), Link(3, 3, 336, 4, 504),
-                    SideLink(4, 4, 6, true, "Approved", -196), SideLink(5, 4, 5, false, "Rejected", 252)),
+                    SideLink(4, 4, 6, true, OutcomeTitle(workflow.UserTask.Actions[0]), -196), SideLink(5, 4, 5, false, OutcomeTitle(workflow.UserTask.Actions[1]), 252)),
                 "configuration", ProcessConfiguration(Arr(DataField(update.IdentifierDataField, 1, false, 0)), Arr(ItemReference(smartObject, smartForm))),
                 "ui", Component(50004),
-                "externalReferenceDefinitions", Arr(ExternalSmartObject(smartObject, true, 1), SmartObjectServiceFunctions(2), EnvironmentField(EnvironmentFieldName(workflow.Email.From), 3), SmartFormReference(smartForm, 4)),
+                "externalReferenceDefinitions", Arr(ExternalSmartObject(smartObject, true, 1), SmartObjectServiceFunctions(2), EnvironmentField(EnvironmentFieldName(workflow.Email.From ?? "$environment:From Address"), 3), SmartFormReference(smartForm, 4)),
                 "trackedReferences", DecisionTrackedReferences(),
                 "systemName", workflow.Name, "title", workflow.Name, "componentId", 50001);
+            foreach (var node in root["nodes"].OfType<JObject>())
+            {
+                var ui = node["ui"];
+                if (ui["x"] == null) ui["x"] = 0;
+                ui["labelX"] = 0; ui["labelY"] = 10;
+                if ((int)node["internalId"] <= 4)
+                {
+                    ui["labelX"] = -145;
+                    ui["labelY"] = (int)node["internalId"] == 4 ? -100 : -42;
+                }
+            }
+            if(workflow.ReviewCycle!=null)AddReviewCycle(root,workflow,smartObject,smartForm);
             return root.ToString(Formatting.None);
         }
 
@@ -737,8 +762,10 @@ namespace K2WorkflowCli
             for (var i = 0; i < task.Assignees.Count; i++)
             {
                 var isOriginator = string.Equals(task.Assignees[i], "$originator", StringComparison.OrdinalIgnoreCase);
-                var assignee = isOriginator ? OriginatorUserExpression() : LiteralExpression(task.Assignees[i]);
-                assignee["type"] = "User";
+                var role=ReviewCycleSettings.IsRole(task.Assignees[i]);
+                var assignee = isOriginator ? OriginatorUserExpression() : LiteralExpression(role?task.Assignees[i].Substring(6):task.Assignees[i]);
+                if(role)destinationTitle=task.Assignees[i].Substring(6);
+                assignee["type"] = role?"Role":"User";
                 assignee["isDynamic"] = isOriginator;
                 assignee["internalId"] = i + 1;
                 destinationItems.Add(assignee);
@@ -829,7 +856,7 @@ namespace K2WorkflowCli
             return DecisionActivity(3, id, y, 4, 5);
         }
 
-        private static JObject DecisionActivity(int taskId, int id, int y, int approvedLinkId, int rejectedLinkId)
+        private static JObject DecisionActivity(int taskId, int id, int y, int approvedLinkId, int rejectedLinkId, string first = "Approved", string second = "Rejected")
         {
             var left = Ports("leftPorts", LinkReference(approvedLinkId), false);
             var leftPort = (JObject)left[1];
@@ -846,9 +873,9 @@ namespace K2WorkflowCli
             var taskTwo = "root.nodes[{\"internalId\":" + taskId + "}].configuration.outcomes[{\"internalId\":2}]";
             var decisionOne = "root.nodes[{\"internalId\":" + id + "}].configuration.outcomes[{\"internalId\":1}]";
             var decisionTwo = "root.nodes[{\"internalId\":" + id + "}].configuration.outcomes[{\"internalId\":2}]";
-            var firstExpression = Obj("outcomeReference", taskOne, "activityReference", "root.nodes[{\"internalId\":3}]",
+            var firstExpression = Obj("outcomeReference", taskOne, "activityReference", NodeReference(taskId),
                 "directive", "k2-task-expression", "internalId", 1, "componentId", 80009);
-            var secondExpression = Obj("outcomeReference", taskTwo, "activityReference", "root.nodes[{\"internalId\":3}]",
+            var secondExpression = Obj("outcomeReference", taskTwo, "activityReference", NodeReference(taskId),
                 "directive", "k2-task-expression", "internalId", 1, "componentId", 80009);
             var secondStatement = Obj("IfExpressions", Arr(Obj("expressions", Arr(secondExpression), "directive", "k2-group-expression", "internalId", 1, "componentId", 80004)),
                 "thenStatements", Arr(Obj("linkedOutcomeReferences", Arr(decisionTwo), "directive", "k2-outcome-statement", "internalId", 1, "componentId", 80006)),
@@ -858,8 +885,8 @@ namespace K2WorkflowCli
                 "elseStatements", Arr(secondStatement), "directive", "k2-if-then-else-statement", "internalId", 1, "componentId", 80002);
             var configuration = Obj(
                 "outcomes", Arr(
-                    Obj("title", "Approved", "originalTitle", "Approved", "linkedOutcomeReference", taskOne, "internalId", 1, "componentId", 30020),
-                    Obj("title", "Rejected", "originalTitle", "Rejected", "linkedOutcomeReference", taskTwo, "internalId", 2, "componentId", 30020)),
+                    Obj("title", first, "originalTitle", first, "linkedOutcomeReference", taskOne, "internalId", 1, "componentId", 30020),
+                    Obj("title", second, "originalTitle", second, "linkedOutcomeReference", taskTwo, "internalId", 2, "componentId", 30020)),
                 "outcomeRule", Obj("statements", Arr(statement), "componentId", 80101),
                 "outcomesEventReference", "root.nodes[{\"internalId\":" + taskId + "}].children[{\"internalId\":1}]",
                 "deadline", Deadline(), "priority", 1, "decisionOptionType", 1, "isDecisionOutcomeCheckBoxChecked", true,
@@ -1151,12 +1178,12 @@ namespace K2WorkflowCli
             return new EmailSettings
             {
                 Name = outcome, From = source.From, To = source.To,
-                Subject = "Corporate request " + outcome.ToLowerInvariant(),
-                Body = "Your corporate workflow request has been " + outcome.ToLowerInvariant() + ".",
+                Subject = source.Subject + " - " + outcome,
+                Body = "Workflow outcome: " + outcome + ".",
                 Html = source.Html
             };
         }
-        private static string OutcomeTitle(string action)
+        internal static string OutcomeTitle(string action)
         {
             if (string.Equals(action, "Approve", StringComparison.OrdinalIgnoreCase)) return "Approved";
             if (string.Equals(action, "Reject", StringComparison.OrdinalIgnoreCase)) return "Rejected";
@@ -1167,7 +1194,7 @@ namespace K2WorkflowCli
             return DecisionTrackedReferences(3, 4, 4, 5);
         }
 
-        private static JArray DecisionTrackedReferences(int taskId, int decisionId, int approvedLinkId, int rejectedLinkId)
+        private static JArray DecisionTrackedReferences(int taskId, int decisionId, int approvedLinkId, int rejectedLinkId, string first = "Approved", string second = "Rejected")
         {
             var task = "root.nodes[{\"internalId\":" + taskId + "}]";
             var decision = "root.nodes[{\"internalId\":" + decisionId + "}]";

@@ -640,7 +640,7 @@ namespace K2SmartFormsCli
                 instanceIds.Contains(attribute.Value));
         }
 
-        private static XElement EnsureFormLifecycleActions(XElement form, string eventName, string sourceName, string sourceDisplayName, string friendlyName)
+        internal static XElement EnsureFormLifecycleActions(XElement form, string eventName, string sourceName, string sourceDisplayName, string friendlyName)
         {
             var lifecycle = FindFormLifecycleEvent(form, eventName);
             var ns = form.Name.Namespace;
@@ -683,7 +683,7 @@ namespace K2SmartFormsCli
                 string.Equals(ChildValue(x, "Name"), eventName, StringComparison.OrdinalIgnoreCase));
         }
 
-        private static XElement BuildRuleCall(XNamespace ns, string instanceId, Guid eventDefinitionId, string displayValue, string designTemplate, IDictionary<string, string> parameters)
+        internal static XElement BuildRuleCall(XNamespace ns, string instanceId, Guid eventDefinitionId, string displayValue, string designTemplate, IDictionary<string, string> parameters)
         {
             var properties = new XElement(ns + "Properties", Property(ns, "Location", "Form", false),
                 new XElement(ns + "Property", new XElement(ns + "Name", "EventID"), new XElement(ns + "DisplayValue", displayValue), new XElement(ns + "Value", eventDefinitionId.ToString())));
