@@ -1,0 +1,7 @@
+# Proof prompt
+
+Use the installed K2 skills on nintex-local. Build a working development app for equipment service complaints. Use a fresh three-letter code and a new folder under C:\K2Apps. Leave the existing ITSD project alone. You can create the dedicated local SQL database and K2 artifacts, register the control, host the app's Style Profile in the K2 IIS site, and publish the workflow.
+
+Use the k2-builder service-case recipe. Generate the files first, customize the intake demo for a faulty heat pump, then apply them. Include a required category, short summary and description. Give each case a server-recorded requester and a frozen service target. Add contacts and dated activities as separate child lists. Provide service settings, a case desk, personal cases, a worklist and a Gantt of my active work. Create a coordinator role and grant Start only to the named developer for this test. Route the task to the submitter and disable all notifications.
+
+Integrate the native Start and Task states. Include Pre-fill without saving and Submit case after validation. Hide both controls during review. Run Exercise and Verify. Demonstrate Resolve and Close with real worklist actions and SQL history, check both child relationships, then verify again without replacing anything. Give me the four Runtime links, workflow ID, evidence path and remaining limitations. Distinguish signed-in browser testing from API and route checks. Leave this new demo deployed for me.

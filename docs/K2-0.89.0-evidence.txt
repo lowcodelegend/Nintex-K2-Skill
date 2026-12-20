@@ -1,0 +1,137 @@
+---- zcv.log ----
+Short code ZCV reserved for 'ZCV.ServiceCases' in environment 'nintex-local'.
+K2 verification: OK (9 generated SmartObjects)
+K2 verification: OK (9 generated SmartObjects)
+K2 Style Profile verification: OK (ZCV.Case Desk, 48835815-cbee-42fd-aca1-f7765712c53b, v1)
+K2 Style Profile verification: OK (ZCV.Case Desk, 48835815-cbee-42fd-aca1-f7765712c53b, v1)
+Registered modern K2 Web Component: zcv-case-gantt [375ef505-c64a-4425-91c4-eb41bd79270e]
+Verified modern K2 Web Component: zcv-case-gantt [375ef505-c64a-4425-91c4-eb41bd79270e], ZCV Case Gantt
+View verification: OK (ZCV.Case Intake, e7f195cc-ee66-4ece-9b36-4a161723cfae, v1, Capture)
+View verification: OK (ZCV.Service Editor, 731f3de9-27e3-4e56-afa1-bc4516e037cc, v1, Capture)
+View verification: OK (ZCV.Services, 7ba979b4-72cd-4127-a099-19fe8f9f87a7, v1, List)
+View verification: OK (ZCV.Service Levels, afb1faa2-f400-40c0-9ee7-f696fb85d089, v1, Capture)
+View verification: OK (ZCV.Case Register, 58fe13d4-a6d0-48bd-8abe-4e723747cf1d, v1, List)
+View verification: OK (ZCV.Case Editor, 03631a67-5a64-4871-b6ea-b08ac83524f8, v1, Capture)
+View verification: OK (ZCV.Activity Rows, 9ac65b9b-523a-45cf-9b8d-6e2b978d4938, v1, List)
+View verification: OK (ZCV.Contact Rows, 9fc5dbf0-c564-4060-ab99-218514388a2e, v1, List)
+View verification: OK (ZCV.Activity Schedule, 84bf999e-8a3c-42e5-9d70-ced628d75ea6, v1, Capture)
+View verification: OK (ZCV.My Requests, a177667e-2dfc-4de7-875b-c6aa93ea9746, v1, List)
+Form verification: OK (ZCV.Report a Case, 29a05d33-72fc-466c-94a2-699a316c5f35, v1, theme Lithium, styleProfile=ZCV.Case Desk, legacyTheme=false, commonHeader=none, commonFooter=none, preFill=test-only)
+Form verification: OK (ZCV.Service Settings, d8b530be-68d2-42ef-9a72-08b5435dba17, v1, theme Lithium, styleProfile=ZCV.Case Desk, legacyTheme=false, commonHeader=none, commonFooter=none, preFill=disabled)
+Form verification: OK (ZCV.Case Desk, 03e09901-a476-4d74-b4e3-b7732dea7a6c, v1, theme Lithium, styleProfile=ZCV.Case Desk, legacyTheme=false, commonHeader=none, commonFooter=none, preFill=disabled)
+Form verification: OK (ZCV.My Cases, e5e7f628-1bdd-4555-9199-d55d5883b6e9, v1, theme Lithium, styleProfile=ZCV.Case Desk, legacyTheme=false, commonHeader=none, commonFooter=none, preFill=disabled)
+Runtime route: reachable-authentication-required (ZCV.Report a Case, HTTP 302, 185 ms; authenticated rendering and interaction not verified)
+Runtime route: reachable-authentication-required (ZCV.Service Settings, HTTP 302, 5 ms; authenticated rendering and interaction not verified)
+Runtime route: reachable-authentication-required (ZCV.Case Desk, HTTP 302, 5 ms; authenticated rendering and interaction not verified)
+Runtime route: reachable-authentication-required (ZCV.My Cases, HTTP 302, 6 ms; authenticated rendering and interaction not verified)
+K2 SmartForms verification: OK (10 view(s), 4 form(s))
+View verification: OK (ZCV.Case Intake, e7f195cc-ee66-4ece-9b36-4a161723cfae, v1, Capture)
+View verification: OK (ZCV.Service Editor, 731f3de9-27e3-4e56-afa1-bc4516e037cc, v1, Capture)
+View verification: OK (ZCV.Services, 7ba979b4-72cd-4127-a099-19fe8f9f87a7, v1, List)
+View verification: OK (ZCV.Service Levels, afb1faa2-f400-40c0-9ee7-f696fb85d089, v1, Capture)
+View verification: OK (ZCV.Case Register, 58fe13d4-a6d0-48bd-8abe-4e723747cf1d, v1, List)
+View verification: OK (ZCV.Case Editor, 03631a67-5a64-4871-b6ea-b08ac83524f8, v1, Capture)
+View verification: OK (ZCV.Activity Rows, 9ac65b9b-523a-45cf-9b8d-6e2b978d4938, v1, List)
+View verification: OK (ZCV.Contact Rows, 9fc5dbf0-c564-4060-ab99-218514388a2e, v1, List)
+View verification: OK (ZCV.Activity Schedule, 84bf999e-8a3c-42e5-9d70-ced628d75ea6, v1, Capture)
+View verification: OK (ZCV.My Requests, a177667e-2dfc-4de7-875b-c6aa93ea9746, v1, List)
+Form verification: OK (ZCV.Report a Case, 29a05d33-72fc-466c-94a2-699a316c5f35, v1, theme Lithium, styleProfile=ZCV.Case Desk, legacyTheme=false, commonHeader=none, commonFooter=none, preFill=test-only)
+Form verification: OK (ZCV.Service Settings, d8b530be-68d2-42ef-9a72-08b5435dba17, v1, theme Lithium, styleProfile=ZCV.Case Desk, legacyTheme=false, commonHeader=none, commonFooter=none, preFill=disabled)
+Form verification: OK (ZCV.Case Desk, 03e09901-a476-4d74-b4e3-b7732dea7a6c, v1, theme Lithium, styleProfile=ZCV.Case Desk, legacyTheme=false, commonHeader=none, commonFooter=none, preFill=disabled)
+Form verification: OK (ZCV.My Cases, e5e7f628-1bdd-4555-9199-d55d5883b6e9, v1, theme Lithium, styleProfile=ZCV.Case Desk, legacyTheme=false, commonHeader=none, commonFooter=none, preFill=disabled)
+Runtime route: reachable-authentication-required (ZCV.Report a Case, HTTP 302, 33 ms; authenticated rendering and interaction not verified)
+Runtime route: reachable-authentication-required (ZCV.Service Settings, HTTP 302, 8 ms; authenticated rendering and interaction not verified)
+Runtime route: reachable-authentication-required (ZCV.Case Desk, HTTP 302, 6 ms; authenticated rendering and interaction not verified)
+Runtime route: reachable-authentication-required (ZCV.My Cases, HTTP 302, 6 ms; authenticated rendering and interaction not verified)
+K2 SmartForms verification: OK (10 view(s), 4 form(s))
+Workflow structure passed.
+Layout audit passed: orthogonal connectors, exact ports, no node/caption intersections.
+JSON process ID: 27
+Published ZCV.ServiceCases WFs\ZCV.Case Review, runtime ID 102, version 1
+Verified SmartForm states: Start default=true, Task default=false
+Verified JSON workflow: ZCV.ServiceCases WFs\ZCV.Case Review (ID 27)
+Verified published runtime definition.
+Verified SmartForm states: Start default=true, Task default=false
+Verified JSON workflow: ZCV.ServiceCases WFs\ZCV.Case Review (ID 27)
+Verified published runtime definition.
+Workflow structure passed.
+Layout audit passed: orthogonal connectors, exact ports, no node/caption intersections.
+Verified role ZCV.Case Coordinators [df972f22-3044-43c6-9bfe-c06fa3963a2b]
+Verified Start for [developer] on ZCV.ServiceCases WFs\ZCV.Case Review
+View verification: OK (ZCV.Case Intake, e7f195cc-ee66-4ece-9b36-4a161723cfae, v1, Capture)
+View verification: OK (ZCV.Service Editor, 731f3de9-27e3-4e56-afa1-bc4516e037cc, v1, Capture)
+View verification: OK (ZCV.Services, 7ba979b4-72cd-4127-a099-19fe8f9f87a7, v1, List)
+View verification: OK (ZCV.Service Levels, afb1faa2-f400-40c0-9ee7-f696fb85d089, v1, Capture)
+View verification: OK (ZCV.Case Register, 58fe13d4-a6d0-48bd-8abe-4e723747cf1d, v1, List)
+View verification: OK (ZCV.Case Editor, 03631a67-5a64-4871-b6ea-b08ac83524f8, v1, Capture)
+View verification: OK (ZCV.Activity Rows, 9ac65b9b-523a-45cf-9b8d-6e2b978d4938, v1, List)
+View verification: OK (ZCV.Contact Rows, 9fc5dbf0-c564-4060-ab99-218514388a2e, v1, List)
+View verification: OK (ZCV.Activity Schedule, 84bf999e-8a3c-42e5-9d70-ced628d75ea6, v1, Capture)
+View verification: OK (ZCV.My Requests, a177667e-2dfc-4de7-875b-c6aa93ea9746, v1, List)
+Form verification: OK (ZCV.Report a Case, 29a05d33-72fc-466c-94a2-699a316c5f35, v2, theme Lithium, styleProfile=ZCV.Case Desk, legacyTheme=false, commonHeader=none, commonFooter=none, preFill=test-only)
+Form verification: OK (ZCV.Service Settings, d8b530be-68d2-42ef-9a72-08b5435dba17, v1, theme Lithium, styleProfile=ZCV.Case Desk, legacyTheme=false, commonHeader=none, commonFooter=none, preFill=disabled)
+Form verification: OK (ZCV.Case Desk, 03e09901-a476-4d74-b4e3-b7732dea7a6c, v1, theme Lithium, styleProfile=ZCV.Case Desk, legacyTheme=false, commonHeader=none, commonFooter=none, preFill=disabled)
+Form verification: OK (ZCV.My Cases, e5e7f628-1bdd-4555-9199-d55d5883b6e9, v1, theme Lithium, styleProfile=ZCV.Case Desk, legacyTheme=false, commonHeader=none, commonFooter=none, preFill=disabled)
+Runtime route: reachable-authentication-required (ZCV.Report a Case, HTTP 302, 44 ms; authenticated rendering and interaction not verified)
+Runtime route: reachable-authentication-required (ZCV.Service Settings, HTTP 302, 6 ms; authenticated rendering and interaction not verified)
+Runtime route: reachable-authentication-required (ZCV.Case Desk, HTTP 302, 5 ms; authenticated rendering and interaction not verified)
+Runtime route: reachable-authentication-required (ZCV.My Cases, HTTP 302, 4 ms; authenticated rendering and interaction not verified)
+K2 SmartForms verification: OK (10 view(s), 4 form(s))
+---- zcv-exercise.log ----
+Verified SmartForm states: Start default=true, Task default=false
+Verified JSON workflow: ZCV.ServiceCases WFs\ZCV.Case Review (ID 27)
+Verified published runtime definition.
+Verified role ZCV.Case Coordinators [df972f22-3044-43c6-9bfe-c06fa3963a2b]
+Verified Start for [developer] on ZCV.ServiceCases WFs\ZCV.Case Review
+PASS server fields, service target, two-user case and schedule filters, illegal transition
+PASS CK_Activity_Dates
+PASS CK_Activity_Progress
+PASS FOREIGN KEY
+PASS CK_Case_Subject
+Created case 7
+Started 367
+PASS case 7 - New/Review/Resolved, reporter, SLA, contacts and timeline
+Created case 8
+Started 368
+PASS case 8 - New/Review/Closed, reporter, SLA, contacts and timeline
+---- zcv-verify.log ----
+K2 verification: OK (9 generated SmartObjects)
+K2 Style Profile verification: OK (ZCV.Case Desk, 48835815-cbee-42fd-aca1-f7765712c53b, v1)
+Verified modern K2 Web Component: zcv-case-gantt [375ef505-c64a-4425-91c4-eb41bd79270e], ZCV Case Gantt
+View verification: OK (ZCV.Case Intake, e7f195cc-ee66-4ece-9b36-4a161723cfae, v1, Capture)
+View verification: OK (ZCV.Service Editor, 731f3de9-27e3-4e56-afa1-bc4516e037cc, v1, Capture)
+View verification: OK (ZCV.Services, 7ba979b4-72cd-4127-a099-19fe8f9f87a7, v1, List)
+View verification: OK (ZCV.Service Levels, afb1faa2-f400-40c0-9ee7-f696fb85d089, v1, Capture)
+View verification: OK (ZCV.Case Register, 58fe13d4-a6d0-48bd-8abe-4e723747cf1d, v1, List)
+View verification: OK (ZCV.Case Editor, 03631a67-5a64-4871-b6ea-b08ac83524f8, v1, Capture)
+View verification: OK (ZCV.Activity Rows, 9ac65b9b-523a-45cf-9b8d-6e2b978d4938, v1, List)
+View verification: OK (ZCV.Contact Rows, 9fc5dbf0-c564-4060-ab99-218514388a2e, v1, List)
+View verification: OK (ZCV.Activity Schedule, 84bf999e-8a3c-42e5-9d70-ced628d75ea6, v1, Capture)
+View verification: OK (ZCV.My Requests, a177667e-2dfc-4de7-875b-c6aa93ea9746, v1, List)
+Form verification: OK (ZCV.Report a Case, 29a05d33-72fc-466c-94a2-699a316c5f35, v2, theme Lithium, styleProfile=ZCV.Case Desk, legacyTheme=false, commonHeader=none, commonFooter=none, preFill=test-only)
+Form verification: OK (ZCV.Service Settings, d8b530be-68d2-42ef-9a72-08b5435dba17, v1, theme Lithium, styleProfile=ZCV.Case Desk, legacyTheme=false, commonHeader=none, commonFooter=none, preFill=disabled)
+Form verification: OK (ZCV.Case Desk, 03e09901-a476-4d74-b4e3-b7732dea7a6c, v1, theme Lithium, styleProfile=ZCV.Case Desk, legacyTheme=false, commonHeader=none, commonFooter=none, preFill=disabled)
+Form verification: OK (ZCV.My Cases, e5e7f628-1bdd-4555-9199-d55d5883b6e9, v1, theme Lithium, styleProfile=ZCV.Case Desk, legacyTheme=false, commonHeader=none, commonFooter=none, preFill=disabled)
+Runtime route: reachable-authentication-required (ZCV.Report a Case, HTTP 302, 31 ms; authenticated rendering and interaction not verified)
+Runtime route: reachable-authentication-required (ZCV.Service Settings, HTTP 302, 5 ms; authenticated rendering and interaction not verified)
+Runtime route: reachable-authentication-required (ZCV.Case Desk, HTTP 302, 5 ms; authenticated rendering and interaction not verified)
+Runtime route: reachable-authentication-required (ZCV.My Cases, HTTP 302, 5 ms; authenticated rendering and interaction not verified)
+K2 SmartForms verification: OK (10 view(s), 4 form(s))
+Workflow structure passed.
+Layout audit passed: orthogonal connectors, exact ports, no node/caption intersections.
+Verified SmartForm states: Start default=true, Task default=false
+Verified JSON workflow: ZCV.ServiceCases WFs\ZCV.Case Review (ID 27)
+Verified published runtime definition.
+Workflow structure passed.
+Layout audit passed: orthogonal connectors, exact ports, no node/caption intersections.
+Verified role ZCV.Case Coordinators [df972f22-3044-43c6-9bfe-c06fa3963a2b]
+Verified Start for [developer] on ZCV.ServiceCases WFs\ZCV.Case Review
+---- remove-ZCV.log ----
+Deleted workflow: ZCV.ServiceCases WFs\ZCV.Case Review
+CLEANUP SUCCEEDED: ZCV.ServiceCases
+Deleted modern K2 Web Component: zcv-case-gantt [375ef505-c64a-4425-91c4-eb41bd79270e]
+CLEANUP SUCCEEDED: ZCV.Case Desk
+Removed role ZCV.Case Coordinators
+Database: dropped (ZCV.ServiceCases)
+CLEANUP SUCCEEDED: ZCV.ServiceCases
+Short code ZCV reservation released for 'ZCV.ServiceCases'. Existing K2 artifacts may still keep the code observed and unavailable.
