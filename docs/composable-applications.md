@@ -53,6 +53,14 @@ See [reproduction steps](../skills/k2-builder/references/benchmarks.md). No prod
 - Investigations. The generated shared sandbox used eight SmartBox objects, one reporting object, ten Views, two Forms and four published processes. The coordinator inserted Advice while Review stayed active, completed Followup independently, then advanced through Advice and Close. Both runs ended at revision six. Verified a local nine-byte File round trip, chart, case state, history and stale request rejection. Signed-in Runtime showed the case and related data. This fixture uses one coordinator, local K2 Forms and documents. It does not exercise a protected multi-user case, an embedded site, branding or the optional Gantt wave.
 - Integration. The local repository model covers lost upload responses, replay conflicts, stable identifiers, version changes, record and repository denial, revocation and allowed host origins. No live SharePoint site or custom provider was used. Package plans covered all three categories and identified the native reporting dependencies. Target grants, ACLs, packaging and promotion need target tests.
 
+## Release checks and limits
+
+Installed Builder 0.43.0, SmartForms 0.69.0 and Package Deployment 0.1.6 with backups. The installed tools passed three register and seven investigation checkpoints. Composition, data access, role policy, repository simulations and saved sign-in safety tests passed. The measured default application context was 4,713 o200k_base tokens. The largest individual reference was 1,940 tokens.
+
+An earlier authenticated session rendered all three benchmarks. On the repeat deployment, Keycloak rejected saved Owner sign-in. The helper stopped after one submission. No fresh authenticated repeat or successful automatic sign-in is claimed. Use the [dedicated sign-in procedure](../skills/k2-smartforms/references/saved-sign-in.md) and confirm identity separately before testing writes.
+
+Removed tracked synthetic data, retired the three deployments and verified QBR, QEX and QIV are available. SQL Server reported zero remaining fixture databases. No application from this run is left deployed. The release archive and checksums are in dist/native/1.2.0 in the local source repository.
+
 ## Reproduce
 
 Use PowerShell 7.2+ from the repository root.
