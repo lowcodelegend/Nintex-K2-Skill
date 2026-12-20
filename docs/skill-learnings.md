@@ -4,7 +4,7 @@ This project-local log captures reusable evidence for improving the K2 skills th
 
 - Initialized: 2026-10-28
 - Last reviewed: 2026-12-20
-- Next learning ID: `K2L-0047`
+- Next learning ID: `K2L-0050`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -692,3 +692,31 @@ Reviewed the previous open follow-ups. Designer round trips, integration repeata
 - Evidence: Native query readback matched 2+1 records, then zero groups. Local package analysis found the source. Two live case runs completed four engine tasks each. Initial Builder cleanup skipped access lookup, corrected before retry. See [phase results](composable-applications.md).
 - Acceptance: Check the source read boundary, discover service identity, verify the published method and keep its GUID receipt. Retire dependents before sources. Check revisions, actual worklist destinations and completed history before advancing the case.
 - Feedback history: 2026-12-20 reviewed K2L-0044 and K2L-0045. Owner autofill returned rejected and stopped. Keep manual fallback. Verify protected reporting, multi-writer dispatch, live embedding and promotion separately.
+
+### K2L-0047 - In-place View replacement
+
+- Owner: $k2-smartforms, $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: A chart replacement kept its root GUID but generated new children. A consuming Form referenced the chart, debug table and handler and action DefinitionIDs. Two in-place updates retained the Form version, rendered the revised height, and passed drill-through and record load.
+- Acceptance: Reject ambiguous or missing consumer references before checkout. Preserve names, types, field sources, event paths, dependencies and stable GUIDs through check-in. Verify every affected consumer.
+
+### K2L-0048 - Composed native role reads
+
+- Owner: $k2-sql-smartobjects, $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: A live role change reached both signed-in sessions. A two-role SmartObject returned zero, one and three rows with empty roster outputs. An SDK caller setting a mask property could not gain a role. The public Execute method can address a List service method.
+- Acceptance: Bind Caller to ConnectedUserFQN. Bind fixed project roles inside the method, mask every roster, limit publication to the declared procedures and compare live service mappings. Recheck business access in each operation.
+
+### K2L-0049 - Native task correlation
+
+- Owner: $k2-workflows
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: Two disposable processes each traversed two native tasks and finished. ProcessId matched the running instance. The workflow service caller differed from ProcessOriginatorFQN. A direct dispatch from the deployment identity was rejected.
+- Acceptance: Verify service identity separately from originator, assignee and submitter. Resolve the recipient on the server. Require an authorized persistent business decision before Confirm can advance protected work.
+
+## Review history - 2026-12-20 register and dispatch
+
+Reviewed K2L-0045 through K2L-0049 and the active work queue. Prioritize the three code changes above in their owning skills. Installed release qualification remains outstanding. Saved login expired on both sessions, then manual correction restored both. Empty, CRUD, filtering, sorting, paging, drill-through and package plan checks passed on a new register with different fields. Removed the register and dispatch fixtures and verified their codes available.

@@ -126,6 +126,10 @@ namespace K2SmartFormsCli
                 if (view.Help == null) view.Help = new List<ViewHelpDefinition>();
                 if (view.HiddenVariables == null) view.HiddenVariables = new List<HiddenVariableDefinition>();
                 if (view.Charts == null) view.Charts = new List<ViewChartDefinition>();
+                if(!string.IsNullOrEmpty(view.RecordEditorKey) && (view.Type!="capture" || view.LayoutColumns!=4 ||
+                   !view.ReadOnlyProperties.Contains(view.RecordEditorKey) || !view.Properties.Contains(view.RecordEditorKey) ||
+                   view.Methods.Count!=4 || new[]{"Create","Load","Save","Delete"}.Except(view.Methods).Any()))
+                    throw new CliException("Record editor requires a four-column SmartBox CRUD capture View with a read-only key.");
                 if(view.QuoteSummary && (view.Type!="capture" || view.DefaultListMethod!="List" || view.ProjectTitle!=null ||
                     view.RoleMenu!=null || view.Properties==null || view.Properties.Count!=8 ||
                     new[]{"QuoteId","Revision","NextToken","Total","Stage","Notice","Editable","NeedReason"}.Except(view.Properties).Any()))
@@ -470,6 +474,7 @@ namespace K2SmartFormsCli
             foreach (var form in Application.Forms)
             {
                 if (form == null) throw new CliException("application.forms cannot contain null entries.");
+                FormPreFillRules.CheckConnections(form, Application.Views);
                 if(form.QuoteBasket!=null){
                     var basket=form.QuoteBasket;
                     var required=new[]{basket.Editor,basket.Lines,basket.Summary};
@@ -1038,6 +1043,7 @@ namespace K2SmartFormsCli
         public Dictionary<string, string> PropertyLabels { get; set; }
         public Dictionary<string, string> DefaultValues { get; set; }
         public int? LayoutColumns { get; set; }
+        public string RecordEditorKey { get; set; }
         public bool SemanticButtons { get; set; }
         public bool Responsive { get; set; }
         public List<string> SingleLineProperties { get; set; }
@@ -1232,6 +1238,7 @@ namespace K2SmartFormsCli
         public WorkflowStartButtonDefinition WorkflowStartButton { get; set; }
         public CompletionButtonDefinition CompletionButton { get; set; }
         public FormPreFillDefinition PreFill { get; set; }
+        public List<ViewConnection> Connections { get; set; }
         public QuoteBasketDefinition QuoteBasket { get; set; }
         public string NavigateToForm { get; set; }
         public Dictionary<string, string> ViewTitles { get; set; }

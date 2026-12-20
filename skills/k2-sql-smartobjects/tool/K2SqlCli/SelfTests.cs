@@ -8,6 +8,7 @@ namespace K2SqlCli
     {
         public static void Run()
         {
+            TestProtectedManifest();
             var xml =
                 "<smartobjectroot><methods><method name='List' type='list'>" +
                 "<serviceinstances><serviceinstance><objects><object><methods><method name='List' type='list'>" +
@@ -61,6 +62,35 @@ namespace K2SqlCli
             Console.WriteLine("SELFTEST SUCCEEDED: server-side ConnectedUserFQN SmartObject method mapping and bounded category cleanup paths");
         }
 
+        private static void TestProtectedManifest()
+        {
+            var m=new DeploymentManifest();
+            m.Application.RootCategoryPath=@"K2 Skills\APP.Example";
+            m.Database.Name="APP.Example";m.Database.CreateIfMissing=true;
+            m.K2.ServiceInstance.SystemName="APP.Core";
+            m.Verification.SmokeTestListMethods=false;
+            m.Verification.SmartObjectServiceObjects.Add("APP-Work");
+            var o=m.K2.SmartObjects;
+            o.CreateNew=true;o.ProtectedService=true;o.UpdateExisting=false;o.DeleteRemoved=false;
+            var e=new NativeRoleMethod{SmartObject="APP_Core_APP_Work",ServiceObject="APP-Work",Method="Execute"};
+            e.Roles["AccessSubmit"]="APP.Staff";
+            o.NativeRoleMethods.Add(e);
+            var map=new SmartObjectSystemValueMapping{SmartObject=e.SmartObject,Target="Caller",Value="ConnectedUserFQN",Method="Execute"};
+            o.SystemValueMappings.Add(map);
+            NativeRoleMethod.Validate(m);
+            Action invalid=delegate(){
+                var blocked=false;
+                try{NativeRoleMethod.Validate(m);}catch(CliException){blocked=true;}
+                Assert(blocked,"Guarded publication rejected unsafe mutation");
+            };
+            map.Target="Client";invalid();map.Target="Caller";
+            e.Roles["AccessReview"]="APP.Staff";invalid();
+            e.Roles["AccessReview"]="Other.Review";invalid();
+            e.Roles.Remove("AccessReview");
+            e.FileOutputs.Add("MaskAccessSubmit");invalid();e.FileOutputs.Clear();
+            m.Verification.SmokeTestListMethods=true;invalid();m.Verification.SmokeTestListMethods=false;
+            o.NativeRoleMethods.Clear();invalid();
+        }
         private static void Assert(bool condition, string description)
         {
             if (!condition) throw new Exception("Self-test failed: " + description);

@@ -96,6 +96,7 @@ namespace K2SmartFormsCli
             TestEditableListFileValidationControl();
             TestMalformedEditableListRejected();
             TestViewIdentityRebase();
+            TestViewConsumerBinding();
             TestFlatFormViewOrdering();
             TestTypedFlatFormViewOrdering();
             TestConditionalFormFrameworkSelection();
@@ -2174,6 +2175,24 @@ namespace K2SmartFormsCli
             }
 
             return new XDocument(view).ToString(SaveOptions.DisableFormatting);
+        }
+
+        private static void TestViewConsumerBinding()
+        {
+            var old=Guid.NewGuid().ToString();var current=Guid.NewGuid().ToString();
+            var nested=Guid.NewGuid().ToString();var rebuilt=Guid.NewGuid().ToString();
+            var xml="<View><Control ID='"+old+"' Type='GenericChart'><Name>Chart</Name></Control>"+
+                "<Event ID='"+Guid.NewGuid()+"' SourceID='"+old+"'><Name>Load</Name><Handlers>"+
+                "<Handler ID='"+Guid.NewGuid()+"' DefinitionID='"+nested+"'/></Handlers></Event></View>";
+            var live=XDocument.Parse(xml);
+            var next=xml.Replace(old,current).Replace(nested,rebuilt);
+            var refs=new[]{old,nested};
+            var restored=SmartFormsManager.PreserveViewContract(live,next,refs);
+            Assert(restored==xml,"View repair preserves nested IDs, source references and handler references");
+            bool rejected=false;
+            try {SmartFormsManager.PreserveViewContract(live,next.Replace("GenericChart","TextBox"),refs);}
+            catch(CliException){rejected=true;}
+            Assert(rejected,"View repair must reject changing a used control type");
         }
 
         private static void TestViewIdentityRebase()

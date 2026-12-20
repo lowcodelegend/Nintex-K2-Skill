@@ -55,6 +55,13 @@ namespace K2WorkflowCli
             {
                 json = WorkflowJsonBuilder.BuildStageRouter(_manifest.Workflow);
             }
+            else if (string.Equals(_manifest.Workflow.Kind, "dispatch", StringComparison.OrdinalIgnoreCase))
+            {
+                var identity = _manifest.Workflow.Dispatch;
+                var resolver = SmartObjectMetadata.LoadMethod(_manifest.K2, identity.SmartObject, identity.Method);
+                json=WorkflowJsonBuilder.BuildDispatch(_manifest.Workflow,resolver);
+                WorkflowJsonBuilder.VerifyDispatch(JObject.Parse(json),_manifest.Workflow);
+            }
             else if (string.Equals(_manifest.Workflow.Kind, "stage-task", StringComparison.OrdinalIgnoreCase))
                 json = WorkflowJsonBuilder.BuildStageTask(_manifest.Workflow);
             else if (string.Equals(_manifest.Workflow.Kind, "case-lifecycle", StringComparison.OrdinalIgnoreCase))

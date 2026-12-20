@@ -61,7 +61,8 @@ foreach($o in $c.objects){
   $seen[$root.name]=$true
   $root=Find-Object $root.parent
  }
- if($o.boundary -cnotin 'ProtectedService','SmartBoxDataAccess','Shared'){throw "Missing enforcement boundary for $name"}
+ if($o.boundary -cnotin 'ProtectedService','SmartBoxDataAccess','Shared','OpenDemo'){throw "Missing enforcement boundary for $name"}
+ if($o.boundary -ceq 'OpenDemo' -and ($o.store -cne 'SmartBox' -or $scope -cne 'all' -or $c.syntheticSharedEdits -isnot [bool] -or !$c.syntheticSharedEdits -or $o.owner -or $o.state -or $c.roles.Count)){throw 'OpenDemo requires explicit public synthetic SmartBox edits without roles or protected fields.'}
  if($o.boundary -ceq 'Shared' -and $scope -cne 'all'){throw "Shared requires all rows on $name"}
  if($o.boundary -ceq 'SmartBoxDataAccess' -and ($o.store -cne 'SmartBox' -or $scope -cnotin 'partition','all')){throw "Native SmartBox cannot prove this scope on $name"}
  if($o.store -ceq 'SQL' -and !$o.serviceObject){throw "Specify SQL serviceObject on $name"}
@@ -75,6 +76,7 @@ foreach($o in $c.objects){
    if($a -cnotin $actors -or ($a -ceq 'Owner' -and $root.scope -cne 'owner')){throw "Invalid principal on $name.$($op.method)"}
   }
   if($op.allow.Count -gt 1 -and 'Authenticated' -in $op.allow){throw "Ambiguous unrestricted grant on $name"}
+  if($o.boundary -ceq 'OpenDemo' -and ($op.allow.Count -ne 1 -or $op.allow[0] -cne 'Authenticated' -or $op.method -cnotin 'GetList','Load','Save','Create','Delete')){throw 'Restrict OpenDemo to standard CRUD.'}
   if($o.boundary -ceq 'Shared' -and ($op.action -cne 'read' -or $op.allow[0] -cne 'Authenticated')){throw "Shared is for authenticated reference reads only on $name"}
   if($o.boundary -ceq 'SmartBoxDataAccess' -and ($op.action -cne 'read' -or @($op.allow|Where-Object {$_ -cnotin $c.roles}).Count)){throw "Use named roles for native SmartBox reads and protected services for writes on $name"}
   if($o.boundary -ceq 'ProtectedService' -and (!$op.caller -or $op.caller -isnot [string] -or !$op.caller.Trim())){throw "Specify trusted caller input for $name.$($op.method)"}
@@ -105,6 +107,30 @@ switch($Stage){
  'SQL' {
   $sql=@($c.objects|Where-Object store -ceq SQL)
   if(!$sql.Count -or !$m.verification.smartObjectServiceObjects.Count){throw 'Inventory SQL verification.smartObjectServiceObjects first.'}
+  $guarded=@($m.k2.smartObjects.nativeRoleMethods|Where-Object {$_})
+  $policyMethods=@($sql|Where-Object {$_.nativeRoles})
+  if($guarded.Count -or $policyMethods.Count -or $m.k2.smartObjects.protectedService){
+   if($m.k2.smartObjects.protectedService -isnot [bool] -or !$m.k2.smartObjects.protectedService -or
+      $guarded.Count -ne $sql.Count -or $guarded.Count -ne $policyMethods.Count){throw 'Protected SQL requires an exhaustive native role method and policy inventory.'}
+   foreach($o in $sql){
+    $match=@($guarded|Where-Object {$_.smartObject -ceq $o.name -and $_.serviceObject -ceq $o.serviceObject})
+    if($match.Count -ne 1 -or $o.operations.Count -ne 1 -or $o.boundary -cne 'ProtectedService' -or
+      $match[0].method -cne $o.operations[0].method){throw "Missing protected binding on $($o.name)"}
+    $mapping=$match[0].roles
+    $names=@($o.nativeRoles.PSObject.Properties.Name)
+    if(!$names.Count -or $names.Count -ne @($mapping.PSObject.Properties.Name).Count){throw 'Unexpected role binding count.'}
+    foreach($key in $names){
+     $suffix=$o.nativeRoles.$key
+     if($key -cnotmatch '^Access[A-Z][A-Za-z0-9]*$' -or $suffix -cnotin $c.roles -or
+        $mapping.$key -cne ($c.code+'.'+$suffix)){throw "Unexpected role binding at $key"}
+    }
+    $permitted=@($o.operations[0].allow)
+    if('Workflow' -in $permitted -and ($permitted.Count -ne 1 -or $o.nativeRoles.AccessEngine -cne 'Engine')){throw 'Isolate the workflow execution identity.'}
+    foreach($principal in $permitted|Where-Object {$_ -cnotin 'Workflow','Owner'}){
+     if($principal -cnotin @($o.nativeRoles.PSObject.Properties.Value)){throw "Missing K2 role read for $principal"}
+    }
+   }
+  }
   foreach($service in $m.verification.smartObjectServiceObjects){
    if(@($sql|Where-Object serviceObject -ceq $service).Count -ne 1){throw "Unclassified SQL service object $service"}
   }
@@ -145,6 +171,10 @@ switch($Stage){
    $o=Find-Endpoint $v.smartObject
    if($o.owner -and $o.owner -in $v.properties -and $v.type -notin 'list','content' -and $o.owner -notin $v.readOnlyProperties){throw "Owner must be server-owned on $($v.name)"}
    $selected=@($v.methods|Where-Object {$_})
+   if($v.commandPanel){
+    if($v.commandPanel.method -cne 'Execute' -or @($v.properties|Where-Object {$_ -match '^(Access|Mask|Caller$)'}).Count){throw 'Command View cannot expose privileged fields.'}
+    $selected+='Execute'
+   }
    if($v.type -in 'list','content'){$selected+=if($v.defaultListMethod){$v.defaultListMethod}else{'List'}}
    foreach($method in $selected){
     $op=Find-Method $o $method
@@ -154,6 +184,12 @@ switch($Stage){
  }
  'Workflow' {
   if($m.workflow.smartForms.primarySmartObject){$null=Find-Endpoint $m.workflow.smartForms.primarySmartObject}
+  if($m.workflow.dispatch){
+   $dispatch=$m.workflow.dispatch
+   $o=Find-Endpoint $dispatch.smartObject
+   $op=Find-Method $o $dispatch.method
+   if($op.allow.Count -ne 1 -or $op.allow[0] -cne 'Workflow' -or $op.caller -cne 'Caller' -or $o.nativeRoles.AccessEngine -cne 'Engine'){throw 'Invalid dispatch boundary.'}
+  }
   $life=$m.workflow.caseLifecycle
   $matrix=$m.workflow.approvalMatrix
   foreach($binding in @(@($life.resolverSmartObject,$life.resolverMethod),@($life.stateSmartObject,$life.stateMethod),@($matrix.smartObject,$matrix.method))){

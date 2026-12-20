@@ -171,10 +171,10 @@ namespace K2WorkflowCli
                 list.Add(reference);
             }
 
-            public string Build()
+            public string Build(JArray external=null)
             {
                 var root = Obj("nodes", _nodes, "links", _links, "configuration", ProcessConfiguration(_fields, Arr()), "ui", Component(50004),
-                    "externalReferenceDefinitions", Arr(), "trackedReferences", Arr(), "systemName", _name, "title", _name, "componentId", 50001);
+                    "externalReferenceDefinitions", external??Arr(), "trackedReferences", Arr(), "systemName", _name, "title", _name, "componentId", 50001);
                 // Track every generated reference so changing a task action or field in Designer preserves relationships.
                 var references = new Dictionary<string, List<string>>(StringComparer.Ordinal);
                 CollectReferences(root, "root", references);

@@ -22,7 +22,7 @@ if($Operation -ne 'Cleanup'){
  $contract=& "$PSScriptRoot/Invoke-K2DataPreflight.ps1" -Manifest $path -Operation plan -ReturnPath
  if(!$contract){throw 'Report requires an access contract.'}
  $policy=Get-Content -LiteralPath $contract -Raw -Encoding UTF8|ConvertFrom-Json
- $entry=@($policy.objects|Where-Object {$_.name -ceq $r.source -and $_.store -ceq 'SmartBox' -and $_.boundary -ceq 'Shared' -and $_.scope -ceq 'all'})
+ $entry=@($policy.objects|Where-Object {$_.name -ceq $r.source -and $_.store -ceq 'SmartBox' -and ($_.boundary -ceq 'Shared' -or ($_.boundary -ceq 'OpenDemo' -and $policy.syntheticSharedEdits -is [bool] -and $policy.syntheticSharedEdits)) -and $_.scope -ceq 'all'})
  $mapping=@($policy.reports|Where-Object {$_.source -ceq $r.source -and $_.name -ceq $name -and $_.method -ceq $r.method -and $_.sourceMethod -ceq 'GetList'})
  if($policy.code -cne $prefix -or $policy.deferred.Count -or $entry.Count -ne 1 -or $mapping.Count -ne 1 -or
   $r.source -cnotin $m.smartObjects.systemName -or $r.source -cnotmatch "^$($prefix)_" -or

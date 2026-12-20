@@ -46,10 +46,31 @@ namespace K2SqlCli
             }
         }
 
+        private Guid ApplicationDatabaseId()
+        {
+            using(var connection=OpenConnection("master"))
+            using(var command=connection.CreateCommand())
+            {
+                command.CommandText="SELECT service_broker_guid FROM sys.databases WHERE name=@name";
+                command.Parameters.AddWithValue("@name",_manifest.Database.Name);
+                var id=command.ExecuteScalar();
+                if(!(id is Guid) || (Guid)id==Guid.Empty)throw new CliException("Missing database identity.");
+                return (Guid)id;
+            }
+        }
+        public void AssertOwnedDatabase()
+        {
+            if(!_manifest.K2.SmartObjects.ProtectedService)return;
+            Guid id;
+            if(!Guid.TryParse(File.ReadAllText(_manifest.ManifestPath+".database-id"),out id) || ApplicationDatabaseId()!=id)
+                throw new CliException("Database identity differs from the protected deployment receipt.");
+        }
+
         public void EnsureDatabase()
         {
             if (DatabaseExists())
             {
+                if(_manifest.K2.SmartObjects.ProtectedService)throw new CliException("Use a new dedicated database for protected creation.");
                 Console.WriteLine("Database: exists (" + _manifest.Database.Name + ")");
                 return;
             }
@@ -64,6 +85,9 @@ namespace K2SqlCli
                 command.CommandTimeout = _manifest.Database.CommandTimeoutSeconds;
                 command.ExecuteNonQuery();
             }
+            if(_manifest.K2.SmartObjects.ProtectedService)
+                using(var file=new StreamWriter(new FileStream(_manifest.ManifestPath+".database-id",FileMode.CreateNew,FileAccess.Write)))
+                    file.Write(ApplicationDatabaseId().ToString());
             Console.WriteLine("Database: created (" + _manifest.Database.Name + ")");
         }
 
@@ -371,6 +395,7 @@ WHERE i.is_primary_key=1 AND s.name=@schema AND t.name=@table AND c.name=@column
 
         public void DropDatabase()
         {
+            AssertOwnedDatabase();
             if (ProtectedDatabases.Contains(_manifest.Database.Name))
             {
                 throw new CliException("Refusing to drop protected database: " + _manifest.Database.Name);

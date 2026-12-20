@@ -9,10 +9,20 @@ $list=$m.application.views
 $found=@($list|Where-Object name -ceq $v.name)
 if($found.Count -ne 1 -or $found[0].reuseExisting -or $found[0].projectTitle){throw 'Select one owned business View.'}
 $old=$found[0]
-foreach($key in 'name','type','smartObject','defaultListMethod','area','roleMenu','hiddenVariables','parameters','outputs','events','webComponents','lookupControls','validations','validationMethods','conditionalFields','readOnlyProperties','requiredProperties','defaultValues'){
+foreach($key in 'name','type','smartObject','defaultListMethod','area','roleMenu','hiddenVariables','parameters','outputs','events','webComponents','lookupControls','validations','validationMethods','conditionalFields','readOnlyProperties','requiredProperties','defaultValues','recordEditorKey','commandPanel','linkedActions','refreshViews','roleBindings','actionPanel'){
  if(($old.$key|ConvertTo-Json -Compress -Depth 40) -cne ($v.$key|ConvertTo-Json -Compress -Depth 40)){throw "View contract changed at $key"}
 }
-foreach($key in 'methods','properties'){
+foreach($key in 'methods','options'){
+ if(@(Compare-Object -ReferenceObject @($old.$key|Where-Object {$_}) -DifferenceObject @($v.$key|Where-Object {$_}) -CaseSensitive).Count){throw "View contract changed at $key"}
+}
+foreach($key in 'charts'){
+ foreach($side in 'old','new'){
+  $entry=if($side -eq 'old'){$old}else{$v}
+  $chartContract=@($entry.$key|Where-Object {$_}|Select-Object name,categoryProperty,valueProperty,method,filters|ConvertTo-Json -Depth 30 -Compress)
+  if($side -eq 'old'){$baseline=$chartContract -join ''}elseif(($chartContract -join '') -cne $baseline){throw 'Keep chart control and source bindings.'}
+ }
+}
+foreach($key in 'properties'){
  foreach($value in $old.$key){if($value -cnotin $v.$key){throw "Missing required $key binding."}}
 }
 if('all-methods' -in $v.options -and 'all-methods' -notin $old.options){throw 'Do not broaden access.'}

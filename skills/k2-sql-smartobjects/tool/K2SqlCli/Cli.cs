@@ -48,6 +48,7 @@ namespace K2SqlCli
 
                 case "deploy":
                     RequireConfirmation(options, "deploy");
+                    k2.CheckProtectedCreation();
                     sql.EnsureDatabase();
                     sql.RunScripts();
                     sql.ApplyApprovalMatrices();
@@ -60,6 +61,7 @@ namespace K2SqlCli
                     return 0;
 
                 case "verify":
+                    sql.AssertOwnedDatabase();
                     sql.Verify();
                     k2.Verify();
                     Console.WriteLine("VERIFICATION SUCCEEDED: " + manifest.Name);
@@ -73,6 +75,7 @@ namespace K2SqlCli
 
                 case "cleanup":
                     RequireConfirmation(options, "cleanup");
+                    sql.AssertOwnedDatabase();
                     k2.DeleteGeneratedSmartObjectsAndServiceInstance();
                     k2.CleanupOwnedCategories(HasFlag(options, "delete-root-category"));
                     if (HasFlag(options, "drop-database"))

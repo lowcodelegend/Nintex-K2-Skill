@@ -674,6 +674,9 @@ namespace K2SmartFormsCli
                 string repaired;
                 using (var renderer = new AutoGenerator(manager.Connection))
                     repaired = RenderView(renderer, declaredView, lookupSources, originalInfo.Guid);
+                // A Form also addresses child controls, fields and events by GUID.
+                var consumers = originalDependencies.Select(x => manager.GetFormDefinition(x)).ToList();
+                repaired = PreserveViewContract(originalDocument, repaired, consumers);
                 var repairedDocument = XDocument.Parse(repaired);
                 var rootView = repairedDocument.Descendants().Single(x => x.Name.LocalName == "View");
                 var rootControl = rootView.Descendants().Single(x => x.Name.LocalName == "Control" &&
@@ -687,7 +690,8 @@ namespace K2SmartFormsCli
                         "': generated primary SmartObject binding differs from the live binding.");
                 VerifyRenderedView(repaired, declaredView, lookupSources);
 
-                File.WriteAllText(fullBackupPath, original);
+                using (var backup = new StreamWriter(new FileStream(fullBackupPath, FileMode.CreateNew, FileAccess.Write)))
+                    backup.Write(original);
                 Console.WriteLine("View repair backup: " + fullBackupPath);
 
                 var checkedOutHere = false;
@@ -701,6 +705,7 @@ namespace K2SmartFormsCli
                     AssertRepairedViewInvariants(manager, draftInfo, originalInfo, expectedCategory,
                         originalDependencies, originalPrimarySource, declaredView, lookupSources, true);
 
+                    AssertConsumerBindings(originalDocument, manager.GetViewDefinition(originalInfo.Guid), consumers);
                     manager.CheckInView(originalInfo.Guid);
                     checkedOutHere = false;
                 }
@@ -718,6 +723,7 @@ namespace K2SmartFormsCli
                 var updatedInfo = manager.GetView(originalInfo.Guid);
                 AssertRepairedViewInvariants(manager, updatedInfo, originalInfo, expectedCategory,
                     originalDependencies, originalPrimarySource, declaredView, lookupSources, false);
+                AssertConsumerBindings(originalDocument, manager.GetViewDefinition(originalInfo.Guid), consumers);
                 Console.WriteLine("View repair: updated in place (" + viewName + ", " + originalInfo.Guid +
                     ", v" + originalInfo.Version + " -> v" + updatedInfo.Version + ", dependencies=" +
                     originalDependencies.Count + ", checkedIn=true)");
@@ -758,6 +764,7 @@ namespace K2SmartFormsCli
             definition = ViewPresentationDefinition.Apply(definition, view, isMaster, isDetail);
             definition = ViewChartLayoutDefinition.Apply(definition, view);
             definition = ViewMetricCardLayoutDefinition.Apply(definition, view);
+            definition = RuntimeState.RecordEditor(definition,view,false);
             definition = RuntimeState.QuotePanel(definition,view);
             definition = RuntimeState.Batch(definition,view,false);
             definition = RuntimeState.Workspace(definition,view,_manifest.Verification.RuntimeBaseUrl,false);
@@ -848,6 +855,90 @@ namespace K2SmartFormsCli
             {
                 if (action.ViewGuid == generatedId) action.ViewGuid = expectedId;
                 RebaseViewActionReferences(action.Handlers.Cast<AuthoringHandler>(), generatedId, expectedId);
+            }
+        }
+
+        private static readonly System.Text.RegularExpressions.Regex GuidToken = new System.Text.RegularExpressions.Regex(
+            @"(?i)(?<![a-f0-9])[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?![a-f0-9])");
+        private static HashSet<Guid> ConsumerIds(IEnumerable<string> forms)
+        {
+            return new HashSet<Guid>(forms.SelectMany(x => GuidToken.Matches(x)
+                .Cast<System.Text.RegularExpressions.Match>()).Select(x => Guid.Parse(x.Value)));
+        }
+        private static string MemberKey(XElement el)
+        {
+            var name = (string)el.Element("Name");
+            if (el.Name.LocalName == "Action" || el.Name.LocalName == "Handler" || el.Name.LocalName == "Condition")
+            {
+                var rule = el.Ancestors("Event").FirstOrDefault();
+                if (rule == null || el.Attribute("DefinitionID") == null) return null;
+                var signature = el.AncestorsAndSelf().TakeWhile(x => x != rule).Reverse().Select(x =>
+                    x.Name.LocalName + ":" + x.ElementsBeforeSelf(x.Name).Count() + ":" + (string)x.Attribute("Type"));
+                var methods = el.Elements("Properties").Elements("Property").Where(x =>
+                    (string)x.Element("Name") == "Method" || (string)x.Element("Name") == "DesignTemplate")
+                    .Select(x => (string)x.Element("Value"));
+                return MemberKey(rule) + "|" + string.Join("/",signature) + "|" + string.Join(",",methods);
+            }
+            if (string.IsNullOrEmpty(name) || el.Attribute("ID") == null || (string)el.Attribute("Type") == "View") return null;
+            switch (el.Name.LocalName)
+            {
+                case "Field": case "Source": case "Event": case "Control": case "Parameter":
+                case "ValidationGroup": case "Expression": break;
+                default: return null;
+            }
+            var source = el.Ancestors("Source").FirstOrDefault();
+            return string.Join("|", el.Name.LocalName, (string)el.Attribute("Type"), (string)el.Attribute("DataType"),
+                (string)el.Attribute("SourceName"), source == null ? "" : (string)source.Attribute("SourceName"),
+                (string)el.Element("FieldName"), name);
+        }
+        internal static string PreserveViewContract(XDocument original, string next, IList<string> consumers)
+        {
+            var updated = XDocument.Parse(next);
+            var map = new Dictionary<Guid, Guid>();
+            var members = updated.Descendants().Where(x => MemberKey(x) != null).ToLookup(MemberKey);
+            var used = ConsumerIds(consumers);
+            foreach (var set in original.Descendants().Where(x => MemberKey(x) != null).GroupBy(MemberKey))
+            {
+                var matches = members[set.Key].ToList();
+                if (set.Count() != 1 || matches.Count != 1)
+                {
+                    if (set.Any(x => used.Contains(Guid.Parse((string)x.Attribute("ID")))))
+                        throw new CliException("View repair would remove or change a referenced member: " + set.Key);
+                    continue;
+                }
+                foreach (var key in new[] { "ID", "DefinitionID" })
+                {
+                    Guid before, after;
+                    if (!Guid.TryParse((string)set.First().Attribute(key), out before) ||
+                        !Guid.TryParse((string)matches[0].Attribute(key), out after) || before == after) continue;
+                    Guid prior;
+                    if (map.TryGetValue(after, out prior) && before != prior)
+                        throw new CliException("Ambiguous View member identity: " + set.Key);
+                    map[after] = before;
+                }
+            }
+            if (map.Values.Distinct().Count() != map.Count || map.Values.Any(map.ContainsKey))
+                throw new CliException("Overlapping View member identifiers.");
+            var result = GuidToken.Replace(next, m =>
+            {
+                Guid old;
+                return map.TryGetValue(Guid.Parse(m.Value), out old) ? old.ToString() : m.Value;
+            });
+            AssertConsumerBindings(original, result, consumers);
+            return result;
+        }
+        private static void AssertConsumerBindings(XDocument before, string next, IEnumerable<string> forms)
+        {
+            var used = ConsumerIds(forms);
+            var ids = XDocument.Parse(next).Descendants().Attributes().Where(x =>
+                x.Name.LocalName == "ID" || x.Name.LocalName == "DefinitionID").Select(x => x.Value).ToList();
+            var after = new HashSet<string>(ids, StringComparer.OrdinalIgnoreCase);
+            foreach (var attribute in before.Descendants().Attributes().Where(x =>
+                x.Name.LocalName == "ID" || x.Name.LocalName == "DefinitionID"))
+            {
+                Guid id;
+                if (Guid.TryParse(attribute.Value, out id) && used.Contains(id) && !after.Contains(attribute.Value))
+                    throw new CliException("Missing consumer binding after in-place View repair: " + id);
             }
         }
 
@@ -1041,6 +1132,7 @@ namespace K2SmartFormsCli
                             definition = GuidedJourneyRules.Apply(definition, form, formCommonHeader);
                             var preFill = ResolvedFormPreFill.Resolve(deploymentManager, form, _manifest.Application.Views, lookupSources);
                             definition = FormPreFillRules.Apply(definition, form, preFill);
+                            definition = FormPreFillRules.Connections(definition,form,deploymentManager,false);
                             definition = FormPreFillRules.Basket(definition,form,_manifest.Application.Views,deploymentManager,false);
                             definition = FormPreFillRules.Navigation(definition,form,_manifest.Application.Forms,_manifest.Verification.RuntimeBaseUrl,false);
                             definition = RuntimeState.Form(definition, form, masterDetail, _manifest.Application.DebugTables);
@@ -1127,6 +1219,7 @@ namespace K2SmartFormsCli
                     ViewChartLayoutDefinition.Verify(definition, declaredView);
                     ViewMetricCardLayoutDefinition.Verify(definition, declaredView);
                     RuntimeState.Batch(definition,declaredView,true);
+                    RuntimeState.RecordEditor(definition,declaredView,true);
                     RuntimeState.Workspace(definition,declaredView,_manifest.Verification.RuntimeBaseUrl,true);
                     ViewLifecycleLayoutDefinition.Verify(definition, declaredView);
                     ViewWebComponentLayoutDefinition.Verify(definition, declaredView);
@@ -1172,6 +1265,7 @@ namespace K2SmartFormsCli
                     GuidedJourneyRules.Verify(definition, declaredForm, formCommonHeader);
                     var preFill = ResolvedFormPreFill.Resolve(manager, declaredForm, _manifest.Application.Views, lookupSources);
                     FormPreFillRules.Verify(definition, declaredForm, preFill);
+                    FormPreFillRules.Connections(definition,declaredForm,manager,true);
                     FormPreFillRules.Basket(definition,declaredForm,_manifest.Application.Views,manager,true);
                     FormPreFillRules.Navigation(definition,declaredForm,_manifest.Application.Forms,_manifest.Verification.RuntimeBaseUrl,true);
                     foreach (var viewName in declaredForm.Views)

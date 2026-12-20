@@ -68,6 +68,7 @@
     <Compile Include="ApprovalMatrixSql.cs" />
     <Compile Include="Cli.cs" />
     <Compile Include="K2Manager.cs" />
+    <Compile Include="NativeRoleMethods.cs" />
     <Compile Include="Manifest.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="RuntimeAssemblyResolver.cs" />

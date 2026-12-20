@@ -27,7 +27,7 @@ $purpose=Choice purpose @('demo','departmental','production') departmental
 $future=Choice futureApp @('yes','anticipate','no','existing') no
 $full=$scope -eq 'application' -or ($scope -eq 'data' -and $future -eq 'yes')
 if($scope -eq 'data'){Ask futureApp 'Will this data model support a wider application?' @('yes','anticipate','no','existing')}
-$available='browse','admin','dashboard','drafts','approval','correction','history','comments','documents','participants','notifications','adhoc','worklist','sla','timeline','gantt','stages','parallel','reports','lines','search','reopen','cancel','assignment','delegation','escalation'
+$available='maintenance','browse','admin','dashboard','drafts','approval','correction','history','comments','documents','participants','notifications','adhoc','worklist','sla','timeline','gantt','stages','parallel','reports','lines','search','reopen','cancel','assignment','delegation','escalation'
 if($d.PSObject.Properties['capabilities'] -and $d.capabilities -isnot [array]){throw 'Use a capabilities array.'}
 $cap=@($d.capabilities|Where-Object {$_})
 foreach($v in $cap){if($v -cnotin $available){throw "Unknown capability $v"}}
@@ -40,7 +40,7 @@ if($process -in 'dynamic','configured'){$cap+='stages'}
 if('correction' -in $cap){$cap+='approval'}
 if('escalation' -in $cap){$cap+='sla'}
 if('gantt' -in $cap){$cap+='timeline'}
-if('search' -in $cap){$cap+='browse'}
+if('search' -in $cap -or 'maintenance' -in $cap){$cap+='browse'}
 if($scope -eq 'application' -and !$d.PSObject.Properties['capabilities']){
  $cap+='browse'
  if($process -ne 'none'){$cap+=@('dashboard','history','worklist')}

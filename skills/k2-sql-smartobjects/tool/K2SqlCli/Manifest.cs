@@ -56,6 +56,7 @@ namespace K2SqlCli
             }
             manifest.ManifestPath = fullPath;
             manifest.NormalizeAndValidate();
+            NativeRoleMethod.Validate(manifest);
             return manifest;
         }
 
@@ -532,6 +533,8 @@ namespace K2SqlCli
         public bool UpdateExisting { get; set; }
         public bool DeleteRemoved { get; set; }
         public List<SmartObjectPropertyTypeOverride> PropertyTypeOverrides { get; set; }
+        public bool ProtectedService { get; set; }
+        public List<NativeRoleMethod> NativeRoleMethods { get; set; }
         public List<SmartObjectSystemValueMapping> SystemValueMappings { get; set; }
 
         public SmartObjectGenerationOptions()
@@ -541,6 +544,7 @@ namespace K2SqlCli
             DeleteRemoved = false;
             PropertyTypeOverrides = new List<SmartObjectPropertyTypeOverride>();
             SystemValueMappings = new List<SmartObjectSystemValueMapping>();
+            NativeRoleMethods = new List<NativeRoleMethod>();
         }
     }
 

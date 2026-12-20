@@ -16,6 +16,8 @@ if($p.wave -ne 'native'){throw 'Start with a native scaffold.'}
 if(Test-Path -LiteralPath $Directory){throw 'Use a fresh directory. Do not overwrite custom work.'}
 $root="K2 Skills\$code.$title"
 $cap=$p.capabilities
+$openEdits='maintenance' -in $cap -and $p.purpose -eq 'demo' -and $p.access -eq 'shared' -and $spec.syntheticSharedEdits -is [bool] -and $spec.syntheticSharedEdits
+if('maintenance' -in $cap -and $p.access -eq 'shared' -and !$openEdits){throw 'Define protected editing rights, or explicitly allow syntheticSharedEdits for a shared demo.'}
 $objects=@()
 $views=@()
 $forms=@()
@@ -109,12 +111,18 @@ if($p.scope -eq 'application'){
  }
 }
 # Never advertise a draft with unscoped children or raw endpoints as deployable.
-$standalone=$p.purpose -eq 'demo' -and $p.access -eq 'shared' -and $p.storage -eq 'smartbox' -and $p.process -eq 'none' -and $p.uiHost -eq 'k2' -and !$p.pending.Count -and !@($cap|Where-Object {$_ -notin 'browse','dashboard'}).Count -and !$spec.owned
+$standalone=$p.purpose -eq 'demo' -and $p.access -eq 'shared' -and $p.storage -eq 'smartbox' -and $p.process -eq 'none' -and $p.uiHost -eq 'k2' -and !$p.pending.Count -and !@($cap|Where-Object {$_ -notin 'browse','dashboard','search','maintenance'}).Count -and !$spec.owned
 $data.dataAccessManifest='k2-data-access.json'
 if($ui){$ui.dataAccessManifest=$data.dataAccessManifest;Save-Artifact 'forms.json' $ui}
 Save-Artifact 'data.json' $data
 $policy=@{schemaVersion=1;code=$code;roles=@();objects=@();deferred=@()}
 if($standalone){
+ if($ui){
+  $landingForm=$ui.application.forms[0]
+  $landingForm.viewTitles=@{"$code.Record List"='Records'}
+  $landingForm.viewTitles[$header]='Workspace'
+  if($report){$landingForm.viewTitles[$report.view]='Overview'}
+ }
  if($report){
   $recipe=& "$PSScriptRoot/New-K2DashboardQuery.ps1" "$($dir.FullName)/report.json"|ConvertFrom-Json
   $ui.application.views+=@($recipe.view)
@@ -126,6 +134,41 @@ if($standalone){
   Save-Artifact 'forms.json' $ui
  }
  $policy.objects+=@{name=$objects[0].systemName;key='RecordId';store='SmartBox';scope='all';boundary='Shared';operations=@(@{action='read';method='GetList';allow=@('Authenticated')})}
+ if($openEdits -and $ui){
+  $policy.syntheticSharedEdits=$true
+  $policy.objects[0].boundary='OpenDemo'
+  $ops=[ordered]@{Create='create';Load='read';Save='update';Delete='delete'}
+  foreach($method in $ops.Keys){$policy.objects[0].operations+=@{action=$ops[$method];method=$method;allow=@('Authenticated')}}
+  $fields=@($objects[0].properties.name)
+  $required=@($spec.required|Where-Object {$_})
+  if(!$required.Count){$required=@('Title')}
+  if(@($required|Where-Object {$_ -cnotin $fields -or $_ -eq 'RecordId'}).Count){throw 'Unknown required field.'}
+  $labels=@{RecordId='Record ID'}
+  foreach($field in $fields[1..($fields.Count-1)]){$labels[$field]=($field -creplace '([a-z])([A-Z])','$1 $2')}
+  $edit=@{name="$code.Edit record";type='capture';smartObject=$objects[0].systemName;properties=$fields
+   requiredProperties=$required;readOnlyProperties=@('RecordId');propertyLabels=$labels
+   validations=@(foreach($field in $required){@{property=$field;required=$true;message="Enter $($labels[$field])."}})
+   methods=@($ops.Keys);options=@('editable','toolbar');semanticButtons=$true;recordEditorKey='RecordId';layoutColumns=4;responsive=$true}
+  $ui.application.views+=@($edit)
+  $landingForm.views=@($header,"$code.Record List",$edit.name)
+  if($report -and $report.group){
+   $summary=@{name="$code.Group totals";type='list';smartObject=$report.reportingObject;properties=$recipe.view.properties;methods=@();defaultListMethod=$report.method;options=@()}
+   $ui.application.views+=@($summary)
+   $contracts+=@{name=$summary.name;source=$summary.smartObject;method=$report.method;properties=$summary.properties}
+   $landingForm.views=@($header,$report.view,$summary.name,"$code.Record List",$edit.name)
+   $landingForm.viewTitles[$summary.name]="Select a $($report.group.ToLowerInvariant()) to filter records"
+   $landingForm.connections=@(foreach($method in 'Create','Save','Delete'){
+    @{source=$edit.name;event=$method;actions=@(@{view=$report.view;method=$report.method;chart=$recipe.view.charts[0].name},@{view=$summary.name;method=$report.method})}
+   })
+   $landingForm.connections+=@{source=$summary.name;event='ListClick';actions=@(@{view="$code.Record List";method='GetList';fields=@{($report.group)=$report.group}})}
+  }elseif($report){$landingForm.views+=@($report.view)}
+  $landingForm.viewTitles[$edit.name]='Record details'
+  $landingForm.behaviors=@('load-form-list-click','refresh-list-form-submit','refresh-list-form-load')
+  $landingForm.preFill.disabledReason='Maintain one record at a time'
+  $contracts+=@{name=$edit.name;key='RecordId';source=$edit.smartObject;methods=$edit.methods;properties=$fields}
+  Save-Artifact 'view-contracts.json' @{views=$contracts}
+ }
+ if($ui){Save-Artifact 'forms.json' $ui}
 }else{
  $policy.deferred=@('Finish application-specific access, methods, parent filters, integration and workflow contracts')
  $policy.roles=@($spec.roles|Where-Object {$_})
@@ -156,4 +199,7 @@ if($standalone){
 Save-Artifact 'k2-data-access.json' $policy
 $solution=@{schemaVersion=1;shortCode=$code;name="$code.$title";application=@{rootCategoryPath=$root};components=$components;applicationDesign=$d;policies=@{dataModelComplexity='small';modernForms=$true;versionFreeNames=$true;masterDetails=@();workflowEntries=@()};verification=@{runtimeBaseUrl=$url;scenarios=@()}}
 Save-Artifact 'solution.json' $solution
+if($standalone -and $openEdits){
+ Save-Artifact 'trial.json' @{code=$code;synthetic=$true;kind='register'}
+}
 if(!$standalone){Write-Warning 'Draft only. Complete data access, views, workflows and integration before deployment.'}

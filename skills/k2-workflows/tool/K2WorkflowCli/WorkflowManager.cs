@@ -401,6 +401,11 @@ namespace K2WorkflowCli
             if (!id.HasValue) throw new CliException("Saved HTML5 workflow JSON was not found.");
             var info = GetProcessInfo(id.Value);
             var root = WorkflowJsonBuilder.ParseAndValidate(GetStringProperty(info, "Json"), _manifest.Workflow.Name);
+            if (string.Equals(_manifest.Workflow.Kind,"dispatch",StringComparison.OrdinalIgnoreCase))
+            {
+                WorkflowJsonBuilder.VerifyDispatch(root,_manifest.Workflow);
+                Console.WriteLine("Verified native work dispatch, trusted instance, assignment, task link, confirmation and loop.");
+            }
             if (string.Equals(_manifest.Workflow.Kind, "stage-router", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(_manifest.Workflow.Kind, "stage-task", StringComparison.OrdinalIgnoreCase))
             {

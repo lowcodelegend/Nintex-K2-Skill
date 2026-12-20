@@ -1,0 +1,123 @@
+#requires -Version 7.2
+# Repeatable application steps. Never automate prompts by guessing an environment, identities or approvals.
+[CmdletBinding()]
+param([Parameter(Mandatory,Position=0)][ValidateSet('Generate','Deploy','Verify','Test','Analyze','Retire')][string]$Step,
+ [Parameter(Mandatory)][string]$EnvironmentName,[Parameter(Mandatory)][string]$Directory,
+ [string]$Brief,[string]$Accounts,[string]$Evidence,[switch]$Confirm)
+$ErrorActionPreference='Stop'
+Set-StrictMode -Off
+$b=$PSScriptRoot
+$e="$b/k2env.ps1"
+$f=(Resolve-Path "$b/../../k2-smartforms/scripts").Path
+function Read-Artifact($file){Get-Content -LiteralPath $file -Raw -Encoding utf8|ConvertFrom-Json}
+function Invoke-Bound([string]$file,[string[]]$options){
+ $global:LASTEXITCODE=0
+ & $e invoke --name $EnvironmentName --command (Resolve-Path -LiteralPath $file).Path @options
+ if($LASTEXITCODE){throw "Profile operation failed at $(Split-Path $file -Leaf)."}
+}
+function Save-Artifact($file,$value){$value|ConvertTo-Json -Depth 80|Out-File -LiteralPath $file -Encoding utf8 -NoClobber}
+function Compare-Inventory($first,$current,$allowed=''){
+ $a=Read-Artifact $first
+ $z=Read-Artifact $current
+ if($a.code -cne $z.code -or $a.root -cne $z.root -or !$a.artifacts.Count -or $a.artifacts.Count -ne $z.artifacts.Count){throw 'Project namespace or inventory changed.'}
+ foreach($item in $a.artifacts){
+  $other=@($z.artifacts|Where-Object {$_.name -ceq $item.name -and $_.kind -ceq $item.kind})
+  if($other.Count -ne 1 -or $other[0].id -ne $item.id -or ($item.consumers -join ',') -ne ($other[0].consumers -join ',')){throw "Identity or consumers changed for $($item.name)."}
+  if($allowed -ceq $item.name){
+   if([int]$other[0].version -le [int]$item.version){throw 'In-place update did not advance the expected version.'}
+  }elseif($other[0].version -ne $item.version){throw "Unexpected version change at $($item.name)."}
+ }
+}
+function Start-Journey($file,$log){
+ if(!$Accounts){throw 'Provide a private map of owner and peer test identities.'}
+ if(!$env:NODE_PATH -and (Test-Path -LiteralPath "$HOME/.cache/k2-runtime/node_modules/playwright-core")){$env:NODE_PATH="$HOME/.cache/k2-runtime/node_modules"}
+ & node "$f/$file.cjs" $dir (Resolve-Path -LiteralPath $Accounts).Path $log confirm
+ if($LASTEXITCODE -or !(Read-Artifact $log).complete){throw "Stopped at $file. Review the test receipt before any further writes."}
+}
+if($Step -in 'Deploy','Test','Retire' -and !$Confirm){throw 'Confirm the exact synthetic deployment and operation with -Confirm.'}
+if($Step -eq 'Generate'){
+ if(!$Brief){throw 'Provide a brief file.'}
+ $intent=Read-Artifact $Brief
+ $decisions=& "$b/Resolve-K2Application.ps1" -Design $intent.applicationDesign -RequireReady
+ if(!$decisions.readyForGeneration){throw 'Resolve discovery before generation.'}
+ & "$b/New-K2Pattern.ps1" -Brief $Brief -Directory $Directory -EnvironmentName $EnvironmentName
+}
+$dir=(Resolve-Path -LiteralPath $Directory).Path
+$solution="$dir/solution.json"
+$forms="$dir/forms.json"
+$data="$dir/data.json"
+$summary=Read-Artifact $solution
+$spec=Read-Artifact $forms
+$code=$summary.shortCode
+$root=$summary.application.rootCategoryPath
+if($code -cnotmatch '^[A-Z]{3,4}$' -or !$summary.name.StartsWith("$code.") -or $root -cne "K2 Skills\$($summary.name)" -or
+ $spec.application.rootCategoryPath -cne $root -or $spec.application.solutionCode -cne $code){throw 'Mismatched project namespace.'}
+if($Step -eq 'Generate'){
+ & "$b/k2build.ps1" validate -Manifest $solution
+ return
+}
+if($Step -eq 'Analyze'){
+ if(!$Evidence){throw 'Choose a new private evidence directory.'}
+ & "$b/Test-K2LocalPlan.ps1" -Directory $dir -EnvironmentName $EnvironmentName -EvidenceDirectory $Evidence
+ return
+}
+$trial=Read-Artifact "$dir/trial.json"
+if($trial.code -cne $code -or $trial.synthetic -isnot [bool] -or !$trial.synthetic -or $trial.kind -cne 'register'){throw 'Expected a generated synthetic register.'}
+$deployed="$dir/deployed.json"
+if($Step -eq 'Deploy'){
+ if(Test-Path -LiteralPath $deployed){throw 'Already deployed. Verify instead of repeating.'}
+ & $e check-short-code --name $EnvironmentName --code $code --solution $summary.name --live
+ & $e reserve-short-code --name $EnvironmentName --code $code --solution $summary.name --root-category $root --manifest $solution --live
+ Invoke-Bound "$b/Invoke-K2Solution.ps1" @('deploy',$solution,'confirm')
+ Invoke-Bound "$b/Get-K2ApplicationIdentity.ps1" @($forms,$deployed)
+ return
+}
+$now="$dir/check-$([guid]::NewGuid().ToString('N')).json"
+try{
+ Invoke-Bound "$b/Get-K2ApplicationIdentity.ps1" @($forms,$now)
+ Compare-Inventory $deployed $now
+}finally{if(Test-Path -LiteralPath $now){Remove-Item -LiteralPath $now}}
+if($Step -eq 'Verify'){
+ Invoke-Bound "$b/Invoke-K2Solution.ps1" @('verify',$solution)
+ return
+}
+if(!$Evidence){throw 'Provide a private evidence directory.'}
+$ev=[IO.Path]::GetFullPath($Evidence)
+$test="$ev/test.json"
+$check="$b/Test-K2RegisterData.ps1"
+if($Step -eq 'Retire'){
+ Invoke-Bound $check @('Purge',$data,$test,'confirm')
+ Invoke-Bound "$b/Invoke-K2Solution.ps1" @('cleanup',$solution,'confirm')
+ & $e release-short-code --name $EnvironmentName --code $code --solution $summary.name --confirm
+ & $e check-short-code --name $EnvironmentName --code $code --live
+ return
+}
+if($Step -ne 'Test' -or (Test-Path -LiteralPath $ev)){throw 'Test needs a fresh evidence folder.'}
+[void][IO.Directory]::CreateDirectory($ev)
+$report=Read-Artifact "$dir/report.json"
+$v=$spec.application.views|Where-Object name -ceq $report.view
+if(!$v.charts[0].height){throw 'This trial needs a grouped report.'}
+$before=(Read-Artifact $deployed).artifacts|Where-Object name -ceq $v.name
+if(!$before.id -or $before.consumers.Count -ne 1){throw 'Trial requires one owned chart consumer.'}
+Start-Journey register-journey $test
+Invoke-Bound $check @('Check',$data,$test)
+Copy-Item -LiteralPath $deployed -Destination "$ev/before.json"
+$replacement="$ev/appearance.json"
+$v.charts[0].height=[int]$v.charts[0].height+15
+Save-Artifact $replacement $v
+$draft="$dir/reviewed-forms.json"
+& "$b/Update-K2ViewDraft.ps1" -Manifest $forms -Replacement $replacement -Destination $draft
+Invoke-Bound "$f/k2forms.ps1" @('repair-view','--manifest',$draft,'--view',$v.name,'--expected-id',$before.id,'--backup',"$ev/chart-before.xml",'--confirm')
+Invoke-Bound "$f/k2forms.ps1" @('verify','--manifest',$draft)
+Invoke-Bound "$b/Get-K2ApplicationIdentity.ps1" @($draft,"$ev/after.json")
+Compare-Inventory $deployed "$ev/after.json" $v.name
+Copy-Item -LiteralPath $forms -Destination "$ev/forms-before.json"
+Copy-Item -LiteralPath $draft -Destination $forms
+Copy-Item -LiteralPath "$ev/after.json" -Destination $deployed
+try{
+ Invoke-Bound $check @('Page',$data,$test,'confirm')
+ Start-Journey register-pages "$ev/pages.json"
+}finally{
+ if(Test-Path -LiteralPath "$test.paging.json"){Invoke-Bound $check @('Restore',$data,$test,'confirm')}
+}
+"PASS tested $code with two accounts. Keep the synthetic receipt for retirement."
