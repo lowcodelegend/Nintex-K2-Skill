@@ -4,7 +4,7 @@ This project-local log captures reusable evidence for improving the K2 skills th
 
 - Initialized: 2026-10-28
 - Last reviewed: 2026-12-20
-- Next learning ID: `K2L-0084`
+- Next learning ID: `K2L-0085`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -1052,3 +1052,15 @@ Reviewed 0067, 0077, 0081 and 0082. Keep the interaction diagnostics in SmartFor
 ## Review history - 2026-12-20 narrow screens
 
 Reviewed 0075, 0080 and 0083. Apply the shared badge fix to the Style Profile asset, use browser readback in SmartForms and require the measurements in Builder. Keep the independent qualification on one clean patch release.
+
+### K2L-0084 - Keep interrupted builds in independent reviews
+
+- Owner: $k2-builder, $k2-smartforms
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: Five fresh starts on one installed release delivered three independent results. The first register attempt stopped during profile attachment. The first investigation stopped after a committed move but before a skip. Their replacements used the original prompts. One accepted build needed the hosting process working set trimmed without changing the app or repeating an action.
+- Acceptance: Preserve an original prompt digest and inputs per attempt. Validate sequential runs and retirement against the release and matching prompts. Distinguish independent application work from host assistance, interrupted attempts and assisted recovery. The joint review rejected changed copies covering wrong inputs, repairs, a restart, an invalid timeline and mismatched retirement.
+
+## Review history - 2026-12-20 independent trials
+
+Reviewed 0075 through 0084 and the existing backlog. Recommend the Builder review and its negative tests upstream together. Keep small targeted development checks in the project. Preserve earlier workflow portability and API questions for a separate release. The next operational item is the association between per-project IIS mappings and memory pressure.

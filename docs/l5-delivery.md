@@ -12,6 +12,14 @@ Started 20 December 2026. The original [eight phases](composable-applications.md
 
 For design decisions and research pair each claim with its observable downstream behavior. For infrastructure use the authenticated downstream journey plus failure, recovery and independent inspection. Keep a per-feature record. A planned or intentionally simulated boundary must stay visible.
 
+## Pick the smallest useful check
+
+For development, reproduce a defect on one affected surface. Check the proposed change there, keep a failing example as a regression and recheck a neighboring surface only if it shares that behavior. A narrow-screen label needs a measured header preview. A query change needs results for the affected caller and an unauthorized caller. A workflow change needs a task, its decision and the associated business state. Do not use a full application build for each edit.
+
+Choose one representative application as the confidence check. Move to independent validation only after the relevant risk is resolved. Review the first independent build before running the other two. A clean first build counts as one of the three.
+
+Run the complete signed-in trial at a qualification milestone. One clean run supplies the browser, storage, Designer and package observations for that application. Read the receipts and rerun the offline assertions. Do not replay live actions to recreate evidence. Requalify affected claims when a material change makes the original result inapplicable. A three-application release claim requires three original inputs and a single installed revision. Keep experiments, repaired runs and qualification evidence separate.
+
 ## Scope and gates
 
 | Phase | Acceptance |
@@ -27,9 +35,11 @@ For design decisions and research pair each claim with its observable downstream
 
 ## Environment agreement
 
+Use the gap between trials to check deployment capacity, especially when sharing a VM with SQL Server. Free commit alone can miss low physical memory or blocked SQL grants. On this server the Forms update stopped after four of five Forms were attached to a new profile. A K2 session was waiting for a larger grant than SQL had available. Use authorized monitoring, wait for active writes to settle, and keep infrastructure recovery separate from an app retry. No universal worker limit follows from this VM.
+
 Use disposable project names. Retain a verified synthetic flagship for inspection. Keep existing applications intact. Use local documents and explicitly simulated external integrations. Exercise notification behavior in an isolated outbox. No external delivery, live malware scanning, cross-environment import or claims about those systems. Test OIDC on two dedicated Edge profiles without reading or storing login data. Use the ordinary account for denial tests. Keep identity maps and receipts outside source control.
 
-See the [short business prompts and joint review](qualification-prompts.md). The development observations below record earlier iterations. Later tests supersede an earlier limitation only where a separate result covers it.
+See the [short business prompts and joint review](qualification-prompts.md) and the [1.3.1 results](l5-results.md). The development observations below record earlier iterations. Later tests supersede an earlier limitation only where a separate result covers it.
 
 ## Development evidence, 20 December
 

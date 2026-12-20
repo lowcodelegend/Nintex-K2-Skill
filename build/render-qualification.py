@@ -139,7 +139,24 @@ def render(report, output, screens=None, runtime=None, prompts=None):
     versions=' · '.join(f'{h(k)} {h(v)}' for k,v in sorted(report['versions'].items()))
     local=sum(value for (_,_,sim),value in table.items() if not sim)
     simulated=len(details)-local
-    blocks={'TITLE':h(report['suite']), 'REVISION':h(report['revision']), 'GALLERY':''.join(gallery),
+    maintenance=[app['code'] for app in apps if app.get('infrastructureEvents')]
+    earlier=report.get('interrupted') or []
+    attempts=''
+    if earlier:
+        first=sum(not any(previous['kind']==kind for previous in earlier) for kind in NAMES)
+        previous_rows=''.join(f"<li>{h(item['code'])} · {NAMES[item['kind']]} · last completed step "
+                              f"{h(item['lastWave'])} / {h(item['lastComplete'])} · retired</li>" for item in earlier)
+        attempts=(f'<section class="panel"><h2>Attempt history</h2><p class="sub">'
+                  f'{first} of 3 prompts passed on the first attempt. Three builds qualified across {3+len(earlier)} starts. '
+                  'Each interrupted attempt used the same prompt and release as its replacement. '
+                  'The evidence totals below exclude these earlier attempts.</p>'
+                  f'<ul>{previous_rows}</ul></section>')
+    if maintenance:
+        attempts+=('<section class="panel"><h2>Infrastructure assistance</h2>'
+                   f'<p>{h(", ".join(maintenance))} needed an IIS working-set trim while SQL waited for memory. '
+                   'The same worker and test process continued. The operator received no implementation help. '
+                   'This run required host assistance and cannot demonstrate unattended operation.</p></section>')
+    blocks={'ATTEMPTS':attempts,'TITLE':h(report['suite']), 'REVISION':h(report['revision']), 'GALLERY':''.join(gallery),
             'LOCAL':str(local), 'SIM':str(simulated), 'HEADINGS':''.join(headers), 'MATRIX':''.join(matrix),
             'OPTIONS':''.join(options),'KINDS':kinds,'FEATURES':''.join(details),'WAVES':''.join(rows),'VERSIONS':versions}
     html=re.sub(r'@@([A-Z]+)@@',lambda m:blocks[m[1]],TEMPLATE)
@@ -203,10 +220,11 @@ footer,code{overflow-wrap:anywhere}footer p{margin:.5rem 0}
 </style></head><body>
 <header><div class="wrap"><div><small>K2 SKILLS &nbsp; / &nbsp; @@TITLE@@</small>
 <h1>Application acceptance</h1>
-<p>Three independent builds from short business requests on one development server.</p></div>
+<p>Three qualifying builds from independent operators on one development server.</p></div>
 <div class="counts"><div><b>8</b>phases</div><div><b>@@LOCAL@@</b>local groups</div><div><b>@@SIM@@</b>simulated</div></div></div></header>
 <main>
 <section class="gallery" aria-label="Applications">@@GALLERY@@</section>
+@@ATTEMPTS@@
 <section class="panel"><h2>What each app proved</h2>
 <p class="sub">Choose a count to inspect the related checks. A dash means that the trial did not cover that phase. Counts can include the same feature tested on multiple waves. They are not a coverage percentage.</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Checks by phase and application">

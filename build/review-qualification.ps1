@@ -51,6 +51,12 @@ $rows=foreach($item in $index.runs){
  $finish=([DateTimeOffset]$end.finished)
  Assert-Benchmark ($finish -gt $start -and (!$last -or $last -lt $start)) 'Runs must be sequential.'
  $last=$finish
+ # Host maintenance is recorded separately. It cannot excuse a repair, retry or change to the running build.
+ $maintenance=foreach($event in $item.infrastructureEvents){
+  Assert-Benchmark ($event.operation -ceq 'iis-working-set-trim' -and $event.restarted -is [bool] -and !$event.restarted -and
+    ([DateTimeOffset]$event.utc) -gt $start -and ([DateTimeOffset]$event.utc) -lt $finish) 'Review infrastructure timeline'
+  [ordered]@{operation=$event.operation;utc=$event.utc;restarted=$false}
+ }
  $q=& "$builder/Test-K2ApplicationEvidence.ps1" -Directory $dir -RequireRelease -PassThru
  $saved=Read-Json "$dir/qualification.json"
  Assert-Benchmark ((Get-ProofText $saved) -ceq (Get-ProofText $q)) "Retained qualification differs for $code."
@@ -105,9 +111,29 @@ $rows=foreach($item in $index.runs){
  }
  [ordered]@{kind=$item.kind;code=$code;operator=$item.operator;promptSha256=$item.promptSha256;inputSha256=$begin.inputSha256
   started=$begin.started;finished=$end.finished;questions=$item.questions.Count;retired=$isRetired;steps=$end.operations.Count
-  proofSha256=Read-Hash "$dir/qualification.json";checks=$detail;decisions=$q.intent;waves=$q.waves;findings=$q.findings}
+  infrastructureEvents=@($maintenance);proofSha256=Read-Hash "$dir/qualification.json";checks=$detail;decisions=$q.intent;waves=$q.waves;findings=$q.findings}
 }
+# Include interruptions in the denominator. They never contribute successful feature checks.
+$earlier=foreach($item in $index.interrupted){
+ $dir=Resolve-Child $item.output
+ $start=Read-Json "$dir/run.json"
+ $retired=Read-Json (Resolve-Child $item.retirement)
+ $match=@($rows|Where-Object kind -ceq $start.kind)
+ Assert-Benchmark ($match.Count -eq 1 -and $start.code -cmatch '^[A-Z]{3,4}$' -and $start.code -notin $index.runs.code -and
+  $start.build.revision -ceq $installed.revision -and $start.build.mode -ceq 'release' -and
+  $match[0].promptSha256 -ceq (Read-Hash (Resolve-Child $item.prompt)) -and
+  $start.inputSha256 -ceq (Read-Hash (Resolve-Child $item.input)) -and !(Test-Path -LiteralPath "$dir/qualification.json")) 'Interrupted run provenance'
+ $removed=($retired.removed -is [bool] -and $retired.removed) -or ($retired.outcome -ceq 'interrupted deployment retired' -and
+  $retired.qualified -is [bool] -and !$retired.qualified)
+ $lastDone=Get-ChildItem -LiteralPath $dir -Filter '*.done.json' -File|ForEach-Object {Read-Json $_.FullName}|Sort-Object ended|Select-Object -Last 1
+ Assert-Benchmark ($removed -and $retired.code -ceq $start.code -and $lastDone.code -ceq $start.code -and
+  $lastDone.phase -cin 'native','style','control' -and $lastDone.step -cmatch '^[A-Za-z]+$' -and
+  $start.started -le $lastDone.ended -and $lastDone.ended -lt $retired.utc -and $retired.utc -lt $match[0].started) 'Check retirement and sequence of the interrupted attempt'
+ [ordered]@{code=$start.code;kind=$start.kind;lastWave=$lastDone.phase;lastComplete=$lastDone.step;retired=$true}
+}
+Assert-Benchmark (@($earlier|ForEach-Object {$_.code}|Sort-Object -Unique).Count -eq @($earlier|ForEach-Object {$_.code}).Count) 'Duplicate interrupted attempt'
 $result=[ordered]@{suite=$installed.suite;revision=$installed.revision;versions=$installed.versions;reviewSha256=Read-Hash $Review;runs=@($rows)
  limits=@('Operator isolation and business fit are reviewer attestations','Local package analysis only','External repositories and hosting simulated','No outbound delivery, scanning service or target deployment')}
+if($index.interrupted){$result.interrupted=@($earlier)}
 if($Output){$result|ConvertTo-Json -Depth 100|Out-File -LiteralPath $Output -NoClobber -Encoding utf8}
 "PASS $($installed.suite). Three prompts, three operators, eight phases. Review the feature boundaries and operator attestations."

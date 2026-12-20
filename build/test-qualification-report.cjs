@@ -20,6 +20,12 @@ async function test() {
     const visible = () => locator("#list details:visible").count();
     assert.equal(await visible(), all.length);
     assert.equal(await locator("article").count(), 3);
+    const prior = review.interrupted || [];
+    const history = locator("section").filter({hasText:"Attempt history"});
+    assert.equal(await history.locator("li").count(), prior.length);
+    for (const previous of prior) {
+      assert.equal(await history.locator("li").filter({hasText:previous.code+" ·"}).count(),1);
+    }
     assert.equal(await locator("footer code").textContent(), review.revision);
     assert.equal(await locator(".panel table").nth(1).locator("tbody tr").count(),
                  review.runs.reduce((sum, run) => sum + run.waves.length, 0));
