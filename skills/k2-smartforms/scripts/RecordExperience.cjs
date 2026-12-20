@@ -21,6 +21,8 @@ module.exports=async function experience(x,a){
   await a.tab(tab);await a.field(field).waitFor();
   const context=await a.value(field);
   check(context.includes(ref)&&context.includes(title),'Lost record on '+tab);
+  const hidden={Documents:['filUpload','txtFileType'],Progress:['txtStage','txtDays','txtPlanNote'],People:['btnInvite','btnRevoke'],History:['txtNote'],Lines:['txtAmount','btnRemoveLine']};
+  for(const id of hidden[tab])check(!await a.field(id).isVisible(),'Inapplicable control on terminal record '+id);
   if(tab==='Documents')check(!await a.field('btnFetch').isVisible()&&!await a.field('btnWithdraw').isVisible(),'Actions without a file');
  }
  await a.tab('Home');

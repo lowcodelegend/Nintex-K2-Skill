@@ -34,7 +34,7 @@ SELECT __MASKS__,n.NoticeId,n.RecordId,CONVERT(nvarchar(20),CONCAT('__APP__-',RI
  JOIN __APP__.Notice n ON r.RecordId=n.RecordId WHERE n.Recipient=@Caller ORDER BY n.NoticeId DESC;
 '@
 Add-Projection Audit EventId @'
-SELECT __MASKS__,h.EventId,h.Cycle,h.Revision,h.ActionName,h.ActorFqn,h.Note,h.OccurredAt
+SELECT __MASKS__,h.EventId,h.Cycle AS RoundNumber,h.Revision,h.ActionName,h.ActorFqn,h.Note,h.OccurredAt
  FROM __VISIBLE__ r JOIN __APP__.History h ON r.RecordId=h.RecordId WHERE r.RecordId=@Parent ORDER BY h.EventId DESC;
 '@ -Parent
 Add-Projection Files DocumentId @'
@@ -58,22 +58,25 @@ SELECT __MASKS__,l.LineId,CONVERT(nvarchar(10),l.SpentOn,23) AS SpentOn,l.Catego
  FROM __VISIBLE__ r JOIN __APP__.ExpenseLine l ON r.RecordId=l.RecordId WHERE r.RecordId=@Parent ORDER BY l.LineId;
 '@ -Parent
 }else{
- Add-Projection Candidates Principal @'
+ Add-Projection People Principal @'
 DECLARE @roster xml=TRY_CONVERT(xml,@AccessReview),@owners xml=TRY_CONVERT(xml,@AccessOwn);
-SELECT __MASKS__,p.Principal,CONVERT(nvarchar(40),CONCAT_WS(N', ',IIF(__APP__.InRole(p.Principal,@AccessReview)=1,'Reviewer',NULL),IIF(__APP__.InRole(p.Principal,@AccessOwn)=1,'Submitter',NULL))) AS ProjectRoles
-FROM (SELECT n.value('(text())[1]','nvarchar(256)') Principal FROM @roster.nodes('/values/value') r(n)
- UNION SELECT n.value('(text())[1]','nvarchar(256)') FROM @owners.nodes('/values/value') r(n)) p
-WHERE @manage=1 AND p.Principal LIKE '_%:_%' AND EXISTS(SELECT 1 FROM __VISIBLE__ r WHERE r.RecordId=@Parent AND r.OwnerFqn<>p.Principal)
- AND NOT EXISTS(SELECT 1 FROM __APP__.Participant WHERE RecordId=@Parent AND MemberFqn=p.Principal)
-ORDER BY p.Principal;
-'@ -Parent
- Add-Projection Participants MemberFqn @'
-SELECT __MASKS__,p.MemberFqn,CAST(N'Participant' AS nvarchar(20)) AS CaseRole,p.AddedAt,p.AddedBy FROM __VISIBLE__ r JOIN __APP__.Participant p ON r.RecordId=p.RecordId
- WHERE r.RecordId=@Parent AND (@manage=1 OR p.MemberFqn=@Caller) ORDER BY p.MemberFqn;
+;WITH Eligible AS (
+ SELECT n.value('(text())[1]','nvarchar(256)') Principal FROM @roster.nodes('/values/value') r(n) WHERE @manage=1
+ UNION SELECT n.value('(text())[1]','nvarchar(256)') FROM @owners.nodes('/values/value') r(n) WHERE @manage=1
+ UNION SELECT MemberFqn FROM __APP__.Participant WHERE RecordId=@Parent AND (@manage=1 OR MemberFqn=@Caller)
+)
+SELECT __MASKS__,p.Principal,CONVERT(nvarchar(40),CONCAT_WS(N', ',IIF(__APP__.InRole(p.Principal,@AccessReview)=1,'Reviewer',NULL),IIF(__APP__.InRole(p.Principal,@AccessOwn)=1,'Submitter',NULL))) AS ProjectRoles,
+ CAST(IIF(m.MemberFqn IS NULL,'Eligible','Participant') AS nvarchar(20)) AS CaseRole,
+ CONVERT(bit,IIF(@manage=1 AND m.MemberFqn IS NULL,1,0)) AS InviteSelection,
+ CONVERT(bit,IIF(@manage=1 AND m.MemberFqn IS NOT NULL,1,0)) AS RevokeSelection
+ FROM Eligible p CROSS JOIN __VISIBLE__ r
+ LEFT JOIN __APP__.Participant m ON m.RecordId=r.RecordId AND m.MemberFqn=p.Principal
+ WHERE r.RecordId=@Parent AND r.OwnerFqn<>p.Principal AND p.Principal LIKE '_%:_%'
+ ORDER BY RevokeSelection DESC,p.Principal;
 '@ -Parent
  Add-Projection Templates DefinitionId @'
 SELECT __MASKS__,d.DefinitionId,d.Caption,d.DurationDays,d.Routing,d.SortOrder,
- CAST(IIF(d.Skippable=1,'Optional','Required') AS nvarchar(15)) AS StageType,p.DefinitionRevision
+ CAST(IIF(d.Skippable=1,'Optional','Required') AS nvarchar(15)) AS StageType,p.DefinitionRevision,d.Skippable AS Retirable
  FROM __APP__.StageDefinition d CROSS JOIN __APP__.Policy p WHERE @manage=1 AND d.Active=1 ORDER BY d.SortOrder;
 '@
 }
@@ -81,7 +84,7 @@ if($spec.applicationDesign.capabilities -contains 'timeline' -or $spec.applicati
  # Keep the authorized, scheduled window identical in the list and optional visualization.
  Add-Projection Agenda ActivityId @'
 SELECT TOP(60) __MASKS__,s.StageId AS ActivityId,s.RecordId AS CaseId,
- CAST(CONCAT(s.Caption,N' · ',s.Status,N' · cycle ',s.Cycle) AS nvarchar(180)) AS TaskName,
+ CAST(CONCAT(s.Caption,N' · ',s.Status,N' · round ',s.Cycle) AS nvarchar(180)) AS TaskName,
  CONVERT(nvarchar(10),s.ActivatedAt,23) AS StartDate,CONVERT(nvarchar(10),s.DueDate,23) AS EndDate,
  CAST(CASE WHEN s.Status='Completed' THEN 100 ELSE 0 END AS int) AS Progress,
  s.Status AS StageStatus,r.Subject,

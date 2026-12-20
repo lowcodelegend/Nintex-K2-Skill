@@ -128,7 +128,8 @@ async function fixture(state){
  const filename='Note-'+run.id+'.txt',original='Receipt '+run.id+'\n',revised='Revised receipt '+run.id+'\n';
  const managed=async()=>{const h=await home(owner);await h.open();return h};
  const reviewFile=async task=>{
-   await task.select(filename);await task.click('ReadFile');
+   check(!await task.field('btnReadFile').isVisible(),'Download offered before selection');
+   await task.select(filename);await task.equals('selFile',filename);await task.click('ReadFile');
    await task.download('filReviewDownload',revised,filename);
    check(await task.value('outStage')!=='' && await task.field('txtDecision').isEnabled(),'Reading the attachment lost task context.');
  };

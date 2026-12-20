@@ -40,7 +40,11 @@ async function setup(x){
 async function participation(x,a,b){
  const {peer,step,mark,title}=x;
  step('invite, participate and revoke');
- await a.tab('People');await a.select(peer.principal);await a.equals('txtParticipant',peer.principal);await a.click('Invite');
+ await a.tab('People');
+ check(!await a.field('btnInvite').isVisible()&&!await a.field('btnRevoke').isVisible(),'Participant mutation without a selection');
+ await a.select(peer.principal);await a.equals('txtParticipant',peer.principal);
+ check(!await a.field('btnRevoke').isVisible(),'Candidate offered removal');
+ await a.click('Invite');
  await a.equals('lblAccessMessage','Participant added.');await a.seen(peer.principal);
  await b.refresh();await b.seen('Access');await b.open();
  check(!await b.field('btnSave').isVisible(),'Participant saw an owner action.');
@@ -50,7 +54,7 @@ async function participation(x,a,b){
  await b.seen('Participant response');
  await a.select(peer.principal);await a.error('Revoke',/Another user changed/);
  await a.tab('Case');await a.click('Reload');await wait(1270);await a.tab('People');
- await a.select(peer.principal);await a.click('Revoke');
+ await a.select(peer.principal);check(!await a.field('btnInvite').isVisible(),'Existing member offered invitation');await a.click('Revoke');
  await a.equals('lblAccessMessage','Participant removed. Separate task grants still apply.');
  await b.input('txtNote','Should be refused');await b.error('Comment',/record is unavailable/);
  await b.refresh();

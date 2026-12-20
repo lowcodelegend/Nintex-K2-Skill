@@ -4,7 +4,7 @@ This project-local log captures reusable evidence for improving the K2 skills th
 
 - Initialized: 2026-10-28
 - Last reviewed: 2026-12-21
-- Next learning ID: `K2L-0093`
+- Next learning ID: `K2L-0096`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -1142,3 +1142,31 @@ Reviewed K2L-0084 through K2L-0089 and the open workflow layout, example portabi
 ## Review history - 2026-12-21 record experience
 
 Keep these changes in the application skills branch. Use a fresh build for a scored trial. Assisted recovery preserves failed browser receipts and is excluded from independent qualification.
+
+### K2L-0093 - Measure conditional layouts after K2 renders them
+
+- Owner: $k2-style-profiles, $k2-smartforms
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: Ten empty native cells retained 19 px each. The compact phone intake measured 575 px versus 836 px. A first flex layout increased the document strip to 613 px on mobile. Explicit wrapping reduced it to 304 px. Desktop filters beside charts moved the register up by 239 px.
+- Acceptance: Compare visible controls and occupied height at phone and desktop widths. Verify the adjacent list stays reachable, the primary action fits and selection changes still reveal only authorized actions.
+
+### K2L-0094 - Separate workflow task state from service outputs
+
+- Owner: $k2-builder, $k2-smartforms
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: Runtime passed but Designer flagged three task rules. Two local file selection fields were mapped to missing service outputs. Separating them yielded 19 events and zero validation flags. Injecting a bogus result into the generator was rejected.
+- Acceptance: Validate output names against the result contract and check Designer after Runtime. On selection show the filename and clear previously fetched content. Keep the ID in local state.
+
+### K2L-0095 - Use one authorized directory for participation
+
+- Owner: $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: Two grids and both mutation buttons were shown before selection. A single scoped projection passed manager, participant, unrelated-user and live revocation checks.
+- Acceptance: A manager sees only the applicable operation for a selected row. Other users cannot enumerate candidates or use a stale grant. Direct authorization remains server-side.
+
+## Review history - 2026-12-21 screen walkthrough
+
+Reviewed the three findings above against K2L-0090 through K2L-0092. Recommend the compact layout, local result guard and scoped directory together in the application skills branch. Keep protected upload and download operations bound to native controls. Treat list-header file controls and popup editors as optional designs requiring their own Runtime tests.

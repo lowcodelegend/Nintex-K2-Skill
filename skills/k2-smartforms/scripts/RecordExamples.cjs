@@ -54,6 +54,20 @@ async function switchCases(x,p){
  await p.equals('lblStatus','Draft');
  check(await p.field('txtDepartment').inputValue()===drafts[0].department,'Wrong draft.');
  await openFiles(0);
+ if(x.spec.application.styleProfile){
+  const original=p.t.viewportSize();
+  for(const width of [375,1366]){
+   await p.t.setViewportSize({width,height:850});await wait(520);
+   const layout=await p.field('btnAttach').evaluate(el=>{
+    const row=el.closest('.row'),box=el.closest('.root-table').getBoundingClientRect();
+    return {width:innerWidth,height:Math.round(box.height),joined:!!row.nextElementSibling?.querySelector('.grid')&&getComputedStyle(el.closest('.innerpanel')).marginBottom==='0px',
+      fit:box.right<=innerWidth+1&&box.left>=-1};
+   });
+   check(layout.fit&&layout.joined&&layout.height<(width===375?430:300),'Document toolbar clipped, detached or oversized '+JSON.stringify(layout));
+   mark('compact document actions at '+width,layout);
+  }
+  if(original)await p.t.setViewportSize(original);
+ }
  check(!await p.field('btnFetch').isVisible()&&!await p.value('lblFileMessage')&&
        !await p.field('filDownload').isVisible()&&!await p.has(filename),'Stale file selection, message or download.');
  await p.tab('Home');

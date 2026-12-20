@@ -72,7 +72,7 @@ try{Open-K2Service $ac;$actor=$ac.GetCurrentUser()}finally{if($ac.Connection){$a
     continue
    }
    if($suffix -ceq 'Dispatch'){$params=@{LaunchRef=[guid]::NewGuid().ToString();Signal='Start';Origin=$owner;InstanceNo='1';PriorWork=0}}
-   if($suffix -cin 'Files','Lines','Audit','Progress','Participants'){$params=@{Parent=$record}}
+   if($suffix -cin 'Files','Lines','Audit','Progress','Participants','Candidates','People'){$params=@{Parent=$record}}
    Call-Method $op.smartObject $op.method $params
   }
   if($Output){

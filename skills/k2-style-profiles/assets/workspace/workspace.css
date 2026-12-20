@@ -449,3 +449,72 @@ html:not(.designer) [data-k2-workspace="__CODE__"] :is(input,textarea)::placehol
   font-weight: 400;
   opacity: 1;
 }
+/* The native grid reserves padding even for invisible controls. Match only
+   generated single-control cells and keep K2's visibility decisions authoritative. */
+html:not(.designer) [data-k2-workspace="__CODE__"] .root-table > .editor-cell:has(> :is(a[name^="btn"].hidden, [name$=" caption"].hidden, [name^="lbl"].empty):first-child):not(:has(> .SFC:not(.hidden):not(.empty))) {
+  display: none !important;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] .root-table > .editor-cell:has(> :is([name="lblFileMessage"],[name="lblPlanMessage"],[name="lblCommentMessage"],[name="lblAccessMessage"],[name="lblLineMessage"],[name="lblDecisionStatus"]).empty) {
+  display: none !important;
+}
+/* Keep native input names, file wrappers, row bindings and keyboard order.
+   Flex wraps only short action groups, never the data grid or intake grid. */
+html:not(.designer) [data-k2-workspace="__CODE__"] .root-table:where(:has(> .editor-cell > :is([name="btnAttach"],[name="btnReadFile"],[name="btnInvite"],[name="btnComment"],[name="btnInsert"]))) {
+  display: flex !important;
+  flex-flow: row wrap !important;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 10px 12px;
+  box-sizing: border-box;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] .root-table:where(:has(> .editor-cell > :is([name="btnAttach"],[name="btnReadFile"],[name="btnInvite"],[name="btnComment"],[name="btnInsert"]))) > .editor-cell:not(:has(> [name="tblDebug"])) {
+  flex: 1 1 200px !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: 100%;
+  padding: 3px !important;
+  min-height: 0 !important;
+  box-sizing: border-box;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] .root-table:where(:has(> .editor-cell > :is([name="btnAttach"],[name="btnReadFile"],[name="btnInvite"],[name="btnComment"],[name="btnInsert"]))) > .editor-cell:has(> a[name^="btn"]) {
+  flex: 0 1 auto !important;
+  align-self: flex-end;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] .root-table > .editor-cell:has(> :is([name$="Context"],[name="lblPlanGuide"],[name="lblAccessHint"],[name="txtNote"],[name="lblTransfer"])) {
+  flex-basis: 100% !important;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] .root-table > .editor-cell:has(> [name$="Context"]) {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 6px;
+  border-bottom: var(--desk-line);
+}
+@media (max-width: 540px) {
+  html:not(.designer) [data-k2-workspace="__CODE__"] .root-table > .editor-cell > a[name^="btn"] {
+    width: 100%;
+    justify-content: center;
+    min-height: 44px;
+  }
+}
+/* Render the native command strip and its immediately adjacent list as one surface. */
+html:not(.designer) [data-k2-workspace="__CODE__"] .form > .row:has([name="btnAttach"],[name="btnComment"]):has(+ .row .grid) > .view > .innerpanel {
+  margin-bottom: 0;
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+  padding-bottom: 0;
+  box-shadow: none;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] .form > .row:has([name="btnAttach"],[name="btnComment"]) + .row:has(.grid) > .view > .innerpanel {
+  border-radius: 0 0 12px 12px;
+  border-top: 0;
+  padding-top: 0;
+}
+/* Keep the keyboard status selector beside both charts on wide screens. */
+@media (min-width: 1200px) {
+  html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-home]:has(> [data-k2-summary="chart"] + [data-k2-summary="chart"] + .row [name$=".Summary"]) {
+    grid-template-columns: minmax(0,1.2fr) minmax(0,1fr) minmax(295px,.85fr);
+  }
+  html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-home] > [data-k2-summary="chart"] + [data-k2-summary="chart"] + .row:has([name$=".Summary"]) {
+    grid-column: auto;
+  }
+}

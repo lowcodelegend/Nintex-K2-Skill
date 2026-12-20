@@ -142,6 +142,10 @@ try{
  }else{
   $null=Change Invite @{TextIn='LAB:Bob'}
   Check ((Invoke-Method Board @{} Bob).Rows.Count -eq 1) 'participant grant'
+  $member=(Invoke-Method People @{Parent=$script:key} Bob).Rows
+  Check ($member.Count -eq 1 -and $member[0].Principal -eq 'LAB:Bob' -and !$member[0].RevokeSelection -and !$member[0].InviteSelection) 'participant sees self only without management actions'
+  $manager=(Invoke-Method People @{Parent=$script:key}).Rows
+  Check ($manager.Count -eq 1 -and $manager[0].RevokeSelection -and !$manager[0].InviteSelection) 'manager may remove only a current participant'
   $null=Change Revoke @{TextIn='LAB:Bob'}
   Check ((Invoke-Method Board @{} Bob).Rows.Count -eq 0) 'participant revoke'
   $x=Change Open
@@ -304,7 +308,7 @@ try{
   $again=Change SendCase $fresh Alice $token
   Check ($sent.RecordState -eq 'Submitted' -and $sent.LaunchTicket -and $sent.LaunchTicket -eq $again.LaunchTicket -and (Count-Items Record) -eq ($before+1)) 'one direct submission'
   Check ($sent.SessionLabel -like '*Submitter*Manager*' -and $sent.RecordSummary -like "$code-*Journey*") 'identity and case summary'
-  Check ((Invoke-Method Candidates @{Parent=$sent.RecordKey}).Rows.Count -eq 1 -and (Invoke-Method Candidates @{Parent=$sent.RecordKey} Bob).Rows.Count -eq 0) 'scoped people lookup'
+  Check ((Invoke-Method People @{Parent=$sent.RecordKey}).Rows.Count -eq 1 -and (Invoke-Method People @{Parent=$sent.RecordKey} Bob).Rows.Count -eq 0) 'scoped people lookup'
   Check ((Invoke-Method Files @{Parent=$sent.RecordKey}).Rows.Count -eq 1) 'initial evidence persisted'
   'PASS direct intake rollback, replay, file, caller context and manager lookup'
  }

@@ -52,7 +52,7 @@
         }
         var current = identity.textContent.trim();
         if (user.textContent !== current) user.textContent = current;
-        var sourceRow = identity.closest(".editor-row");
+        var sourceRow = identity.closest(".editor-cell, .editor-row");
         if (sourceRow && !sourceRow.querySelector("input,textarea,a,button,select") && current)
           sourceRow.setAttribute("data-k2-identity-source", application);
         else if (sourceRow) sourceRow.removeAttribute("data-k2-identity-source");

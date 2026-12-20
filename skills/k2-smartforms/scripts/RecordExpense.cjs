@@ -23,14 +23,14 @@ async function lines(x,a){
  await a.error('AddLine',/valid expense date/);
  await a.input('txtDate','2025-10-20');
  await a.click('AddLine');await a.seen('Rail fare');
- await wait(700);await a.select('Rail fare');await a.equals('txtLineId','1');
+ await wait(700);await a.select('Rail fare');await a.field('btnEditLine').waitFor();
  check(await a.field('txtType').inputValue()==='Travel','Missing line selection.');
  await a.input('txtAmount',x.run.parts[0]);await a.click('EditLine');
  await a.equals('lblLineMessage','Claim total '+coin+' '+x.run.parts[0]+'.');
  await details('Duplicate entry','2025-10-21');
  await a.input('txtAmount','0.27');await a.click('AddLine');await a.seen('Duplicate entry');
  await wait(710);await a.select('Duplicate entry');
- await a.equals('txtLineId','2');
+ await a.field('btnRemoveLine').waitFor();
  check(await a.field('txtDescription').inputValue()==='Duplicate entry','Wrong selected line.');
  await a.click('RemoveLine');
  await until(async()=>!await a.has('Duplicate entry')&&await a.has('Rail fare'),'Wrong remaining line.');

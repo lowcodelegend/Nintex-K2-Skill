@@ -20,6 +20,10 @@ journey(async context=>{
   const audit=await fit(p.t,width,style,true);
   const filter=p.t.getByRole('textbox',{name:/Subject, department or reference/i});
   check(await filter.count()===1&&await filter.isVisible(),'Search needs a visible and accessible label.');
+  if(style&&width===1366){
+   const summary=await p.t.evaluate(()=>Array.from(document.querySelectorAll('[data-k2-home] > .row')).filter(r=>r.matches('[data-k2-summary="chart"]')||r.querySelector('[name$=".Summary"]')).map(r=>r.offsetTop));
+   check(summary.length===3&&Math.max(...summary)-Math.min(...summary)<3,'Desktop filters pushed records below both charts');
+  }
   const hint=await filter.evaluate(e=>{
     const s=getComputedStyle(e),canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
     ctx.font=[s.fontWeight,s.fontSize,s.fontFamily].join(' ');
@@ -85,7 +89,7 @@ journey(async context=>{
    const sheet=x.panel(page);
    await appearance(x,page,false);
    if(user===owner){
-    await sheet.seen(x.sample.independent+' · Completed · cycle 1');
+    await sheet.seen(x.sample.independent+' · Completed · round 1');
     check(await page.locator('span.runtime-list-item:visible').filter({hasText:title}).count()===6,'Calendar count changed.');
    }else{
     await sheet.seen('No items to display');check(!await sheet.has(title),'Unauthorized calendar item.');
