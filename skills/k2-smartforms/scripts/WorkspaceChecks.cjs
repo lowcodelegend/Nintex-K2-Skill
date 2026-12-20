@@ -1,6 +1,22 @@
 'use strict';
 const {check,until,wait,json}=require('./RuntimeChecks.cjs');
 const path=require('node:path');
+async function projectBadge(page){
+ const lines=await page.evaluate(()=>{
+  const title=document.querySelector('[data-k2-workspace] [data-k2-project-header] [name="dlbApplicationTitle"]');
+  if(!title||!title.offsetHeight||title.scrollWidth>title.clientWidth+1)return 0;
+  const active=title.closest('[data-k2-workspace]').dataset.k2Workspace;
+  const mark=getComputedStyle(title,'::before');
+  if(!active||mark.content!=='"'+active+'"'||mark.display==='none')return 0;
+  let height=parseFloat(mark.height);
+  if(mark.boxSizing==='border-box'){
+   for(const key of ['paddingTop','paddingBottom','borderTopWidth','borderBottomWidth'])height-=parseFloat(mark[key]);
+  }
+  return Math.round(height/parseFloat(mark.lineHeight));
+ });
+ check(lines===1,'Project badge is missing, split or clipped.');
+ return lines;
+}
 async function fit(page,width,profile,checkChart=false){
  await page.setViewportSize({width,height:870});
  await wait(750);
@@ -37,6 +53,7 @@ async function fit(page,width,profile,checkChart=false){
  },checkChart);
  check(audit.overflow<=2&&audit.offscreen===0,'Clipped page or tab at '+width+'px.');
  if(profile){
+   if(checkChart)audit.badgeLines=await projectBadge(page);
    check(audit.sampled>0&&audit.minimum>=4.5,'Review contrast on '+width+'px. Lowest sampled value '+audit.minimum+'.');
    if(checkChart)check(audit.chart?.aligned&&audit.chart.minFont>=10,'Native chart width or label size failed.');
  }
@@ -80,4 +97,4 @@ async function nativeFallback(x){
  await p.t.close();
  mark('native navigation and inputs when the profile script is blocked');
 }
-module.exports={fit,appearance,nativeFallback};
+module.exports={fit,appearance,nativeFallback,projectBadge};

@@ -94,6 +94,7 @@ foreach($phase in $waves){
   $metric=Find-Check $waveProof "$label at $($width)px"
   Require-Result ($metric.width -eq $width -and $metric.overflow -le 2 -and $metric.offscreen -eq 0) "Layout at $phase $width"
   if($styled){
+   Require-Result ($metric.badgeLines -eq 1) "Project badge at $phase $width"
    Require-Result ($metric.sampled -gt 0 -and $metric.minimum -ge 4.5 -and $metric.chart.aligned -and $metric.chart.minFont -ge 10) "Styled chart or contrast at $width"
   }
   $samples+=$metric

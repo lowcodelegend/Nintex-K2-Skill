@@ -18,3 +18,7 @@ The [workspace CSS](../assets/workspace/workspace.css) and [guarded script](../a
 - Test empty, one-page and multi-page results with unique synthetic identifiers. Exercise search, clear, a saved personal filter in two accounts, ascending and descending sort, next, previous, first and last boundary. A disabled pager alone proves little.
 - Inspect a native project first. Reconcile only the project Forms. Verify IDs, profile consumers, asset order, hashes, live rendering and operation with the optional script blocked. In the shared register, run `Inspect` with `-Confirm` to additionally seed and restore a disposable page set. Check the separate store again. Keep production evidence read-only.
 - Capture sanitized screenshots. A sampled contrast ratio or focus check does not establish WCAG conformance. Recheck selectors after K2 upgrades.
+
+## Narrow headers
+
+At 320px test the project badge and title independently of the pager. A shrinking badge can wrap while the page still fits. Keep a three or four letter code together and allow the title to wrap. The workspace stacks them below 360px. Check long labels and the filter actions with keyboard focus and forced colours. Recheck another project and Designer for unintended changes.

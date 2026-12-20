@@ -1,7 +1,7 @@
 'use strict';
 const path=require('node:path');
 const {journey,json,check,wait,until}=require('./RuntimeChecks.cjs');
-const {fit,appearance}=require('./WorkspaceChecks.cjs');
+const {fit,appearance,projectBadge}=require('./WorkspaceChecks.cjs');
 const {has,list,navigate}=require('./RegisterList.cjs');
 journey(async x=>{
  const {as,spec,code,contract,step,mark,dir,folder}=x;
@@ -46,6 +46,7 @@ journey(async x=>{
   for(const width of [1366,768,375,320]){
    await home.setViewportSize({width,height:875});await wait(520);
    const audit=await auditControls(home,v,width);
+   audit.badgeLines=await projectBadge(home);
    if(width===375){
     const result=await v.locator('.grid-body').evaluate(body=>{
      const header=[...body.querySelectorAll('.grid-column-header-table tr:first-child > td')];

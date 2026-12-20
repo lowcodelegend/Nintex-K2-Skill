@@ -60,6 +60,17 @@ try{
  Test-Mutation evidence/native-proof.json 'Missing or duplicate browser check peer identity' {param($x) $x.passed=@($x.passed|Where-Object event -ne 'peer identity')}
  Test-Mutation evidence/native-verify.json 'native source differs' {param($x) $x.sha256.'forms.json'='0'*64}
  $type=(Get-Content "$target/trial.json" -Raw|ConvertFrom-Json).kind
+ if(Test-Path -LiteralPath "$target/evidence/style-proof.json"){
+  Test-Mutation evidence/style-proof.json 'Project badge at style 375' {param($x)
+   ($x.passed|Where-Object event -match '^(styled register|home and chart) at 375px$').badgeLines=2
+  }
+  $style=Get-Content "$target/evidence/style-proof.json" -Raw|ConvertFrom-Json
+  if('saved filter bar at 320px' -cin $style.passed.event){
+   Test-Mutation evidence/style-proof.json 'Project badge or saved filter controls at 320' {param($x)
+    ($x.passed|Where-Object event -ceq 'saved filter bar at 320px').cut=1
+   }
+  }
+ }
  if($type -eq 'register'){
   Test-Mutation evidence/register-created.json 'Register created readback' {param($x) $x.one+=1}
   Test-Mutation evidence/test.json 'Missing or duplicate browser check empty state' {param($x) $x.passed=@($x.passed|Where-Object event -notlike 'empty state*')}

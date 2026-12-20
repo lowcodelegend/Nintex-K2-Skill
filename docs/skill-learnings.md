@@ -4,7 +4,7 @@ This project-local log captures reusable evidence for improving the K2 skills th
 
 - Initialized: 2026-10-28
 - Last reviewed: 2026-12-20
-- Next learning ID: `K2L-0083`
+- Next learning ID: `K2L-0084`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -1040,3 +1040,15 @@ Reviewed 0057, 0075 and 0080. Extend the existing protected trial with applicati
 ## Review history - 2026-12-20 diagnostics and document counts
 
 Reviewed 0067, 0077, 0081 and 0082. Keep the interaction diagnostics in SmartForms and the reading-set measurement in source tooling. Do not expand default skill instructions with benchmark-specific evidence.
+
+### K2L-0083 - Inspect a project badge separately from viewport overflow
+
+- Owner: $k2-style-profiles, $k2-smartforms, $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: At 320px a three-letter project code occupied two lines on both Home and Saved Filters although neither page overflowed. A browser-only preview with the revised layout produced a single line at six widths and with a four-letter stress case. A separate Designer and unrelated-page fixture stayed unchanged.
+- Acceptance: Keep the code together. Stack code and title below 360px. Measure the computed badge height and accessible filter and pager bounds during authenticated checks. Reject a split code and clipped filter actions in changed copies of the evidence.
+
+## Review history - 2026-12-20 narrow screens
+
+Reviewed 0075, 0080 and 0083. Apply the shared badge fix to the Style Profile asset, use browser readback in SmartForms and require the measurements in Builder. Keep the independent qualification on one clean patch release.

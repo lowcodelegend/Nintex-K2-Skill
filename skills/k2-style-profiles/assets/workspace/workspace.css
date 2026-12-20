@@ -49,12 +49,26 @@ html:not(.designer) [data-k2-workspace="__CODE__"] [name="dlbApplicationTitle"] 
 }
 html:not(.designer) [data-k2-workspace="__CODE__"] [name="dlbApplicationTitle"]::before {
   content: "__CODE__";
+  flex: none;
+  white-space: nowrap;
+  overflow-wrap: normal;
   font: 700 12px/1.1 "Segoe UI",sans-serif;
   letter-spacing: .12em;
   color: #c4ffed;
   border: 1px solid #85c6bd;
   padding: 9px 10px;
   border-radius: 7px;
+}
+@media(max-width: 359px) {
+  html:not(.designer) [data-k2-workspace="__CODE__"] [name="dlbApplicationTitle"] {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: 20px;
+  }
+  html:not(.designer) [data-k2-workspace="__CODE__"] [name="dlbApplicationTitle"]::before {
+    padding: 5px 8px;
+  }
 }
 html:not(.designer) [data-k2-workspace="__CODE__"] .tab-box.form-tabs > ul.tab-box-tabs {
   display: flex;

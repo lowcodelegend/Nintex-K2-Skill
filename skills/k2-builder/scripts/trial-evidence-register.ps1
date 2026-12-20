@@ -51,6 +51,10 @@ Add-Finding 4 'In-place View change kept consumers and adjacent editor' pages @(
 if('style' -in $waves){
  $checks=@('native list and edit binding without the profile script')
  if($savedFilters){
+  foreach($width in 1366,768,375,320){
+   $bar=Find-Check (Read-Journey 'style-proof') "saved filter bar at $($width)px"
+   Require-Result ($bar.badgeLines -eq 1 -and $bar.cut -eq 0 -and $bar.pages -ge 3 -and $bar.usable -is [bool] -and $bar.usable) "Project badge or saved filter controls at $width"
+  }
   $checks+=@('saved filter bar at 1366px','saved filter bar at 768px','column and cell alignment','saved filter bar at 375px','saved filter bar at 320px','empty query, reset, keyboard focus and forced colours')
  }
  Add-Finding 8 'Scoped styling, keyboard and script fallback' style-proof $checks 'style-verify.json'
