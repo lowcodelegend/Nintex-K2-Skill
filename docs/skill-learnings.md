@@ -4,7 +4,7 @@ This project-local log captures reusable evidence for improving the K2 skills th
 
 - Initialized: 2026-10-28
 - Last reviewed: 2026-12-20
-- Next learning ID: `K2L-0056`
+- Next learning ID: `K2L-0057`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -776,3 +776,15 @@ Reviewed the open queue and K2L-0050 through K2L-0052. Prioritize those three ch
 ## Review history - 2026-12-20 authenticated journeys
 
 Reviewed open items and K2L-0053 through K2L-0055. Prioritize the three owning-skill changes above. One fresh expense journey passed, the investigation needed an inspected continuation after an unrelated tab appeared. Re-run both from new namespaces before final qualification.
+
+### K2L-0056 - Package Style Profile assets without a control placement
+
+- Owner: $k2-style-profiles
+- Status: implemented-locally
+- Disposition: upstream-docs-pr
+- Evidence: Build 5.1021.26324.1 loaded two typed fileName URLs on a native Form with zero carrier elements. The KSPX contained the matching control ZIP after explicit inclusion. The resource handler allowed anonymous reads.
+- Acceptance: Verify profile types and URLs, archive bytes, computed styling, script execution, no placement and Designer isolation. Cross-server import remains open.
+
+## Review history - 2026-12-20 packaged assets
+
+Reviewed the queue and added the pattern to k2-style-profiles. Follow up in k2-package-deployment with explicit Control and StyleProfile selection and in k2-smartforms-web-components with a narrowly scoped carrier validation fixture.

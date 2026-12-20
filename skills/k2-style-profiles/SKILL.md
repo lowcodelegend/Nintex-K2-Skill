@@ -1,13 +1,15 @@
 ---
 name: k2-style-profiles
-description: Create, deploy and troubleshoot K2 Five Style Profiles, hosted CSS and JavaScript, colour adapters and native navigation enhancements.
+description: Create, deploy and troubleshoot K2 Five Style Profiles, hosted or KSPX-packaged CSS and JavaScript, colour adapters and native navigation enhancements.
 ---
 
 # K2 Style Profiles
 For new applications follow [build waves](../k2-builder/references/view-waves.md). Verify a profile-free native baseline before adding a requested profile and reviewed assets.
 
 
-Follow the builder profile and project feedback process. Use an existing application category and unique names. Copy `assets/template` into the solution and keep source files outside K2 installation directories.
+Follow the builder profile and project feedback process. Use an existing application category and unique names. For hosted files, copy `assets/template` into the solution and keep source files outside K2 installation directories.
+
+For a single KSPX without separate IIS hosting, use [packaged CSS and JavaScript](references/packaged-assets.md) on compatible K2 5.9+ servers. Include the carrier control explicitly in P&D and leave it off Forms and Views. Skip the IIS setup and verify both filename URLs in Runtime.
 
 - [Colour schemes](references/color-schemes.md) — edit palette.json, generate the adapter from installed Variables_Dynamic.css, and test variable and contextual coverage. Regenerate after K2 upgrades.
 - [Manifest](references/manifest.md) — load the adapter first, application styles next and behavior last. Use versioned targets for cache changes. Prefer same-origin HTTPS. Check CSP, asset hashes, exact virtual and physical paths. Preserve mismatched IIS mappings and TLS protections.
@@ -18,6 +20,6 @@ For K2 grid search and paging labels use the optional [grid helper](assets/templ
 
 Run `scripts/k2style.ps1 COMMAND --manifest FILE` via the validated environment wrapper. [CLI](references/cli.md) covers doctor, plan, deploy, verify and inspect. Confirm author identity and supported FormsManager operations. Keep replaceExisting=false unless the exact replacement is authorized. Do not check in another person's work.
 
-After authorized `deploy --confirm`, verify GUID, version, check-in and hosted files. Apply the exact profile to modern Forms and verify signed-in desktop and mobile layouts, keyboard focus, errors, reduced motion and Designer isolation. Report any untested paths.
+After authorized `deploy --confirm`, verify GUID, version, check-in and linked resources. Apply the exact profile to modern Forms and verify signed-in desktop and mobile layouts, keyboard focus, errors, reduced motion and Designer isolation. Report any untested paths.
 
 `cleanup --confirm` targets the named unused profile. Only add `--assets` for declared hosted files. Physical and virtual directories remain.
