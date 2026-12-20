@@ -15,9 +15,10 @@ async function status(port,forms,accounts,key,mode){
   check(root.protocol==='https:'&&!root.username&&!root.password&&!root.search&&!root.hash&&/^\/Runtime\/?$/i.test(root.pathname),'Origin');
   const url=new URL('/Runtime/Form/'+code+'.Home/',root);
   const bridge=await chromium.connectOverCDP('http://127.0.0.1:'+port,{timeout:6000});
-  let page;
+  let page,home;
   try{
     page=await bridge.contexts()[0].newPage();
+    home=require('./RuntimeHome.cjs').observeHome(page,url);
     const response=await page.goto(url.href,{waitUntil:'domcontentloaded',timeout:35000});
     if(!response?.ok())return 'unavailable';
     const current=new URL(page.url());
@@ -28,7 +29,7 @@ async function status(port,forms,accounts,key,mode){
       if(await page.locator('#input-error,.alert-error,[aria-invalid=true],#otp,input[autocomplete=one-time-code]').count())return 'attend';
       return 'expired';
     }
-    await page.locator('.runtime-form .view:visible').first().waitFor({timeout:20000});
+    await home.wait();
     // A visible server-rendered View may precede client Settings on a cold Style Profile.
     // Never retry an actual mismatch or infer identity from the page title or a stale tab.
     try{
@@ -37,6 +38,7 @@ async function status(port,forms,accounts,key,mode){
     if(page.url()!==url.href)return 'attend';
     return await page.evaluate(q=>window.SourceCode?.Forms?.Settings?.User?.FQN?.toLowerCase()===q.toLowerCase(),users[key])?'ready':'wrong-account';
   }finally{
+    if(home)home.stop();
     if(page&&!page.isClosed())await page.close().catch(()=>{});
     await bridge.close();
   }

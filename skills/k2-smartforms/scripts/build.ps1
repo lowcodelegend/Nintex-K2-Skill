@@ -33,8 +33,12 @@ $output = Join-Path $skillRoot "tool\K2SmartFormsCli\bin\$Configuration\k2forms.
 if ($LASTEXITCODE -ne 0) { throw "k2forms self-test failed with exit code $LASTEXITCODE." }
 $browserHelper = Join-Path $PSScriptRoot 'k2forms-runtime-browser.ps1'
 if(Get-Command node -ErrorAction SilentlyContinue){
+    & node "$PSScriptRoot/test-designer-contract.cjs"
+    if($LASTEXITCODE){throw 'Designer contract test failed.'}
     & node "$PSScriptRoot/test-keycloak-autofill.cjs"
     if($LASTEXITCODE){throw 'Edge sign-in safety test failed.'}
+    & node "$PSScriptRoot/test-runtime-home.cjs"
+    if($LASTEXITCODE){throw 'Runtime readiness test failed.'}
     & node "$PSScriptRoot/test-runtime-renewal.cjs"
     if($LASTEXITCODE){throw 'Runtime renewal safety test failed.'}
 }
