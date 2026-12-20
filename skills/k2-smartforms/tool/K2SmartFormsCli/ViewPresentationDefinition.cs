@@ -72,14 +72,15 @@ namespace K2SmartFormsCli
             if (view.Type == "capture" && (view.Charts == null || view.Charts.Count == 0))
             {
                 var body = FindBodyGrid(document, view.Name);
-                var expected = view.LayoutColumns == 4
+                var expected = view.CommandPanel!=null?RuntimeState.PanelColumns(view.CommandPanel):view.LayoutColumns == 4
                     ? new[] { "20%", "30%", "20%", "30%" }
                     : UsesLabelsLeft(view) ? new[] { "40%", "60%" } : new[] { "50%", "50%" };
                 var actual = body.Elements().First(x => x.Name.LocalName == "Columns").Elements()
                     .Select(x => (string)x.Attribute("Size") ?? string.Empty).ToArray();
                 if (!actual.SequenceEqual(expected, StringComparer.OrdinalIgnoreCase))
                     throw new CliException("View '" + view.Name + "' label/control column widths are " + string.Join("/", actual) + ", expected " + string.Join("/", expected) + ".");
-                if (!UsesLabelsLeft(view)) VerifyLabelAboveTwoColumnLayout(document, view);
+                if(view.CommandPanel!=null) RuntimeState.ComposePanel(document.ToString(SaveOptions.DisableFormatting),view,true);
+                else if (!UsesLabelsLeft(view)) VerifyLabelAboveTwoColumnLayout(document, view);
             }
             var labels = document.Descendants().Where(x => x.Name.LocalName == "Control" && string.Equals((string)x.Attribute("Type"), "Label", StringComparison.OrdinalIgnoreCase)).ToList();
             if (labels.Any(x => !IsBold(x))) throw new CliException("View '" + view.Name + "' contains a label that is not bold.");
@@ -1132,7 +1133,7 @@ namespace K2SmartFormsCli
             }
         }
 
-        private static void SetColumnSize(XDocument document, XElement column, string size, int index)
+        internal static void SetColumnSize(XDocument document, XElement column, string size, int index)
         {
             column.SetAttributeValue("Size", size);
             var root = document.Descendants().First(x => x.Name.LocalName == "View");

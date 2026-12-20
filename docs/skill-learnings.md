@@ -4,7 +4,7 @@ This project-local log captures reusable evidence for improving the K2 skills th
 
 - Initialized: 2026-10-28
 - Last reviewed: 2026-12-20
-- Next learning ID: `K2L-0050`
+- Next learning ID: `K2L-0053`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -720,3 +720,31 @@ Reviewed the previous open follow-ups. Designer round trips, integration repeata
 ## Review history - 2026-12-20 register and dispatch
 
 Reviewed K2L-0045 through K2L-0049 and the active work queue. Prioritize the three code changes above in their owning skills. Installed release qualification remains outstanding. Saved login expired on both sessions, then manual correction restored both. Empty, CRUD, filtering, sorting, paging, drill-through and package plan checks passed on a new register with different fields. Removed the register and dispatch fixtures and verified their codes available.
+
+### K2L-0050 - File property binding
+
+- Owner: $k2-sql-smartobjects
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: A File method parameter passed an SDK check yet lost a staged Runtime upload. Mapping a distinct root File property to the service parameter transferred real bytes. Owner and review Forms downloaded the original and revised files.
+- Acceptance: Inspect the inferred file input property and method XML. Compare name and bytes after the browser finishes downloading. Verify versions, withdrawal and denied direct access separately.
+
+### K2L-0051 - Ordered screen composition
+
+- Owner: $k2-smartforms
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: A grid missing Column controls lost widths after check-in. Splitting a setup Form exposed a leftover output binding. Regeneration reordered two list refreshes when the source used an unordered map.
+- Acceptance: Generate matching column controls, reject unbound commands in plan, preserve refresh order, verify stored mappings and compare actual layouts and Runtime interactions after publishing.
+
+### K2L-0052 - Work transitions and history
+
+- Owner: $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: Direct Confirm reissued a task. A delegated task completed for the alternate and expired for the original recipient. Choosing the same short username in another provider would have assigned the wrong user. Completion history could accidentally display the next stage caption.
+- Acceptance: Match the complete qualified principal at selection and confirmation. Check the assignment and outcome against K2 reporting and the business audit independently. Preserve the finished stage caption before reading the next.
+
+## Review history - 2026-12-20 protected application trials
+
+Reviewed the open queue and K2L-0050 through K2L-0052. Prioritize those three changes in the owning skills. Both protected patterns reached authenticated development tests. Independent installation trials are outstanding. Inspect new checks on fresh namespaces before upgrading any evidence rating.

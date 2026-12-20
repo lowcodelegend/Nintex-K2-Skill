@@ -357,7 +357,7 @@ namespace K2SmartFormsCli
                 string.Equals(ChildValue(x, "Name"), "ListClick", StringComparison.OrdinalIgnoreCase));
         }
 
-        private static XElement BuildTabFocusAction(XNamespace ns, string panelId, string tabName)
+        internal static XElement BuildTabFocusAction(XNamespace ns, string panelId, string tabName)
         {
             return new XElement(ns + "Action", new XAttribute("ID", NewId()), new XAttribute("DefinitionID", NewId()),
                 new XAttribute("Type", "Focus"), new XAttribute("ExecutionType", "Synchronous"),

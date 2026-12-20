@@ -173,6 +173,7 @@ namespace K2SmartFormsCli
                         if (!properties.Contains(property)) throw new CliException("SmartObject '" + view.SmartObject + "' has no property '" + property + "' requested by view '" + view.Name + "'.");
 
                     var methods = new HashSet<string>(smartObject.AllMethods.Select(x => x.Name), StringComparer.OrdinalIgnoreCase);
+                    if(view.CommandPanel!=null && !methods.Contains(view.CommandPanel.Method))throw new CliException("Missing command method on "+view.SmartObject);
                     foreach (var method in view.Methods)
                         if (!methods.Contains(method)) throw new CliException("SmartObject '" + view.SmartObject + "' has no method '" + method + "' requested by view '" + view.Name + "'.");
                     if (!string.IsNullOrWhiteSpace(view.DefaultListMethod) && !methods.Contains(view.DefaultListMethod))
@@ -766,6 +767,7 @@ namespace K2SmartFormsCli
             definition = ViewMetricCardLayoutDefinition.Apply(definition, view);
             definition = RuntimeState.RecordEditor(definition,view,false);
             definition = RuntimeState.QuotePanel(definition,view);
+            definition = RuntimeState.ComposePanel(definition,view,false);
             definition = RuntimeState.Batch(definition,view,false);
             definition = RuntimeState.Workspace(definition,view,_manifest.Verification.RuntimeBaseUrl,false);
             definition = ViewLifecycleLayoutDefinition.Apply(definition, view);
@@ -1134,6 +1136,7 @@ namespace K2SmartFormsCli
                             definition = FormPreFillRules.Apply(definition, form, preFill);
                             definition = FormPreFillRules.Connections(definition,form,deploymentManager,false);
                             definition = FormPreFillRules.Basket(definition,form,_manifest.Application.Views,deploymentManager,false);
+                            definition = RuntimeState.Commands(definition,form,_manifest.Application.Views,deploymentManager,_manifest.Verification.RuntimeBaseUrl,false);
                             definition = FormPreFillRules.Navigation(definition,form,_manifest.Application.Forms,_manifest.Verification.RuntimeBaseUrl,false);
                             definition = RuntimeState.Form(definition, form, masterDetail, _manifest.Application.DebugTables);
                             definition = RuntimeState.ServerLoad(definition, _manifest.Application, null, id=>deploymentManager.GetViewDefinition(id));
@@ -1220,6 +1223,7 @@ namespace K2SmartFormsCli
                     ViewMetricCardLayoutDefinition.Verify(definition, declaredView);
                     RuntimeState.Batch(definition,declaredView,true);
                     RuntimeState.RecordEditor(definition,declaredView,true);
+                    RuntimeState.ComposePanel(definition,declaredView,true);
                     RuntimeState.Workspace(definition,declaredView,_manifest.Verification.RuntimeBaseUrl,true);
                     ViewLifecycleLayoutDefinition.Verify(definition, declaredView);
                     ViewWebComponentLayoutDefinition.Verify(definition, declaredView);
@@ -1267,6 +1271,7 @@ namespace K2SmartFormsCli
                     FormPreFillRules.Verify(definition, declaredForm, preFill);
                     FormPreFillRules.Connections(definition,declaredForm,manager,true);
                     FormPreFillRules.Basket(definition,declaredForm,_manifest.Application.Views,manager,true);
+                    RuntimeState.Commands(definition,declaredForm,_manifest.Application.Views,manager,_manifest.Verification.RuntimeBaseUrl,true);
                     FormPreFillRules.Navigation(definition,declaredForm,_manifest.Application.Forms,_manifest.Verification.RuntimeBaseUrl,true);
                     foreach (var viewName in declaredForm.Views)
                     {

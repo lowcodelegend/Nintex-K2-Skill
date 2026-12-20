@@ -229,6 +229,7 @@ namespace K2SmartFormsCli
                     Require(variable.DataType, "view.hiddenVariables.dataType");
                 }
                 RuntimeState.ValidateFields(view);
+                RuntimeState.ValidatePanel(view);
                 if(view.Guidance==null)view.Guidance=new List<GuidanceDefinition>();
                 EnsureUniqueValues(view.Guidance.Select(g=>g==null?null:g.Name),"guidance control",view.Name);
                 foreach(var g in view.Guidance)
@@ -475,6 +476,7 @@ namespace K2SmartFormsCli
             {
                 if (form == null) throw new CliException("application.forms cannot contain null entries.");
                 FormPreFillRules.CheckConnections(form, Application.Views);
+                RuntimeState.CheckCommands(form,Application.Views,Application.Forms);
                 if(form.QuoteBasket!=null){
                     var basket=form.QuoteBasket;
                     var required=new[]{basket.Editor,basket.Lines,basket.Summary};
@@ -1056,6 +1058,7 @@ namespace K2SmartFormsCli
         public List<HiddenVariableDefinition> HiddenVariables { get; set; }
         public List<ViewChartDefinition> Charts { get; set; }
         public bool BatchEditor {get;set;}
+        public CommandPanel CommandPanel { get; set; }
         public bool QuoteSummary { get; set; }
         public Dictionary<string,string> RoleMenu { get; set; }
         public List<ViewMetricCardDefinition> MetricCards { get; set; }
@@ -1239,6 +1242,7 @@ namespace K2SmartFormsCli
         public CompletionButtonDefinition CompletionButton { get; set; }
         public FormPreFillDefinition PreFill { get; set; }
         public List<ViewConnection> Connections { get; set; }
+        public CommandFlow CommandFlow { get; set; }
         public QuoteBasketDefinition QuoteBasket { get; set; }
         public string NavigateToForm { get; set; }
         public Dictionary<string, string> ViewTitles { get; set; }

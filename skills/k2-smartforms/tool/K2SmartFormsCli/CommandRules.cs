@@ -1,0 +1,337 @@
+using System;
+using System.Linq;
+using System.Collections.Generic;
+using System.Xml.Linq;
+using SourceCode.Forms.Management;
+
+namespace K2SmartFormsCli
+{
+    internal static partial class RuntimeState
+    {
+        internal static void CheckCommands(FormDefinition f,IEnumerable<ViewDefinition> views,IEnumerable<FormDefinition> forms)
+        {
+            var flow=f.CommandFlow;
+            if(flow==null)return;
+            var names=f.Views.Concat(f.Tabs.SelectMany(t=>t.Views)).Distinct().ToList();
+            var panels=views.Where(v=>names.Contains(v.Name)&&v.CommandPanel!=null).ToList();
+            if(!panels.Any(v=>v.Name==flow.View)||panels.Select(v=>v.SmartObject).Distinct().Count()!=1||
+               flow.Rules==null || flow.Outputs==null || flow.Outputs.Count==0 ||
+               flow.Rules.Count(x=>x.Source=="Init")!=1 || flow.Rules.GroupBy(x=>x.Source).Any(g=>g.Count()!=1) ||
+               flow.Outputs.Keys.Any(x=>x=="Caller"||x.StartsWith("Mask")||x.StartsWith("Access")))
+                throw new CliException("Check command panels, data boundaries, outputs and unique triggers on "+f.Name);
+            var buttons=panels.SelectMany(v=>PanelControls(v)).Where(c=>c.Kind=="Button").Select(c=>c.Name).ToList();
+            if(buttons.Any(n=>!flow.Rules.Any(r=>r.Source==n)))
+                throw new CliException("Every panel button requires a declared command.");
+            var widgets=panels.SelectMany(PanelControls).ToArray();
+            var controls=widgets.Select(c=>c.Name).Concat(panels.SelectMany(v=>v.HiddenVariables.Select(h=>h.Name))).ToList();
+            var targets=new HashSet<string>(controls,StringComparer.Ordinal);
+            if(targets.Count!=controls.Count || !flow.Outputs.Values.All(targets.Contains) ||
+               widgets.Any(c=>(c.VisibleWhen!=null&&!targets.Contains(c.VisibleWhen))||(c.EnabledWhen!=null&&!targets.Contains(c.EnabledWhen))) ||
+               (flow.Task && !targets.Contains("dlbWorkflowWork")) ||
+               (flow.Rules.Any(r=>r.Start) && !flow.Outputs.ContainsKey("LaunchTicket")))
+                throw new CliException("Check unique controls, outputs and state bindings before publishing "+f.Name);
+            foreach(var rule in flow.Rules)
+            {
+                var list=views.FirstOrDefault(v=>v.Name==rule.Source && names.Contains(v.Name) && v.Type=="list");
+                Func<string,bool> valid=value=>!string.IsNullOrEmpty(value) && (targets.Contains(value) || value.StartsWith("#") ||
+                    (list!=null && value.StartsWith("@") && list.Properties.Contains(value.Substring(1))));
+                if(rule.Inputs==null || rule.Transfers==null || rule.Refresh==null ||
+                   rule.Transfers.Keys.Any(k=>!targets.Contains(k)) ||
+                   rule.Transfers.Values.Concat(rule.Inputs.Values).Any(v=>!valid(v)) ||
+                   (rule.ShowTab!=null && !f.Tabs.Any(t=>t.Name==rule.ShowTab)))
+                    throw new CliException("Unbound control, selection or tab on "+f.Name+"/"+rule.Source);
+                foreach(var refresh in rule.Refresh)
+                {
+                    var view=views.FirstOrDefault(v=>v.Name==refresh.Key && names.Contains(v.Name));
+                    var value=refresh.Value??"";
+                    var parts=value.Split(new[]{'='},2);
+                    if(view==null || (value.StartsWith("chart:")?!view.Charts.Any(c=>c.Name==value.Substring(6)):
+                        (view.Type!="list" || (value.Length>0 && (parts.Length!=2 || !valid(parts[1]))))))
+                        throw new CliException("Unbound refresh on "+f.Name+"/"+rule.Source);
+                }
+                if(!string.IsNullOrEmpty(rule.Verb) && !System.Text.RegularExpressions.Regex.IsMatch(rule.Verb,@"\A[A-Za-z]{2,24}\z"))
+                    throw new CliException("Use a fixed command verb on "+f.Name);
+                if(rule.Navigate!=null && (rule.Source=="Init" || !buttons.Contains(rule.Source) || rule.Verb!=null ||
+                   rule.Start || rule.Confirm || rule.ShowTab!=null || rule.Navigate==f.Name ||
+                   !rule.Navigate.StartsWith(f.Name.Split('.')[0]+".",StringComparison.Ordinal) ||
+                   !forms.Any(g=>g.Name==rule.Navigate)))throw new CliException("Link only to a declared local Form.");
+                if(rule.Inputs==null || rule.Transfers==null||rule.Refresh==null ||
+                   rule.Inputs.Keys.Any(k=>k=="Verb"||k=="Caller"||k.StartsWith("Access")||k.StartsWith("Mask")) ||
+                   (rule.Source=="Init" && rule.Verb!=(flow.Task?"OpenWork":"New")) ||
+                   (rule.Start && (flow.Task || !new[]{"Submit","AddWork","Resume"}.Contains(rule.Verb))) ||
+                   (rule.Confirm && (!flow.Task||!new[]{"Approve","Reject","Return","Complete",null}.Contains(rule.Verb))) ||
+                   ((rule.Start || flow.Task)&&string.IsNullOrWhiteSpace(flow.Process)) ||
+                   (flow.Task && string.IsNullOrWhiteSpace(flow.Activity)) ||
+                   !(buttons.Contains(rule.Source) || rule.Source=="Init" ||
+                      views.Any(v=>names.Contains(v.Name)&&v.Name==rule.Source&&v.Type=="list")))
+                    throw new CliException("Unexpected command, workflow or trigger on "+f.Name+"/"+rule.Source);
+            }
+        }
+
+        sealed class PanelReference
+        {
+            public string Id, Instance, View, Name;
+            public XElement Owner;
+        }
+        static XElement CommandAction(string type,string instance,params object[] values)
+        {
+            return Rule("Action",A("Type",type),A("ExecutionType","Synchronous"),
+                instance==null?null:A("InstanceID",instance),values);
+        }
+        static XElement CommandProperty(PanelReference to,PanelReference from,string setting)
+        {
+            var p=new XElement("Parameter",A("SourceType","Control"),A("SourceID",from.Id),A("SourceInstanceID",from.Instance),
+                A("TargetInstanceID",to.Instance),A("TargetPathType","Control"),A("TargetPath",to.Id),
+                A("TargetType","ControlProperty"),A("TargetID",setting),A("TargetName",setting));
+            return CommandAction("Transfer",to.Instance,
+                new XElement("Properties",P("Location","View"),P("DesignTemplate","SetControlProperties"),P("ControlID",to.Id),P("ViewID",to.View)),
+                new XElement("Parameters",p));
+        }
+        static XElement CommandWorkflow(CommandFlow flow,string method,PanelReference field)
+        {
+            bool start=method=="StartProcess",load=method=="LoadProcess";
+            var props=new XElement("Properties",P("Method",method),P("Location","State"),
+                P(start?"ProcessName":"ActivityFullName",start?flow.Process:flow.Process+"\\"+flow.Activity));
+            var args=new XElement("Parameters");
+            var action=CommandAction("ExecuteWorkflow",null,props,args);
+            if(start)
+            {
+                args.Add(new XElement("Parameter",A("SourceType","Control"),A("SourceID",field.Id),A("SourceInstanceID",field.Instance),
+                    A("TargetID","LaunchRef"),A("TargetType","WorkflowProcessDataField")));
+                var folio=Literal(flow.Process.Split('\\').Last());
+                folio.Add(A("TargetID","Folio"),A("TargetType","WorkflowProcessProperty"));args.Add(folio);
+            }
+            else
+            {
+                args.Add(new XElement("Parameter",A("SourceType","FormParameter"),A("SourceID","SN"),
+                    A("TargetID","SerialNumber"),A("TargetType","WorkflowProcessProperty")));
+                if(load)
+                {
+                    props.Add(P("WorkflowAllocate","True"),P("WorkflowStripLocation","bottom"),P("WFMessage","Work item submitted."));
+                    action.Add(new XElement("Results",new XElement("Result",A("SourceType","WorkflowProcessDataField"),
+                        A("SourceID","WorkId"),A("TargetInstanceID",field.Instance),A("TargetID",field.Id),A("TargetType","Control"))));
+                }
+                else
+                {
+                    var op=Literal("Confirm");
+                    op.Add(A("TargetID","ActionName"),A("TargetType","WorkflowProcessProperty"));args.Add(op);
+                }
+            }
+            return action;
+        }
+        static string CommandAttr(XElement el,string key)
+        {
+            return el.Elements("Properties").Elements("Property").Where(p=>(string)p.Element("Name")==key).Select(p=>(string)p.Element("Value")).FirstOrDefault();
+        }
+        static void VerifySequence(XElement actions,List<XElement> expected,bool init,string label)
+        {
+            var live=actions.Elements("Action").ToList();
+            var index=-1;
+            foreach(var item in expected)
+            {
+                var match=live.Skip(index+1).FirstOrDefault(act=>
+                    (string)act.Attribute("Type")== (string)item.Attribute("Type") &&
+                    (string)act.Attribute("InstanceID")== (string)item.Attribute("InstanceID") &&
+                    (string)act.Attribute("ExecutionType")=="Synchronous" &&
+                    new[]{"Method","ViewID","ControlID","ActivityFullName","ProcessName","PanelID","Target","Url"}.All(k=>CommandAttr(act,k)==CommandAttr(item,k)));
+                if(match==null)throw new CliException("Missing ordered action on "+label+" / "+item.Attribute("Type")+" "+CommandAttr(item,"Method"));
+                index=live.IndexOf(match);
+                foreach(var part in new[]{"Parameter","Result"})
+                {
+                    var sources=item.Descendants(part).ToArray();
+                    var targets=match.Descendants(part).ToArray();
+                    if(sources.Length!=targets.Length || sources.Any(p=>!targets.Any(t=>p.Attributes().All(a=>(string)t.Attribute(a.Name)==a.Value) &&
+                        ((string)t.Element("SourceValue")??"")== ((string)p.Element("SourceValue")??""))))
+                        throw new CliException("Unexpected "+part+" mapping on "+label+" / "+CommandAttr(item,"Method"));
+                }
+            }
+            if(!init && live.Count!=expected.Count)throw new CliException("Unexpected additional action on "+label);
+        }
+        internal static string Commands(string xml,FormDefinition spec,IEnumerable<ViewDefinition> all,FormsManager manager,string runtime,bool verify)
+        {
+            var flow=spec.CommandFlow;
+            if(flow==null)return xml;
+            var doc=XDocument.Parse(xml);
+            var form=doc.Descendants("Form").Single();
+            var state=FormPreFillRules.BaseState(form);
+            var events=state.Element("Events");
+            var items=form.Descendants("Item").Where(i=>i.Attribute("ViewID")!=null).ToArray();
+            var references=new Dictionary<string,PanelReference>();
+            var fields=new Dictionary<string,PanelReference>();
+            var flags=new List<XElement>();
+            var panels=new List<PanelControl>();
+            foreach(var view in all.Where(v=>spec.Views.Contains(v.Name)||spec.Tabs.Any(t=>t.Views.Contains(v.Name))))
+            {
+                var info=manager.GetView(view.Name);
+                var owner=XDocument.Parse(manager.GetViewDefinition(info.Guid)).Descendants("View").Single();
+                var id=info.Guid.ToString();
+                var instance=(string)items.Single(i=>string.Equals((string)i.Attribute("ViewID"),id,StringComparison.OrdinalIgnoreCase)).Attribute("ID");
+                references.Add(view.Name,new PanelReference{Id=id,View=id,Name=view.Name,Instance=instance,Owner=owner});
+                if(view.CommandPanel==null)continue;
+                var controls=PanelControls(view).ToArray();
+                panels.AddRange(controls);
+                var names=controls.Select(c=>c.Name).Concat(controls.Where(c=>c.Kind!="Button"&&c.Kind!="Label")
+                    .Select(c=>c.Name+" caption")).Concat(view.HiddenVariables.Select(h=>h.Name));
+                foreach(var n in names)
+                {
+                    var control=owner.Element("Controls").Elements("Control").SingleOrDefault(c=>(string)c.Element("Name")==n);
+                    if(control==null || fields.ContainsKey(n))throw new CliException("Missing or ambiguous panel control "+n);
+                    fields.Add(n,new PanelReference{Id=(string)control.Attribute("ID"),View=id,Name=n,Instance=instance,Owner=owner});
+                }
+            }
+            Func<string,PanelReference> field=n=>{
+                PanelReference target;
+                if(!fields.TryGetValue(n,out target))throw new CliException("Unbound panel control on "+spec.Name+": "+n);
+                return target;
+            };
+            foreach(var p in panels)
+            {
+                if(p.EnabledWhen!=null)flags.Add(CommandProperty(field(p.Name),field(p.EnabledWhen),"IsEnabled"));
+                if(p.VisibleWhen!=null)
+                {
+                    flags.Add(CommandProperty(field(p.Name),field(p.VisibleWhen),"IsVisible"));
+                    if(fields.ContainsKey(p.Name+" caption"))flags.Add(CommandProperty(field(p.Name+" caption"),field(p.VisibleWhen),"IsVisible"));
+                }
+            }
+            if(flow.Task)
+            {
+                if(!verify){Parameter(form,"SN","Text",null);Parameter(form,"WorkId","Text",null);}
+                else if(!new[]{"SN","WorkId"}.All(n=>form.Elements("Parameters").Elements("Parameter").Any(p=>(string)p.Element("Name")==n)))
+                    throw new CliException("Missing task parameters.");
+            }
+            foreach(var entry in flow.Rules)
+            {
+                var init=entry.Source=="Init";
+                var list=references.ContainsKey(entry.Source);
+                var source=init?null:list?references[entry.Source]:field(entry.Source);
+                XElement actions;
+                if(init)
+                {
+                    actions=Init(form);
+                }
+                else
+                {
+                    var type=list?"View":"Control";var trigger=list?"ListClick":"OnClick";
+                    var ev=events.Elements("Event").SingleOrDefault(e=>(string)e.Attribute("Type")=="User" &&
+                        (string)e.Attribute("SourceType")==type && (string)e.Attribute("InstanceID")==source.Instance &&
+                        (string)e.Attribute("SourceID")==source.Id && (string)e.Element("Name")==trigger);
+                    if(ev==null && !verify)
+                    {
+                        ev=Rule("Event",A("Type","User"),A("SourceID",source.Id),A("SourceType",type),A("InstanceID",source.Instance),
+                            A("SourceName",source.Name),A("SourceDisplayName",source.Name),new XElement("Name",trigger),
+                            new XElement("Properties",P("ViewID",source.View),P("Location",spec.Name),
+                              P("RuleFriendlyName","When "+source.Name+" is selected")),
+                            new XElement("Handlers",Rule("Handler",new XElement("Properties",
+                                P("HandlerName","IfLogicalHandler"),P("Location","form")),new XElement("Actions"))));
+                        events.Add(ev);
+                    }
+                    if(ev==null)throw new CliException("Missing command event on "+entry.Source);
+                    actions=ev.Element("Handlers").Elements("Handler").Single().Element("Actions");
+                    if(!verify && actions.HasElements)throw new CliException("Command would replace a live event on "+entry.Source);
+                }
+                var plan=new List<XElement>();
+                Func<string,XElement> input=value=>{
+                    if(value.StartsWith("#"))return Literal(value.Substring(1));
+                    if(value.StartsWith("@"))
+                    {
+                        if(!list)throw new CliException("Field selection requires a List event.");
+                        var n=value.Substring(1);
+                        var f=source.Owner.Descendants("Field").SingleOrDefault(c=>(string)c.Element("Name")==n);
+                        if(f==null)throw new CliException("Missing selection "+n+" in "+source.Name);
+                        return new XElement("Parameter",A("SourceInstanceID",source.Instance),A("SourceID",(string)f.Attribute("ID")),A("SourceName",n),A("SourceType","ViewField"));
+                    }
+                    var item=field(value);
+                    return new XElement("Parameter",A("SourceType","Control"),A("SourceID",item.Id),A("SourceInstanceID",item.Instance));
+                };
+                Func<PanelReference,string,XElement> execute=(item,method)=>CommandAction("Execute",item.Instance,
+                    new XElement("Properties",P("Location","View"),P("ViewID",item.View),P("Method",method)));
+                Action<XElement,string> parameter=(args,k)=>{
+                    args.Add(A("TargetID",k),A("TargetName",k),A("TargetType","MethodParameter"));
+                };
+                if(init && flow.Task)plan.Add(CommandWorkflow(flow,"LoadProcess",field("dlbWorkflowWork")));
+                if(!string.IsNullOrEmpty(entry.Verb))
+                {
+                    var editor=references[flow.View];
+                    var command=execute(editor,"Execute");
+                    var verb=Literal(entry.Verb);parameter(verb,"Verb");
+                    var args=new XElement("Parameters",verb);
+                    foreach(var pair in entry.Inputs)
+                    {
+                        var arg=input(pair.Value);
+                        parameter(arg,pair.Key);args.Add(arg);
+                    }
+                    var results=new XElement("Results");
+                    foreach(var pair in flow.Outputs)
+                    {
+                        var target=field(pair.Value);
+                        results.Add(new XElement("Result",A("SourceType","ObjectProperty"),A("SourceID",pair.Key),A("SourceName",pair.Key),
+                            A("TargetInstanceID",target.Instance),A("TargetType","Control"),A("TargetID",target.Id)));
+                    }
+                    command.Add(args,results);plan.Add(command);
+                    if(new[]{"New","Open","OpenWork","Save","Submit","Resume","Cancel","Reopen","AddWork","Return","Approve","Reject","Complete","Fetch"}.Contains(entry.Verb))
+                        foreach(var flag in flags)
+                        {
+                            var change=new XElement(flag);
+                            change.SetAttributeValue("ID",Id());change.SetAttributeValue("DefinitionID",Id());plan.Add(change);
+                        }
+                }
+                if(entry.Start)plan.Add(CommandWorkflow(flow,"StartProcess",field(flow.Outputs["LaunchTicket"])));
+                if(entry.Confirm)plan.Add(CommandWorkflow(flow,"ActionProcess",null));
+                if(entry.Transfers.Count!=0)
+                {
+                    var transfers=new XElement("Parameters");
+                    foreach(var set in entry.Transfers)
+                    {
+                        var target=field(set.Key);
+                        var p=input(set.Value);
+                        p.Add(A("TargetType","Control"),A("TargetID",target.Id),A("TargetInstanceID",target.Instance));
+                        transfers.Add(p);
+                    }
+                    plan.Add(CommandAction("Transfer",null,new XElement("Properties",P("Location","State")),transfers));
+                }
+                foreach(var item in entry.Refresh)
+                {
+                    var r=references[item.Key];
+                    var action=execute(r,"List");
+                    if(item.Value!=null && item.Value.StartsWith("chart:"))
+                    {
+                        var name=item.Value.Substring(6);
+                        var fill=r.Owner.Descendants("Event").Single(e=>(string)e.Element("Name")=="Initializing" &&
+                            (string)e.Attribute("SourceName")==name).Descendants("Action").Single(a=>CommandAttr(a,"Method")=="List");
+                        action.Element("Properties").ReplaceWith(new XElement(fill.Element("Properties")));
+                        var result=new XElement(fill.Element("Results"));
+                        foreach(var output in result.Elements("Result"))output.SetAttributeValue("TargetInstanceID",r.Instance);
+                        action.Add(result);
+                    }
+                    else if(!string.IsNullOrEmpty(item.Value))
+                    {
+                        var parts=item.Value.Split(new[]{'='},2);
+                        if(parts.Length!=2 || parts[0].StartsWith("Access") || parts[0]=="Caller"||parts[0].StartsWith("Mask"))
+                            throw new CliException("Invalid list parameter for "+r.Name);
+                        var p=input(parts[1]);parameter(p,parts[0]);action.Add(new XElement("Parameters",p));
+                    }
+                    plan.Add(action);
+                }
+                if(!string.IsNullOrWhiteSpace(entry.ShowTab))
+                {
+                    var panel=form.Element("Panels").Elements("Panel").Single(p=>(string)p.Element("Name")==entry.ShowTab);
+                    plan.Add(FormLayoutDefinition.BuildTabFocusAction(XNamespace.None,(string)panel.Attribute("ID"),entry.ShowTab));
+                }
+                if(entry.Navigate!=null)
+                {
+                    var path=new Uri(runtime.TrimEnd('/')+"/Form/"+Uri.EscapeDataString(entry.Navigate)+"/").AbsoluteUri;
+                    if(new Uri(path).Scheme!=Uri.UriSchemeHttps || !string.IsNullOrEmpty(new Uri(path).UserInfo))throw new CliException("Expected the trusted HTTPS Runtime.");
+                    var url=new XElement("Parameter",A("SourceID","Sources"),A("SourceType","Value"),A("TargetID","BaseURL"),
+                        A("TargetName","BaseURL"),A("TargetType","Value"),new XElement("SourceValue",new XAttribute(XNamespace.Xml+"space","preserve"),
+                        new XElement("Source",A("SourceType","Value"),path)));
+                    plan.Add(CommandAction("Navigate",null,new XElement("Properties",P("Url","baseURL"),P("Target","_self"),P("Location","State")),
+                        new XElement("Parameters",url)));
+                }
+                if(plan.Count==0)throw new CliException("Empty panel rule on "+entry.Source);
+                if(!verify)actions.Add(plan);
+                else VerifySequence(actions,plan,init,spec.Name+" / "+entry.Source);
+            }
+            return doc.ToString(SaveOptions.DisableFormatting);
+        }
+    }
+}

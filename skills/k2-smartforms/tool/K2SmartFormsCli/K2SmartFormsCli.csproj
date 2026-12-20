@@ -95,6 +95,8 @@
     <Compile Include="ViewLifecycleDefinition.cs" />
     <Compile Include="ServerLoad.cs" />
     <Compile Include="RuntimeState.cs" />
+    <Compile Include="CommandPanel.cs" />
+    <Compile Include="CommandRules.cs" />
     <Compile Include="QuoteBasket.cs" />
     <Compile Include="AdaptiveWorkspace.cs" />
     <Compile Include="BatchEditor.cs" />

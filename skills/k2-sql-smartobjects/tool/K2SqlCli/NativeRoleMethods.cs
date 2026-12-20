@@ -162,7 +162,17 @@ namespace K2SqlCli
                 {
                     if(target.StartsWith("Access",StringComparison.OrdinalIgnoreCase)||target.StartsWith("Mask",StringComparison.OrdinalIgnoreCase))
                         throw new CliException("Unbound privileged input: "+target);
-                    string type=entry.FileInputs.Contains(target)?"file":(string)arg.Attribute("sotype");
+                    // SmartForms resolves staged uploads on a File input property. A method
+                    // parameter can carry a temporary file reference instead of the payload.
+                    if(entry.FileInputs.Contains(target))
+                    {
+                        if(props.Elements().Any(x=>string.Equals((string)x.Attribute("name"),target,StringComparison.OrdinalIgnoreCase)))
+                            throw new CliException("File inputs must have distinct property names: "+target);
+                        props.Add(new XElement("property",Attr("name",target),Attr("type","file"),Attr("unique","false"),Attr("system","false"),Attr("required","false"),Display(target)));
+                        arg.Add(Bind("property",target));
+                        continue;
+                    }
+                    string type=(string)arg.Attribute("sotype");
                     inputs.Add(new XElement("parameter",Attr("name",target),Attr("type",type),new XElement(arg.Element("metadata"))));
                     arg.Add(Bind("parameter",target));
                 }
@@ -224,11 +234,12 @@ namespace K2SqlCli
                         services.Length!=entry.Roles.Count+1 || (Guid)sql.Attribute("guid")!=service || (string)sql.Attribute("type")!=SqlClass ||
                         (string)target.Attribute("name")!=entry.ServiceObject || services.Where((s,i)=>(int)s.Attribute("execblock")!=i).Any() ||
                         (string)target.Element("methods").Elements("method").Single().Attribute("name")!="List" ||
-                        publicInputs.Length+entry.Roles.Count+1!=args.Elements("parameter").Count() ||
+                        publicInputs.Length+entry.Roles.Count+entry.FileInputs.Count+1!=args.Elements("parameter").Count() ||
                         publicInputs.Any(p=>Regex.IsMatch((string)p.Attribute("name"),"^(Access|Caller$|Mask)",RegexOptions.IgnoreCase)) ||
                         publicInputs.Any(p=>!XNode.DeepEquals(ElementNamed(args,"parameter",(string)p.Attribute("name")).Element("mappings"),
                             Bind("parameter",(string)p.Attribute("name")))) ||
-                        entry.FileInputs.Any(n=>(string)ElementNamed(method.Element("parameters"),"parameter",n).Attribute("type")!="file") ||
+                        entry.FileInputs.Any(n=>(string)ElementNamed(root.Element("properties"),"property",n).Attribute("type")!="file" ||
+                            !XNode.DeepEquals(ElementNamed(args,"parameter",n).Element("mappings"),Bind("property",n))) ||
                         entry.FileOutputs.Any(n=>(string)ElementNamed(root.Element("properties"),"property",n).Attribute("type")!="file") ||
                         !XNode.DeepEquals(ElementNamed(args,"parameter","Caller").Element("mappings"),Bind("system","ConnectedUserFQN")))
                         throw new CliException("Untrusted method shape on "+state.SystemName);

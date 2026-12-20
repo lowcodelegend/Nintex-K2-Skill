@@ -30,13 +30,29 @@ foreach($line in $lines){
  if($line -ceq 'WILL PACKAGE DEFINITIONS:'){$inInventory=$true;continue}
  if(!$inInventory){continue}
  if($line -cmatch '^[A-Z]'){break}
- if($line -cmatch '^  - ([a-zA-Z]+): (.+) \[.+\]$'){ $defs[$Matches[1]+'/'+$Matches[2]]=$true }
+ if($line -cmatch '^  - ([a-zA-Z][a-zA-Z0-9 ]*): (.+) \[.+\]$'){ $defs[$Matches[1]+'/'+$Matches[2]]=$true }
 }
 $data=Get-Content -LiteralPath "$dir/data.json" -Raw|ConvertFrom-Json
 $objects=@($data.smartObjects.systemName)+@($data.k2.smartObjects.nativeRoleMethods.smartObject)
 if(Test-Path -LiteralPath "$dir/report.json"){$objects+=@((Get-Content -LiteralPath "$dir/report.json" -Raw|ConvertFrom-Json).reportingObject)}
 foreach($name in $objects|Where-Object {$_}|Sort-Object -Unique){if(!$defs.ContainsKey("SmartObject/$name")){throw "Missing project SmartObject in local plan: $name"}}
-[ordered]@{mode='local-analysis';code=$code;definitions=@($defs.Keys|Sort-Object);datasets=@();promoted=$false;
- external=@('User identities, grants and local connection configuration','SQL schema and data if used','Hosted assets and connectors if used')
+$trial=Get-Content -LiteralPath "$dir/trial.json" -Raw|ConvertFrom-Json
+if($trial.process){
+ $name=($trial.process -split '\\')[-1]
+ foreach($key in "HTML5Process/$($trial.process)","Workflow/$name"){
+  if(!$defs.ContainsKey($key)){throw "Missing workflow definition in local plan: $key"}
+ }
+}
+$start=[array]::IndexOf($lines,'SMARTOBJECT DATA INCLUDED:')
+$stop=[array]::IndexOf($lines,'SMARTOBJECT DATA NOT PACKAGED:')
+if($start -lt 0 -or $stop -ne $start+2 -or $lines[$start+1] -cne '  - None.'){throw 'Inspect every dataset before preparing a package.'}
+$references=@()
+if($data.k2.serviceInstance){
+ $service=[string]$data.k2.serviceInstance.systemName
+ if(!($lines|Where-Object {$_.StartsWith("  - Service Instance: $service [")})){throw 'Check external service resolution in the package plan.'}
+ $references+=$service
+}
+[ordered]@{mode='local-analysis';references=$references;code=$code;definitions=@($defs.Keys|Sort-Object);datasets=@();promoted=$false;
+ external=@('User identities, grants, K2 role memberships, workflow Start and local connection configuration','SQL schema and data if used','Hosted assets and connectors if used')
 }|ConvertTo-Json -Depth 8|Set-Content -LiteralPath "$evidence/inventory.json" -Encoding utf8
 "PASS $($defs.Count) local definitions. No target changes."

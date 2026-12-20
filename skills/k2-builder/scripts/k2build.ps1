@@ -644,7 +644,14 @@ foreach ($workflowComponent in $workflows) {
                 if ($requestedAssignees.Count -eq 0 -or ($requestedAssignees.Count -eq 1 -and $null -eq $requestedAssignees[0])) {
                     Add-Issue "Workflow '$actualWorkflowName' must explicitly declare userTask.assignees when no approval matrix is present."
                 }
+                $dispatchMethod = Get-PropertyValue $workflowDefinition 'dispatch'
+                $usesDispatch = ((Get-PropertyValue $workflowDefinition 'kind') -ceq 'dispatch' -and $null -ne $dispatchMethod -and
+                    (Get-PropertyValue $dispatchMethod 'method') -ceq 'Execute' -and (Get-PropertyValue $dispatchMethod 'smartObject'))
+                if ($usesDispatch -and ($requestedAssignees.Count -ne 1 -or $requestedAssignees[0] -cne '$resolver')) {
+                    Add-Issue "Workflow '$actualWorkflowName' requires a single server-resolved recipient."
+                }
                 foreach ($assignee in $requestedAssignees) {
+                    if ($usesDispatch -and $assignee -ceq '$resolver') { continue }
                     if ([string]$assignee -match '^\$' -and [string]$assignee -cne '$originator') {
                         Add-Issue "Workflow '$actualWorkflowName' uses unsupported direct assignee token '$assignee'; use `$originator or an explicit K2 identity."
                     }
