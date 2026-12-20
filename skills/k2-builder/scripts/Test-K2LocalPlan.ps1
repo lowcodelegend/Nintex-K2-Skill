@@ -16,7 +16,7 @@ $out="$evidence/analysis.json"
 $log="$evidence/plan.log"
 @{schemaVersion=1;name="$($spec.name) analysis";source=$spec.k2;package=@{
  rootCategoryPath=$spec.application.rootCategoryPath;outputFile="release/$code.kspx";configFile="release/$code.package.xml"
- description='Local analysis';validate=$true;includeDependencies=$true;artifacts=@();excludeTypes=@();smartObjectData=@()
+ description='Local analysis';catalogScope='project';validate=$true;includeDependencies=$true;artifacts=@();excludeTypes=@();smartObjectData=@()
 }}|ConvertTo-Json -Depth 16|Out-File -FilePath $out -NoClobber -Encoding utf8
 foreach($command in 'doctor','plan'){
  & "$PSScriptRoot/k2env.ps1" invoke --name $EnvironmentName --command "$pd/k2package.ps1" $command $out > "$evidence/$command.log"
@@ -46,6 +46,19 @@ if($trial.process){
 $start=[array]::IndexOf($lines,'SMARTOBJECT DATA INCLUDED:')
 $stop=[array]::IndexOf($lines,'SMARTOBJECT DATA NOT PACKAGED:')
 if($start -lt 0 -or $stop -ne $start+2 -or $lines[$start+1] -cne '  - None.'){throw 'Inspect every dataset before preparing a package.'}
+$providers=@{}
+foreach($name in $objects|Where-Object {$_}|Sort-Object -Unique){
+ $expected=if($data.k2.serviceInstance){'sql'}elseif($name -ceq "$($code)_Reporting"){'query'}else{'smartbox'}
+ $hits=@($lines|Where-Object {$_.StartsWith("  - $($name): storage=", [StringComparison]::Ordinal)})
+ if($hits.Count -ne 1 -or !$hits[0].StartsWith("  - $($name): storage=$expected;", [StringComparison]::Ordinal)){
+  throw "Check live storage provider for $name."
+ }
+ if($expected -eq 'query' -and (!$defs.ContainsKey("SmartObject/$($code)_Record") -or
+       !$hits[0].EndsWith("target access for $($code)_Record", [StringComparison]::Ordinal))){
+  throw 'Verify the expected reporting Query dependency.'
+ }
+ $providers[$name]=$expected
+}
 $references=@()
 if($data.k2.serviceInstance){
  $service=[string]$data.k2.serviceInstance.systemName
@@ -75,7 +88,7 @@ foreach($component in $spec.application.views.webComponents|Where-Object {$_}){
  & "$PSScriptRoot/../../k2-smartforms-web-components/scripts/validate-control.ps1" -Package $zip -MatchSource "$dir/control/source" -Tag $tag -Placement $manifest
  $assets+=@([ordered]@{kind='modern-control';name=$tag;sha256=$hash;requirement='Inspect archive and target registration independently. Local plan does not prove ZIP inclusion.'})
 }
-[ordered]@{mode='local-analysis';checkedUtc=[datetime]::UtcNow.ToString('o')
+[ordered]@{mode='local-analysis';catalogScope='project';providers=$providers;checkedUtc=[datetime]::UtcNow.ToString('o')
  formsSha256=(Get-FileHash -LiteralPath $manifest).Hash
  planSha256=(Get-FileHash -LiteralPath $log).Hash
  artifactsVerifiedOnTarget=$false;assets=$assets;references=$references;code=$code;definitions=@($defs.Keys|Sort-Object);datasets=@();promoted=$false;

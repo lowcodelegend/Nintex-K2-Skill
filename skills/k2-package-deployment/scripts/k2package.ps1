@@ -243,6 +243,7 @@ function Get-SmartObjectDescriptor {
     $displayNode = $xml.SelectSingleNode("/*[local-name()='smartobjectroot']/*[local-name()='metadata']/*[local-name()='display']/*[local-name()='displayname']")
     return [pscustomobject]@{
         Name = [string]$root.GetAttribute('name')
+        Guid = [string]$root.GetAttribute('guid')
         DisplayName = if ($null -eq $displayNode) { $Name } else { [string]$displayNode.InnerText }
         QuerySources = $querySources
         StorageProvider = $provider
@@ -260,13 +261,69 @@ function Get-CategoryPath {
     return ([string]$Category.Path).TrimEnd('\', '/') + '\' + [string]$Category.Name
 }
 
+function Get-CatalogScope($Package) {
+    if (!$Package.PSObject.Properties['catalogScope']) { return 'environment' }
+    $mode = $Package.catalogScope
+    if ($mode -isnot [string] -or $mode -cnotin @('environment','project')) {
+        throw 'Use package.catalogScope project or environment.'
+    }
+    return $mode
+}
+
+function Set-ProjectSmartObjectNames {
+    param([object[]]$Artifacts, $SmartObjectServer)
+    # Category metadata exposes display names. Resolve only the matching GUIDs to stable system names.
+    $items = @($Artifacts | Where-Object Type -eq 'SmartObject')
+    if (!$items.Count) { return }
+    $ids = @($items | ForEach-Object { ([guid]$_.Guid).ToString('D') } | Sort-Object -Unique)
+    if ([guid]::Empty.ToString('D') -in $ids) { throw 'Missing project SmartObject GUID.' }
+    $names = @{}
+    $used = @{}
+    for ($start=0; $start -lt $ids.Count; $start+=64) {
+        $end = [Math]::Min($ids.Count - 1, $start + 63)
+        $chunk = [guid[]]@($ids[$start..$end])
+        $list = $SmartObjectServer.GetSmartObjects($chunk)
+        foreach ($item in $list.SmartObjectList) {
+            $id = ([guid]$item.Guid).ToString('D')
+            $name = [string]$item.Name
+            if ([guid]$item.Guid -notin $chunk -or [string]::IsNullOrWhiteSpace($name) -or
+                $names.ContainsKey($id) -or $used.ContainsKey($name)) {
+                throw 'Unexpected or ambiguous SmartObject identity in the project category.'
+            }
+            $names[$id] = $name
+            $used[$name] = $id
+        }
+    }
+    foreach ($artifact in $items) {
+        $key = ([guid]$artifact.Guid).ToString('D')
+        if (!$names.ContainsKey($key)) { throw "Cannot resolve visible SmartObject $key in the selected project." }
+        $artifact.Name = $names[$key]
+    }
+}
+
+function Get-ProjectDescriptor {
+    param([string]$Name, [object[]]$Artifacts, $SmartObjectServer, $ServiceServer)
+    $entries = @($Artifacts | Where-Object { $_.Type -eq 'SmartObject' -and $_.Name -ceq $Name })
+    if ($entries.Count -ne 1) { throw "Select an unambiguous definition for the project SmartObject $Name." }
+    $descriptor = Get-SmartObjectDescriptor $SmartObjectServer $ServiceServer $Name
+    $id = [guid]::Empty
+    if (!$descriptor -or $descriptor.StorageProvider -eq 'missing' -or $descriptor.Name -cne $Name -or
+        ![guid]::TryParse([string]$descriptor.Guid, [ref]$id) -or $id -eq [guid]::Empty -or
+        ($entries[0].Guid -and [guid]$entries[0].Guid -ne $id)) {
+        throw "The project SmartObject $Name is unavailable or changed. Check the connection and project inventory."
+    }
+    return $descriptor
+}
+
 function Get-CategoryArtifacts {
-    param($CategoryServer, [string]$RootCategoryPath, $SmartObjectExplorer)
+    param($CategoryServer, [string]$RootCategoryPath, $SmartObjectServer, [string]$CatalogScope)
     if ([string]::IsNullOrWhiteSpace($RootCategoryPath)) { return @() }
     $manager = $CategoryServer.GetCategoryManager(1, $true, $true)
     $wanted = $RootCategoryPath.Trim('\', '/')
     $smartNames = @{}
-    foreach ($item in $SmartObjectExplorer.SmartObjectList) { $smartNames[$item.Guid.ToString('D')] = [string]$item.Name }
+    if ($CatalogScope -eq 'environment') {
+        foreach ($item in $SmartObjectServer.GetSmartObjects().SmartObjectList) { $smartNames[$item.Guid.ToString('D')] = [string]$item.Name }
+    }
     $results = New-Object Collections.Generic.List[object]
     foreach ($category in $manager.Categories) {
         if ($null -eq $category) { continue }
@@ -289,6 +346,7 @@ function Get-CategoryArtifacts {
             })
         }
     }
+    if ($CatalogScope -eq 'project') { Set-ProjectSmartObjectNames -Artifacts $results.ToArray() -SmartObjectServer $SmartObjectServer }
     return @($results | Sort-Object Type, Name -Unique)
 }
 
@@ -319,12 +377,12 @@ function Get-PackagePlan {
         $smartServer = Open-SmartObjectManagement $connectionString
         $serviceServer = Open-ServiceManagement $connectionString
         $categoryServer = Open-CategoryManagement $connectionString
-        $explorer = $smartServer.GetSmartObjects()
+        $scope = Get-CatalogScope $package
         $rootCategory = [string](Get-OptionalValue $package 'rootCategoryPath' '')
         if ([string]::IsNullOrWhiteSpace($rootCategory)) {
             throw 'package.rootCategoryPath is required. Rootless explicit-item package creation is not reliable on this installed K2 build.'
         }
-        $artifacts = @(Get-CategoryArtifacts $categoryServer $rootCategory $explorer) + @(Get-ExplicitArtifacts $package)
+        $artifacts = @(Get-CategoryArtifacts $categoryServer $rootCategory $smartServer $scope) + @(Get-ExplicitArtifacts $package)
         $artifacts = @($artifacts | Sort-Object Type, Name -Unique)
         if ($artifacts.Count -eq 0) { throw 'No package artifacts were discovered. Check rootCategoryPath or artifacts.' }
 
@@ -345,7 +403,13 @@ function Get-PackagePlan {
         }
 
         $descriptors = @{}
-        foreach ($name in $smartObjectNames) { $descriptors[$name] = Get-SmartObjectDescriptor $smartServer $serviceServer $name }
+        foreach ($name in $smartObjectNames) {
+            if ($scope -eq 'project') {
+                $descriptors[$name] = Get-ProjectDescriptor $name $artifacts $smartServer $serviceServer
+            } else {
+                $descriptors[$name] = Get-SmartObjectDescriptor $smartServer $serviceServer $name
+            }
+        }
         $dataDecisions = New-Object Collections.Generic.List[object]
         foreach ($name in ($smartObjectNames | Sort-Object -Unique)) {
             $descriptor = $descriptors[$name]
@@ -693,13 +757,26 @@ try {
         try {
             $smart = Open-SmartObjectManagement $connectionString
             $services = Open-ServiceManagement $connectionString
-            $count = @($smart.GetSmartObjects().SmartObjectList).Count
+            $project = ($null -ne $context -and (Get-CatalogScope $context.Model.package) -ceq 'project')
+            if ($project) {
+                $category = $null
+                try {
+                    $category = Open-CategoryManagement $connectionString
+                    $name = Get-OptionalValue $context.Model.package 'rootCategoryPath' ''
+                    $entries = @(Get-CategoryArtifacts $category $name $smart 'project')
+                    if (!$entries.Count) { throw 'Check access and the root of the selected project.' }
+                    $count = @($entries | Where-Object Type -eq 'SmartObject').Count
+                } finally { Close-K2Server $category }
+            } else {
+                $count = @($smart.GetSmartObjects().SmartObjectList).Count
+            }
             [xml]$smartBox = $services.GetServiceInstancesCompact($script:SmartBoxServiceTypeGuid)
             $smartBoxCount = @($smartBox.SelectNodes("//*[local-name()='serviceinstance']")).Count
             Write-Output ('K2 install: ' + $install)
             Write-Output ('Windows PowerShell: ' + $PSVersionTable.PSVersion)
             Write-Output 'Deployment snap-in: SourceCode.Deployment.PowerShell'
-            Write-Output ('SmartObjects visible: ' + $count)
+            if ($project) { Write-Output ('Project SmartObjects verified: ' + $count) }
+            else { Write-Output ('SmartObjects visible: ' + $count) }
             Write-Output ('SmartBox Service Instances: ' + $smartBoxCount)
             foreach ($name in @('New-Package', 'Refresh-Package', 'Write-PackageConfig', 'Write-DeploymentConfig', 'Deploy-Package')) {
                 Write-Output ((Get-Command $name -Syntax | Out-String).Trim())

@@ -51,6 +51,7 @@ The manifest records intent; live K2 metadata remains authoritative.
 - `source` and `deployment.target` default to integrated `localhost:5555`, security label `K2`.
 - For non-integrated access use `domain`, `userName`, and `passwordEnvironmentVariable`; never store a password.
 - `package.rootCategoryPath` is required and should be the solution-owned root category. Rootless explicit-item creation produced empty packages on the validated K2 build.
+- `package.catalogScope` defaults to `environment`. Use `project` when all SmartObjects belong to the selected root, as in the Builder trials. It resolves category GUIDs in batches of 64 and verifies each live name and definition ID. Missing, conflicting or external SmartObjects stop the plan. Review cross-project dependencies using environment scope. This option changes discovery cost and checks. It grants no access and never selects data rows.
 - `package.validate` and `package.includeDependencies` default to `true`.
 - Explicit artifact `type` values are `SmartObject`, `View`, `Form`, or `Workflow`; they supplement the required category selection. Set `name` and optional `includeDependencies`.
 - `excludeTypes` accepts the same type values and excludes that entire artifact type.
