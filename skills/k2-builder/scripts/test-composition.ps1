@@ -51,6 +51,11 @@ try{
   $build=& "$PSScriptRoot/k2build.ps1" plan -Manifest "$path/solution.json" -Output json -WarningAction SilentlyContinue|ConvertFrom-Json
   Assert-Design ($build.valid -and $build.applicationDesign.wave -eq 'native') 'Plan failed'
   if($name -eq 'register'){
+   Assert-Design ($solution.components.reports.Count -eq 1 -and $ui.application.views[-1].charts[0].categoryProperty -eq 'Category') 'Missing query binding'
+   $access=Read-Design "$path/k2-data-access.json"
+   $access.reports[0].sourceMethod='Delete'
+   Save-Design "$dir/replacement.json" $access
+   Expect-Failure {& "$PSScriptRoot/Test-K2DataAccess.ps1" "$dir/replacement.json" -Stage Forms -Manifest "$path/forms.json" -Quiet} 'method|read|report'
    $v=$ui.application.views[0]
    $v.properties=@('RecordId','Title','Location','Category')
    Save-Design "$dir/replacement.json" $v

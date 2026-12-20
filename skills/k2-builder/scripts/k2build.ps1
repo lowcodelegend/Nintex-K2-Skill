@@ -18,7 +18,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 if ($Command -eq 'version') {
-    Write-Output 'k2build 0.42.0'
+    Write-Output 'k2build 0.43.0'
     return
 }
 
@@ -133,7 +133,7 @@ $manifestDirectory = Split-Path -Parent $manifestPath
 $accessPaths=[Collections.Generic.List[string]]::new()
 function Test-ComponentAccess([string]$Stage,[string]$File){
     $check=Join-Path $PSScriptRoot 'Invoke-K2DataPreflight.ps1'
-    $contract=& $check -Stage $Stage -Manifest $File -Operation $Command -ReturnPath
+    $contract=& $check -Stage $Stage -Manifest $File -Operation plan -ReturnPath
     if($accessPaths.Count -and $accessPaths[0] -ne [string]$contract){throw 'All components must reference the same data access contract.'}
     $accessPaths.Add([string]$contract)
     if($contract){& $check -Stage $Stage -Manifest $File -Operation $Command}
@@ -732,6 +732,22 @@ foreach ($workflowName in $workflowNames) {
     }
 }
 
+$reportNames=@()
+foreach($entry in @(Get-PropertyValue $components 'reports')){
+    if(!$entry){continue}
+    if(!$smartObjectsPath){throw 'Report requires an application data manifest.'}
+    $reportPath=Resolve-ComponentManifest $entry 'components.reports'
+    $reportSpec=Read-JsonFile $reportPath 'Report'
+    $recipe=& "$PSScriptRoot/New-K2DashboardQuery.ps1" $reportPath|ConvertFrom-Json
+    $reportName=$reportSpec.reportingObject
+    if($reportName -in $reportNames -or $reportName -cnotmatch ('^'+$shortCode+'_')){throw 'Duplicate or foreign reporting object.'}
+    $reportNames+=$reportName
+    if(!$accessPaths[0]){throw 'Reports require a source access contract.'}
+    $access=Read-JsonFile $accessPaths[0] 'Access'
+    $mapped=@($access.reports|Where-Object {$_.name -ceq $reportName -and $_.method -ceq $reportSpec.method -and $_.source -ceq $reportSpec.source})
+    if($mapped.Count -ne 1){throw 'Unclassified report.'}
+    $planItems.Add([pscustomobject]@{order=1.5;component=('report:'+$reportName);skill='k2-builder';manifest=$reportPath;dependsOn=@('smartObjects');planCommand="Invoke-K2Query.ps1 Plan '$reportPath' '$smartObjectsPath'"})
+}
 $design=Get-PropertyValue $solution 'applicationDesign'
 $resolvedDesign=$null
 if($design -and $Command -ne 'cleanup'){
@@ -835,6 +851,12 @@ if ($Command -in @('deploy', 'verify', 'cleanup')) {
     function Invoke-Specialist {
         param($Item, [string]$Action, [switch]$ResumeForms, [switch]$DropApplicationDatabase, [switch]$DeleteRootCategory)
 
+        if($Item.component -like 'report:*'){
+            $options=@($Action,$Item.manifest,$smartObjectsPath)
+            if($Action -in 'deploy','cleanup'){$options+='confirm'}
+            & "$PSScriptRoot/Invoke-K2Query.ps1" @options
+            return
+        }
         $skillsRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
         $scriptPath = Join-Path $skillsRoot (Join-Path $Item.skill ('scripts\' + $(
             if ($Item.skill -eq 'k2-sql-smartobjects') { 'k2sql.ps1' }

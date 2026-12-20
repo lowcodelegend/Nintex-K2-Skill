@@ -1,1 +1,1 @@
-{"shortCode":"AST","title":"Asset Register","fields":["Category","Location"],"applicationDesign":{"purpose":"demo","scope":"application","architecture":"data","storage":"smartbox","access":"shared","capabilities":["browse"]}}
+{"shortCode":"AST","title":"Asset Register","fields":["Category","Location"],"reportGroup":"Category","applicationDesign":{"purpose":"demo","scope":"application","architecture":"data","storage":"smartbox","access":"shared","capabilities":["browse","dashboard"]}}

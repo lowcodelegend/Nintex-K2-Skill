@@ -1,6 +1,6 @@
 # Composable K2 applications
 
-Design and delivery plan · 20 December 2026 · suite 1.1.0
+Design and delivery plan · 20 December 2026 · suite 1.2.0
 
 ## Goal
 
@@ -17,7 +17,7 @@ A short business request should yield an appropriate application with maintainab
 
 ## Reference investigation
 
-Read-only inspection found separate stage definitions and instances, assignment, workflow, SLA and progress metadata, generic intake, detail, task and reporting Forms, a header, reusable actions, templates, a master workflow and task children. A separate service exposed reporting procedures. These are observations about a local reference implementation. No artifacts or framework dependencies are copied. The detailed broker internals and end-to-end workflow behaviour still require study.
+Read-only inspection found separate stage definitions and instances, assignment, workflow, SLA and progress metadata, generic intake, detail, task and reporting Forms, a header, reusable actions, templates, a master workflow and task children. A separate service exposed reporting procedures. These are observations about a local reference implementation. No artifacts or framework dependencies are copied. Workflow metadata showed initialization, repeated stage selection, child dispatch, decision outcomes and independently correlated ad-hoc work. Only the public generator service contract was inspected. No legacy broker implementation is required.
 
 ## Storage architectures
 
@@ -35,18 +35,23 @@ An existing system of record is also a valid source. SharePoint as DMS does not 
 
 | Phase | Deliverable and acceptance | Evidence so far |
 |---|---|---|
-| 1. Investigate | Inspect metadata and evaluate modern replacements without changing the framework | Catalog and stage contracts inspected. Full broker tracing remains open |
-| 2. Discover | Resolve proportionate questions, technology choices, scope, dependencies and waves before generation | Resolver, Builder integration and automated decision tests |
-| 3. Data and queries | Generate SmartBox schema, validate aggregate and expose an authorised reporting method | Live SmartBox and SDK aggregate reads. Publishing Designer Query methods remains a separate step |
-| 4. Composition | Assemble native shell, substitute one business View and retain bindings | Live browse shell, offline draft replacement checks. Manual changes need review |
-| 5. Dashboards | Native chart and metric recipes, personal lists, appropriate task queues and drill-through | Query to View generation tested offline. Live native chart rendered from a temporary aggregate snapshot. Direct binding to a published Query remains open |
-| 6. Capabilities | Select related records, comments, documents, history, participants, assignment and notifications | Generated data shapes and runbooks. Wire and test each active operation before release |
-| 7. Stages | Fixed, tracked, configurable or runtime-inserted stages | Stage schema and offline sequential transition tests. Live dynamic orchestration and concurrency remain open |
-| 8. Benchmarks | Register, expense claims and investigations with denied access, Runtime, Designer and package checks | Three planning fixtures and disposable native register deployment. No claim of three complete live apps |
+| 1. Investigate | Identify reusable concepts | Read-only review of catalog, Form events, public contracts and parent/child workflow metadata |
+| 2. Discover | Select scope, storage, host and waves | Resolver and Builder tests cover data-first decisions, nine repository/host pairs, roles and wave ordering |
+| 3. Data and queries | Publish a real reporting method | Native Query service discovery, source and type checks, SDK publish/readback, identity receipt and guarded removal |
+| 4. Composition | Substitute a business View | Two live in-place View revisions retained GUIDs and consumers. Chart title and type verified in Runtime. Reordered properties did not change the generated grid order |
+| 5. Dashboards | Bind chart and metric | Direct Query to native chart, category totals, empty results and a separate scalar count verified. Claims queues rendered. Interactive chart drill-through remains unverified |
+| 6. Capabilities | Compose related features | Real participant, comment, File, event and task-link records. Claims service tested transaction and denial paths. External providers simulated, outbound notifications disabled |
+| 7. Stages | Insert a stage during active work | Two live sequences with four child processes each. Single-writer coordinator with checkpoint checks. Distributed concurrency remains outside this fixture |
+| 8. Benchmarks | Run three applications | Three bounded live slices and local package plans. See limitations below. The longer prompts are acceptance targets |
 
-## Live sample evidence
+## Local verification on 20 December 2026
 
-A disposable SmartBox register, two Views and one Form deployed without a Style Profile. Signed-in Runtime displayed the project header and both synthetic records. All three debug tables followed showDebugTables. The SDK validated the single-source grouped COUNT and returned one category containing two records. A separate native Dynamic Chart rendered that value from a temporary SmartBox snapshot of the result. This proves the read and chart layers independently. All seven K2 artifacts, the three synthetic rows, categories and code reservation were removed. No external site, repository or host was provisioned.
+See [reproduction steps](../skills/k2-builder/references/benchmarks.md). No production release or second-environment import was attempted.
+
+- Register. Created a reference Query in Designer and inspected its XML. Published a distinct native reporting SmartObject via SDK. Two devices and one furniture item matched three source rows, the scalar count returned three and deleting test rows returned zero groups. Signed-in Runtime rendered the chart and replacement. The next build used only the register brief and validated environment, passing all three deployment and verification checkpoints. This reference is read-only. The full maintenance editor and contextual drill-through remain separate work.
+- Claims. The transactional SQL fixture used a private store, a procedure facade and an originator review task. A two-line claim totalled 51.00 at approval, revision two. Interrupted dispatch, recovery, stale changes, quarantine, file operations and denied approval were exercised. The signed-in desk rendered empty queues for a different identity. Browser entry through finance, correction and resubmission were not covered together.
+- Investigations. The generated shared sandbox used eight SmartBox objects, one reporting object, ten Views, two Forms and four published processes. The coordinator inserted Advice while Review stayed active, completed Followup independently, then advanced through Advice and Close. Both runs ended at revision six. Verified a local nine-byte File round trip, chart, case state, history and stale request rejection. Signed-in Runtime showed the case and related data. This fixture uses one coordinator, local K2 Forms and documents. It does not exercise a protected multi-user case, an embedded site, branding or the optional Gantt wave.
+- Integration. The local repository model covers lost upload responses, replay conflicts, stable identifiers, version changes, record and repository denial, revocation and allowed host origins. No live SharePoint site or custom provider was used. Package plans covered all three categories and identified the native reporting dependencies. Target grants, ACLs, packaging and promotion need target tests.
 
 ## Reproduce
 

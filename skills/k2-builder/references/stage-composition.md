@@ -9,6 +9,8 @@ Use none for maintenance. Use simple for a conventional workflow and tracked whe
 - On insertion verify authority and case state at the service boundary. Validate the anchor, require a reason and operation key, insert an instance of an allowed stage, preserve the active workflow and audit the change. Keep other cases and definitions untouched. Reject stale writes and duplicate operations. Use a transactional boundary where concurrency requires it. Verify cancellation, completed anchors, retries, delegation and invalid IDs.
 - scripts/Resolve-K2Stage.ps1 is a deterministic sequential test model. Pass State and Command objects as in scripts/test-composition.ps1. It does not persist, authorize, dispatch live tasks or implement parallel execution. Use the workflow skill to implement and verify the actual graph. For parallel stages define fan-out, completion and cancellation semantics separately.
 
+For live child tasks, insertion, one additional task and reconciliation checks see [the synthetic single-writer benchmark](benchmarks.md). Do not expose its test coordinator or shared data to application users.
+
 ## Add only selected functions
 
 | Function | Required checks |

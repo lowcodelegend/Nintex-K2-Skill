@@ -17,6 +17,7 @@ param(
  [ValidateSet('Advance','Return','Resubmit','Withdraw','Approve','Reject')][string]$Decision,
  [ValidatePattern('^Runtime test [0-9]+$')][string]$TestSubject,
  [switch]$Launch,
+ [switch]$UseSavedSignIn,
  [switch]$Confirm
 )
 $ErrorActionPreference='Stop'
@@ -40,6 +41,22 @@ $session="$env:LOCALAPPDATA/K2Skills/Sessions/$SessionName.json"
 $helper="$PSScriptRoot/k2forms-runtime-browser.ps1"
 $launcher="$PSScriptRoot/Start-K2RuntimeSignIn.ps1"
 $ready=$false
+if($UseSavedSignIn){
+    if($Authentication -eq 'Integrated' -or $Journey -notin 'inspect','accessibility' -or $Launch){
+        throw 'Use saved sign-in separately for a read-only inspection. Verify the principal before a write journey.'
+    }
+    $settings=Get-Content -LiteralPath "$env:LOCALAPPDATA/K2Skills/Keycloak.json" -Raw|ConvertFrom-Json
+    $landing=[uri]$settings.landing
+    if($landing.GetLeftPart('Authority') -cne $origin -or !$landing.AbsoluteUri.StartsWith($base+'/Form/',[StringComparison]::OrdinalIgnoreCase)){
+        throw 'Saved sign-in is not configured for this Runtime.'
+    }
+    $which=if($SessionName -eq 'attended-peer'){'Peer'}else{'Owner'}
+    $signIn=& "$PSScriptRoot/Start-K2SavedSignIn.ps1" -Which $which -UseSavedSignIn
+    if($signIn.session -cne $SessionName -or !$signIn.ready){
+        throw "Edge sign-in status $($signIn.status). Complete sign-in manually. Resume without -UseSavedSignIn. Do not retry rejected logins."
+    }
+    $Authentication='Attended'
+}
 if($SessionName -eq 'attended-peer'){$Authentication='Attended'}
 if($Authentication -ne 'Integrated' -and (Test-Path -LiteralPath $session)){
     $s=Get-Content -LiteralPath $session -Raw|ConvertFrom-Json

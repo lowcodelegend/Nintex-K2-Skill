@@ -15,4 +15,6 @@ When documents are relevant, ask one combined question where possible. Offer K2 
 
 For embedded Forms set hostUrl to an HTTPS landing page. Verify supported embedding and SSO, frame policies, cookies, MFA redirects, navigation, sizing, keyboard use, deep-linked tasks and access denial. Do not weaken browser protections. Suppress duplicate project navigation with noHeaderReason only when the host supplies it. Keep standalone links working.
 
+When authorised to simulate a repository, run scripts/test-document-integration.ps1. It models separate reference and byte stores, operation replay, version conflicts, record and repository denial and host allowlisting. It does not call SharePoint, inspect live ACLs or establish iframe compatibility.
+
 Test upload, list, open, version, allowed removal, denied foreign record and direct file access, including after revocation. P&D analysis must list connector and library remapping, host pages, site permissions, configuration and environment-bound identifiers. Do not package operational documents by default.

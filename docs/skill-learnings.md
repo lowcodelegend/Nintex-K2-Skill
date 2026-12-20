@@ -4,7 +4,7 @@ This project-local log captures reusable evidence for improving the K2 skills th
 
 - Initialized: 2026-10-28
 - Last reviewed: 2026-12-20
-- Next learning ID: `K2L-0046`
+- Next learning ID: `K2L-0047`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -683,3 +683,12 @@ Reviewed the previous open follow-ups. Designer round trips, integration repeata
 - Evidence: The existing owner session rendered through the installed launcher. Keycloak rejected a peer autofill submission in the original VM helper. Simulated login, origin, callback, challenge, rejection and no-repeat checks passed. The installed Edge binary contains the crash-restore switch.
 - Acceptance: Require explicit opt-in, dedicated profiles, exact trust settings and an attended fallback. Confirm identities independently. Do not retry a rejected sign-in.
 - Feedback history: 2026-12-20. Verify fresh successful sign-in with two approved test users and crash recovery on a disposable profile before claiming unattended coverage.
+
+### K2L-0046 - Query publication, stage checkpoints and cleanup
+
+- Owner: $k2-builder, $k2-package-deployment, $k2-smartforms
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: Native query readback matched 2+1 records, then zero groups. Local package analysis found the source. Two live case runs completed four engine tasks each. Initial Builder cleanup skipped access lookup, corrected before retry. See [phase results](composable-applications.md).
+- Acceptance: Check the source read boundary, discover service identity, verify the published method and keep its GUID receipt. Retire dependents before sources. Check revisions, actual worklist destinations and completed history before advancing the case.
+- Feedback history: 2026-12-20 reviewed K2L-0044 and K2L-0045. Owner autofill returned rejected and stopped. Keep manual fallback. Verify protected reporting, multi-writer dispatch, live embedding and promotion separately.

@@ -84,6 +84,14 @@ foreach($o in $c.objects){
   }
  }
 }
+$reports=@{}
+foreach($report in $c.reports){
+ $source=Find-Endpoint $report.source
+ $op=Find-Method $source $report.sourceMethod
+ if($op.action -cne 'read' -or $report.name -cnotmatch ('^'+$c.code+'_[A-Za-z0-9_]+$') -or !$report.method -or
+    $index.ContainsKey($report.name) -or $endpoints.ContainsKey($report.name) -or $reports.ContainsKey($report.name)){throw 'Invalid report or source.'}
+ $reports[$report.name]=$report
+}
 if($c.deferred.Count){
  if($RequireResolved -or $Stage -eq 'Policy'){throw 'Resolve deferred security decisions before deployment or role binding.'}
  Write-Warning "Open access decisions: $($c.deferred -join ', ')"
@@ -128,6 +136,12 @@ switch($Stage){
    if('all-methods' -in $v.options){throw "Explicit methods required on $($v.name)"}
    if($v.smartObject -ceq ($c.code+'_CurrentRoles') -and $c.roles.Count -and $v.type -eq 'list' -and
        (!$v.defaultListMethod -or $v.defaultListMethod -ceq 'List') -and !@($v.methods|Where-Object {$_ -cne 'List'}).Count){continue}
+   if($reports.ContainsKey($v.smartObject)){
+    $r=$reports[$v.smartObject]
+    if($r.name -cne $v.smartObject -or $r.method -cne $v.defaultListMethod -or $v.methods.Count -or
+       !($v.charts.Count -or $v.metricCards.Count -or $v.type -eq 'list')){throw 'Report View must use only the declared List method.'}
+    continue
+   }
    $o=Find-Endpoint $v.smartObject
    if($o.owner -and $o.owner -in $v.properties -and $v.type -notin 'list','content' -and $o.owner -notin $v.readOnlyProperties){throw "Owner must be server-owned on $($v.name)"}
    $selected=@($v.methods|Where-Object {$_})

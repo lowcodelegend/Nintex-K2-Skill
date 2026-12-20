@@ -24,7 +24,7 @@ For multi-line approvals, concurrency, request replay and quarantined attachment
 
 For a fresh SQL development app with intake, service targets, contacts, activities, a Gantt, worklist and a two-outcome workflow, start with [service-case](references/service-case.md). Run `scripts/new-service-case.ps1` in Deploy mode, or Generate → edit → Apply for custom work. It coordinates the specialists. Load individual contracts only for changed layers. Verify checks persisted artifacts. Exercise creates real records and completes two self-test tasks. See [adaptation and cleanup](references/case-operations.md). Extend existing apps in place.
 
-For every Runtime journey use the shared $k2-smartforms browser runner. Reconnect first, use integrated authentication where configured, otherwise request attended Keycloak or MFA sign-in. Verify the real caller’s required Start permissions. Run authorized UI checks automatically and reconcile failures before replay.
+For every Runtime journey use the shared $k2-smartforms browser runner. Reconnect first, use integrated authentication where configured, then [approved Edge autofill](../k2-smartforms/references/saved-sign-in.md) or attended Keycloak and MFA. Stop on rejection. Verify identity before writes. Verify the real caller’s required Start permissions. Run authorized UI checks automatically and reconcile failures before replay.
 
 For verbose commands pipe success output through `& ./scripts/summarize-k2.ps1 -Log NEW_LOCAL_FILE`. Inspect failures and relevant artifact IDs in the full log. Keep logs private. Do not merge diagnostic streams or treat counts as success.
 

@@ -1,0 +1,170 @@
+<smartobjectroot name="__object__" guid="__id__" version="0" isextendible="false" mode="advanced" createdfromlocal="false">
+  <metadata>
+    <display>
+      <displayname>__object__</displayname>
+      <description />
+    </display>
+    <service>
+      <key name="serviceextenders">__service__</key>
+    </service>
+  </metadata>
+  <types>
+    <type name="user" />
+  </types>
+  <properties>
+    <property name="__field__" type="text" unique="false" system="false" required="false">
+      <metadata>
+        <display>
+          <displayname>__field__</displayname>
+          <description />
+        </display>
+        <service />
+      </metadata>
+    </property>
+  </properties>
+  <methods>
+    <method name="__method__" type="list" transaction="continue" execblockno="0">
+      <metadata>
+        <display>
+          <displayname>__method__</displayname>
+          <description />
+        </display>
+        <service />
+      </metadata>
+      <serviceinstances>
+        <serviceinstance name="SmartObjectQueryService" guid="__service__" type="SourceCode.SmartObjects.Services.SmartObjectQuery.SmartObjectQueryBroker" execblock="0">
+          <metadata>
+            <display>
+              <displayname>SmartObject Query Service</displayname>
+              <description>Service used for managing SmartObject Querying methods.</description>
+            </display>
+            <service />
+          </metadata>
+          <objects>
+            <object name="__object__" version="" type="default">
+              <metadata>
+                <display>
+                  <displayname>__object__</displayname>
+                  <description />
+                </display>
+                <service />
+              </metadata>
+              <properties>
+                <property name="__field__" type="" extendtype="Default" sotype="text">
+                  <metadata>
+                    <display>
+                      <displayname>__field__</displayname>
+                      <description />
+                    </display>
+                    <service>
+                      <key name="columnName">__field__</key>
+                    </service>
+                  </metadata>
+                  <mappings>
+                    <mapping type="property">
+                      <property name="__field__" />
+                    </mapping>
+                  </mappings>
+                </property>
+              </properties>
+              <methods>
+                <method name="__method__" type="list">
+                  <metadata>
+                    <display>
+                      <displayname>__method__</displayname>
+                      <description />
+                    </display>
+                    <service>
+                      <key name="adoquery">
+                      </key>
+                      <key name="dependentSmartObjects">
+                      </key>
+                    </service>
+                  </metadata>
+                  <parameters />
+                  <validation>
+                    <requiredproperties />
+                  </validation>
+                  <input />
+                  <return>
+                    <property name="__field__" />
+                  </return>
+                </method>
+              </methods>
+            </object>
+          </objects>
+        </serviceinstance>
+      </serviceinstances>
+      <parameters />
+    </method>
+  </methods>
+  <defaults>
+    <methods>
+      <read name="" />
+      <list name="" />
+      <report name="" />
+    </methods>
+  </defaults>
+  <associations />
+  <serviceextenders>
+    <serviceextend servicename="SmartObjectQueryService" serviceguid="__service__">
+      <objects>
+        <objectdata name="__object__" type="default" serviceinstanceguid="__service__">
+          <metadata>
+            <display>
+              <displayname>__object__</displayname>
+              <description />
+            </display>
+            <service />
+          </metadata>
+          <properties>
+            <propertydata name="__field__" type="" extendtype="Default" sotype="text">
+              <metadata>
+                <display>
+                  <displayname>__field__</displayname>
+                  <description />
+                </display>
+                <service>
+                  <key name="columnName">__field__</key>
+                </service>
+              </metadata>
+            </propertydata>
+          </properties>
+          <methods>
+            <methoddata name="__method__" type="list" isdefined="true">
+              <metadata>
+                <display>
+                  <displayname>__method__</displayname>
+                  <description />
+                </display>
+                <service>
+                  <key name="adoquery">
+                  </key>
+                  <key name="dependentSmartObjects">
+                  </key>
+                </service>
+              </metadata>
+              <validation>
+                <requiredproperties>
+                  <properties />
+                  <extendtypes />
+                </requiredproperties>
+              </validation>
+              <parameters />
+              <input>
+                <properties />
+                <extendtypes />
+              </input>
+              <return>
+                <properties>
+                  <property name="__field__" />
+                </properties>
+                <extendtypes />
+              </return>
+            </methoddata>
+          </methods>
+        </objectdata>
+      </objects>
+    </serviceextend>
+  </serviceextenders>
+</smartobjectroot>

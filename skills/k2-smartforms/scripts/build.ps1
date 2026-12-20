@@ -32,6 +32,10 @@ $output = Join-Path $skillRoot "tool\K2SmartFormsCli\bin\$Configuration\k2forms.
 & $output selftest | Out-Host
 if ($LASTEXITCODE -ne 0) { throw "k2forms self-test failed with exit code $LASTEXITCODE." }
 $browserHelper = Join-Path $PSScriptRoot 'k2forms-runtime-browser.ps1'
+if(Get-Command node -ErrorAction SilentlyContinue){
+    & node "$PSScriptRoot/test-keycloak-autofill.cjs"
+    if($LASTEXITCODE){throw 'Edge sign-in safety test failed.'}
+}
 & $browserHelper SelfTest | Out-Host
 if ($LASTEXITCODE -ne 0) { throw "k2forms Runtime browser helper self-test failed with exit code $LASTEXITCODE." }
 $anonymousCalendarProbe = Join-Path $PSScriptRoot 'test-anonymous-calendar-culture.ps1'

@@ -1,7 +1,7 @@
 #requires -Version 7.2
 # Create-only native planning scaffold. No environment writes.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Brief,[Parameter(Mandatory)][string]$Directory)
+param([Parameter(Mandatory)][string]$Brief,[Parameter(Mandatory)][string]$Directory,[string]$EnvironmentName)
 $ErrorActionPreference='Stop'
 Set-StrictMode -Off
 $spec=Get-Content -LiteralPath $Brief -Raw|ConvertFrom-Json
@@ -79,6 +79,14 @@ Save-Artifact 'plan.json' $p
 Save-Artifact 'model.json' @{objects=$objects;storage=$p.storage;documents=$p.documents;uiHost=$p.uiHost}
 if($p.storage -notin 'smartbox','smartbox-sql'){return}
 $k=@{host='localhost';port=5555;integrated=$true;securityLabel='K2'}
+$url='https://localhost/Runtime'
+if($EnvironmentName){
+ $profileData=& "$PSScriptRoot/k2env.ps1" show --name $EnvironmentName --summary --output json|ConvertFrom-Json
+ $envK2=$profileData.k2
+ if(!$profileData.lastValidatedUtc -or !$envK2.host -or !$profileData.urls.Runtime){throw 'Validate environment and Runtime URL first.'}
+ $k=@{host=$envK2.host;port=$envK2.ManagementPort;securityLabel=$envK2.SecurityLabel;userName=$envK2.UserName;domain=$envK2.Domain;integrated=$envK2.IntegratedAuthentication;passwordEnvironmentVariable='K2_DEPLOYMENT_PASSWORD';workflowPort=$envK2.WorkflowPort;designerHost=$envK2.DesignerHost}
+ $url=$profileData.urls.Runtime.TrimEnd('/')
+}
 $data=@{schemaVersion=1;name="$code.$title";k2=$k;application=@{rootCategoryPath=$root};deployment=@{updateExisting=$false};smartObjects=$objects;verification=@{smokeTestLists=$false}}
 $components=@{smartObjects=@{backend='smartbox';manifest='data.json'}}
 if($p.scope -eq 'application'){
@@ -87,22 +95,36 @@ if($p.scope -eq 'application'){
  $main=@("$code.Record List")
  if($p.uiHost -eq 'k2'){$main=@($header)+$main}else{$views=@($views|Where-Object name -ne $header)}
  $forms+=@{name="$code.Home";views=$main;options=@('no-tabs');preFill=@{enabled=$false;disabledReason='Browse only'}}
- $ui=@{name="$code.$title";k2=$k;verification=@{runtimeBaseUrl='https://localhost/Runtime'};application=@{rootCategoryPath=$root;solutionCode=$code;theme='Lithium';debugTables=$true;checkIn=$true;initialization='server';views=$views;forms=$forms}}
+ $ui=@{name="$code.$title";k2=$k;verification=@{runtimeBaseUrl=$url};application=@{rootCategoryPath=$root;solutionCode=$code;theme='Lithium';debugTables=$true;checkIn=$true;initialization='server';views=$views;forms=$forms}}
  Save-Artifact 'view-contracts.json' @{views=$contracts}
  $components.forms=@{manifest='forms.json';dependsOn=@('smartObjects')}
  if('dashboard' -in $cap){
   $report=@{source=$objects[0].systemName;reportingObject=($code+'_Reporting');method='RecordCount';title='Records';output='Total';view="$code.Record Count";aggregate='COUNT'}
-  if('Status' -in $objects[0].properties.name){$report.group='Status'}
+  if($spec.reportGroup){
+   if($spec.reportGroup -isnot [string] -or $spec.reportGroup -cnotin $objects[0].properties.name){throw 'Unknown reportGroup.'}
+   $report.group=$spec.reportGroup
+   $report.title="Records by $($spec.reportGroup)"
+  }elseif('Status' -in $objects[0].properties.name){$report.group='Status'}
   Save-Artifact 'report.json' $report
  }
 }
 # Never advertise a draft with unscoped children or raw endpoints as deployable.
-$standalone=$p.purpose -eq 'demo' -and $p.access -eq 'shared' -and $p.storage -eq 'smartbox' -and $p.process -eq 'none' -and $p.uiHost -eq 'k2' -and !$p.pending.Count -and !@($cap|Where-Object {$_ -ne 'browse'}).Count -and !$spec.owned
+$standalone=$p.purpose -eq 'demo' -and $p.access -eq 'shared' -and $p.storage -eq 'smartbox' -and $p.process -eq 'none' -and $p.uiHost -eq 'k2' -and !$p.pending.Count -and !@($cap|Where-Object {$_ -notin 'browse','dashboard'}).Count -and !$spec.owned
 $data.dataAccessManifest='k2-data-access.json'
 if($ui){$ui.dataAccessManifest=$data.dataAccessManifest;Save-Artifact 'forms.json' $ui}
 Save-Artifact 'data.json' $data
 $policy=@{schemaVersion=1;code=$code;roles=@();objects=@();deferred=@()}
 if($standalone){
+ if($report){
+  $recipe=& "$PSScriptRoot/New-K2DashboardQuery.ps1" "$($dir.FullName)/report.json"|ConvertFrom-Json
+  $ui.application.views+=@($recipe.view)
+  $ui.application.forms[0].views+=@($recipe.view.name)
+  $components.reports=@(@{manifest='report.json'})
+  $policy.reports=@(@{name=$report.reportingObject;source=$report.source;sourceMethod='GetList';method=$report.method})
+  $contracts+=@{name=$report.view;source=$report.reportingObject;method=$report.method;properties=$recipe.view.properties}
+  Save-Artifact 'view-contracts.json' @{views=$contracts}
+  Save-Artifact 'forms.json' $ui
+ }
  $policy.objects+=@{name=$objects[0].systemName;key='RecordId';store='SmartBox';scope='all';boundary='Shared';operations=@(@{action='read';method='GetList';allow=@('Authenticated')})}
 }else{
  $policy.deferred=@('Finish application-specific access, methods, parent filters, integration and workflow contracts')
@@ -132,6 +154,6 @@ if($standalone){
  }
 }
 Save-Artifact 'k2-data-access.json' $policy
-$solution=@{schemaVersion=1;shortCode=$code;name="$code.$title";application=@{rootCategoryPath=$root};components=$components;applicationDesign=$d;policies=@{dataModelComplexity='small';modernForms=$true;versionFreeNames=$true;masterDetails=@();workflowEntries=@()};verification=@{runtimeBaseUrl='https://localhost/Runtime';scenarios=@()}}
+$solution=@{schemaVersion=1;shortCode=$code;name="$code.$title";application=@{rootCategoryPath=$root};components=$components;applicationDesign=$d;policies=@{dataModelComplexity='small';modernForms=$true;versionFreeNames=$true;masterDetails=@();workflowEntries=@()};verification=@{runtimeBaseUrl=$url;scenarios=@()}}
 Save-Artifact 'solution.json' $solution
 if(!$standalone){Write-Warning 'Draft only. Complete data access, views, workflows and integration before deployment.'}

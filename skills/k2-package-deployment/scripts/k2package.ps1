@@ -12,7 +12,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2.0
 
-$script:ToolVersion = '0.1.5'
+$script:ToolVersion = '0.1.6'
 $script:SmartBoxServiceClass = 'SourceCode.SmartObjects.Services.SmartBox.SBService'
 $script:SqlServiceClass = 'SourceCode.SmartObjects.Services.SQL.SqlServerService'
 $script:SmartBoxServiceTypeGuid = [Guid]'bb835c3f-aecb-4182-9ab3-26724c3a8860'
@@ -219,6 +219,21 @@ function Get-SmartObjectDescriptor {
         ForEach-Object { [string]$_.GetAttribute('name') })
     $methodTypes = @($xml.SelectNodes("/*[local-name()='smartobjectroot']/*[local-name()='methods']/*[local-name()='method']") |
         ForEach-Object { [string]$_.GetAttribute('type') })
+    $querySources = @()
+    $queryService = 'SourceCode.SmartObjects.Services.SmartObjectQuery.SmartObjectQueryBroker'
+    $bindings = @($xml.SelectNodes('/smartobjectroot/methods/method/serviceinstances/serviceinstance'))
+    if ($methods.Count -gt 0 -and $bindings.Count -eq $methods.Count -and
+        @($bindings|Where-Object {$_.GetAttribute('type') -cne $queryService}).Count -eq 0) {
+        $querySources = @(foreach ($binding in $bindings) {
+            $dep=$binding.SelectSingleNode('.//key[@name="dependentSmartObjects"]')
+            if (!$dep) { throw "Query source metadata missing on $Name." }
+            foreach($source in ($dep.InnerText|ConvertFrom-Json)){
+                if(!$source.Name){throw "Empty query dependency on $Name."}
+                $source.Name
+            }
+        })
+        $provider='query'
+    }
     $hasCreate = ($methods -contains 'Create') -or ($methodTypes -contains 'create')
     $hasRead = ($methods -contains 'Load') -or ($methods -contains 'Read') -or ($methodTypes -contains 'read')
     $hasUpdate = ($methods -contains 'Save') -or ($methods -contains 'Update') -or ($methodTypes -contains 'update')
@@ -229,6 +244,7 @@ function Get-SmartObjectDescriptor {
     return [pscustomobject]@{
         Name = [string]$root.GetAttribute('name')
         DisplayName = if ($null -eq $displayNode) { $Name } else { [string]$displayNode.InnerText }
+        QuerySources = $querySources
         StorageProvider = $provider
         PackageDataEligible = ($provider -eq 'smartbox' -and -not $advanced -and $hasCreate -and $hasRead -and $hasUpdate -and $hasDelete -and $hasList -and $unique)
         ServiceInstances = $services
@@ -348,6 +364,9 @@ function Get-PackagePlan {
             }
             if ([string]::IsNullOrWhiteSpace($reason)) {
                 if ($include) { $reason = 'Reference data on packageable native SmartBox.' }
+                elseif ($descriptor.StorageProvider -eq 'query') {
+                    $reason = 'Native Query definition only. Verify source definitions, Query service and target access for ' + ($descriptor.QuerySources -join ', ')
+                }
                 elseif ($descriptor.StorageProvider -ne 'smartbox') { $reason = 'Data is external to SmartBox Package Data.' }
                 else { $reason = "Classification '$classification' defaults to exclusion." }
             }
