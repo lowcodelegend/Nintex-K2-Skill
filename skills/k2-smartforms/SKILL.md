@@ -12,7 +12,7 @@ For new apps requiring business roles default to [K2-managed access](../k2-build
 
 For atomic draft editors and checked-in definition round trips see [batch and release checks](references/batch-release.md).
 
-For new Forms and Views apply [project defaults](references/generated-defaults.md) before deployment. Prefer eligible server-load rules. Enforce [role and row checks](../k2-builder/references/native-access.md) again at each protected operation. Include inherited debug state and a shared header unless embedded. Use section subtitles, conditional guidance and deliberate action placement. Run `scripts/Test-K2Runtime.ps1` for approved UI tests across skills. Reuse a dedicated session, support Windows authentication and wait for attended OIDC or MFA. Never ask for credentials.
+For new Forms and Views apply [project defaults](references/generated-defaults.md) before deployment. Prefer eligible server-load rules. Enforce [role and row checks](../k2-builder/references/native-access.md) again at each protected operation. Include inherited debug state and a shared header unless embedded. Use section subtitles, conditional guidance and deliberate action placement. Run `scripts/Test-K2Runtime.ps1` for approved UI tests across skills. Reuse dedicated sessions. Support Windows authentication, approved [Edge autofill](references/saved-sign-in.md) and attended OIDC or MFA. Never ask for credentials.
 
 Use the validated builder environment and its feedback initialization for project changes. Keep Runtime sign-in separate from management credentials. Run `scripts/k2forms.ps1 COMMAND --manifest FILE` through `k2env.ps1 invoke` for explicit labels. Use the [CLI](references/cli.md) for inspection and repair options. Use supported APIs, never K2 database writes.
 

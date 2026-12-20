@@ -135,6 +135,7 @@ function New-EdgeArguments {
     )
     return @(
         '--no-first-run',
+        '--hide-crash-restore-bubble',
         '--new-window',
         '--remote-debugging-address=127.0.0.1',
         "--remote-debugging-port=$DebugPort",
@@ -375,7 +376,8 @@ switch ($Action) {
         if ((ConvertTo-AllowedHost 'LOGIN.EXAMPLE.TEST') -ne 'login.example.test') { throw 'Allowed-host normalization self-test failed.' }
         $arguments = @(New-EdgeArguments 'C:\Profiles\K2 OIDC' 9222 'https://k2.example.test/Runtime/Form/Case/')
         $joinedArguments = $arguments -join ' '
-        if ($joinedArguments -match '(?i)--headless' -or
+        if ($arguments -notcontains '--hide-crash-restore-bubble' -or
+            $joinedArguments -match '(?i)--headless' -or
             $joinedArguments -match 'password|token|auth-server-allowlist' -or
             $joinedArguments -match 'remote-allow-origins' -or
             $arguments -notcontains '--remote-debugging-address=127.0.0.1') {

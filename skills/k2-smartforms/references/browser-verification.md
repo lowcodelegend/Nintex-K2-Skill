@@ -24,6 +24,8 @@ Use the SmartForms scripts for any K2 skill that produces or consumes a Runtime 
 
 ## Keycloak and interactive sign-in
 
+For approved dedicated Keycloak profiles see [saved Edge sign-in](saved-sign-in.md). Use the paired launcher for two identities. The ordinary launcher remains interactive.
+
 Prefer the normal approved integrated browser when it already authenticates. Otherwise launch a separate Edge profile in the attended desktop session. For a standard HTTPS landing page use this shortcut from the skill root.
 
 ```powershell

@@ -4,7 +4,7 @@ This project-local log captures reusable evidence for improving the K2 skills th
 
 - Initialized: 2026-10-28
 - Last reviewed: 2026-12-20
-- Next learning ID: `K2L-0045`
+- Next learning ID: `K2L-0046`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -674,3 +674,12 @@ Reviewed the previous open follow-ups. Designer round trips, integration repeata
 - Evidence: Register deployed and rendered with two synthetic records, a shared header and three inherited debug tables. The Query SDK returned one aggregate group. A separate native Dynamic Chart rendered the snapshot count of two. The cross-product test covers nine repository/host pairs, and the stage model passed insertion and stale revision tests.
 - Acceptance: A data-only request can start discovery early. External documents keep references. Build the native UI before styling and custom controls. Preserve declared View contracts. Distinguish SDK reads from published query methods and actual host verification.
 - Feedback history: 2026-12-20 reviewed K2L-0042 and K2L-0043. Next upstream checks should publish a native Query via supported APIs and validate its P&D dependencies, exercise a real SharePoint library and ordinary-user embedded sign-in, and test a running case with an inserted child workflow.
+
+### K2L-0045 - Dedicated Edge sign-in and crash recovery
+
+- Owner: $k2-smartforms
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: The existing owner session rendered through the installed launcher. Keycloak rejected a peer autofill submission in the original VM helper. Simulated login, origin, callback, challenge, rejection and no-repeat checks passed. The installed Edge binary contains the crash-restore switch.
+- Acceptance: Require explicit opt-in, dedicated profiles, exact trust settings and an attended fallback. Confirm identities independently. Do not retry a rejected sign-in.
+- Feedback history: 2026-12-20. Verify fresh successful sign-in with two approved test users and crash recovery on a disposable profile before claiming unattended coverage.
