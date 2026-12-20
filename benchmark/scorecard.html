@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Harbour quality · K2 benchmark</title>
+<style>
+:root{font:16px/1.5 "Segoe UI",system-ui,sans-serif;color:#142f3c;background:#f1f5f5;--blue:#153b4d;--ink:#102e39;--faint:#526772;--line:#d7e1e3;--pass:#086655;--broken:#a32832;--missing:#825114;--aqua:#54dbc5}
+*{box-sizing:border-box}body,h1,h2,h3,p{margin:0}main,header>div,footer{width:min(1280px,94%);margin:auto}header{color:white;background:#0c2c3a;padding:1.3rem 0 2.5rem;border-top:5px solid var(--aqua)}.row{display:flex;align-items:center;gap:.85rem;flex-wrap:wrap;justify-content:space-between}.eyebrow,.tag{font-size:.73rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase}.eyebrow{color:#94eadb}.tag{color:var(--faint)}
+h1{font-size:clamp(1.8rem,4vw,2.75rem);line-height:1.2;letter-spacing:-.035em;margin:.35rem 0}header p{color:#c8dce3;font-size:.97rem}h2{font-size:1.2rem;letter-spacing:-.015em}h3{font-size:1rem}#tools{margin-top:1.1rem;display:flex;gap:.65rem;align-items:end;flex-wrap:wrap}#tools label{color:#d2e4eb}select,input,button{border:1px solid #bbcdd2;padding:.54rem .8rem;border-radius:.5rem;font:inherit;max-width:100%;background:white;color:var(--blue);min-height:42px}button,select,summary{cursor:pointer}button:hover,summary:hover{color:#005b56}button:focus-visible,select:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid #e58a07;outline-offset:2px}label{font-size:.85rem;font-weight:600;display:grid;gap:.25rem;min-width:0}#tools label{width:min(100%,27rem)}#tools select{width:100%}.secondary{color:#e2f5f3;background:#123e50;border-color:#668797}.secondary:hover{background:#175069;color:white}
+main{margin-top:-1.3rem;padding-bottom:1.8rem}section,aside,article{border:1px solid var(--line);background:white;border-radius:1rem;box-shadow:0 3px 10px #1d414608;padding:1.25rem;min-width:0}#hero{display:grid;grid-template-columns:auto 1fr auto;gap:1.45rem;align-items:center}.dial{width:8rem;height:8rem;border-radius:50%;background:conic-gradient(#087b69 0 var(--part),#d9837d var(--part) var(--end),#dbe3e6 var(--end));display:grid;place-items:center}.dial div{background:white;width:6.82rem;height:6.82rem;border-radius:50%;display:grid;align-content:center;text-align:center}.dial b{font-size:2.05rem;letter-spacing:-.05em;line-height:1.15}.dial span{font-size:.72rem;font-weight:600;color:var(--faint)}
+#identity{min-width:0;overflow-wrap:anywhere}#identity h2{font-size:1.5rem;line-height:1.25;margin:.15rem 0 .35rem}#identity p,.sub,.small{font-size:.89rem;color:var(--faint)}#identity p+p{margin-top:.4rem}#status{display:flex;align-items:stretch;gap:.45rem;flex-wrap:wrap}.metric{border:1px solid var(--line);background:#f7fafa;border-radius:.7rem;min-width:5.7rem;padding:.6rem;text-align:left;font-size:.82rem}.metric b{display:block;font-size:1.7rem;line-height:1.25;font-variant-numeric:tabular-nums}.pass{color:var(--pass);background:#e2f5ef}.broken{color:var(--broken);background:#fcecee}.unverified{color:var(--missing);background:#fff3df}
+#issues{margin-top:.8rem;padding:1rem 1.3rem;background:#fff8eb;border:1px solid #e7d5b3;border-left:5px solid #c88a37;border-radius:.65rem;font-size:.95rem;color:#64400c}#issues p+p{margin-top:.35rem}.grid{display:grid;grid-template-columns:16.75rem 1fr;gap:1rem;margin-top:1rem;align-items:start}aside{position:sticky;top:1rem;padding:1rem}#domains{margin-top:.7rem;display:grid;gap:.3rem}.domain{padding:.5rem;border:1px solid transparent;border-radius:.5rem;text-align:left;font-size:.88rem}.domain .row{flex-wrap:nowrap;gap:.4rem}.domain b{font-size:.78rem;font-weight:700;white-space:nowrap}.bar{margin-top:.35rem;height:5px;display:block;background:#dce7e7;border-radius:10px;overflow:hidden}.bar i{display:block;height:5px;background:#168775;border-radius:10px}button[aria-pressed=true]{border-color:#087d72;background:#edf9f6;color:#09584e;box-shadow:0 0 0 1px #087d72}aside .small{border-top:1px solid var(--line);margin-top:.8rem;padding-top:.75rem;font-size:.82rem}.filters{display:flex;flex-wrap:wrap;gap:.55rem;align-items:end;margin:1rem 0}.filters label:first-child{flex:1;min-width:min(13rem,100%)}.filters label select,.filters label input{width:100%}.filters button{font-size:.86rem}.items{margin-top:.3rem}.item{border-top:1px solid var(--line);padding:.8rem .1rem .8rem .15rem}.item summary{display:grid;grid-template-columns:2.1rem 1fr auto;gap:.55rem;align-items:start;list-style:none;font-size:.95rem}.item summary::-webkit-details-marker{display:none}.num{font-weight:600;color:#536773;font-variant-numeric:tabular-nums}.flag{display:inline-block;font-size:.7rem;letter-spacing:.02em;font-weight:650;padding:.14rem .38rem;color:#384f62;background:#edf1f6;border-radius:.4rem;white-space:nowrap;margin-left:.5rem}.badge{display:inline-block;border-radius:1rem;padding:.14rem .56rem;white-space:nowrap;font-size:.8rem;font-weight:650}.item .small{padding:.45rem 0 0 2.65rem;overflow-wrap:anywhere}.reason{color:#714314;margin:-.55rem .3rem .7rem 2.8rem;font-size:.88rem;overflow-wrap:anywhere}#compare{margin-top:1rem}.scroll{overflow:auto;margin-top:.9rem;max-height:66vh}.scroll table{border-collapse:separate;border-spacing:0;width:100%;text-align:left;font-size:.88rem}.scroll th,.scroll td{border-bottom:1px solid var(--line);padding:.7rem .6rem;min-width:10rem}.scroll th:first-child{min-width:15rem}.scroll th{background:#f5f9fa}.scroll thead th{position:sticky;top:0;z-index:2;color:var(--blue);background:#e7f2f4;overflow-wrap:anywhere}.scroll tr:first-child td{font-weight:700}footer{padding:0 0 2rem;color:var(--faint);font-size:.86rem}#rules{margin-top:1rem;overflow-wrap:anywhere}#rules p{margin-top:.6rem}summary{font-weight:600}#empty{padding:1rem 0}.mono{font-family:Consolas,monospace;overflow-wrap:anywhere}#current{font-weight:600}#note{font-size:.9rem;margin-top:.4rem}.bar,.metric,.badge{print-color-adjust:exact}
+@media(max-width:1020px){#hero{grid-template-columns:auto 1fr}#status{grid-column:1/-1}.metric{flex:1}aside{position:static}.grid{grid-template-columns:1fr}#domains{grid-template-columns:repeat(auto-fit,minmax(12rem,1fr))}}
+@media(max-width:600px){:root{font-size:15px}main,header>div,footer{width:94%}.grid{gap:.7rem}section,aside,article{padding:.9rem}#hero{gap:.7rem}.dial{width:6rem;height:6rem}.dial div{width:5rem;height:5rem}.dial b{font-size:1.65rem}#identity h2{font-size:1.2rem}.row{gap:.45rem}#status{gap:.26rem}.metric{min-width:0;padding:.48rem;font-size:.76rem}.metric b{font-size:1.45rem}.item summary{grid-template-columns:1.7rem 1fr;gap:.3rem}.item .badge{grid-column:2;justify-self:start}.item .small{padding-left:2rem}.reason{margin-left:2.1rem}.filters>*{flex-grow:1}.filters{gap:.4rem}.scroll th:first-child{min-width:11rem}#domains{grid-template-columns:repeat(2,minmax(0,1fr))}.domain{padding:.42rem;font-size:.78rem}#tools label{width:100%}}
+@media print{header{color:#111;background:white;border:none;padding:.5rem 0 2rem}header p,.eyebrow{color:#333}#tools,.filters,aside,#compare{display:none}.grid,section,article{display:block;box-shadow:none}.item{break-inside:avoid}.item summary{display:flex;gap:.6rem}.item summary span:nth-child(2){flex:1}.dial{background:none}.dial b{font-size:1.6rem}}
+#baseline{margin-top:.8rem;border-left:5px solid #168775;background:#fbfefd;padding:.85rem 1rem}#baseline h2{font-size:1rem}#baseline p{margin-top:.25rem;color:#495f6a;font-size:.88rem}#baseline strong{font-size:1rem}#baseline .links{margin-top:.5rem;display:flex;gap:.5rem;flex-wrap:wrap}.links button{padding:.3rem .7rem;font-size:.82rem;min-height:34px}#baseline button[aria-pressed=true]{background:#123e50;color:white}.regr{color:#a32832;background:#fcecee}.gain{color:#086655;background:#e2f5ef}
+#cost{margin-top:.8rem;padding:1rem 1.25rem}
+#costStats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1rem;margin-top:.6rem}
+#costStats>div{border-left:3px solid #bdced0;padding-left:.72rem;min-width:0;overflow-wrap:anywhere}
+#costStats>div:nth-child(3){border-color:#0a8679}
+#costStats b{font-size:1.4rem;line-height:1.25;display:block;color:var(--ink);letter-spacing:-.03em}
+#cost details{margin-top:.9rem}#cost p{margin-top:.45rem}#cost summary{font-size:.92rem;color:#09695f}
+#timings,#costStats{font-variant-numeric:tabular-nums}
+#timings th,#timings td{min-width:4.6rem;font-size:.85rem;text-align:right;padding:.48rem .55rem;white-space:nowrap}
+#timings th:first-child{min-width:11.8rem;text-align:left;position:sticky;left:0;white-space:normal;overflow-wrap:anywhere}
+#timings thead th:first-child{z-index:3}#timings tbody tr:first-child td{font-weight:400}
+#timings tr.alert td{background:#fff1eb;color:#882817}
+#timings tr.model th{color:var(--pass);background:#edf9f5}
+#timings tfoot td,#timings tfoot th{font-weight:700;background:#deefec}
+#cost p.small{overflow-wrap:anywhere}
+@media(max-width:800px){#costStats{grid-template-columns:repeat(3,minmax(0,1fr))}#cost{padding:.9rem}#costStats b{font-size:1.2rem}}
+@media(max-width:480px){#costStats{grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem}#timings th:first-child{min-width:8.1rem;max-width:9.5rem}}
+</style></head>
+<body>
+<header><div><div class="row"><div class="eyebrow">K2 &nbsp; / &nbsp; Application benchmark</div><span class="eyebrow" id="version"></span></div>
+<h1>Harbour quality</h1><p>One investigation desk. Two users. <span id="total"></span> checks against the delivered application.</p>
+<div id="tools"><label>Attempt<select id="attempt"></select></label>
+<button class="secondary" id="toggle" aria-controls="compare" aria-expanded="false">Compare attempts</button></div>
+</div></header>
+<main>
+<section id="hero" aria-label="Score"><div class="dial" id="dial"><div><b id="score"></b><span>verified</span></div></div>
+<div id="identity"><div class="tag" id="provider"></div><h2 id="model"></h2><strong id="verdict"></strong>
+<p id="run"></p><p id="details"></p></div><div id="status"></div></section>
+<section id="baseline" aria-label="Baseline comparison" hidden></section>
+<div id="issues" hidden></div>
+<section id="cost" hidden aria-labelledby="costTitle">
+<div class="row"><h2 id="costTitle">Time and usage</h2><span class="tag" id="meter"></span></div>
+<div id="costStats"></div>
+<p id="tokenSummary" class="small"></p>
+<p id="linked" class="small" hidden></p>
+<details id="tasks"><summary>Task timings, attempts and tokens</summary>
+<div class="scroll" tabindex="0" aria-label="Task usage by attempt"><table id="timings"></table></div>
+<p class="small" id="coverage"></p>
+<p class="small">Elapsed time includes pauses between commands. Active time adds the measured tasks through verification. K2 steps use no model tokens. A dash means unavailable or inapplicable. Cached input and reasoning output are already included in their parent counts.</p>
+</details></section>
+<section id="compare" hidden><h2>Side-by-side results</h2><p id="note"></p><div class="scroll" tabindex="0" aria-label="Model by requirement comparison"><table id="matrix"></table></div></section>
+<div class="grid">
+<aside><div class="row"><h2>By area</h2><button id="all" type="button">All</button></div><div id="domains"></div>
+<div class="small">Every check has equal weight. A critical failure is flagged regardless of the percentage. Select an area or count to filter.</div></aside>
+<article>
+<div class="row"><h2 id="current">All requirements</h2><div aria-live="polite" id="count" class="sub"></div></div>
+<div class="filters"><label>Find a check<input type="search" id="find" placeholder="Search tasks, files, access…"></label>
+<label>Show<select id="filter"><option value="all">All outcomes</option><option value="pass">Passed</option><option value="broken">Broken</option><option value="unverified">Unverified</option><option value="gaps">All gaps</option><option value="critical">Critical only</option></select></label><button id="reset">Clear</button></div>
+<div class="small">Open a requirement to see the evidence used.</div>
+<div id="items" class="items"></div>
+</article>
+</div>
+<section id="rules"><details><summary>Scoring, evidence and comparability</summary>
+<p>The percentage is the share of all checks with evidence supporting every required condition. A contradictory result is broken. A missing observation is unverified. Both earn zero. A named baseline preserves its actual score. Changes are shown in percentage points. Reviewer findings can mark an automatic pass as broken. Critical checks cover access, integrity, workflow state and Designer isolation.</p>
+<p>K2 runs the business tests. The installed evidence validator is a separate consistency check. A complete, valid runner record can still miss a business requirement. Host problems, intervention and changes of release must be reviewed before attributing failures to a model.</p>
+<p>One check uses simulated external repositories and embedded hosts. All package analysis is local. The visual checks cover sampled contrast and layout. They cannot certify accessibility or judge visual taste. A score describes an instrumented app and its recorded checks. Publish a model comparison only after recording each model ID and the stable release.</p>
+<p id="ids" class="small mono"></p></details></section></main>
+<footer>Harbour quality · Offline scorecard · No external requests</footer>
+<script type="application/json" id="dataset">__K2_RESULTS__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),dataset=JSON.parse($('dataset').textContent),runs=dataset.runs;
+const names={pass:'Passed',broken:'Broken',unverified:'Unverified'};
+function tag(name,t,cls){const n=document.createElement(name);if(cls)n.className=cls;if(t!==null)n.textContent=t;return n}
+const badge=s=>tag('span',names[s],'badge '+s);
+const pct=r=>r.percent==null?'—':r.percent+'%';
+let run=runs[0],group='',difference='';
+function baseline(){
+ const el=$('baseline'),b=dataset.baseline,delta=run.comparison;
+ el.replaceChildren();el.hidden=!b;
+ if(!b)return;
+ const header=tag('div',null,'row');
+ header.append(tag('h2','Baseline · '+b.name+' · '+b.code+' · '+b.percent+'%'));
+ el.append(header,tag('p',b.note));
+ if(!delta||!delta.comparable){el.append(tag('p',delta?.reason||'No comparable result.'));return}
+ const n=delta.delta;
+ header.append(tag('strong',(n>0?'+':'')+n+' percentage points',n<0?'regr':n>0?'gain':''));
+ const changes=Object.values(delta.changes);
+ if(!changes.length)el.append(tag('p','All check outcomes match the baseline.'));
+ else{
+   const links=tag('div',null,'links');
+   for(const label of [...new Set(changes)]){
+    const button=tag('button',label+' · '+changes.filter(x=>x===label).length);
+    button.dataset.change=label;
+    button.onclick=()=>{difference=difference===label?'':label;group='';$('filter').value='all';$('find').value='';draw()};
+    links.append(button)
+   }
+   el.append(links)
+ }
+ if(delta.differentSettings.length)el.append(tag('p','Different run conditions — '+delta.differentSettings.join(', ')+'. Review these before ranking models.'));
+}
+$('version').textContent=runs[0].rubric;
+runs.forEach((r,i)=>{const m=r.metadata;const o=tag('option',m.model+' · '+m.code+' · '+pct(r));o.value=i;$('attempt').append(o)});
+const number=v=>v==null?'—':v.toLocaleString('en-US');
+function seconds(v){
+ if(v==null)return '—';
+ if(v<60)return (v>0&&v<.01?'<0.01':Number(v.toFixed(2)))+'s';
+ let n=Math.round(v);
+ return (n>=3600?Math.floor(n/3600)+'h ':'')+Math.floor(n%3600/60)+'m '+n%60+'s'
+}
+function usage(t,key){
+ const v=t?.usage?.[key],observed=t?.observed?.[key];
+ return v==null&&observed?'≥'+number(observed):number(v)
+}
+const tKeys=['input_tokens','cached_input_tokens','output_tokens','reasoning_output_tokens','total_tokens'];
+function costs(m){
+ const t=m.metrics;
+ $('cost').hidden=!t;
+ if(!t)return;
+ $('meter').textContent={codex:'Codex CLI',operator:'Operator supplied',unavailable:'No model counters'}[t.origin]||'';
+ const stats=$('costStats');
+ stats.replaceChildren();
+ for(const [label,value] of [['Elapsed',seconds(t.wallSeconds)],['Active',seconds(t.activeSeconds)],['Total tokens',usage(t,'total_tokens')],
+                             ['Task retries',number(t.retries)],['Failed attempts',number(t.failedAttempts)]]){
+   const block=tag('div',null,'small');block.append(tag('b',value),tag('span',label));stats.append(block)
+ }
+ $('tokenSummary').textContent=['Model '+seconds(t.modelSeconds),'K2 steps '+seconds(t.k2Seconds),
+    'Input '+usage(t,'input_tokens'),'Cached '+usage(t,'cached_input_tokens'),'Output '+usage(t,'output_tokens'),
+    'Failed tools '+number(t.toolFailures),'Reconnects '+number(t.reconnects)].join(' · ');
+ $('linked').hidden=!m.series;
+ if(m.series){
+   const s=m.series;
+   $('linked').textContent='Linked attempts '+[...m.priorRuns.map(x=>x.code),m.code].join(' → ')+
+     ' · '+s.runRetries+' full retries · '+seconds(s.activeSeconds)+' active · '+usage(s,'total_tokens')+' total tokens · '+
+     number(s.failedAttempts)+' failed task attempts.'
+ }
+ const table=$('timings'),thead=tag('thead',null),head=tag('tr',null);
+ for(const label of ['Task','Try','Outcome','Time','Input','Cached','Output','Reasoning','Tokens','Tools','Failed tools','Reconnects']){
+   const h=tag('th',label);h.scope='col';head.append(h)
+ }
+ thead.append(head);table.replaceChildren(thead);
+ const body=tag('tbody',null);
+ function line(where,label,kind,cols){
+   const tr=tag('tr',null,kind),h=tag('th',label);h.scope='row';tr.append(h);
+   cols.forEach(x=>tr.append(tag('td',x)));where.append(tr)
+ }
+ for(const x of t.tasks){
+   const prefix=x.kind==='model'?'Model · ':x.kind==='k2'?'K2 · ':'';
+   line(body,prefix+x.task,x.kind+(x.status==='passed'?'':' alert'),
+     [x.attempt,x.status,(x.estimate?'≈':'')+seconds(x.seconds),...tKeys.map(k=>usage(x,k)),number(x.toolCalls),
+      number(x.toolFailures),number(x.reconnects)])
+ }
+ const foot=tag('tfoot',null);
+ line(foot,'Model total','',[number(t.modelAttempts),'',seconds(t.modelSeconds),...tKeys.map(k=>usage(t,k)),
+     number(t.toolCalls),number(t.toolFailures),number(t.reconnects)]);
+ table.append(body,foot);
+ const notes=[];
+ if(t.modelAttempts)notes.push('Token totals reported for '+t.reported.total_tokens+' of '+t.modelAttempts+' model calls. Cache counts reported for '+
+     t.reported.cached_input_tokens+'.');
+ else notes.push('There is no model usage record for this run.');
+ if(t.tasks.some(x=>x.estimate))notes.push('≈ marks an interrupted step timed through runner exit.');
+ if(t.modelAttempts&&t.reported.total_tokens<t.modelAttempts)notes.push('≥ shows a lower bound where only some calls reported usage.');
+ notes.push('Retries and failures count observed task attempts. Failed tools and provider reconnects are separate.');
+ $('coverage').textContent=notes.join(' ')
+}
+function render(){
+ const r=run,m=r.metadata,counts=r.counts;
+ difference='';baseline();$('total').textContent=r.checks.length;
+ $('version').textContent=r.rubric;
+ $('score').textContent=pct(r);$('dial').style.setProperty('--part',(100*counts.pass/r.checks.length)+'%');
+ $('dial').style.setProperty('--end',(100*(counts.pass+counts.broken)/r.checks.length)+'%');
+ $('provider').textContent=[m.provider,m.code,'K2 skills '+(m.suite||'unknown')].join('   /   ');
+ $('model').textContent=m.model;$('verdict').textContent=r.verdict;
+ $('run').textContent=[m.mode,m.note,m.support&&m.support!=='none'?m.support:'',m.attempt?'Attempt '+m.attempt:''].filter(Boolean).join(' · ');
+ costs(m);
+ $('details').textContent=[m.effort?'Effort '+m.effort:'','Receipt validation '+r.validation.status].filter(Boolean).join(' · ');
+ $('ids').textContent=['Revision '+(m.revision||'unknown'),'Prompt '+(m.prompt||'unknown'),m.context?'Context '+m.context:'',
+    m.client||'',m.started||''].filter(Boolean).join(' · ');
+ $('issues').replaceChildren();
+ const messages=[...r.issues];
+ if(r.criticalFailures.length)messages.unshift('Critical failures — '+r.criticalFailures.join(', '));
+ if(r.criticalUnknown.length)messages.push(r.criticalUnknown.length+' critical checks remain unverified.');
+ if(r.verdict==='Requirements missed')messages.unshift(r.checks.filter(x=>x.status==='broken').slice(0,3).map(x=>x.id+' · '+x.reason).join(' '));
+ $('issues').hidden=!messages.length;for(const msg of messages)$('issues').append(tag('p',msg));
+ $('status').replaceChildren();
+ for(const [value,label] of Object.entries(names)){
+   const b=tag('button',null,'metric '+value);b.append(tag('b',counts[value]),tag('span',label));
+   b.onclick=()=>{difference='';group='';$('filter').value=value;$('find').value='';draw()};$('status').append(b)
+ }
+ $('domains').replaceChildren();
+ for(const [g,n] of Object.entries(r.groups)){
+   const b=tag('button',null,'domain'),row=tag('div',null,'row'),bar=tag('span',null,'bar'),fill=tag('i',null);
+   row.append(tag('span',g),tag('b',n+'/'+r.groupSizes[g]));fill.style.width=(100*n/r.groupSizes[g])+'%';bar.append(fill);b.append(row,bar);b.dataset.group=g;
+   b.onclick=()=>{difference='';group=g; $('filter').value='all';$('find').value='';draw()};$('domains').append(b)
+ }
+ draw()
+}
+function draw(){
+ $('current').textContent=difference||group||'All requirements';
+ for(const b of document.querySelectorAll('[data-change]'))b.setAttribute('aria-pressed',String(difference===b.dataset.change));
+ const search=$('find').value.trim().toLowerCase(),filter=$('filter').value;
+ for(const b of $('domains').children)b.setAttribute('aria-pressed',String(group===b.dataset.group));
+ $('all').setAttribute('aria-pressed',String(!group));
+ const list=$('items');list.replaceChildren();
+ const hits=run.checks.filter(x=>(!difference||run.comparison?.changes?.[x.id]===difference)&&(!group||group===x.group)&&(filter==='all'||filter===x.status||
+   (filter==='gaps'&&x.status!=='pass')||(filter==='critical'&&x.critical))&&
+   [x.id,x.group,x.title,x.reason,...x.evidence].join(' ').toLowerCase().includes(search));
+ $('count').textContent=hits.length+' of '+run.checks.length+' checks';
+ hits.sort((a,b)=>['broken','unverified','pass'].indexOf(a.status)-['broken','unverified','pass'].indexOf(b.status));
+ for(const x of hits){
+  const item=tag('details',null,'item'),title=tag('summary',null),caption=tag('span',x.title);
+  const change=run.comparison?.changes?.[x.id];
+  if(change)caption.append(tag('span',change,'flag '+(x.status==='pass'?'gain':'regr')));
+  if(x.manual)caption.append(tag('span','Reviewed','flag'));
+  if(x.critical)caption.append(tag('span','Critical','flag'));
+  title.append(tag('span',x.id,'num'),caption,badge(x.status));
+  item.append(title,tag('div',x.group+' · '+(x.status==='pass'?'Full credit':'No credit'),'small'));
+  item.append(tag('div',x.evidence.length?x.evidence.join(' · '):'No supporting receipt.','small mono'));
+  list.append(item);
+  if(x.status!=='pass')list.append(tag('div',x.reason,'reason'))
+ }
+ if(!hits.length)list.append(tag('p','No matching requirements.','small'));
+}
+function compare(){
+ const table=$('matrix'),header=tag('thead',null),head=tag('tr',null);
+ head.append(tag('th','Requirement'));
+ for(const r of runs){const m=r.metadata;const h=tag('th',m.model);h.append(tag('div',m.code+' · '+m.provider,'small'));head.append(h)}
+ header.append(head);table.append(header);
+ const body=tag('tbody',null);
+ function row(title,cell){const tr=tag('tr',null);const label=tag('th',title);label.scope='row';tr.append(label);
+  runs.forEach(r=>{const td=tag('td',null);td.append(cell(r));tr.append(td)});body.append(tr)}
+ row('Verified',pct);row('Verdict',r=>r.verdict);row('Suite',r=>r.metadata.suite||'Unknown');
+ row('Change vs baseline',r=>r.comparison?.comparable?r.comparison.delta+' pp':'—');
+ row('Critical failures',r=>r.criticalFailures.join(', ')||'—');
+ for(const [label,key] of [['Elapsed time','wallSeconds'],['Active time','activeSeconds'],['Model time','modelSeconds'],['K2 steps','k2Seconds']])
+   row(label,r=>seconds(r.metadata.metrics?.[key]));
+ for(const [label,key] of [['Task retries','retries'],['Failed attempts','failedAttempts'],['Model calls','modelAttempts'],
+     ['Failed tools','toolFailures'],['Reconnects','reconnects']])row(label,r=>number(r.metadata.metrics?.[key]));
+ for(const [label,key] of [['Total tokens','total_tokens'],['Input tokens','input_tokens'],['Cached input','cached_input_tokens'],
+     ['Output tokens','output_tokens'],['Reasoning output','reasoning_output_tokens']])row(label,r=>usage(r.metadata.metrics,key));
+ if(runs.some(r=>r.metadata.series)){
+   row('Linked retries',r=>number(r.metadata.series?.runRetries));
+   row('Series active time',r=>seconds(r.metadata.series?.activeSeconds));
+   row('Series tokens',r=>usage(r.metadata.series,'total_tokens'))
+ }
+ if(runs.every(r=>r.gradingId===runs[0].gradingId))for(const g of Object.keys(runs[0].groups))row(g,r=>r.groups[g]+'/'+r.groupSizes[g]);
+ const matching=runs.every(r=>r.gradingId===runs[0].gradingId);
+ if(matching)runs[0].checks.forEach((x,i)=>row(x.id+' · '+x.title,r=>badge(r.checks[i].status)));
+ table.append(body);
+ const conditions=new Set(runs.map(r=>JSON.stringify(['revision','prompt','protocol','context','mode','effort','client','timeout','retryLimit','support','attempt'].map(k=>r.metadata[k]))));
+ $('note').textContent=!matching?'Rubrics differ. Regrade the saved evidence to compare features.':conditions.size>1?'Different releases, prompts, context or run settings. Treat this as a diagnostic comparison.':
+  'Matches the recorded release, prompt and settings. Check environment and assistance before ranking models.';
+}
+$('find').oninput=draw;$('filter').onchange=draw;$('all').onclick=()=>{group='';difference='';draw()};
+$('reset').onclick=()=>{group='';difference='';$('find').value='';$('filter').value='all';draw()};
+$('attempt').onchange=()=>{run=runs[Number($('attempt').value)];group='';$('find').value='';$('filter').value='all';render()};
+$('toggle').hidden=runs.length<2;
+$('toggle').onclick=()=>{const el=$('compare');el.hidden=!el.hidden;$('toggle').setAttribute('aria-expanded',String(!el.hidden));$('toggle').textContent=el.hidden?'Compare attempts':'Hide comparison'};
+compare();render();
+</script></body></html>
