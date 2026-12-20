@@ -3,8 +3,8 @@
 This project-local log captures reusable evidence for improving the K2 skills that created or maintained this solution. It is a handoff queue, not authorization to edit installed skills.
 
 - Initialized: 2026-10-28
-- Last reviewed: 2026-12-20
-- Next learning ID: `K2L-0087`
+- Last reviewed: 2026-12-21
+- Next learning ID: `K2L-0090`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -1086,3 +1086,31 @@ Reviewed 0075 through 0084 and the existing backlog. Recommend the Builder revie
 ## Review history - 2026-12-20 packaged profile delivery
 
 Reviewed K2L-0056 and K2L-0083 through K2L-0086 and the existing queue. Recommend shipping the guarded resource delivery and read-only diagnostics together. Retain the previous layout, example portability and API support questions. Verify the internal resource handler on each new K2 build before adopting the pattern there.
+
+### K2L-0087 - Score the delivered application separately from runner completion
+
+- Owner: $k2-builder, $k2-smartforms
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: An otherwise complete application missed a delivery requirement. A stopped journey produced further records during recovery. Focused mutation tests isolated faulty observations without modifying archived evidence.
+- Acceptance: Use stable IDs for individual requirements. Distinguish missing evidence from failed checks. Validate timing and exclude later assisted work from the original result.
+
+### K2L-0088 - Keep reviewed application baselines reproducible
+
+- Owner: $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: The comparison detected fixes, regressions and lost observations. Selecting the previous reference recovered the original result. A manual finding could lower the score without changing the source.
+- Acceptance: Keep immutable named snapshots and actual percentages. Regrade after a rubric change. Publish model comparisons only after a stable release with a recorded model and configuration.
+
+### K2L-0089 - Measure work at the boundary where it happens
+
+- Owner: $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: Separate synthetic agent responses combined into one accepted brief and passed the installed preview. Tests preserved retry costs, partial counters and failed operations across regrades. K2 receipts provide step durations while Codex records usage per turn.
+- Acceptance: Preserve one-shot mode. Measure optional design, workflow and sample-data calls independently. Count cached input and reasoning output once, mark absent counters, separate task failures from assertions and never retry a live write for a score.
+
+## Review history - 2026-12-21 application grading and onboarding
+
+Reviewed K2L-0084 through K2L-0089 and the open workflow layout, example portability and API support questions. Recommend the three Builder changes above together with their offline tests. Keep the rubric outside the agent packet. Use the short README and linked guides for setup. Defer model results to a stable release.
