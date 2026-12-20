@@ -4,7 +4,7 @@ This project-local log captures reusable evidence for improving the K2 skills th
 
 - Initialized: 2026-10-28
 - Last reviewed: 2026-12-20
-- Next learning ID: `K2L-0081`
+- Next learning ID: `K2L-0083`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -1020,3 +1020,23 @@ Reviewed 0059, 0067, 0077, 0078 and 0079. Keep the fresh reservation in Builder,
 ## Review history - 2026-12-20 master and child evidence
 
 Reviewed 0057, 0075 and 0080. Extend the existing protected trial with application-specific drafts and a single-session file selection test. Retain native, styled and control reads separately.
+
+### K2L-0081 - Record the failing tab operation without retrying writes
+
+- Owner: $k2-smartforms
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: An intake user timed out during the deferred child test after the first draft. Database and worklist both showed no Start, participants or files. Three subsequent read-only cycles passed. The root cause is unconfirmed.
+- Acceptance: Use bounded actionability waits for tab activation. Record tab name, dialog count and transition. Recheck the saved key, identity and task state before a reviewed continuation. Require a clean complete run for acceptance.
+
+### K2L-0082 - Count the documents selected for a scenario
+
+- Owner: $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: Summing every optional reference obscured what an individual run could read. Five explicitly selected files for the initial trial guides totalled 4,875, 4,967 and 4,997 o200k_base tokens. Duplicate and invalid path tests passed.
+- Acceptance: Provide --trials and repeatable --include with explicit reading sets. Report the encoding and separate core and reference totals. Exclude chat, command output and hidden context from these estimates.
+
+## Review history - 2026-12-20 diagnostics and document counts
+
+Reviewed 0067, 0077, 0081 and 0082. Keep the interaction diagnostics in SmartForms and the reading-set measurement in source tooling. Do not expand default skill instructions with benchmark-specific evidence.

@@ -22,8 +22,14 @@ async function fixture(state){
    const seen=(s)=>until(()=>has(s),'Expected content not visible.');
    const tab=async s=>{
      const item=t.locator('.tab-text:visible').filter({hasText:new RegExp('^'+s+'$')});
-     if(!(await item.isVisible()))await t.getByText(s,{exact:true}).filter({visible:true}).first().click();
-     else await item.click();
+     const link=await item.isVisible()?item:t.getByText(s,{exact:true}).filter({visible:true}).first();
+     try{await link.click({timeout:20000})}
+     catch(error){
+       if(error.name!=='TimeoutError')throw error;
+       const popup=await t.locator('.popup:visible').count();
+       const blocked=await t.locator('.ajaxLoader:visible,.modalizer:visible,.overlay:visible').count();
+       throw Error('Tab timeout '+s+' (dialogs '+popup+', overlays '+blocked+'). Verify the current screen before proceeding.');
+     }
      await wait(160);
    };
    const input=async(k,v)=>{const x=field(k);await x.fill(String(v));await x.blur()};

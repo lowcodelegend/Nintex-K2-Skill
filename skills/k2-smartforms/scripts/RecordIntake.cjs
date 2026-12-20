@@ -88,7 +88,7 @@ async function intake(x){
  return {a,b};
 }
 async function firstUse(x,a){
- const {mark,tabName}=x;
+ const {step,mark,tabName}=x;
  const ready=a.t.locator('[name=dlbLoadedFiles]').first();
  const flag=async()=> (await ready.textContent()).trim();
  check(await ready.count()===1&&await flag()==='','Secondary data loaded before use.');
@@ -100,11 +100,14 @@ async function firstUse(x,a){
  };
  a.t.on('request',requests);
  try{
+  step('initial Documents tab');
   await a.tab('Documents');
   await until(async()=>await flag()==='current','Expected a delayed Files read.');
   await wait(370);check(calls===1,'First focus needs exactly one call.');
+  step('revisit Documents tab');
   await a.tab(tabName);await a.tab('Documents');await wait(440);
   check(calls===1,'Second focus repeated a read.');
+  step('refresh parent before next child visit');
   await a.tab(tabName);await a.click('Reload');
   await until(async()=>await flag()==='','Refreshing the parent kept stale child state.');
   await wait(1200);const before=calls;
@@ -114,6 +117,7 @@ async function firstUse(x,a){
   await until(async()=>await flag()==='current','Could not reload children on focus.');
   await wait(340);check(calls-before===1,'Parent refresh did not schedule exactly one read.');
   check(await a.t.getByRole('application',{name:/TXT, PDF or PNG up to 1 MiB/i}).isVisible(),'Missing K2 attachment name.');
+  step('return after programmatic Documents navigation');
   await a.tab(tabName);
   mark('secondary list first visit, return and explicit reload',{first:1,repeat:0,afterReload:1,programmatic:await link.isVisible()});
  }finally{a.t.off('request',requests)}
@@ -147,4 +151,4 @@ async function evidence(x,a){
  await a.tab(tabName);
  mark('withdraw with history retained');
 }
-module.exports={intake,evidence,verifyHint};
+module.exports={intake,evidence,verifyHint,firstUse};

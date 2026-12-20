@@ -166,6 +166,11 @@ async function investigation(x){
  await setup(x);
  await require('./RecordSchedule.cjs').schedule(x,false);
  const {a,b}=await intake(x);
+ await reviewDraft(x,a,b);
+}
+async function reviewDraft(x,a,b){
+ await a.equals('lblStatus','Draft');
+ check(await a.field('txtSubject').inputValue()===x.title,'Wrong draft record.');
  await participation(x,a,b);
  if(x.brief.requireDocument){
   await a.current('Draft');await a.error('Submit',/required supporting document/);
@@ -223,4 +228,4 @@ async function completion(x){
  await require('./RecordExamples.cjs').authorDrafts(x);
  await require('./RecordSchedule.cjs').schedule(x,true);
 }
-module.exports={investigation,completion,finishRedirect};
+module.exports={investigation,completion,finishRedirect,reviewDraft};
