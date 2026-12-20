@@ -4,6 +4,8 @@ description: Model, publish, verify and clean up native K2 SmartBox SmartObjects
 ---
 
 # SmartBox
+For data-first work ask about a future app and offer [early discovery](../k2-builder/references/composition.md). Separate [documents and host](../k2-builder/references/documents-and-hosts.md). Prefer [native reporting](../k2-builder/references/native-reporting.md) where feasible.
+
 Start new models with [data-first access](../k2-builder/references/data-first.md). Write and validate k2-data-access.json. Decide whether native grants cover visibility and writes before choosing SmartBox.
 
 For new apps requiring business roles default to [K2-managed access](../k2-builder/references/native-access.md). Configure SmartBox Data Access separately. Review default Full grants. Prove protected writes and direct calls independently of list filters.

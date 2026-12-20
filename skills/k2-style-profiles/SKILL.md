@@ -4,6 +4,8 @@ description: Create, deploy and troubleshoot K2 Five Style Profiles, hosted CSS 
 ---
 
 # K2 Style Profiles
+For new applications follow [build waves](../k2-builder/references/view-waves.md). Verify a profile-free native baseline before adding a requested profile and reviewed assets.
+
 
 Follow the builder profile and project feedback process. Use an existing application category and unique names. Copy `assets/template` into the solution and keep source files outside K2 installation directories.
 

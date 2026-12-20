@@ -252,7 +252,7 @@ namespace K2SmartFormsCli
 
         private static void PrintVersion()
         {
-            Console.WriteLine("k2forms 0.68.0");
+            Console.WriteLine("k2forms 0.68.1");
         }
 
         private static void PrintHelp()

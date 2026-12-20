@@ -4,7 +4,7 @@ This project-local log captures reusable evidence for improving the K2 skills th
 
 - Initialized: 2026-10-28
 - Last reviewed: 2026-12-20
-- Next learning ID: `K2L-0044`
+- Next learning ID: `K2L-0045`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -665,3 +665,12 @@ Reviewed the previous open follow-ups. Designer round trips, integration repeata
 - Evidence: Native ACL checks require named targets and role IDs. With the data contract, design and handoff tests passed on PowerShell 5.1 and 7. The five installed wrappers rejected missing ownership. A SmartBox project passed Builder validation with and without the companion document.
 - Acceptance: Preserve lightweight shared reads and personal ownership without RBAC. Reject inconsistent caller mappings, undeclared methods, parent cycles, workflow reuse and policy drift. Deployment requires resolution of deferred decisions.
 - Feedback history: 2026-12-20 reviewed K2L-0041 and K2L-0042. Recommend upstream coverage comparing declared operations to live generated methods and effective SmartBox rights. Require actual direct-call evidence before reporting enforcement.
+
+### K2L-0044 - Resolve independent storage, document and presentation choices
+
+- Owner: $k2-builder, $k2-smartforms, $k2-smartbox-smartobjects
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: Register deployed and rendered with two synthetic records, a shared header and three inherited debug tables. The Query SDK returned one aggregate group. A separate native Dynamic Chart rendered the snapshot count of two. The cross-product test covers nine repository/host pairs, and the stage model passed insertion and stale revision tests.
+- Acceptance: A data-only request can start discovery early. External documents keep references. Build the native UI before styling and custom controls. Preserve declared View contracts. Distinguish SDK reads from published query methods and actual host verification.
+- Feedback history: 2026-12-20 reviewed K2L-0042 and K2L-0043. Next upstream checks should publish a native Query via supported APIs and validate its P&D dependencies, exercise a real SharePoint library and ordinary-user embedded sign-in, and test a running case with an inserted child workflow.

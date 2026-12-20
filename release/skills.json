@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "suiteName": "k2-skills",
-  "suiteVersion": "1.0.5",
+  "suiteVersion": "1.1.0",
   "skills": [
     {
       "name": "k2-sql-smartobjects",
-      "version": "0.10.0",
+      "version": "0.10.1",
       "platform": "win-x64",
       "buildScript": "skills/k2-sql-smartobjects/scripts/build.ps1",
       "buildParameters": {
@@ -21,12 +21,12 @@
         "arguments": [
           "version"
         ],
-        "expectedOutput": "k2sql 0.10.0"
+        "expectedOutput": "k2sql 0.10.1"
       }
     },
     {
       "name": "k2-smartbox-smartobjects",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "platform": "win-x64",
       "buildScript": "skills/k2-smartbox-smartobjects/scripts/build.ps1",
       "buildParameters": {
@@ -42,12 +42,12 @@
         "arguments": [
           "version"
         ],
-        "expectedOutput": "k2smartbox 0.3.0"
+        "expectedOutput": "k2smartbox 0.3.1"
       }
     },
     {
       "name": "k2-package-deployment",
-      "version": "0.1.4",
+      "version": "0.1.5",
       "platform": "win-x64",
       "buildScript": null,
       "builtFiles": [],
@@ -56,12 +56,12 @@
         "arguments": [
           "version"
         ],
-        "expectedOutput": "k2package 0.1.4"
+        "expectedOutput": "k2package 0.1.5"
       }
     },
     {
       "name": "k2-smartforms",
-      "version": "0.68.0",
+      "version": "0.68.1",
       "platform": "win-x64",
       "buildScript": "skills/k2-smartforms/scripts/build.ps1",
       "buildParameters": {
@@ -77,12 +77,12 @@
         "arguments": [
           "version"
         ],
-        "expectedOutput": "k2forms 0.68.0"
+        "expectedOutput": "k2forms 0.68.1"
       }
     },
     {
       "name": "k2-style-profiles",
-      "version": "0.16.4",
+      "version": "0.16.5",
       "platform": "win-x64",
       "buildScript": "skills/k2-style-profiles/scripts/build.ps1",
       "buildParameters": {
@@ -98,12 +98,12 @@
         "arguments": [
           "version"
         ],
-        "expectedOutput": "k2style 0.16.4"
+        "expectedOutput": "k2style 0.16.5"
       }
     },
     {
       "name": "k2-workflows",
-      "version": "0.22.0",
+      "version": "0.22.1",
       "platform": "win-x64",
       "buildScript": "skills/k2-workflows/scripts/build.ps1",
       "buildParameters": {
@@ -119,12 +119,12 @@
         "arguments": [
           "version"
         ],
-        "expectedOutput": "k2wf 0.22.0"
+        "expectedOutput": "k2wf 0.22.1"
       }
     },
     {
       "name": "k2-builder",
-      "version": "0.41.0",
+      "version": "0.42.0",
       "platform": "win-x64",
       "buildScript": "skills/k2-builder/scripts/build.ps1",
       "buildParameters": {
@@ -139,12 +139,12 @@
         "arguments": [
           "version"
         ],
-        "expectedOutput": "k2build 0.41.0"
+        "expectedOutput": "k2build 0.42.0"
       }
     },
     {
       "name": "k2-smartforms-web-components",
-      "version": "0.7.0",
+      "version": "0.7.1",
       "platform": "win-x64",
       "buildScript": "skills/k2-smartforms-web-components/scripts/build.ps1",
       "buildParameters": {
@@ -159,7 +159,7 @@
         "arguments": [
           "version"
         ],
-        "expectedOutput": "k2controls 0.7.0"
+        "expectedOutput": "k2controls 0.7.1"
       }
     },
     {

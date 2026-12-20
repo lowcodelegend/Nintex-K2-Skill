@@ -1,5 +1,8 @@
 # Nintex K2 Skills
 
+See [composable application design and implementation status](docs/composable-applications.md) for discovery, hybrid documents, native build waves and runnable benchmarks.
+
+
 Build self-hosted K2 Five applications from manifests, not clicks. Ten portable Agent Skills and ten operational tools create SQL-, SmartBox-, JSSP-, or custom .NET-backed SmartObjects, modern Web Component controls, custom Style Profiles, modern SmartForms, and HTML5 workflows; assemble complete verified solutions; and promote them through guarded K2 Package and Deployment releases.
 
 Windows x64 only. It does not target Nintex Automation Cloud or legacy K2 Studio workflows.

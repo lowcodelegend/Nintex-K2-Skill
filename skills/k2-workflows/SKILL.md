@@ -4,6 +4,8 @@ description: Author, import, activate and verify K2 Five HTML5 Designer workflow
 ---
 
 # K2 workflows
+Choose [stage patterns](../k2-builder/references/stage-composition.md) by business need. Clarify runtime insertion before fixing a route. Resolve [document hosting](../k2-builder/references/documents-and-hosts.md) for task links.
+
 Reuse the project [data access manifest](../k2-builder/references/data-first.md). Check workflow execution identity, permitted state transitions and task rights independently.
 
 

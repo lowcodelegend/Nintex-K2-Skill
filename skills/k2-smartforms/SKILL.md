@@ -4,6 +4,8 @@ description: Create and repair self-hosted K2 Five SmartForms Views, native rule
 ---
 
 # SmartForms
+For new applications use [replaceable Views and native waves](../k2-builder/references/view-waves.md), [native reporting](../k2-builder/references/native-reporting.md) and [host-aware documents](../k2-builder/references/documents-and-hosts.md). Verify the native shell before requested enhancements.
+
 Reuse the project [data access manifest](../k2-builder/references/data-first.md). Bind only declared endpoints and methods. Keep ownership server-controlled.
 
 For new apps requiring business roles default to [K2-managed access](../k2-builder/references/native-access.md). Use effective destination rights for navigation. Hidden controls and Form parameters cannot authorize data access.

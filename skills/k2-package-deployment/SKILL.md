@@ -4,6 +4,8 @@ description: Plan and execute self-hosted K2 Package and Deployment promotions, 
 ---
 
 # K2 Package and Deployment
+Review [application dependencies](../k2-builder/references/composition.md), Query sources, [library and host mappings](../k2-builder/references/documents-and-hosts.md), target grants and assets separately from native package contents.
+
 
 Use the project feedback process and validated source and target profiles. Match K2 release, fix pack/CU and .NET versions. For SharePoint artifacts use the K2 Package and Deployment UI. Prepare a recovery package or source manifests. Rollback is not automatic.
 

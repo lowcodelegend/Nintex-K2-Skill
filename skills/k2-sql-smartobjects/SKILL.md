@@ -4,6 +4,8 @@ description: Build or maintain SQL Server models, SQL Service Instances and gene
 ---
 
 # K2 SQL
+For data-first work ask about a future app and offer [early discovery](../k2-builder/references/composition.md). Select [documents and host](../k2-builder/references/documents-and-hosts.md) independently. Consider a separate reporting extension for SmartBox.
+
 Start new models with [data-first access](../k2-builder/references/data-first.md). Write and validate k2-data-access.json with the SQL manifest. Decide row scope, parent inheritance, lifecycle and trusted methods before generating CRUD.
 
 For new apps requiring business roles default to [K2-managed access](../k2-builder/references/native-access.md). Bind Caller to ConnectedUserFQN and enforce ownership separately. Check privileged operations server-side without duplicating K2 membership in SQL.

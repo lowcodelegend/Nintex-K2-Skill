@@ -4,6 +4,8 @@ description: Build, validate, package, register and troubleshoot modern K2 5.9+ 
 ---
 
 # Modern K2 controls
+For new applications follow [build waves](../k2-builder/references/view-waves.md) even for explicit advanced controls. Verify the native alternative first and complete the requested component afterward.
+
 
 Use native controls when sufficient. Follow the builder environment and feedback process. Use SmartForms for placement and rules and Style Profiles for application styling.
 

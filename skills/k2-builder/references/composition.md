@@ -1,0 +1,27 @@
+# Native application discovery and composition
+
+For new work load the existing solution and answers first. Translate the request into a short brief with shortCode, title, applicationDesign and optional fields (Name or Name:Type), owned and logical roles. Reuse decisions across skills. The resolver consumes structured answers. The agent interprets prose and asks the user.
+
+## Discovery
+
+- Data first? Unless answered, ask whether a complete app is planned. Offer wider discovery now (futureApp yes), anticipate likely needs (anticipate), data only (no), or existing application (existing). Keep scope data until the user requests further implementation. For existing systems inspect the current model and consumers first.
+- Infer demo, departmental or production intent and data, process or case architecture. For a clear specification ask only consequential gaps. For a vague request group 1–4 relevant questions per round. Explain material consequences and recommend a choice. Reuse explicit answers. With delegation infer reversible defaults and record assumptions. Resolve ambiguity about rights, destructive changes, external publishing and records of authority before acting.
+- Ask about the system of record, ownership and roles when they influence design. Decide caller, roles, department boundaries and exceptions using [data-first access](data-first.md). Use K2 membership and separate record checks. Never infer unrestricted rights from a brief prompt.
+- If receipts, files or evidence are involved ask the [document and host question](documents-and-hosts.md). A URL to an intranet alone does not decide storage.
+- For CRUD infer lists, search and details. Ask about administration, import, reporting or maintenance only when material. For processes identify actors, drafts, rejection versus correction, approval authority, routing, totals, notification recipients and audit. For cases ask what triggers stages, whether tasks can be added independently, participation, SLAs, parallel work and insertion into running cases. Ask what should happen on cancellation, delegation, repetition or reopening if relevant. Avoid offering every feature.
+- Assess portability early. Prefer SmartBox, native Query methods, controls and workflow activities where adequate. Select SQL for required transaction boundaries or relational guarantees. For aggregate trade-offs see [reporting](native-reporting.md). Existing services take precedence.
+
+## Resolve
+
+Use scripts/Resolve-K2Application.ps1 -Design BRIEF.json -Json. It accepts an applicationDesign object or a file containing it. Use nextQuestions as suggestions. Explicitly fill inferred answers to suppress redundant questions. The resolver never grants access or provisions resources. Copy applicationDesign into solution-manifest.json. k2build plan reports pending decisions, dependencies and presentation waves. A deploy or verify requires resolved choices. Older manifests remain supported.
+
+- scope data, component or application. discovery guided or delegated. purpose demo, departmental or production. architecture data, process or case.
+- storage auto, smartbox, smartbox-sql, sql or existing. Record atomicWrites, relationalIntegrity and crossObjectReporting if needed. access shared, owner, roles or existing. Choose shared only when warranted.
+- process none, simple, tracked, configured or dynamic. Use [stage guidance](stage-composition.md).
+- capabilities selects individual functions. See the resolver and three [example briefs](../assets/patterns/register.json). Add explicit choices. An empty list suppresses optional defaults.
+
+## Generate and extend
+
+Use PowerShell 7.2+ scripts/New-K2Pattern.ps1 -Brief BRIEF.json -Directory FRESH. The [register](../assets/patterns/register.json) gives a deployable native browse demo after profile and namespace checks. The [expense](../assets/patterns/expenses.json) and [investigation](../assets/patterns/investigations.json) examples generate design drafts. Protected deployments require actual facade or native grant decisions. SQL and existing sources hand off model.json to the relevant skill. Finish every selected capability, child filter, integration and workflow with its specialist. Do not stop at scaffold generation.
+
+Use the [View and wave contract](view-waves.md). Honour scope. Inspect current live artifacts, test with ordinary accounts and review package analysis before claiming portability. Record the installed versions, real evidence, pending decisions and any manual setup.

@@ -4,6 +4,8 @@ description: Build, verify or retire self-hosted K2 Five apps across data, Forms
 ---
 
 # K2 application builder
+For new apps follow [composable discovery](references/composition.md) before selecting templates. Ask consequential gaps only. Separate [document storage and host](references/documents-and-hosts.md) from records. Build [native waves](references/view-waves.md) first even for Gantt requests.
+
 For new data models start with [data-first access](references/data-first.md). Keep one access manifest across components and validate before provisioning roles or screens.
 
 For a cross-skill benchmark or Meridian operations app use [Meridian](references/meridian.md).
@@ -35,7 +37,7 @@ For verbose commands pipe success output through `& ./scripts/summarize-k2.ps1 -
 ## Custom solution
 
 1. Start with [solution manifest](references/solution-manifest.md). Specialist manifests own artifact details. Keep dependencies, defaults, ownership, entry points and acceptance scenarios in the solution.
-2. Choose SmartBox for simple native CRUD or SQL for relational integrity, procedural logic and reporting. Respect a specified backend. Use [data contracts](references/contracts.md) for indexed master/detail keys and governed lookups with admin maintenance. Keep saved totals authoritative.
+2. Prefer SmartBox and native queries when suitable. Use SQL for relational or transactional requirements. Respect a specified backend. Use [data contracts](references/contracts.md) for indexed master/detail keys and governed lookups with admin maintenance. Keep saved totals authoritative.
 3. Register components and styles before dependent Views. Follow [presentation contracts](references/presentation-contracts.md) for field constraints, shared assets and state checks. For [workflow routing](references/workflow-contracts.md) use the master reference and explicit recipients. Only dedicated intake defaults to Start. Task never defaults.
 4. Run `scripts/k2build.ps1 validate -Manifest FILE`, then plan. Resolve conflicts before authorized `deploy -Manifest FILE -Confirm`. For requested publication set publish=true and add `-ActivateWorkflows`. Otherwise drafts need separate activation. Preserve successful layers on failure. Inspect partial writes before `-Resume`. Never flatten requirements or overwrite manual edits to pass verification.
 5. Verify after integration. Check Start rights, authenticated scenarios and persisted data. Record identifiers and versions in the [ledger](assets/deployment-ledger.template.json). Report [entry points and limitations](references/deployment-handoff.md), distinguishing route checks from actual interactions.

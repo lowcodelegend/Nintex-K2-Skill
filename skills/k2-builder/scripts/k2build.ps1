@@ -18,7 +18,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 if ($Command -eq 'version') {
-    Write-Output 'k2build 0.41.0'
+    Write-Output 'k2build 0.42.0'
     return
 }
 
@@ -732,7 +732,23 @@ foreach ($workflowName in $workflowNames) {
     }
 }
 
+$design=Get-PropertyValue $solution 'applicationDesign'
+$resolvedDesign=$null
+if($design -and $Command -ne 'cleanup'){
+    $resolvedDesign=& "$PSScriptRoot/Resolve-K2Application.ps1" -Design $design -RequireReady:($Command -in 'deploy','verify')
+    $expectedBackend=switch ($resolvedDesign.storage){'smartbox' {'smartbox'} 'smartbox-sql' {'smartbox'} 'sql' {'sql'}}
+    if($smartObjectBackend -and $expectedBackend -and $smartObjectBackend -ne $expectedBackend){Add-Issue 'Data backend conflicts with applicationDesign.storage.'}
+    if($resolvedDesign.scope -eq 'data' -and ($formsManifest -or $workflowNames.Count)){Add-Issue 'Data-only delivery cannot include Forms or workflows.'}
+    if($resolvedDesign.access -in 'roles','owner' -and $smartObjectsManifest -and !$accessPaths[0]){Add-Issue 'Link a data access contract for protected data.'}
+    if($formsManifest){
+        $style=Get-PropertyValue $formsApplication 'styleProfile'
+        $customViews=@($declaredViews|Where-Object {Get-PropertyValue $_ 'webComponents'})
+        if($resolvedDesign.wave -eq 'native' -and $style){Add-Issue 'Native wave requires a profile-free Forms manifest.'}
+        if($resolvedDesign.wave -ne 'control' -and $customViews.Count){Add-Issue 'Complete the native and any selected styling wave before controls.'}
+    }
+}
 $result = [pscustomobject]@{
+    applicationDesign = $resolvedDesign
     valid = ($issues.Count -eq 0)
     solution = $solutionName
     shortCode = $shortCode
@@ -774,6 +790,12 @@ else {
     }
     foreach ($relationship in $result.masterDetails) {
         Write-Output ("Master-detail: {0} ({1}.{2} -> {3}.{4}; form={5})" -f $relationship.name, $relationship.masterSmartObject, $relationship.masterKey, $relationship.detailSmartObject, $relationship.foreignKey, $relationship.form)
+    }
+    if ($resolvedDesign){
+        Write-Output ("Design: {0}, {1}, documents {2}, host {3}, wave {4}" -f $resolvedDesign.architecture,$resolvedDesign.storage,$resolvedDesign.documents,$resolvedDesign.uiHost,$resolvedDesign.wave)
+        foreach($q in $resolvedDesign.nextQuestions){Write-Output ("Discovery: "+$q.question)}
+        foreach($reason in $resolvedDesign.pending){Write-Output ("Pending: "+$reason)}
+        foreach($dep in $resolvedDesign.dependencies){Write-Output ("Dependency: "+$dep)}
     }
     if ($Command -eq 'plan') {
         Write-Output 'Dependency-ordered specialist plan:'
