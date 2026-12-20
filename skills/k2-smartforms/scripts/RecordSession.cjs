@@ -12,7 +12,7 @@ async function fixture(state){
  const stages=Object.fromEntries(contract.stages.map(s=>[s.key,s.caption]));
  const sample=contract.stageSamples||{template:'Request records',visit:'Site visit',independent:'Specialist opinion'};
  const name=code+'.Home',tabName=expense?'Claim':'Case';
- const title=code+' '+run.id+' '+(expense?'Site visit':'Incident report');
+ const title=brief.exampleCase?.subject||code+' '+run.id+' '+(expense?'Site visit':'Incident report');
  function panel(t){
    const txt=s=>t.getByText(s,{exact:true}).filter({visible:true}).first();
    const field=(key,visible=true)=>t.locator('[name="'+key+'"]'+(visible?':visible':'')).first();

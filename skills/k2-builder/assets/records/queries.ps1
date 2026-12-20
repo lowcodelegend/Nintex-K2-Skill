@@ -9,9 +9,23 @@ WHERE (NULLIF(@StateIn,N'') IS NULL OR r.Status=@StateIn)
    OR CHARINDEX(TRIM(@SearchIn),r.Department)>0 OR r.RecordId=TRY_CONVERT(int,TRIM(@SearchIn)))
 ORDER BY r.UpdatedAt DESC,r.RecordId DESC;
 '@ -Argument '@StateIn nvarchar(60)=NULL, @SearchIn nvarchar(125)=NULL'
-Add-Projection ByState Status @'
+if($expense -and $spec.spendingReport){
+ Add-Projection ByState Status @'
+SELECT __MASKS__,r.Status,COUNT(*) AS Total,SUM(r.Amount) AS Amount
+ FROM __VISIBLE__ r GROUP BY r.Status ORDER BY r.Status;
+'@
+ Add-Projection Indicators MetricId @'
+SELECT __MASKS__,1 AS MetricId,COUNT(*) AS ClaimCount,COUNT(CASE WHEN r.Status='Approved' THEN 1 END) AS ApprovedCount,
+ CONVERT(nvarchar(42),ISNULL(SUM(r.Amount),0)) AS TotalAmount,
+ CONVERT(nvarchar(42),ISNULL(SUM(CASE WHEN r.Status='Approved' THEN r.Amount END),0)) AS ApprovedAmount
+ FROM __VISIBLE__ r
+ HAVING @own=1 OR @review=1 OR @finance=1 OR @manage=1;
+'@
+}else{
+ Add-Projection ByState Status @'
 SELECT __MASKS__,r.Status,COUNT(*) AS Total FROM __VISIBLE__ r GROUP BY r.Status ORDER BY r.Status;
 '@
+}
 Add-Projection Inbox NoticeId @'
 SELECT __MASKS__,n.NoticeId,n.RecordId,n.EventType,n.Message,n.CreatedAt FROM __VISIBLE__ r
  JOIN __APP__.Notice n ON r.RecordId=n.RecordId WHERE n.Recipient=@Caller ORDER BY n.NoticeId DESC;

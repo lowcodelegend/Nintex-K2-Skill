@@ -9,23 +9,35 @@ $list=$m.application.views
 $found=@($list|Where-Object name -ceq $v.name)
 if($found.Count -ne 1 -or $found[0].reuseExisting -or $found[0].projectTitle){throw 'Select one owned business View.'}
 $old=$found[0]
-foreach($key in 'name','type','smartObject','defaultListMethod','area','roleMenu','hiddenVariables','parameters','outputs','events','webComponents','lookupControls','validations','validationMethods','conditionalFields','readOnlyProperties','requiredProperties','defaultValues','recordEditorKey','commandPanel','linkedActions','refreshViews','roleBindings','actionPanel'){
- if(($old.$key|ConvertTo-Json -Compress -Depth 40) -cne ($v.$key|ConvertTo-Json -Compress -Depth 40)){throw "View contract changed at $key"}
+function Get-DraftContract($view){
+ # Keep business bindings by default. Strip only the small presentation surface this helper can review.
+ $clone=ConvertFrom-Json -InputObject (ConvertTo-Json -InputObject $view -Compress -Depth 80)
+ foreach($field in 'layoutColumns','responsive','semanticButtons','propertyLabels'){ $clone.PSObject.Properties.Remove($field) }
+ foreach($field in 'methods','options','properties'){
+  if($clone.PSObject.Properties[$field]){$clone.$field=@($clone.$field|Sort-Object -CaseSensitive)}
+ }
+ foreach($chart in @($clone.charts|Where-Object {$_})){
+  foreach($field in 'title','height','emptyState','showLabels','showLegend','type'){ $chart.PSObject.Properties.Remove($field) }
+ }
+ foreach($cell in @($clone.commandPanel.rows.cells|Where-Object {$_})){
+  if($cell.kind -cin 'TextBox','TextArea'){
+   if($cell.PSObject.Properties['hint'] -and ($cell.hint -isnot [string] -or $cell.hint.Length -gt 50 -or $cell.hint -match '[<>\x00-\x1F]')){
+    throw 'Use a plain text hint of at most 50 characters.'
+   }
+   $cell.PSObject.Properties.Remove('hint')
+  }
+ }
+ return $clone
 }
-foreach($key in 'methods','options'){
- if(@(Compare-Object -ReferenceObject @($old.$key|Where-Object {$_}) -DifferenceObject @($v.$key|Where-Object {$_}) -CaseSensitive).Count){throw "View contract changed at $key"}
-}
-foreach($key in 'charts'){
- foreach($side in 'old','new'){
-  $entry=if($side -eq 'old'){$old}else{$v}
-  $chartContract=@($entry.$key|Where-Object {$_}|Select-Object name,categoryProperty,valueProperty,method,filters|ConvertTo-Json -Depth 30 -Compress)
-  if($side -eq 'old'){$baseline=$chartContract -join ''}elseif(($chartContract -join '') -cne $baseline){throw 'Keep chart control and source bindings.'}
+foreach($name in $old.properties){if($name -cnotin $v.properties){throw 'Missing required property binding.'}}
+$baseline=Get-DraftContract $old
+$proposed=Get-DraftContract $v
+foreach($key in @($baseline.PSObject.Properties.Name+$proposed.PSObject.Properties.Name|Sort-Object -Unique -CaseSensitive)){
+ if(!$baseline.PSObject.Properties[$key] -or !$proposed.PSObject.Properties[$key] -or
+    (ConvertTo-Json -InputObject $baseline.$key -Compress -Depth 80) -cne (ConvertTo-Json -InputObject $proposed.$key -Compress -Depth 80)){
+  throw "View contract changed at $key. Keep data, validation, role, file and rule bindings."
  }
 }
-foreach($key in 'properties'){
- foreach($value in $old.$key){if($value -cnotin $v.$key){throw "Missing required $key binding."}}
-}
-if('all-methods' -in $v.options -and 'all-methods' -notin $old.options){throw 'Do not broaden access.'}
 if([IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($Destination)) -ne (Split-Path (Resolve-Path -LiteralPath $Manifest).Path)){throw 'Save beside the original to preserve relative dependencies.'}
 $list[[array]::IndexOf($list,$old)]=$v
 $m.application|Add-Member replaceExisting $false -Force

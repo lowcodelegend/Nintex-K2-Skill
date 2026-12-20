@@ -115,6 +115,7 @@ $outputs=[ordered]@{FormTitle='txtSubject';DepartmentName='txtDepartment';Detail
 if($expense){$outputs.TotalDisplay='lblAmount'}
 foreach($key in $keys){$outputs[$key]='dlb'+$key}
 Add-Panel "$code.Start" $nav @(
+ if($expense -and $spec.spendingReport){Row-Of (Btn Insights 'Spending report' $null quietaction)}
  if($schedule){Row-Of (Btn Schedule 'Work schedule' $null quietaction)}
  if(!$expense){Row-Of (Btn Setup 'Stage and calendar setup' CanManage quietaction)}
  Row-Of (Btn New "New $($main.ToLowerInvariant())" CanOwn mainaction) (Btn Refresh 'Show all and refresh' $null quietaction)
@@ -146,15 +147,16 @@ if($expense){$recordRows[-1].cells=@($recordRows[-1].cells[0])}
 Add-Panel $recordView "$main information" $recordRows @(Debug-Fields ($keys+@($deferred.Values|ForEach-Object {$_.Substring(3)})))
 $all=[ordered]@{}
 foreach($map in $related,$summaryReads){foreach($n in $map.Keys){$all[$n]=$map[$n]}}
-$clear=@{txtExplanation='#';txtNote='#';txtDocumentId='#';txtFileVersion='#';txtFileType='#';filUpload='#'}
-if($expense){$clear+=@{txtLineId='#';txtDate='#';txtType='#';txtDescription='#';txtAmount='#'}}else{
- $clear+=@{txtStageId='#';txtStage='#';txtDays='#';txtWorkId='#';txtParticipant='#';txtPlanNote='#'}
+$clear=@{lblFileMessage='#';lblCommentMessage='#';txtExplanation='#';txtNote='#';txtDocumentId='#';txtFileVersion='#';txtFileType='#';filUpload='#'}
+if($expense){$clear+=@{lblLineMessage='#';txtLineId='#';txtDate='#';txtType='#';txtDescription='#';txtAmount='#'}}else{
+ $clear+=@{lblAccessMessage='#';lblPlanMessage='#';txtStageId='#';txtStage='#';txtDays='#';txtWorkId='#';txtParticipant='#';txtPlanNote='#'}
 }
 Add-Rule Init New
 Add-Rule btnShowFiles -tab Documents
 Add-Rule btnNew New -refresh $related -sets $clear -tab $main
 Add-Rule btnRefresh -refresh $summaryReads -sets @{txtFind='#'}
 Add-Rule btnFind -refresh @{"$code.Register"='SearchIn=txtFind'}
+if($expense -and $spec.spendingReport){Add-Rule btnInsights -navigate "$code.Insights"}
 if($schedule){Add-Rule btnSchedule -navigate "$code.Schedule"}
 if(!$expense){Add-Rule btnSetup -navigate "$code.Setup"}
 Add-Rule "$code.Summary" -refresh @{"$code.Register"='StateIn=@Status'} -sets @{txtFind='#'}
@@ -223,6 +225,7 @@ $homeForm.connections=@(@{source=$chart;chart='chtStates';event='ChartClick';act
  @{view="$code.Start";clearSearch='txtFind'}
 )})
 $forms=@($homeForm)
+if($expense -and $spec.spendingReport){. "$PSScriptRoot/../assets/records/spending.ps1"}
 if(!$expense){. "$PSScriptRoot/../assets/records/setup.ps1"}
 if($schedule){. "$PSScriptRoot/../assets/records/schedule.ps1"}
 $taskViews=@($header,$readPanel)
@@ -278,9 +281,9 @@ foreach($ui in $document.application.forms){
  $ui.viewTitles.Remove($header)
  $ui.untitledViews=@{($header)='The project title is already in this header.'}
  $ui.viewSettings=@{}
- if($chart -in $ui.views){
-  $ui.viewTitles.Remove($chart)
-  $ui.untitledViews[$chart]='The native chart has its own heading.'
+ foreach($item in $views|Where-Object {$_.charts -and $_.name -in $ui.views}){
+  $ui.viewTitles.Remove($item.name)
+  $ui.untitledViews[$item.name]='The native chart has its own heading.'
  }
  foreach($name in $ui.views){
   if($name -eq "$code.Inbox"){$ui.viewSettings[$name]=@{collapsible=$true;collapsed=$false}}
@@ -290,7 +293,7 @@ foreach($ui in $document.application.forms){
 }
 foreach($v in $views|Where-Object type -ceq 'list'){
  $v.listSettings=@{multiSelect=$false;filtering=$false;paging=$true;pageSize=10}
- if($v.name -eq "$code.Summary"){$v.listSettings=@{filtering=$false;paging=$false;multiSelect=$false}}
+ if($v.name -in "$code.Summary","$code.Claim breakdown"){$v.listSettings=@{filtering=$false;paging=$false;multiSelect=$false}}
  # Use the mandatory toolbar for a single semantic label on static sections.
  if($v.name -notin "$code.Work calendar","$code.Inbox"){
   $v.listSettings.toolbarLabel=$titles[$v.name]

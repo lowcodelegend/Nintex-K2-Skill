@@ -38,9 +38,35 @@ foreach($phase in $waves){
    [bool](@($app.views.webComponents|Where-Object {$_}).Count) -eq ($phase -eq 'control')) "Wave composition at $phase"
  Require-Result ($designer.code -ceq $code -and $designer.wave -ceq $phase -and $designer.nodes -gt 0 -and $designer.landingVisible -and
   $designer.diff -eq 0 -and $designer.pageErrors -eq 0 -and $designer.failedAssets -eq 0 -and $designer.counts.$tag -eq [int]($phase -eq 'control')) "Designer isolation at $phase"
+ $editor=$designer.authoring
+ Require-Result ($editor.readback -and $editor.forms.Count -eq $app.forms.Count -and $editor.forms.Count -gt 0) "Missing Designer Forms at $phase"
+ Compare-Versions $previous $editor.readback @()
+ $coverage=@()
+ foreach($form in $app.forms){
+  $entry=@($previous.artifacts|Where-Object {$_.kind -ceq 'Form' -and $_.name -ceq $form.name})
+  $observed=@($editor.forms|Where-Object id -ceq $entry[0].id)
+  $viewIds=@(foreach($v in $form.views){
+   ($previous.artifacts|Where-Object {$_.kind -ceq 'View' -and $_.name -ceq $v}).id
+  })
+  $item=$observed[0]
+  Require-Result ($entry.Count -eq 1 -and $item.version -eq $entry[0].version -and $observed.Count -eq 1 -and
+    $viewIds.Count -gt 0 -and $viewIds.Count -eq $form.views.Count -and
+    ($item.viewIds -join '|') -ceq (($viewIds|Sort-Object) -join '|') -and $item.events -gt 0 -and
+    $item.validations -eq 0 -and $item.badges -eq 0 -and $item.popups -eq 0 -and $item.pageErrors -eq 0) "Designer authoring at $phase $($form.name)"
+  $coverage+=$form.views
+ }
+ Require-Result ((($coverage|Sort-Object -Unique) -join '|') -ceq (($app.views.name|Sort-Object) -join '|')) "Designer View coverage at $phase"
  Require-Result ($package.code -ceq $code -and $package.mode -ceq 'local-analysis' -and $package.datasets -is [array] -and !$package.datasets.Count -and
    $package.artifactsVerifiedOnTarget -eq $false -and $package.promoted -eq $false -and $package.formsSha256 -ceq $verification.sha256.'forms.json' -and
    $package.planSha256 -ceq (Get-FileHash -LiteralPath "$dir/plan-$phase/plan.log").Hash) "Package scope at $phase"
+ $providerNames=@($package.providers.PSObject.Properties.Name)
+ $expectedProviders=@($previous.artifacts|Where-Object kind -ceq SmartObject|ForEach-Object name)
+ Require-Result ($package.catalogScope -ceq 'project' -and $providerNames.Count -gt 0 -and
+  (($providerNames|Sort-Object) -join '|') -ceq (($expectedProviders|Sort-Object) -join '|')) "Catalog scope at $phase"
+ foreach($providerName in $expectedProviders){
+  $expectedProvider=if($kind -ne 'register'){'sql'}elseif($providerName -ceq "$($code)_Reporting"){'query'}else{'smartbox'}
+  Require-Result ($package.providers.$providerName -ceq $expectedProvider) "Missing or changed provider at $phase"
+ }
  $expect=@($previous.artifacts|Where-Object kind -in @('Form','View')|ForEach-Object {$_.kind+'/'+$_.name})
  if($kind -eq 'register'){$expect+=@("SmartObject/$($code)_Record","SmartObject/$($code)_Reporting")}
  else{
@@ -79,7 +105,7 @@ foreach($phase in $waves){
   if('timeline' -in $discovery.capabilities){$checks+='retained the native schedule and zero unassigned rows'}
  }elseif(!$styled){$checks+='peer opened exact saved key with configured panels'}
  $waveResults.Add([ordered]@{name=$phase;definitions=$package.definitions.Count;datasetCount=0;assets=$package.assets.Count
-  screenCount=$uiCount;designerNodes=$designer.nodes;designerChanges=$designer.diff;sampleMinimum=($samples.minimum|Measure-Object -Minimum).Minimum
+  screenCount=$uiCount;editorForms=$editor.forms.Count;editorViewInstances=$coverage.Count;editorEvents=($editor.forms.events|Measure-Object -Sum).Sum;designerNodes=$designer.nodes;designerChanges=$designer.diff;sampleMinimum=($samples.minimum|Measure-Object -Minimum).Minimum
   contrastAcceptance=if($styled){'sampled'}else{'observed only'};planSha256=$package.planSha256})
  Add-Finding 8 "Authenticated $phase layout, Designer and local package inventory" "$phase-proof" $checks "$phase-verify.json, $phase-designer.json, plan-$phase/inventory.json"
  if($phase -eq 'control'){

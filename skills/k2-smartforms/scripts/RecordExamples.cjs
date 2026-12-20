@@ -1,0 +1,66 @@
+'use strict';
+const {check,until,wait}=require('./RuntimeChecks.cjs');
+
+// Exercise switching a single Form between records with and without children.
+async function authorDrafts(x){
+ const {brief,owner,home,step,mark}=x;
+ if(!brief.exampleCase)return;
+ step('additional draft investigations');
+ for(const draft of brief.exampleCase.drafts){
+  const p=await home(owner);
+  await p.click('New');
+  await p.field('txtSubject').waitFor();
+  await p.input('txtSubject',draft.subject);
+  await p.input('txtDepartment',draft.department);
+  await p.input('txtDetails',draft.description);
+  await p.click('Save');
+  await p.equals('lblStatus','Draft');
+  await p.equals('lblMessage','Draft saved.');
+  await p.t.close();
+ }
+ mark('additional owner drafts saved without dispatch',{count:brief.exampleCase.drafts.length});
+}
+
+async function switchCases(x,p){
+ const {brief,peer,home,step,mark,filename}=x;
+ if(!brief.exampleCase)return;
+ step('switch between investigations on one Form');
+ const drafts=brief.exampleCase.drafts;
+ const restricted=await home(peer);
+ check(!await restricted.has('Draft'),'Unassigned draft count leaked.');
+ for(const draft of drafts){
+  await p.seen(draft.subject);
+  check(!await restricted.has(draft.subject),'Unassigned draft visible.');
+ }
+ await restricted.t.close();
+ const flag=async()=>await p.value('dlbLoadedFiles');
+ const openFiles=async(expected)=>{
+  check(await flag()==='','Switching the master kept a stale child marker.');
+  await p.tab('Documents');
+  await until(async()=>await flag()==='current','Child data never loaded.');
+  await wait(340);
+  const count=await p.t.locator('span.runtime-list-item:visible').filter({hasText:filename}).count();
+  check(count===expected,'Documents from the wrong case.');
+ };
+ await p.open();
+ await openFiles(1);
+ await p.select(filename);
+ await until(async()=>await p.value('txtDocumentId')==='1','Document key not selected.');
+ await p.click('Fetch');
+ await p.equals('lblFileMessage',filename+' · version 2 is ready.');
+ await p.download('filDownload',x.revised,filename);
+ await p.tab('Home');
+ await p.open(drafts[0].subject);
+ await p.equals('lblStatus','Draft');
+ check(await p.field('txtDepartment').inputValue()===drafts[0].department,'Wrong draft.');
+ await openFiles(0);
+ check(!await p.value('txtDocumentId')&&!await p.value('lblFileMessage')&&
+       !await p.field('filDownload').isVisible()&&!await p.has(filename),'Stale file selection, message or download.');
+ await p.tab('Home');
+ await p.open();
+ await openFiles(1);
+ await p.tab('Home');
+ await p.t.evaluate(()=>scrollTo(0,0));
+ mark('authorized drafts and master switch cleared old files and selection',{drafts:drafts.length,visible:[1,0,1],peer:0,downloaded:2,selectionCleared:true});
+}
+module.exports={authorDrafts,switchCases};

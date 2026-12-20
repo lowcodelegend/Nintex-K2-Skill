@@ -12,6 +12,8 @@ try{
  $peer=(Read-TrialFile role-Reviewers).role.Users[0]
  $engine=(Read-TrialFile role-Engine).role.Users[0]
  $title="$code $($run.id) "+$(if($expense){'Site visit'}else{'Incident report'})
+ $example=(Read-TrialFile brief).exampleCase
+ if($example){$title=$example.subject}
  $evidence=[ordered]@{code=$code;id=$run.id;kind=$trial.kind;database=[string]$databaseKey;verified=@()}
  function Confirm-Check([string]$label,$actual,$expected){
   if($actual -is [DBNull] -or $null -eq $actual -or $actual -ne $expected){throw "Independent state mismatch for $label."}
@@ -34,7 +36,17 @@ try{
   'PASS new, empty trial.';return
  }
  $bind=@{user=$owner;peer=$peer;engine=$engine;title=$title;second=($title+' correction')}
- Confirm-Check 'only test-owned records' (Read-TrialScalar "SELECT COUNT(*) FROM __APP__.Record WHERE OwnerFqn<>@user OR Subject NOT IN (@title,@second)" $bind) 0
+ if($example){
+  $labels=@('@title')
+  for($i=0;$i -lt $example.drafts.Count;$i++){
+   $labels+="@item$i"
+   $bind["item$i"]=$example.drafts[$i].subject
+  }
+  $scope="SELECT COUNT(*) FROM __APP__.Record WHERE OwnerFqn<>@user OR Subject NOT IN ("+($labels -join ',')+')'
+ }else{
+  $scope="SELECT COUNT(*) FROM __APP__.Record WHERE OwnerFqn<>@user OR Subject NOT IN (@title,@second)"
+ }
+ Confirm-Check 'only test-owned records' (Read-TrialScalar $scope $bind) 0
  Confirm-Check 'only expected actors' (Read-TrialScalar "SELECT COUNT(*) FROM __APP__.History WHERE ActorFqn NOT IN (@user,@peer,@engine)" $bind) 0
  Confirm-Check 'authorized test writes' (Read-TrialScalar "SELECT COUNT(*) FROM __APP__.OperationReceipt WHERE Caller NOT IN (@user,@peer)" $bind) 0
  if($Operation -eq 'Escalation'){
@@ -74,13 +86,31 @@ SELECT COUNT(*) FROM __APP__.Work w JOIN __APP__.Stage s ON w.StageId=s.StageId
   Confirm-Check 'correction and finance route' (Read-TrialScalar "SELECT COUNT(*) FROM __APP__.Stage WHERE RecordId=1 AND Cycle=2 AND Status='Completed' AND Routing IN ('Review','Finance')") 2
   Confirm-Check 'below or at threshold' (Read-TrialScalar "SELECT COUNT(*) FROM __APP__.Stage WHERE RecordId=2 AND Routing='Finance'") ([int]((Read-TrialScalar 'SELECT ThresholdAmount FROM __APP__.Policy') -le $low))
   Confirm-Check 'return, approval and rejection' (Read-TrialScalar "SELECT COUNT(*) FROM __APP__.Notice WHERE Recipient=@user AND EventType IN ('Approved','Rejected','Changes requested')" $bind) 3
+  if((Read-TrialFile brief).spendingReport){
+   Confirm-Check 'all visible amounts' (Read-TrialScalar 'SELECT SUM(Amount) FROM __APP__.Record') ($low+[decimal]::Parse($run.total,[cultureinfo]::InvariantCulture))
+   Confirm-Check 'approved spending' (Read-TrialScalar "SELECT SUM(Amount) FROM __APP__.Record WHERE Status='Approved'") ([decimal]::Parse($run.total,[cultureinfo]::InvariantCulture))
+  }
   Confirm-Check 'declined claim' (Read-TrialScalar "SELECT Amount FROM __APP__.Record WHERE RecordId=2 AND Status='Rejected'") $low
   Confirm-Check 'no self approval' (Read-TrialScalar 'SELECT COUNT(*) FROM __APP__.Work WHERE DecidedBy<>@peer OR DecidedBy IS NULL' $bind) 0
   Confirm-Check 'all line totals' (Read-TrialScalar 'SELECT COUNT(*) FROM __APP__.Record r WHERE r.Amount<>(SELECT ISNULL(SUM(Amount),0) FROM __APP__.ExpenseLine l WHERE l.RecordId=r.RecordId)') 0
   Confirm-Check 'line selection and removal' $sizes.ExpenseLine (1+$run.parts.Count)
   Confirm-Check 'process count' $sizes.DispatchRun 3
  }else{
-  Confirm-Check 'one case' $sizes.Record 1
+  if($example){
+   Confirm-Check 'sampled case count' $sizes.Record (1+$example.drafts.Count)
+   $cases=@($example)+@($example.drafts)
+   for($i=0;$i -lt $cases.Count;$i++){
+    $item=$cases[$i]
+    $argsCase=@{id=($i+1);name=$item.subject;details=$item.description;team=$item.department;user=$owner}
+    $where=if(!$i){
+     $argsCase.reason=$item.impact
+     "Status='Cancelled' AND Priority='High' AND Justification=@reason AND Cycle=2"
+    }else{"Status='Draft' AND Priority='Normal' AND Revision=1 AND Cycle=0"}
+    $check="SELECT COUNT(*) FROM __APP__.Record WHERE RecordId=@id AND Subject=@name AND Department=@team AND Details=@details AND OwnerFqn=@user AND $where"
+    Confirm-Check "sampled case $($i+1)" (Read-TrialScalar $check $argsCase) 1
+   }
+   Confirm-Check 'no draft stage or file' (Read-TrialScalar 'SELECT (SELECT COUNT(*) FROM __APP__.Stage WHERE RecordId<>1)+(SELECT COUNT(*) FROM __APP__.Document WHERE RecordId<>1)') 0
+  }else{Confirm-Check 'one case' $sizes.Record 1}
   $sample=& "$PSScriptRoot/Get-K2StageSamples.ps1" -Stages $slots
   Confirm-Check 'real business date restored' (Read-TrialScalar 'SELECT DayShift FROM __APP__.Policy') 0
   $advances=Read-TrialScalar "SELECT COUNT(*) FROM __APP__.ConfigurationLog WHERE Operation='AdvanceDay'"

@@ -66,9 +66,36 @@ try{
  $intent=Read-Design "$base/investigation-desk.json"
  $samples=& "$PSScriptRoot/Get-K2StageSamples.ps1" -Stages @([pscustomobject]@{caption='Site visit'},[pscustomobject]@{caption='Site visit 2'},[pscustomobject]@{caption='Specialist opinion'})
  Assert-Design ($samples.visit -ceq 'Site visit 3' -and $samples.independent -ceq 'Specialist opinion 2') 'Test tasks collided with real steps'
+ $draft=[pscustomobject]@{subject='Damaged label';department='Goods in';description='Confirm the identifier.'}
+ $case=[pscustomobject]@{subject='Supplier statement';department='Purchasing';description='Check the delivery records.';impact='Assess the stock.';drafts=@($draft)}
+ $intent|Add-Member exampleCase $case
+ $null=& $trial -Brief $intent
+ $case.drafts=@($draft,$draft)
+ Expect-Failure {& $trial -Brief $intent} 'distinct sample'
+ $case.drafts=$draft
+ Expect-Failure {& $trial -Brief $intent} 'one to three'
+ $case.drafts=@($draft)
+ $draft.description='<span>Invalid</span>'
+ Expect-Failure {& $trial -Brief $intent} 'plain synthetic'
+ $draft.description='Compare labels.'
+ $draft|Add-Member owner 'fixed'
+ Expect-Failure {& $trial -Brief $intent} 'additional requirements'
+ $intent.PSObject.Properties.Remove('exampleCase')
  $intent|Add-Member fees 10
  Expect-Failure {& $trial -Brief $intent} 'additional requirements'
  $intent=Read-Design "$base/expense-desk.json"
+ $intent|Add-Member spendingReport 'true'
+ Expect-Failure {& $trial -Brief $intent} 'Boolean spendingReport'
+ $intent|Add-Member revisedSubjectHint '<b>markup</b>'
+ Expect-Failure {& $trial -Brief $intent} 'revisedSubjectHint'
+ $intent.revisedSubjectHint='Short summary'
+ Expect-Failure {& $trial -Brief $intent} 'revisedSubjectHint'
+ $intent.revisedSubjectHint='Project or reason for travel'
+ $intent.spendingReport=$true
+ $null=& $trial -Brief $intent
+ $invalid=Read-Design "$base/investigation-desk.json"
+ $invalid|Add-Member spendingReport $true
+ Expect-Failure {& $trial -Brief $invalid} 'additional requirements'
  $intent.financeFrom='21.999'
  Expect-Failure {& $trial -Brief $intent} 'decimal string'
  $intent.financeFrom='0.00'
@@ -130,6 +157,17 @@ try{
    $v.properties=@('Title')
    Save-Design "$dir/replacement.json" $v
    Expect-Failure {& "$PSScriptRoot/Update-K2ViewDraft.ps1" "$path/forms.json" "$dir/replacement.json" "$path/bad.json"} 'Missing required'
+   foreach($change in 'binding','method','additional','validation'){
+    $copy=(Read-Design "$path/forms.json").application.views[-1]
+    switch($change){
+     binding {$copy.charts[0].categoryProperty='Title'}
+     method {$copy.methods=@('Delete')}
+     additional {$copy|Add-Member role 'Admin' -Force}
+     validation {$copy|Add-Member commandPanel @{rows=@(@{cells=@(@{name='Note';kind='TextBox';hint='Additional input'})})} -Force}
+    }
+    Save-Design "$dir/replacement.json" $copy
+    Expect-Failure {& "$PSScriptRoot/Update-K2ViewDraft.ps1" "$path/forms.json" "$dir/replacement.json" "$path/bad.json"} 'View contract changed'
+   }
    $ui.application|Add-Member styleProfile 'Too early'
    Save-Design "$path/forms.json" $ui
    Expect-Failure {& "$PSScriptRoot/k2build.ps1" validate -Manifest "$path/solution.json" -Output json|Out-Null} 'validation failed'

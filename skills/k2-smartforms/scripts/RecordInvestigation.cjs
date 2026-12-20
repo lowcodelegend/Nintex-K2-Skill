@@ -82,8 +82,13 @@ async function transfer(x,share){
    const identities=locator.locator('.picker-collection-grid-row-user-FQN');
    return await identities.count()===1&&(await identities.textContent()).toLowerCase()===owner.principal.toLowerCase();
  };
- await until(()=>exact(target),'No exact recipient under the expected provider.');
- await target.locator('.picker-collection-grid-row-user-display-name').click();
+ await until(()=>exact(target),'No exact recipient under the expected provider.',22000);
+ // K2 can display a matched identity while its lookup overlay is still busy.
+ // Trial waits only for clickability. Re-read the exact identity before selection.
+ const hit=target.locator('.picker-collection-grid-row-user-display-name');
+ await hit.click({trial:true,timeout:24000});
+ check(await exact(target),'Lookup result changed.');
+ await hit.click({timeout:10000});
  const ok=t.getByText('OK',{exact:true}).filter({visible:true}).last();
  check(await exact(target)&&await target.evaluate(row=>row.classList.contains('selected')),'Recipient changed.');
  await ok.click();
@@ -135,6 +140,11 @@ async function grants(x,a,cfg){
  await a.input('txtPlanNote','Transfer to the manager');await a.click('GrantRedirect');
  await a.equals('txtWorkId','');await wait(420);
  await old.error('Complete',/unavailable|not authorized/i);await old.t.close();
+ await finishRedirect(x,a,cfg);
+}
+async function finishRedirect(x,a,cfg){
+ const {step,mark,peer,owner,openTask,decide,home}=x;
+ step('native redirect after application grant');
  await transfer(x,false);
  const redirected=await openTask(owner,x.sample.visit);await decide(redirected,'Complete');
  mark('redirect, original page denial and target completion');
@@ -210,6 +220,7 @@ async function completion(x){
  check(actual===new Date().toISOString().slice(0,10),'The simulation is still in effect.');
  await cfg.t.close();
  mark('simulation date restored');
+ await require('./RecordExamples.cjs').authorDrafts(x);
  await require('./RecordSchedule.cjs').schedule(x,true);
 }
-module.exports={investigation,completion};
+module.exports={investigation,completion,finishRedirect};

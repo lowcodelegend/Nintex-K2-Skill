@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   var html = document.documentElement;
-  var match = /^\/Runtime\/(?:Runtime\/)?Form\/__CODE__\.(Home|Setup|Schedule|Task|Filters|Corrections|Details)\/?$/i.exec(location.pathname);
+  var match = /^\/Runtime\/(?:Runtime\/)?Form\/__CODE__\.(Home|Setup|Schedule|Task|Filters|Corrections|Details|Insights)\/?$/i.exec(location.pathname);
   if (!match || html.matches(".designer,[data-designer=true]") || window.self !== window.top) return;
   var application = "__CODE__";
   var key = "k2Workspace" + application;
@@ -50,6 +50,26 @@
           chart.nextElementSibling.setAttribute("data-k2-summary", "filters");
           home.setAttribute("data-k2-home", application);
         }
+      }
+      if (match[1].toLowerCase() === "insights") {
+        var fields = ["ClaimCount","ApprovedCount","TotalAmount","ApprovedAmount"];
+        var measures = form.querySelector('[name="dlbClaimCount"]')?.closest(".Grid-Layout");
+        if (measures && measures.matches(".root-table") &&
+            fields.every(function (k) {
+              return measures.querySelector(':scope > .editor-cell > [name="lbl'+k+'"]') &&
+                     measures.querySelector(':scope > .editor-cell > [name="dlb'+k+'"]');
+            })) {
+          fields.forEach(function (k, i) {
+            var label = measures.querySelector('[name="lbl'+k+'"]');
+            var value = measures.querySelector('[name="dlb'+k+'"]');
+            label.parentElement.setAttribute("data-k2-metric", "title"+i);
+            value.parentElement.setAttribute("data-k2-metric", "value"+i);
+            if (label.id && !value.hasAttribute("aria-labelledby")) value.setAttribute("aria-labelledby", label.id);
+          });
+          measures.setAttribute("data-k2-figures", application);
+        }
+        var amounts = form.querySelector(".DynamicChartContainer");
+        if (amounts) amounts.setAttribute("data-k2-amounts", application);
       }
       for (var output of form.querySelectorAll('[name="lblMessage"],[name="lblPlanMessage"],[name="lblDecisionStatus"],[name="lblFileMessage"],[name="lblCommentMessage"]')) {
         if (!output.hasAttribute("aria-live")) output.setAttribute("aria-live", "polite");

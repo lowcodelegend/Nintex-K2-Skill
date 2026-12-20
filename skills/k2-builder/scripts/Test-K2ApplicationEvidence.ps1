@@ -1,7 +1,7 @@
 #requires -Version 7.2
 # Offline consistency checks. Independent prompt provenance and operator interventions still require review.
 [CmdletBinding(DefaultParameterSetName='Run')]
-param([Parameter(Mandatory)][string]$Directory,[string]$Output,
+param([Parameter(Mandatory)][string]$Directory,[string]$Output,[switch]$PassThru,
  [Parameter(ParameterSetName='Run')][switch]$RequireRelease,
  [Parameter(ParameterSetName='Individual')][switch]$IndividualSteps)
 $ErrorActionPreference='Stop'
@@ -106,8 +106,25 @@ if(!$IndividualSteps){
 . "$PSScriptRoot/trial-evidence-waves.ps1"
 if($kind -eq 'register'){. "$PSScriptRoot/trial-evidence-register.ps1"}
 else{. "$PSScriptRoot/trial-evidence-records.ps1"}
-$claims=[ordered]@{schema=1;code=$code;kind=$kind;mode=$build.mode;suite=$build.suite;revision=$build.revision
+$audit=& "$PSScriptRoot/Test-K2TrialIntent.ps1" -Directory $dir
+if(!$IndividualSteps -or (Test-Path "$dir/design-checks.json")){
+ $recorded=Read-Proof 'design-checks.json'
+ Require-Result ((ConvertTo-Json $audit -Compress -Depth 20) -ceq (ConvertTo-Json $recorded -Compress -Depth 20)) 'Changed design contract'
+}
+$intentJourney=if($kind -eq 'register'){'test'}else{$kind}
+$features=switch($kind){
+ register {@('two records and live Query chart','cancel, confirmed delete and reopen')}
+ expense {@('workflow started from saved parent','return reason, reviewer download, correction and resubmission')}
+ investigation {@('retained snapshot, runtime insertion, ordering and optional skip with reason','role reassignment, access denied and verified restoration')}
+}
+$checks=if($kind -eq 'register'){@('debug propagation','empty state and blank save rejected')}else{
+ @('empty list, ordinary reviewer and submitter permissions','upload, revision, invalid version, download both versions and compare content')
+}
+Add-Finding 1 "Independent project contracts and native $kind behavior" $intentJourney $features 'solution.json, forms.json, data.json, plan-native/inventory.json'
+Add-Finding 2 'Data-first questions, incomplete choices refused and selected design in Runtime' $intentJourney $checks 'brief.json, discovery.json, design checks, native-verify.json'
+$claims=[ordered]@{schema=1;code=$code;kind=$kind;mode=$build.mode;intent=$audit;suite=$build.suite;revision=$build.revision
  versions=$build.versions;completedUtc=$end.finished;waves=$waveResults;findings=$rows
  exclusions=@('Independent operator and prompt provenance require review','No target deployment or promotion','No external notification delivery','No live external repository, embedded site or malware scanning')}
 if($Output){$claims|ConvertTo-Json -Depth 20|Out-File -LiteralPath $Output -Encoding utf8 -NoClobber}
+if($PassThru){return [pscustomobject]$claims}
 "PASS $code. $($rows.Count) corroborated feature groups in $($waves.Count) waves. Independent review still required."

@@ -97,6 +97,14 @@ try{
  Reject {Change Open @{} Chris} 'No application role'
  Check ((Invoke-Method Board @{} Bob).Rows.Count -eq 0 -and (Invoke-Method ByState @{} Bob).Rows.Count -eq 0) 'empty personalized totals'
  'PASS required and conditional intake, same and changed request, owner, unrelated user, dashboard'
+ if($expense -and (Get-Content "$dir/brief.json" -Raw|ConvertFrom-Json).spendingReport){
+  $mine=Invoke-Method Indicators @{} Alice
+  $other=Invoke-Method Indicators @{} Bob
+  Check ($mine.Rows.Count -eq 1 -and $mine.Rows[0].ClaimCount -eq 1 -and $mine.Rows[0].TotalAmount -ceq '0.00') 'owner-only summary'
+  Check ($other.Rows.Count -eq 1 -and $other.Rows[0].ClaimCount -eq 0 -and $other.Rows[0].ApprovedAmount -ceq '0.00') 'empty authorized summary'
+  Check ((Invoke-Method Indicators @{} Chris).Rows.Count -eq 0) 'no metrics without an application role'
+  'PASS protected spending metrics, empty authorized and no-role results'
+ }
  $versionBefore=$script:version
  $null=Change Comment @{NoteIn='Initial note'}
  Reject {Change Comment @{NoteIn='Stale note';VersionIn=$versionBefore}} 'Another user'

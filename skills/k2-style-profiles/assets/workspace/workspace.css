@@ -363,3 +363,60 @@ html:not(.designer) [data-k2-workspace="__CODE__"] .grid :is(.grid-footer,.grid-
   html:not(.designer) [data-k2-workspace="__CODE__"] .view .grid-body > :is(.grid-column-headers,.grid-body-content) { min-width: var(--k2-list-min,0); }
   html:not(.designer) [data-k2-workspace="__CODE__"] .view .grid-body > .grid-column-headers .grid-column-header-table { min-width: 100%; }
 }
+
+/* Keep the four native metric pairs in DOM order. Only the Insights page supplies these hooks. */
+html:not(.designer) [data-k2-workspace="__CODE__"] .Grid-Layout[data-k2-figures="__CODE__"] {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0,1fr)) !important;
+  grid-template-rows: auto auto !important;
+  grid-template-areas: "title0 title1 title2 title3" "value0 value1 value2 value3" !important;
+  column-gap: 8px !important;
+  margin-block: 6px 4px;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-figures] > [data-k2-metric] {
+  min-width: 0 !important;
+  width: auto !important;
+  padding: 3px 8px !important;
+  align-self: stretch;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-figures] > [data-k2-metric^="title"] {
+  border-top: 2px solid var(--k2sp-accent);
+  align-content: end;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-figures] > [data-k2-metric^="title"] > span {
+  font-size: 14px;
+  color: var(--k2sp-text);
+  line-height: 1.4;
+  white-space: normal;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-figures] > [data-k2-metric^="value"] > span {
+  font-size: clamp(18px,2vw,24px);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--k2sp-accent-strong);
+  overflow-wrap: anywhere;
+  padding-bottom: 10px;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-figures] > [data-k2-metric="title0"] { grid-area: title0 !important; }
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-figures] > [data-k2-metric="title1"] { grid-area: title1 !important; }
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-figures] > [data-k2-metric="title2"] { grid-area: title2 !important; }
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-figures] > [data-k2-metric="title3"] { grid-area: title3 !important; }
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-figures] > [data-k2-metric="value0"] { grid-area: value0 !important; }
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-figures] > [data-k2-metric="value1"] { grid-area: value1 !important; }
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-figures] > [data-k2-metric="value2"] { grid-area: value2 !important; }
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-figures] > [data-k2-metric="value3"] { grid-area: value3 !important; }
+@media (max-width: 840px) {
+  html:not(.designer) [data-k2-workspace="__CODE__"] .Grid-Layout[data-k2-figures="__CODE__"] {
+    grid-template-columns: repeat(2,minmax(0,1fr)) !important;
+    grid-template-rows: repeat(4,auto) !important;
+    grid-template-areas: "title0 title1" "value0 value1" "title2 title3" "value2 value3" !important;
+  }
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-amounts] .k-chart-point path {
+  fill: #70c9bb;
+  stroke: #08645f;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-amounts] svg text {
+  fill: var(--k2sp-text);
+  font-size: 12px !important;
+}

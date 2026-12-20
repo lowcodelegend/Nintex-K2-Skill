@@ -12,6 +12,7 @@ journey(async context=>{
  step('workspace and personal status');
  const p=await home(owner);
  await p.seen(title);
+ if(brief.exampleCase)await require('./RecordExamples.cjs').switchCases(x,p);
  await appearance(x,p.t,true);
  await require('./ChartSelection.cjs').checkProtected(x,p,x.expense?'Approved':'Cancelled');
  for(const width of [1366,768,375]){
@@ -75,6 +76,7 @@ journey(async context=>{
  await restricted.t.close();
  mark('intended visibility and manager authorization');
  if(style)await nativeFallback(x);
+ if(x.expense)await require('./ExpenseReport.cjs').inspectAmounts(x,capture);
  if(spec.application.forms.some(f=>f.name===code+'.Schedule')){
   step('paired schedule views');
   for(const user of [owner,peer]){

@@ -1,8 +1,27 @@
 'use strict';
 const {check,until,wait}=require('./RuntimeChecks.cjs');
 const path=require('node:path');
+async function verifyHint(p,expected){
+ const input=p.field('txtSubject');
+ await input.waitFor();
+ await until(()=>input.evaluate((e,text)=>{
+   if(!e.matches('input')||!e.getBoundingClientRect().width)return false;
+   // Some K2 TextBoxes render their watermark in value until focus.
+   if(e.classList.contains('watermark'))return e.value===text;
+   if(e.value)return false;
+   if(e.placeholder===text)return true;
+   const parent=e.closest('.input-control')||e.parentElement;
+   return [...parent.querySelectorAll('[class*="watermark" i]')].some(n=>
+    n.textContent.trim()===text&&n.getBoundingClientRect().width>0&&getComputedStyle(n).visibility!=='hidden');
+ },expected),'Subject prompt not rendered.');
+ await input.focus();
+ await until(async()=>await input.inputValue()==='','Subject prompt became field content.');
+ await input.blur();
+}
 async function intake(x){
  const {owner,peer,home,title,expense,mark,step,name,code,tabName,folder}=x;
+ const demo=x.brief.exampleCase||{};
+ const impact=demo.impact||'Inspection due this week';
  step('empty and role-specific dashboards');
  const a=await home(owner),b=await home(peer);
  check(!await b.field('btnNew').isVisible() && await a.field('btnNew').isVisible(),'New record affordance did not respect role.');
@@ -11,6 +30,10 @@ async function intake(x){
  step('conditional draft');
  await a.click('New');
  await a.field('txtSubject').waitFor();
+ if(x.brief.revisedSubjectHint){
+  await verifyHint(a,x.brief.revisedSubjectHint);
+  mark('revised native entry hint',{hint:x.brief.revisedSubjectHint});
+ }
  check((await a.value('lblStatus'))==='New' && !await a.field('btnReload').isVisible(),'New mode offered a reload.');
  step('accessible intake and keyboard validation');
  for(const label of ['Subject (required)','Department (required)','Description (required)'])
@@ -28,8 +51,8 @@ async function intake(x){
  mark('native accessible names, keyboard order, validation, dialog focus and return');
  step('conditional draft');
  await a.input('txtSubject',title);
- await a.input('txtDepartment','Field services');
- await a.input('txtDetails','Document the site inspection.');
+ await a.input('txtDepartment',demo.department||'Field services');
+ await a.input('txtDetails',demo.description||'Document the site inspection.');
  const priority=a.t.getByRole('combobox').filter({visible:true}).first();
  const choose=async label=>{
    await priority.click();
@@ -46,7 +69,7 @@ async function intake(x){
  await a.input('txtImpact','');
  await a.error('Save',/Explain the impact/);
  check(await a.field('txtSubject').inputValue()===title,'Validation lost entered values.');
- await a.input('txtImpact','Inspection due this week');
+ await a.input('txtImpact',impact);
  await a.click('Save');await a.equals('lblStatus','Draft');
  await a.field('btnSubmit').waitFor();await wait(600);
  await a.t.screenshot({path:path.join(folder,'draft.png'),scale:'css'});
@@ -58,7 +81,7 @@ async function intake(x){
  const chart=a.t.locator('.GenericChartContainer').first();
  await until(async()=>((await chart.textContent())||'').includes('Draft'),'Draft missing from status chart.');
  await a.select('Draft');await a.seen(title);await a.open();
- check(await a.field('txtImpact').isVisible()&&await a.field('txtImpact').inputValue()==='Inspection due this week','Stored priority did not hydrate the conditional field.');
+ check(await a.field('txtImpact').isVisible()&&await a.field('txtImpact').inputValue()===impact,'Stored priority did not hydrate the conditional field.');
  mark('personalized aggregate, status selection, parent selection and peer exclusion');
  step('deferred related records');
  await firstUse(x,a);
@@ -124,4 +147,4 @@ async function evidence(x,a){
  await a.tab(tabName);
  mark('withdraw with history retained');
 }
-module.exports={intake,evidence};
+module.exports={intake,evidence,verifyHint};

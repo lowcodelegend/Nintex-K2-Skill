@@ -70,8 +70,13 @@ if($trial.kind -ceq 'expense'){
 }
 [void][IO.Directory]::CreateDirectory($ev)
 Save-Artifact "$ev/scenario.json" $run
-Copy-Item -LiteralPath $deployed -Destination "$ev/inventory.json"
 & $state Empty $data $ev
+if($design.revisedSubjectHint){
+ . "$b/record-entry.ps1"
+ Update-TrialEntry
+ & $state Empty $data $ev
+}
+Copy-Item -LiteralPath $deployed -Destination "$ev/inventory.json"
 & "$b/Test-K2RecordSql.ps1" -Directory $dir -Confirm |Tee-Object -FilePath "$ev/transactions.log"
 Invoke-Bound $history @('Deny',$data,"$ev/deny-before.json")
 Invoke-UIPhase $trial.kind

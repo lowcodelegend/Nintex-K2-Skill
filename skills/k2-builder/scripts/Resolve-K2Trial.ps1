@@ -19,7 +19,43 @@ $source=if($register){'equipment'}else{"$kind-desk"}
 $recipe=Get-Content "$PSScriptRoot/../assets/patterns/$source.json" -Raw -Encoding utf8|ConvertFrom-Json
 $goal=& "$PSScriptRoot/Resolve-K2Application.ps1" -Design $recipe.applicationDesign -RequireReady
 $keys=@($recipe.PSObject.Properties.Name)+@('pattern')
-if(!$register){$keys+='stagePlan'}
+if(!$register){
+ $keys+=@('stagePlan','revisedSubjectHint')
+ if($s.PSObject.Properties['revisedSubjectHint'] -and ($s.revisedSubjectHint -isnot [string] -or
+     $s.revisedSubjectHint -cnotmatch '\A[\p{L}\d][\p{L}\p{M}\d ,.?&()-]{1,49}\z' -or
+     $s.revisedSubjectHint.Trim() -cne $s.revisedSubjectHint -or $s.revisedSubjectHint -eq 'Short summary')){
+  throw 'Use a distinct revisedSubjectHint with 2-50 characters of plain text.'
+ }
+}
+if($kind -eq 'expense'){
+ $keys+='spendingReport'
+ if($s.PSObject.Properties['spendingReport'] -and $s.spendingReport -isnot [bool]){throw 'Use a Boolean spendingReport for the dedicated native spending overview.'}
+}
+if($kind -eq 'investigation'){
+ $keys+='exampleCase'
+ if($s.PSObject.Properties['exampleCase']){
+  $example=$s.exampleCase
+  if($example -isnot [pscustomobject] -or $example.drafts -isnot [array] -or
+    $example.drafts.Count -lt 1 -or $example.drafts.Count -gt 3){throw 'Provide an exampleCase and one to three synthetic drafts.'}
+  $entries=@($example)+@($example.drafts)
+  for($i=0;$i -lt $entries.Count;$i++){
+   $item=$entries[$i]
+   if($item -isnot [pscustomobject]){throw 'Provide each example as a record.'}
+   $fields=@('subject','department','description')
+   if($i -eq 0){$fields+='impact';Check-Fields $item ($fields+@('drafts'))}else{Check-Fields $item $fields}
+   foreach($field in $fields){
+    $value=$item.$field
+    $limit=@{subject=58;department=36;description=280;impact=140}[$field]
+    if($value -isnot [string] -or $value.Length -gt $limit -or $value.Length -lt 3 -or $value.Trim() -cne $value -or
+       $value -cnotmatch "\A[\p{L}\d][\p{L}\p{M}\d ,.'!?&()/-]*\z" -or
+       ($field -eq 'subject' -and ($value -notmatch '\s' -or $value -in 'In progress','New case','Create case','Short summary'))){
+     throw "Use short, plain synthetic exampleCase $field text with no personal data."
+    }
+   }
+  }
+  if(@($entries.subject|Sort-Object -Unique).Count -ne $entries.Count){throw 'Use distinct sample subjects.'}
+ }
+}
 Check-Fields $s $keys
 Check-Fields $s.applicationDesign @('scope','purpose','discovery','architecture','storage','access','process','documents','uiHost','capabilities','atomicWrites','relationalIntegrity','crossObjectReporting','styleProfile','customCode','concurrency','portability','wave')
 foreach($key in 'scope','purpose','architecture','storage','access','process','documents','uiHost','concurrency','wave'){

@@ -4,7 +4,7 @@ This project-local log captures reusable evidence for improving the K2 skills th
 
 - Initialized: 2026-10-28
 - Last reviewed: 2026-12-20
-- Next learning ID: `K2L-0072`
+- Next learning ID: `K2L-0081`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -928,3 +928,95 @@ Reviewed 0034, 0045, 0053, 0059 and 0062. Keep the calendar, read renewal and co
 ## Review history - 2026-12-20 control setup
 
 Reviewed 0039, 0060 and 0061. Retain both Designer checks and isolate the new endpoint lookup (0071) in the Builder integration. Reuse the existing component verification scripts.
+
+### K2L-0072 - Give chart controls their own SmartObject association
+
+- Owner: $k2-smartforms
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: Signed-in Runtime plotted two correct amounts. Designer flagged the chart List method as missing on the control. Reordering ten variants did not resolve the cause. A separate association source keyed to the chart retained the native Populate action, rendered both points and cleared the warning. Both diagnostic Views were removed.
+- Acceptance: For each chart preserve the primary object, clone the fields with independent IDs, bind the association to the control and verify the method, result target and click consumers. Reject a missing association or reused field ID.
+
+### K2L-0073 - Inspect the generated Forms in Designer
+
+- Owner: $k2-smartforms, $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: The Designer landing page and SDK inspection were clean while two deployed Forms had invalid rules. The new browser check rejected the offending Home Form and passed a seven-View task Form with 23 events. SDK inventory matched before and after.
+- Acceptance: Open the exact owned Form through search. Verify its ID and embedded View IDs. Inspect the layout, Rules and validation flags without checkout. Fail on errors, permission dialogs or identity and version drift. Include the readback in every presentation wave.
+
+## Review history - 2026-12-20 chart editing
+
+Reviewed 0060, 0071, 0072 and 0073. Keep the SmartForms binding and editor checks in the source suite. Require clean landing and authoring evidence separately in Builder. The live expense run will also test the chart refresh rules.
+
+### K2L-0074 - Check typed File inputs and omit unused chart bindings
+
+- Owner: $k2-smartforms
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: Runtime accepted the synthetic upload but the parent Form editor marked both upload rules invalid. Mapping FileIn as the actual File object property fixed both. Five parent Form variants isolated a separate alert when Dynamic Chart supplied an empty DatasourceSeries. Omitting the unused binding cleared it. The native and styled expense Forms exposed 26 embedded Views and 100 events with zero editor alerts.
+- Acceptance: Verify command target type, instance, field ID and storage type. Retain the typed File round trip and evaluate the chart on its consuming Form. Reject an empty series binding.
+
+### K2L-0075 - Prove in-place presentation changes and keep business rules
+
+- Owner: $k2-builder, $k2-smartforms
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: A revision changed only the existing expense entry View from version one to two. All 43 named controls, the parent and neighboring artifacts retained their IDs. A K2 watermark can occupy the HTML input until it receives focus.
+- Acceptance: Reject added role or command properties and changed methods or chart bindings. Check original and amended hints on an empty form, confirm the hint clears on focus, validate genuine input and repeat the business journey.
+
+### K2L-0076 - Plan small projects by category identity
+
+- Owner: $k2-package-deployment, $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: Server-wide metadata scans contended with SQL memory grants. Two expense namespaces planned 36 definitions with all ten expected SQL SmartObjects, then 37 after styling. Offline tests covered missing definitions, drift, duplicates and 65 IDs.
+- Acceptance: Support opt-in project scope with bounded batch reads and fail on unknown or changed identities. Reconcile the exact live definition set, all providers, no included data and the separate resource dependencies. Retain the full environment option for mixed ownership.
+
+## Review history - 2026-12-20 authoring, presentation and package analysis
+
+Reviewed 0072 through 0076. Retain the Designer check and typed input changes in SmartForms, the targeted presentation update in Builder and project discovery in the package skill. Keep the development runs distinct from fresh installed-release trials.
+
+### K2L-0077 - Wait for a cold Home without replay
+
+- Owner: $k2-smartforms
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: After attaching a Style Profile IIS served repeated HTTP 200 Home documents within the original 20 seconds. No View was available. Both dedicated users passed the next check. A local isolated Edge route then simulated three documents and a delayed View with no network access.
+- Acceptance: Allow one additional wait only for multiple successful top-level GETs of the exact parameter-free Home URI. Never initiate another navigation or replay a sign-in. Reject a redirect, error, other user or wrong action. Check the original register in a fresh run.
+
+## Review history - 2026-12-20 warm-up
+
+Reviewed 0070, 0073 and 0077. Add the bounded wait and isolated test to the SmartForms build. Retain the separate identity check on each browser journey.
+
+### K2L-0078 - Check and reserve a new project just once
+
+- Owner: $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: The same live Form and View inventory ran twice under SQL memory pressure. Each call took about a minute. An idempotent reservation for a matching solution name could otherwise accept a prior synthetic run.
+- Acceptance: Combine live inventory with a new-only reservation for fresh trials. Reject offline use, adoption and even a matching existing registration. Test on a temporary profile and keep established update commands intact.
+
+### K2L-0079 - Match current native assignment after an interrupted transfer
+
+- Owner: $k2-builder, $k2-smartforms, $k2-workflows
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: During an investigation the K2 recipient was visible under a busy lookup. SQL held the allowed redirection. Native reporting still showed the original assignee. The independent process and work check located one undecided task. After a fresh identity check, continuing from the unperformed redirect reconciled three processes and 44 stored checks.
+- Acceptance: Wait for clickability, recheck the exact recipient before selection and acceptance, then verify actual K2 assignment and the business decision. Do not replay a decision or grant. Keep assisted receipts separate from release qualification.
+
+## Review history - 2026-12-20 trial reservations and transfers
+
+Reviewed 0059, 0067, 0077, 0078 and 0079. Keep the fresh reservation in Builder, the picker guard in SmartForms and the independent task reconciliation across both skills. The pending installed-release tests need a new namespace each.
+
+### K2L-0080 - Check child selection on a master switch
+
+- Owner: $k2-smartforms, $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: The owner completed a full investigation cycle and a cancelled second cycle, then saved two unrelated drafts. The same Form showed one current file, none on a draft and one again. The selected ID, message and download were cleared, lookup and keyboard filters still worked and the second user saw no draft. Independent SQL checks found no stages or documents on either draft.
+- Acceptance: Permit a synthetic case and distinct drafts in the brief. Use native controls, open the last saved version, change parent without reloading the Form and verify both the list and command panel on every wave. Keep scope checks and the terminal database comparison.
+
+## Review history - 2026-12-20 master and child evidence
+
+Reviewed 0057, 0075 and 0080. Extend the existing protected trial with application-specific drafts and a single-session file selection test. Retain native, styled and control reads separately.

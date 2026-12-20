@@ -52,7 +52,8 @@ async function checkProtected(x,p,status){
    await method(p.t,status);
    await until(async()=>await list.getByText(title,{exact:true}).first().isVisible()&&
      await list.locator('tr:visible').filter({has:p.t.getByText(status,{exact:true})}).count()===1&&
-     !await list.getByText('Rejected',{exact:true}).isVisible(),'Unexpected visible rows after selection');
+     !await list.getByText('Rejected',{exact:true}).first().isVisible()&&
+     !await list.getByText('Draft',{exact:true}).first().isVisible(),'Unexpected visible rows after selection');
    const box=p.field('txtFind');
    check(await box.inputValue()===''||await box.evaluate(n=>n.classList.contains('watermark')),'Stale term after category selection');
    await p.refresh();
