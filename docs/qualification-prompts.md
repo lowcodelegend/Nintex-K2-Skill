@@ -56,3 +56,16 @@ Use PowerShell 7.2 or later in the **source** repository after the individual ru
 ```
 
 The checker compares installed receipts and the three original inputs, enforces sequential runs, repeats each offline evidence check, verifies the expected features and tests retirement receipts. The local report includes feature names, browser events, state checks and simulation boundaries. Operator independence, authority and business fit require separate review. File integrity checks do not establish who wrote a file. See [qualification criteria](l5-delivery.md).
+
+## Portable acceptance report
+
+Run the coordinator checks before sharing any result. `build/test-review-qualification.ps1 -Review $privateIndex` accepts the original and rejects twelve inconsistent copies. It changes no app or source evidence. The independent review includes operator attestations, prompt provenance, the original inputs, the same installed release, individual checks and the retention decision.
+
+To make a portable HTML report, supply the **output** of the joint check. The optional image directory must contain manually reviewed `register.png`, `expense.png` and `investigation.png`. The optional prompts directory must contain the corresponding `.md` files copied byte for byte from each reviewed prompt. Never point either option at an operator directory. Omit both when sharing them would be inappropriate. Pass a plain HTTPS Runtime base only for an internal link to the retained demo.
+
+```powershell
+python -B -X utf8 ./build/render-qualification.py $newReport $newHtml --screens $reviewedImages --prompts $reviewedPrompts --runtime $runtimeBase
+node ./build/test-qualification-report.cjs $newReport $newHtml
+```
+
+The renderer uses Python 3.10 or later and the standard library. The browser check needs Edge and Playwright Core. It loads the HTML offline and checks the counts, keyboard navigation, filters, links, image previews and layout at four widths. Keep all raw run folders, deployment plans, identities and technical logs private. A report describes the release and time of the trials. Re-run after material changes.

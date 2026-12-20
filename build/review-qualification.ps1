@@ -13,12 +13,22 @@ $index=Read-Json $Review
 $base=Split-Path (Resolve-Path -LiteralPath $Review).Path
 $builder=(Resolve-Path -LiteralPath "$SkillsRoot/k2-builder/scripts").Path
 $installed=& "$builder/Get-K2ApplicationBuild.ps1" -RequireRelease
-Assert-Benchmark ($index.schema -eq 1 -and $index.revision -ceq $installed.revision -and $index.runs.Count -eq 3) 'Revision or run count'
+Assert-Benchmark ($index.schema -eq 1 -and $index.revision -ceq $installed.revision -and $index.runs -is [array] -and $index.runs.Count -eq 3) 'Revision or run count'
 Assert-Benchmark ((($index.runs.kind|Sort-Object -Unique) -join ',') -ceq 'expense,investigation,register' -and
  @($index.runs.operator|Sort-Object -Unique).Count -eq 3 -and @($index.runs.code|Sort-Object -Unique).Count -eq 3) 'Distinct operators and projects'
+foreach($name in 'promptSha256','output','input'){
+ $values=@($index.runs|ForEach-Object {$_.$name})
+ Assert-Benchmark (@($values|Where-Object {$_ -is [string] -and $_.Length -gt 0}|Sort-Object -Unique).Count -eq 3) 'Separate business prompts and input and output paths'
+}
 function Resolve-Child($name){
  Assert-Benchmark ($name -is [string] -and $name -cmatch '^[a-zA-Z0-9_-][a-zA-Z0-9_\-./]*$' -and $name -notmatch '(^|/)\.\.(/|$)') 'Use relative paths under the review root.'
- $path=(Resolve-Path -LiteralPath (Join-Path $base $name)).Path
+ $child=$base
+ foreach($part in ($name -split '/')){
+  Assert-Benchmark ($part -and $part -notin '.','..') 'Invalid path segment'
+  $child=Join-Path $child $part
+  Assert-Benchmark (!((Get-Item -LiteralPath $child -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) 'Use plain local files and directories.'
+ }
+ $path=(Resolve-Path -LiteralPath $child).Path
  Assert-Benchmark ($path.StartsWith($base+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)) 'Review path'
  $path
 }
@@ -29,7 +39,7 @@ $rows=foreach($item in $index.runs){
  $source=Resolve-Child $item.input
  $prompt=Resolve-Child $item.prompt
  $code=$item.code
- Assert-Benchmark ($code -cmatch '^[A-Z]{3,4}$' -and $item.operator -cmatch '^[a-zA-Z0-9_-]{2,36}$') 'Use an anonymous operator tag.'
+ Assert-Benchmark ($code -is [string] -and $code -cmatch '^[A-Z]{3,4}$' -and $item.operator -is [string] -and $item.operator -cmatch '^[a-zA-Z0-9_-]{2,36}$') 'Use an anonymous operator tag.'
  Assert-Benchmark ($item.isolated -is [bool] -and $item.isolated -and $item.requestMatched -is [bool] -and $item.requestMatched -and
     $item.repairs -is [array] -and !$item.repairs.Count -and $item.questions -is [array] -and
     $item.interventions -is [array] -and !$item.interventions.Count) "Review the run history for $code."
@@ -68,12 +78,34 @@ $rows=foreach($item in $index.runs){
  else{
   Assert-Benchmark ($isRetired) "Missing retirement evidence for $code"
   $retired=Read-Json "$dir/evidence/retired.json"
-  Assert-Benchmark ($retired.code -ceq $code -and $retired.removed -eq $true -and !$retired.continuation -and
+  $ordinary=if($item.kind -ceq 'register'){!$retired.PSObject.Properties['continuation']}
+   else{$retired.continuation -is [string] -and $retired.continuation.Length -eq 0}
+  Assert-Benchmark ($ordinary -and $retired.code -ceq $code -and $retired.removed -is [bool] -and $retired.removed -and
    ([DateTimeOffset]$retired.utc) -gt $finish) "Retirement for $code"
+ }
+ $observations=@($q.findings|ForEach-Object {
+  $sourceName=$_.browser
+  foreach($check in $_.checks){"$sourceName/$check"}
+ }|Sort-Object -Unique)
+ $detail=[ordered]@{observations=$observations.Count;receipts=@($q.findings.browser|Sort-Object -Unique).Count}
+ if($item.kind -ceq 'register'){
+  $records=@('created','paged','edited','restored'|ForEach-Object {Read-Json "$dir/evidence/register-$_.json"})
+  $detail.storeChecks=$records.Count
+  $detail.storeType='SmartObject readbacks'
+ }else{
+  $sql=Read-Json "$dir/evidence/state.json"
+  $native=Read-Json "$dir/evidence/workflows.json"
+  $after=Read-Json "$dir/evidence/deny-after.json"
+  $detail.storeType='SQL checks'
+  $detail.storeChecks=$sql.verified.Count
+  $detail.instances=$native.instances.Count
+  $detail.active=$native.active
+  $detail.decisions=$sql.counts.Work
+  $detail.deniedMethods=$after.methods.Count
  }
  [ordered]@{kind=$item.kind;code=$code;operator=$item.operator;promptSha256=$item.promptSha256;inputSha256=$begin.inputSha256
   started=$begin.started;finished=$end.finished;questions=$item.questions.Count;retired=$isRetired;steps=$end.operations.Count
-  proofSha256=Read-Hash "$dir/qualification.json";decisions=$q.intent;waves=$q.waves;findings=$q.findings}
+  proofSha256=Read-Hash "$dir/qualification.json";checks=$detail;decisions=$q.intent;waves=$q.waves;findings=$q.findings}
 }
 $result=[ordered]@{suite=$installed.suite;revision=$installed.revision;versions=$installed.versions;reviewSha256=Read-Hash $Review;runs=@($rows)
  limits=@('Operator isolation and business fit are reviewer attestations','Local package analysis only','External repositories and hosting simulated','No outbound delivery, scanning service or target deployment')}
