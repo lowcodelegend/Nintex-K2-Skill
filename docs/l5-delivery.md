@@ -29,6 +29,8 @@ For design decisions and research pair each claim with its observable downstream
 
 Use disposable project names. Retain a verified synthetic flagship for inspection. Keep existing applications intact. Use local documents and explicitly simulated external integrations. Exercise notification behavior in an isolated outbox. No external delivery, live malware scanning, cross-environment import or claims about those systems. Test OIDC on two dedicated Edge profiles without reading or storing login data. Use the ordinary account for denial tests. Keep identity maps and receipts outside source control.
 
+See the [short business prompts and joint review](qualification-prompts.md). The development observations below record earlier iterations. Later tests supersede an earlier limitation only where a separate result covers it.
+
 ## Development evidence, 20 December
 
 - Register. Two generated SmartBox namespaces used different fields. Two signed-in users tested required inputs, Create, Save, cancel and confirmation, Delete, summary Query, drill-through, quick search, personal filter isolation, two sort directions, debug inheritance and a 375px viewport. Separate SDK inspection matched the amended sample and aggregate. Seeded paging returned 10, 10 and 4 different records. The replacement retained the consumers, changed only the chart View and rendered the new height. Local analysis found eight definitions and excluded datasets. Both registers were retired. Level four on these behaviors.

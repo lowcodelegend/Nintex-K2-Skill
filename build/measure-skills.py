@@ -64,11 +64,31 @@ def check(root,rows):
             errors.append(f'{name}: unreachable {item}')
     return errors
 
+def estimate(root, entries):
+    """A selected set of documents, independent of whether an agent actually reads them."""
+    paths = {}
+    base = root.resolve()
+    for item in entries:
+        path = (root/item).resolve()
+        if not path.is_relative_to(base):
+            raise ValueError(f'Choose a path in the skills directory: {item}')
+        if path.is_dir():
+            path = (path/'SKILL.md').resolve()
+        if not path.is_file() or not path.is_relative_to(base) or path.suffix.lower() not in {'.md','.json','.yaml'}:
+            raise ValueError(f'Expected a skill name or Markdown, JSON or YAML file: {item}')
+        relative = path.relative_to(base).as_posix()
+        if relative not in paths:
+            paths[relative] = count(path)
+    return dict(files=paths, total=sum(paths.values()))
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--root',type=Path,default=ROOT/'skills')
     p.add_argument('--check',action='store_true')
     p.add_argument('--json',type=Path)
+    p.add_argument('--include',action='append',metavar='SKILL-OR-DOC',default=[],
+                   help='Count a chosen reading set. Repeat for each skill or relative document. Each file counts once.')
+    p.add_argument('--trials',action='store_true',help='Show illustrative document sets for the three Builder trials.')
     args=p.parse_args()
     rows=measure(args.root)
     if not rows:
@@ -82,8 +102,23 @@ def main():
     for k,r in rows.items():
         print(f"{k:32} {r['core']:6} {r['references']:6}")
     print('o200k_base',totals)
+    groups = {}
+    if args.include:
+        try:
+            groups['selected'] = estimate(args.root,args.include)
+        except ValueError as error:
+            p.error(str(error))
+    if args.trials:
+        common = ['k2-builder','k2-builder/references/benchmarks.md','k2-builder/references/composition.md',
+                  'k2-smartforms/references/saved-sign-in.md']
+        for kind,source in [('register','equipment'), ('expense','expense-desk'), ('investigation','investigation-desk')]:
+            groups[kind] = estimate(args.root,common+[f'k2-builder/assets/patterns/{source}.json'])
+    if groups:
+        print('Selected documents only. Excludes chat, dynamic skill discovery, commands and tool results.')
+        for name,group in groups.items():
+            print(f"{name:15} {group['total']:6} tokens across {len(group['files'])} files")
     if args.json:
-        args.json.write_text(json.dumps(dict(encoding=ENC.name,budget=BUDGET,totals=totals,skills=rows),indent=2)+'\n',encoding='utf8')
+        args.json.write_text(json.dumps(dict(encoding=ENC.name,budget=BUDGET,totals=totals,skills=rows,sets=groups),indent=2)+'\n',encoding='utf8')
     if args.check:
         errors=check(args.root,rows)
         if not totals['recipe']:

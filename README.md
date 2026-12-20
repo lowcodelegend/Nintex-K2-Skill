@@ -1,11 +1,21 @@
 # Nintex K2 Skills
 
-See [composable application design and implementation status](docs/composable-applications.md) for discovery, hybrid documents, native build waves and runnable benchmarks.
+Start with [composable application design](docs/composable-applications.md) for discovery, hybrid documents and native build waves. See [qualification criteria](docs/l5-delivery.md) and [three short business prompts](docs/qualification-prompts.md) for signed-in end-to-end trials.
 
 
 Build self-hosted K2 Five applications from manifests, not clicks. Ten portable Agent Skills and ten operational tools create SQL-, SmartBox-, JSSP-, or custom .NET-backed SmartObjects, modern Web Component controls, custom Style Profiles, modern SmartForms, and HTML5 workflows; assemble complete verified solutions; and promote them through guarded K2 Package and Deployment releases.
 
 Windows x64 only. It does not target Nintex Automation Cloud or legacy K2 Studio workflows.
+
+## Measure context
+
+Run `python build/measure-skills.py --check --trials` from source with Python 3.10+ and tiktoken. Each skill's Core column counts its SKILL.md. Refs covers all its reference documents, normally loaded on demand. The three example totals each include Builder, discovery, the trial guide, dedicated sign-in guidance and the selected JSON brief. These are file counts with o200k_base. Actual conversations also use messages, tool output and other files.
+
+To estimate a specific reading set and get a per-file breakdown, repeat `--include` with skill names or paths relative to the skills root. Each file is counted once. Use `--root` for a different installation.
+
+```powershell
+python build/measure-skills.py --root "$HOME/.codex/skills" --include k2-builder --include k2-smartforms --include k2-smartforms/references/list-experience.md --json "$HOME/k2-size.json"
+```
 
 ## Licence
 
@@ -23,7 +33,7 @@ Contributions are welcome: please share reusable fixes, improvements, and skill 
 Running the installed K2 skills requires:
 
 - A Windows x64 K2 development machine with self-hosted K2 Five installed locally.
-- Windows PowerShell 5.1 or later and .NET Framework 4.8.
+- Windows PowerShell 5.1 and .NET Framework 4.8 for the K2 SDK. Use PowerShell 7.2 or later for application trials. The signed-in trials also need Microsoft Edge, Node.js, playwright-core and [dedicated sessions](skills/k2-smartforms/references/saved-sign-in.md).
 - SQL Server access for SQL-backed SmartObjects.
 - K2 management access through either the default `K2` Windows Integrated security label or a non-integrated default label whose deployment credential can be captured during onboarding. Runtime OIDC/forms login and SQL Server authentication remain separate.
 

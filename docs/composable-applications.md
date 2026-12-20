@@ -1,6 +1,8 @@
 # Composable K2 applications
 
-Design and delivery plan · 20 December 2026 · suite 1.2.0
+Original design and baseline · 20 December 2026 · suite 1.2.0
+
+The verification and limitations below describe the 1.2.0 baseline. Later work uses the [eight-phase acceptance criteria](l5-delivery.md) and [independent business prompts](qualification-prompts.md).
 
 ## Goal
 
