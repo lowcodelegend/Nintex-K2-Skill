@@ -4,7 +4,7 @@ This project-local log captures reusable evidence for improving the K2 skills th
 
 - Initialized: 2026-10-28
 - Last reviewed: 2026-12-20
-- Next learning ID: `K2L-0057`
+- Next learning ID: `K2L-0062`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -788,3 +788,47 @@ Reviewed open items and K2L-0053 through K2L-0055. Prioritize the three owning-s
 ## Review history - 2026-12-20 packaged assets
 
 Reviewed the queue and added the pattern to k2-style-profiles. Follow up in k2-package-deployment with explicit Control and StyleProfile selection and in k2-smartforms-web-components with a narrowly scoped carrier validation fixture.
+
+### K2L-0057 - Defer secondary reads with an explicit parent boundary
+
+- Owner: $k2-smartforms
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: The Documents tab made one read on first focus, zero on return and one on programmatic navigation after reload. A View Initialize binding would read on initial display too.
+- Acceptance: Keep required fields and work authority eager. Mark secondary lists current only after the ordered read. Invalidate on parent replacement and relevant edits. Test navigation and recovery.
+
+### K2L-0058 - Use native accessibility and choice metadata
+
+- Owner: $k2-smartforms
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: A visible caption alone did not reliably give the field a name. Native accessibility text, a fixed choice and help text exposed expected names. Dismissing validation returned focus to Save draft.
+- Acceptance: Verify names, tab order, conditional visibility, retention and focus recovery. Enforce required and permitted values at the service.
+
+### K2L-0059 - Refresh asynchronous stage state deliberately
+
+- Owner: $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: An ad-hoc workflow changed the revision while the manager still saw an old stage. The stale decision failed. Reading committed state allowed recovery without repeating work.
+- Acceptance: Provide stage refresh and revision guards. Reconcile native history and task state with SQL. Test independent work before closure.
+
+### K2L-0060 - Prove each optional appearance change independently
+
+- Owner: $k2-style-profiles
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: A scoped Style Profile preserved four Form identities and all other definitions. Sampled text passed contrast checks at three widths and navigation remained usable when the profile script was blocked. An invisible debug table left a hidden input.
+- Acceptance: Require native evidence and before snapshots. Preserve all consumers, check isolation and layout and retire only owned files and mappings.
+
+### K2L-0061 - Treat a Gantt as an enhancement of protected data
+
+- Owner: $k2-smartforms-web-components
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: A generated control rendered six authorized activities and no peer rows. Designer reported zero affected host nodes among 699 before and after registration and removal. Local analysis identified the profile but did not prove ZIP inclusion.
+- Acceptance: Validate ZIP, dependencies, source and placement. Retain the native list. Test visible and empty data, keyboard and refresh. Check Designer before, after and on retirement. Respect the supplied business date and exclude terminal states from overdue counts.
+
+## Review history - 2026-12-20 presentation and component verification
+
+Reviewed the queue and the preceding journeys. Prioritize upstream code for deferred SmartForms reads (0057), Style Profile ownership (0060) and component registration and retirement (0061). Recheck calendar and spacing adjustments in a fresh application. No pull request was opened.

@@ -1,0 +1,89 @@
+'use strict';
+const {journey,check,wait,until,json}=require('./RuntimeChecks.cjs');
+const {fixture}=require('./RecordSession.cjs');
+const {fit,appearance,nativeFallback}=require('./WorkspaceChecks.cjs');
+const path=require('node:path');
+journey(async context=>{
+ const x=await fixture(context);
+ const {owner,peer,home,code,dir,title,name,step,mark,tabName,brief,spec,folder}=x;
+ const phase=json(path.join(dir,'solution.json')).applicationDesign.wave||'native';
+ const style=Boolean(spec.application.styleProfile);
+ const capture=(t,screen)=>t.screenshot({path:path.join(folder,phase+'-'+screen+'.png'),scale:'css'});
+ step('workspace and personal status');
+ const p=await home(owner);
+ await p.seen(title);
+ await appearance(x,p.t,true);
+ for(const width of [1366,768,375]){
+  const audit=await fit(p.t,width,style,true);
+  if(width!==768)await capture(p.t,'home-'+width);
+  mark('home and chart at '+width+'px',audit);
+ }
+ step('scoped navigation and native fields');
+ await p.t.emulateMedia({reducedMotion:'reduce'});
+ await p.click('New');
+ await p.field('txtSubject').waitFor();
+ await appearance(x,p.t,true);
+ await fit(p.t,375,style);
+ const select=p.t.getByRole('combobox',{name:/^Priority.*Normal/i});
+ await select.scrollIntoViewIfNeeded();
+ await wait(220);
+ const before=await select.boundingBox();
+ await select.click();
+ await p.txt('Critical').waitFor();
+ const option=await p.txt('Critical').boundingBox();
+ const after=await select.boundingBox();
+ check(option&&after&&option.y>=0&&option.y+option.height<=870&&Math.abs(before.y-after.y)<5,'Scroll jump or clipped priority options.');
+ await p.txt('High').click();
+ await p.field('txtImpact').waitFor();
+ await p.error('Save',/Enter a subject, department and description/);
+ await capture(p.t,'entry-375');
+ await p.tab('Home');await p.open();
+ await p.equals('lblStatus',x.expense?'Approved':'Cancelled');
+ await p.tab('Progress');
+ await p.seen(x.expense?'Approval':'Initial review');
+ await appearance(x,p.t,true);
+ await p.tab(tabName);
+ await p.click('ShowFiles');
+ await p.seen(x.filename);
+ await p.tab('History');
+ await p.seen(x.expense?'Approve':'Cancel');
+ await p.tab('Home');await p.t.close();
+ mark('record read, mobile validation, reduced motion dropdown, history, stages and files');
+ step('role denial on styled pages');
+ const restricted=await home(peer);
+ await appearance(x,restricted.t,true);
+ check(!await restricted.has(title)&&!await restricted.field('btnNew').isVisible(),'Peer saw an unassigned record or submitter action.');
+ if(!x.expense){
+   check(!await restricted.field('btnSetup').isVisible(),'Reviewer received setup controls.');
+   const no=await peer.open(code+'.Setup',{},true);
+   await until(async()=>/not authorized|authorized to run|permission|access denied/i.test(await no.locator('body').innerText()),'Expected denied setup URL.');
+   await no.close();
+   const yes=await owner.open(code+'.Setup');await appearance(x,yes,false);
+   await yes.locator('[name=btnCalendar]:visible').waitFor();await yes.close();
+ }
+ await restricted.t.close();
+ mark('intended visibility and manager authorization');
+ if(style)await nativeFallback(x);
+ if(spec.application.forms.some(f=>f.name===code+'.Schedule')){
+  step('paired schedule views');
+  for(const user of [owner,peer]){
+   const page=await user.open(code+'.Schedule');
+   const sheet=x.panel(page);
+   await appearance(x,page,false);
+   if(user===owner){
+    await sheet.seen('Specialist opinion · Completed · cycle 1');
+    check(await page.locator('span.runtime-list-item:visible').filter({hasText:title}).count()===6,'Calendar count changed.');
+   }else{
+    await sheet.seen('No items to display');check(!await sheet.has(title),'Unauthorized calendar item.');
+   }
+   if(phase==='control'){
+     const {inspectGantt}=require('./WorkspaceGantt.cjs');
+     await inspectGantt(x,page,user===owner,capture);
+   }else if(user===owner){
+     await fit(page,1366,style);await capture(page,'schedule');
+   }
+   await page.close();
+  }
+  mark('retained the native schedule and zero unassigned rows');
+ }
+}).catch(()=>{console.error('Cannot start the inspection.');process.exitCode=1});

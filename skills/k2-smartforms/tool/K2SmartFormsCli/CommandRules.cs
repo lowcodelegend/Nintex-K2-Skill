@@ -11,9 +11,14 @@ namespace K2SmartFormsCli
         internal static void CheckCommands(FormDefinition f,IEnumerable<ViewDefinition> views,IEnumerable<FormDefinition> forms)
         {
             var flow=f.CommandFlow;
-            if(flow==null)return;
+            if(flow==null)
+            {
+                if(views.Any(v=>v.FormDrivenList&&(f.Views.Contains(v.Name)||f.Tabs.Any(t=>t.Views.Contains(v.Name)))))
+                    throw new CliException("A Form-driven list requires a command flow on "+f.Name);
+                return;
+            }
             var names=f.Views.Concat(f.Tabs.SelectMany(t=>t.Views)).Distinct().ToList();
-            var panels=views.Where(v=>names.Contains(v.Name)&&v.CommandPanel!=null).ToList();
+            var panels=views.Where(v=>names.Contains(v.Name)&&v.CommandPanel!=null&&v.CommandPanel.Method=="Execute").ToList();
             if(!panels.Any(v=>v.Name==flow.View)||panels.Select(v=>v.SmartObject).Distinct().Count()!=1||
                flow.Rules==null || flow.Outputs==null || flow.Outputs.Count==0 ||
                flow.Rules.Count(x=>x.Source=="Init")!=1 || flow.Rules.GroupBy(x=>x.Source).Any(g=>g.Count()!=1) ||
@@ -30,6 +35,7 @@ namespace K2SmartFormsCli
                (flow.Task && !targets.Contains("dlbWorkflowWork")) ||
                (flow.Rules.Any(r=>r.Start) && (!flow.Outputs.ContainsKey("LaunchTicket") || !flow.Outputs.ContainsKey("RecordKey"))))
                 throw new CliException("Check unique controls, outputs and state bindings before publishing "+f.Name);
+            CheckDeferred(f,views,panels);
             foreach(var rule in flow.Rules)
             {
                 var list=views.FirstOrDefault(v=>v.Name==rule.Source && names.Contains(v.Name) && v.Type=="list");
@@ -168,7 +174,7 @@ namespace K2SmartFormsCli
                 var id=info.Guid.ToString();
                 var instance=(string)items.Single(i=>string.Equals((string)i.Attribute("ViewID"),id,StringComparison.OrdinalIgnoreCase)).Attribute("ID");
                 references.Add(view.Name,new PanelReference{Id=id,View=id,Name=view.Name,Instance=instance,Owner=owner});
-                if(view.CommandPanel==null)continue;
+                if(view.CommandPanel==null || view.CommandPanel.Method=="List")continue;
                 var controls=PanelControls(view).ToArray();
                 panels.AddRange(controls);
                 var names=controls.Select(c=>c.Name).Concat(controls.Where(c=>c.Kind!="Button"&&c.Kind!="Label")
@@ -200,6 +206,7 @@ namespace K2SmartFormsCli
                 else if(!new[]{"SN","WorkId"}.All(n=>form.Elements("Parameters").Elements("Parameter").Any(p=>(string)p.Element("Name")==n)))
                     throw new CliException("Missing task parameters.");
             }
+            FocusReads(form,events,spec,references,field,verify);
             foreach(var entry in flow.Rules)
             {
                 var init=entry.Source=="Init";
@@ -316,6 +323,12 @@ namespace K2SmartFormsCli
                 foreach(var item in entry.Refresh)
                 {
                     var r=references[item.Key];
+                    string flagName;
+                    if(flow.DeferredLists.TryGetValue(r.Name,out flagName) && !InSameTab(spec,r,source,references))
+                    {
+                        plan.Add(LoadMarker(field(flagName),false));
+                        continue;
+                    }
                     var action=execute(r,"List");
                     if(item.Value!=null && item.Value.StartsWith("chart:"))
                     {

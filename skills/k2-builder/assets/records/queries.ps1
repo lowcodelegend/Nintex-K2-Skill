@@ -44,3 +44,17 @@ SELECT TOP(100) __MASKS__,d.DefinitionId,d.Caption,d.DurationDays,d.Routing,d.So
  FROM __APP__.StageDefinition d CROSS JOIN __APP__.Policy p WHERE @manage=1 AND d.Active=1 ORDER BY d.SortOrder;
 '@
 }
+if($spec.applicationDesign.capabilities -contains 'timeline' -or $spec.applicationDesign.capabilities -contains 'gantt'){
+ # Keep the authorized, scheduled window identical in the list and optional visualization.
+ Add-Projection Agenda ActivityId @'
+SELECT TOP(60) __MASKS__,s.StageId AS ActivityId,s.RecordId AS CaseId,
+ CAST(CONCAT(s.Caption,N' · ',s.Status,N' · cycle ',s.Cycle) AS nvarchar(180)) AS TaskName,
+ CONVERT(nvarchar(10),s.ActivatedAt,23) AS StartDate,CONVERT(nvarchar(10),s.DueDate,23) AS EndDate,
+ CAST(CASE WHEN s.Status='Completed' THEN 100 ELSE 0 END AS int) AS Progress,
+ s.Status AS StageStatus,r.Subject,
+ CONVERT(nvarchar(10),DATEADD(day,(SELECT DayShift FROM __APP__.Policy WHERE PolicyId=1),SYSUTCDATETIME()),23) AS CalendarDate
+ FROM __VISIBLE__ r JOIN __APP__.Stage s ON s.RecordId=r.RecordId
+ WHERE s.ActivatedAt IS NOT NULL AND s.DueDate IS NOT NULL
+ ORDER BY CASE WHEN s.Status='Active' THEN 0 ELSE 1 END,s.ActivatedAt DESC,s.StageId DESC;
+'@
+}

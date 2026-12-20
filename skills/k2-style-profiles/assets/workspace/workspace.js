@@ -1,0 +1,63 @@
+/* k2style: designer-guard */
+(function () {
+  "use strict";
+  var html = document.documentElement;
+  var match = /^\/Runtime\/(?:Runtime\/)?Form\/__CODE__\.(Home|Setup|Schedule|Task)\/?$/i.exec(location.pathname);
+  if (!match || html.matches(".designer,[data-designer=true]") || window.self !== window.top) return;
+  var application = "__CODE__";
+  var key = "k2Workspace" + application;
+  if (Object.prototype.hasOwnProperty.call(window, key)) return;
+  Object.defineProperty(window, key, { value: true });
+  var stop = Date.now() + 20000;
+  function start() {
+    if (html.matches(".designer,[data-designer=true]")) return;
+    var forms = document.querySelectorAll(".runtime-content > .runtime-form");
+    if (forms.length !== 1) {
+      if (Date.now() < stop) setTimeout(start, 100);
+      return;
+    }
+    var form = forms[0], queued = false, observer;
+    function apply() {
+      queued = false;
+      if (!form.isConnected || html.matches(".designer,[data-designer=true]")) {
+        observer.disconnect();
+        return;
+      }
+      var title = form.querySelector('[name="dlbApplicationTitle"]');
+      if (!title) return;
+      var header = title.closest(".view");
+      if (!header || header.querySelector("input:not([type=hidden]),button,select,textarea,a[href]:not(.collapse-vertical)")) return;
+      var box = form.querySelector(".tab-box.form-tabs");
+      if (box && box.contains(header) && !form.querySelector("#k2sp-tab-sidebar")) {
+        var strip = box.querySelector(":scope > .tab-box-tabs");
+        var row = header.closest(".row");
+        if (strip && strip.children.length > 1 && row && row.querySelectorAll(".view").length === 1) {
+          row.setAttribute("data-k2-header-origin", application);
+          box.before(header);
+        }
+      }
+      header.setAttribute("data-k2-project-header", application);
+      if (!title.hasAttribute("role")) { title.setAttribute("role", "heading"); title.setAttribute("aria-level", "1"); }
+      var home = form.querySelector('[name="btnNew"]')?.closest(".form");
+      if (home && home.querySelector(".GenericChartContainer")) {
+        var chart = home.querySelector(".GenericChartContainer").closest(".row");
+        if (chart && chart.parentElement === home && chart.nextElementSibling?.querySelector(".grid-header")) {
+          chart.setAttribute("data-k2-summary", "chart");
+          chart.nextElementSibling.setAttribute("data-k2-summary", "filters");
+          home.setAttribute("data-k2-home", application);
+        }
+      }
+      for (var output of form.querySelectorAll('[name="lblMessage"],[name="lblPlanMessage"],[name="lblDecisionStatus"],[name="lblFileMessage"],[name="lblCommentMessage"]')) {
+        if (!output.hasAttribute("aria-live")) output.setAttribute("aria-live", "polite");
+      }
+      form.setAttribute("data-k2-workspace", application);
+    }
+    function queue() { if (!queued) { queued = true; requestAnimationFrame(apply); } }
+    observer = new MutationObserver(queue);
+    observer.observe(form, { childList: true, subtree: true });
+    window.addEventListener("pagehide", function () { observer.disconnect(); }, { once: true });
+    queue();
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });
+  else start();
+}());

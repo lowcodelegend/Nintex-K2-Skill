@@ -4,6 +4,8 @@
 const fs=require('node:fs'),path=require('node:path'),{spawnSync}=require('node:child_process');
 const {chromium}=require('playwright-core');
 const [address,...tags]=process.argv.slice(2);
+const absent=tags[0]==='--absent';
+if(absent)tags.shift();
 const session=process.env.K2_TEST_SESSION||'attended-dev';
 let step='validating the dedicated browser and Designer URL';
 function requireState(condition){if(!condition)throw Error('check failed')}
@@ -44,9 +46,10 @@ function requireState(condition){if(!condition)throw Error('check failed')}
     await page.route('**/*',route=>route.continue());
     const r=await page.goto(root.href,{waitUntil:'domcontentloaded',timeout:35000});
     requireState(r?.ok()&&new URL(page.url()).origin===root.origin);
+    step='checking Designer content and registered custom elements';
     await page.locator('#AppStudioIntroOSB').waitFor({state:'visible'});
     step='checking registered tags in Designer';
-    await page.waitForFunction(names=>names.every(name=>!!customElements.get(name)),tags);
+    if(!absent)await page.waitForFunction(names=>names.every(name=>!!customElements.get(name)),tags);
     await page.waitForTimeout(1300);
     step='comparing the Designer document with and without the selected control CSS';
     const audit=await page.evaluate(tags=>{
@@ -81,6 +84,12 @@ function requireState(condition){if(!condition)throw Error('check failed')}
     const summary={counts,...metrics,pageErrors,failedAssets};
     console.log(JSON.stringify(summary));
     requireState(metrics.nodes>0&&metrics.diff===0&&metrics.landingVisible&&!pageErrors&&!failedAssets);
+    if(absent){
+      step='checking absence of control CSS and custom elements';
+      requireState(tags.length===1&&counts[tags[0]]===0&&await page.evaluate(tag=>!customElements.get(tag),tags[0]));
+      console.log('PASS Designer baseline, no registered element or CSS for the absent tag');
+      return;
+    }
     step='checking that every requested stylesheet was available on the landing page';
     requireState(Object.values(counts).every(n=>n>0));
     step='validating selectors from the browser CSSOM';

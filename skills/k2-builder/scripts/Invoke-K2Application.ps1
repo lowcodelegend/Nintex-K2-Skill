@@ -1,7 +1,7 @@
 #requires -Version 7.2
 # Repeatable application steps. Never automate prompts by guessing an environment, identities or approvals.
 [CmdletBinding()]
-param([Parameter(Mandatory,Position=0)][ValidateSet('Generate','Deploy','Verify','Test','Analyze','Retire')][string]$Step,
+param([Parameter(Mandatory,Position=0)][ValidateSet('Generate','Deploy','Verify','Test','Analyze','Style','Control','Inspect','Retire')][string]$Step,
  [Parameter(Mandatory)][string]$EnvironmentName,[Parameter(Mandatory)][string]$Directory,
  [string]$Brief,[string]$Accounts,[string]$Evidence,[switch]$UseSavedSignIn,[switch]$Confirm)
 $ErrorActionPreference='Stop'
@@ -23,7 +23,7 @@ function Compare-Inventory($first,$current,$allowed=''){
  foreach($item in $a.artifacts){
   $other=@($z.artifacts|Where-Object {$_.name -ceq $item.name -and $_.kind -ceq $item.kind})
   if($other.Count -ne 1 -or $other[0].id -ne $item.id -or ($item.consumers -join ',') -ne ($other[0].consumers -join ',')){throw "Identity or consumers changed for $($item.name)."}
-  if($allowed -ceq $item.name){
+  if($item.name -cin @($allowed)){
    if([int]$other[0].version -le [int]$item.version){throw 'In-place update did not advance the expected version.'}
   }elseif($other[0].version -ne $item.version){throw "Unexpected version change at $($item.name)."}
  }
@@ -34,7 +34,7 @@ function Start-Journey($file,$log){
  & node "$f/$file.cjs" $dir (Resolve-Path -LiteralPath $Accounts).Path $log confirm
  if($LASTEXITCODE -or !(Read-Artifact $log).complete){throw "Stopped at $file. Review the test receipt before any further writes."}
 }
-if($Step -in 'Deploy','Test','Retire' -and !$Confirm){throw 'Confirm the exact synthetic deployment and operation with -Confirm.'}
+if($Step -in 'Deploy','Test','Style','Control','Retire' -and !$Confirm){throw 'Confirm the exact synthetic deployment and operation with -Confirm.'}
 if($Step -eq 'Generate'){
  if(!$Brief){throw 'Provide a brief file.'}
  $intent=Read-Artifact $Brief
@@ -115,6 +115,10 @@ if($protected){
  Invoke-Bound "$b/k2access.ps1" @('verify',"$dir/rights.json")
  Invoke-Bound "$b/Set-K2RolePolicy.ps1" @('Verify',"$dir/policy.json")
 }
+if($protected){
+ . "$b/workspace-presentation.ps1"
+ if($Step -in 'Verify','Retire','Style','Control','Inspect'){Test-WorkspaceAssets}
+}
 if($Step -eq 'Verify'){
  if($protected){Invoke-Bound "$b/Test-K2RecordHistory.ps1" @('Deny',$data)}
  Invoke-Bound "$b/Invoke-K2Solution.ps1" @('verify',$solution)
@@ -125,6 +129,11 @@ $ev=[IO.Path]::GetFullPath($Evidence)
 if($Step -eq 'Test'){
  if(!$Accounts -or (Test-Path -LiteralPath $ev)){throw 'Use a private identity map and a new evidence folder.'}
  & "$f/Test-K2ApplicationSessions.ps1" -Manifest $forms -Accounts $Accounts -UseSavedSignIn:$UseSavedSignIn
+}
+if($Step -in 'Style','Control','Inspect'){
+ if(!$protected){throw 'Use the Style Profiles or Web Components skill with a separately reviewed register.'}
+ Invoke-WorkspaceWave
+ return
 }
 if($protected){
  & "$b/Invoke-K2RecordTrial.ps1" -Step $Step -Directory $dir -Evidence $ev -Accounts $Accounts -EnvironmentName $EnvironmentName -Confirm:$Confirm

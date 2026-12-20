@@ -56,6 +56,17 @@ const dir = path.resolve(__dirname,'../assets/case-gantt');
           await page.setViewportSize({width,height:650});
           assert(await host.locator('.board').evaluate(el=>el.scrollWidth<=el.clientWidth));
         }
+        await host.evaluate(el=>{
+          const past={ActivityId:41,StartDate:'2000-01-01',EndDate:'2000-01-02',TaskName:'Closed',Progress:0};
+          el.listItemsChangedCallback({NewItems:['Completed','Skipped','Cancelled','Active'].map((StageStatus,i)=>
+            ({...past,StageStatus,ActivityId:41+i}))});
+        });
+        assert.equal(await host.locator('.late').count(),1);
+        assert.equal(await host.locator('.count').innerText(),'4 activities · 1 overdue');
+        await host.evaluate(el=>{el.Data=[{ActivityId:45,StartDate:'2000-01-01',EndDate:'2000-01-02',
+          CalendarDate:{Value:'2000-01-02'},TaskName:'Current in business calendar',Progress:50}]});
+        assert.equal(await host.locator('.late').count(),0);
+        assert.equal(await host.locator('.today').evaluate(el=>el.style.insetInlineStart),'75%');
         if(process.argv[2]){
           const rows=JSON.parse(fs.readFileSync(process.argv[2],'utf8').replace(/^\uFEFF/,''));
           assert(rows.length>0 && rows.length<=200);

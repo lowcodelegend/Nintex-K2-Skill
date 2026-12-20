@@ -145,6 +145,7 @@ async function grants(x,a,cfg){
 }
 async function investigation(x){
  await setup(x);
+ await require('./RecordSchedule.cjs').schedule(x,false);
  const {a,b}=await intake(x);
  await participation(x,a,b);await evidence(x,a);
  x.step('case start');await a.click('Submit');await a.current('In progress');
@@ -157,7 +158,11 @@ async function completion(x){
  const a=await managed();await a.tab('Progress');
  await a.stage('Request records','Active');
  await a.input('txtStage','Specialist opinion');await a.input('txtDays','2');
- await a.click('AddWork');await a.stage('Specialist opinion','Active');
+ await a.click('AddWork');
+ await until(async()=>/Independent work saved|Refresh to verify/.test(await a.value('lblPlanMessage')) ||
+   await a.has('Specialist opinion'),'No acknowledgement of independent work. Reconcile before continuing.');
+ await wait(1100);await a.click('RefreshPlan');
+ await a.stage('Specialist opinion','Active');
  const task=await openTask(owner,'Request records');
  await decide(task,'Complete');
  mark('manager received escalated task, separate K2 process started and original process advanced');
@@ -181,5 +186,6 @@ async function completion(x){
  await a.tab('Case');await a.input('txtExplanation','Reopened review withdrawn');await a.click('Cancel');await a.equals('lblStatus','Cancelled');
  await confirmOnly(peer);
  mark('closure, reasoned reopening, fresh template, cancellation and outstanding work acknowledged');
+ await require('./RecordSchedule.cjs').schedule(x,true);
 }
 module.exports={investigation,completion};

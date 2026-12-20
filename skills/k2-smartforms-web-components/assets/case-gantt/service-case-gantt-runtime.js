@@ -253,7 +253,7 @@
             const val = name => r?.[name]?.Value ?? r?.[name] ?? r?.[name.toLowerCase()];
             return {id:String(val("ActivityId") ?? ""), name:String(val("TaskName") ?? "").trim(),
               group:String(val("CaseId") ?? ""), start:date(val("StartDate")), end:date(val("EndDate")),
-              percent:Number(val("Progress"))};
+              percent:Number(val("Progress")), finished:/^(completed|cancelled|canceled|skipped)$/i.test(String(val("StageStatus") ?? ""))};
           }).filter(r => {
             if (!r.id || ids.has(r.id) || !r.name || !(r.end >= r.start) ||
                 !(r.percent >= 0 && r.percent <= 100)) return false;
@@ -262,8 +262,11 @@
           }).sort((a,b)=>a.start-b.start || a.end-b.end);
           const fmt = new Intl.DateTimeFormat(this.closest("[lang]")?.lang || undefined,{timeZone:"UTC",day:"numeric",month:"short",year:"numeric"});
           const label = n => fmt.format(n*day);
-          const today = Math.floor(Date.now()/day);
-          const late = r => r.end < today && r.percent < 100;
+          // An optional server-supplied business date keeps simulated calendars and the schedule in sync.
+          const firstItem=this.Data[0];
+          const clock=date(firstItem?.CalendarDate?.Value ?? firstItem?.CalendarDate ?? firstItem?.calendardate);
+          const today = Number.isFinite(clock) ? clock : Math.floor(Date.now()/day);
+          const late = r => !r.finished && r.end < today && r.percent < 100;
           const summary = node("header");
           summary.append(node("strong",null,"Activity schedule"),node("span","count",rows.length+" activities · "+rows.filter(late).length+" overdue"));
           board.append(summary);
@@ -273,7 +276,7 @@
             refresh.disabled = this._busy || !this._isEnabled;
             refresh.tabIndex = Number(this._tabIndex) || 0;
             refresh.onclick = () => this.refreshSchedule();
-            board.append(refresh);
+            summary.append(refresh);
           }
           const invalid = this.Data.length-rows.length;
           if (this._warning || invalid) {
@@ -281,7 +284,7 @@
             message.setAttribute("role", "status");
             board.append(message);
           }
-          if (!rows.length) { if (!this._busy) board.append(node("p","empty","No scheduled activities. Add a task and reload the schedule.")); }
+          if (!rows.length) { if (!this._busy) board.append(node("p","empty","No scheduled activities to display.")); }
           else {
             const first = rows[0].start, last = Math.max(...rows.map(r=>r.end));
             const span = last-first+1;
@@ -314,7 +317,7 @@
               if(today>=first && today<=last){
                 const marker=node("span","today");
                 marker.style.insetInlineStart=(today-first+0.5)*100/span+"%";
-                marker.title="Today (UTC)";
+                marker.title=(Number.isFinite(clock)?"Business date":"Today (UTC)")+" · "+label(today);
                 track.append(marker);
               }
               row.append(caption,track,node("span","amount",r.percent+"%"+(late(r)?" overdue":"")));

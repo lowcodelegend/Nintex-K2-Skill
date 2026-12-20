@@ -52,7 +52,30 @@ if($data.k2.serviceInstance){
  if(!($lines|Where-Object {$_.StartsWith("  - Service Instance: $service [")})){throw 'Check external service resolution in the package plan.'}
  $references+=$service
 }
-[ordered]@{mode='local-analysis';references=$references;code=$code;definitions=@($defs.Keys|Sort-Object);datasets=@();promoted=$false;
+$assets=@()
+if($spec.application.styleProfile){
+ $style=Get-Content "$dir/style/profile.json" -Raw|ConvertFrom-Json
+ if(!$defs.ContainsKey('StyleProfile/'+$spec.application.styleProfile) -or $style.styleProfile.systemName -cne $spec.application.styleProfile -or
+   !$style.styleProfile.files.Count){throw 'Missing profile or hosted file inventory.'}
+ foreach($item in $style.styleProfile.files){
+  if($item.source -cnotmatch '^[a-zA-Z0-9_.-]+[.](?:css|js)$' -or $item.url){throw 'Review the external asset.'}
+  $hash=(Get-FileHash -LiteralPath "$dir/style/$($item.source)" -Algorithm SHA256).Hash
+  $leaf=[IO.Path]::GetFileNameWithoutExtension($item.source)+'.'+$hash.Substring(0,14).ToLowerInvariant()+[IO.Path]::GetExtension($item.source)
+  if($item.target -cne $leaf){throw 'The hosted file revision does not match the local source.'}
+  $assets+=@([ordered]@{kind='hosted';name=$leaf;sha256=$hash;requirement='Provision hosting and validate the bytes and URL on the target.'})
+ }
+}
+foreach($component in $spec.application.views.webComponents|Where-Object {$_}){
+ $tag=$component.controlType
+ if($tag -cne ($code.ToLowerInvariant()+'-case-gantt')){throw 'Review additional controls independently.'}
+ $owned=Get-Content "$dir/control/live.json" -Raw|ConvertFrom-Json
+ $zip="$dir/control/$tag.zip"
+ $hash=(Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
+ if($owned.tag -cne $tag -or $hash -cne $owned.sha256){throw 'Control registration and ZIP do not match.'}
+ & "$PSScriptRoot/../../k2-smartforms-web-components/scripts/validate-control.ps1" -Package $zip -MatchSource "$dir/control/source" -Tag $tag -Placement $manifest
+ $assets+=@([ordered]@{kind='modern-control';name=$tag;sha256=$hash;requirement='Inspect archive and target registration independently. Local plan does not prove ZIP inclusion.'})
+}
+[ordered]@{mode='local-analysis';artifactsVerifiedOnTarget=$false;assets=$assets;references=$references;code=$code;definitions=@($defs.Keys|Sort-Object);datasets=@();promoted=$false;
  external=@('User identities, grants, K2 role memberships, workflow Start and local connection configuration','SQL schema and data if used','Hosted assets and connectors if used')
-}|ConvertTo-Json -Depth 8|Set-Content -LiteralPath "$evidence/inventory.json" -Encoding utf8
+}|ConvertTo-Json -Depth 8|Out-File -LiteralPath "$evidence/inventory.json" -NoClobber -Encoding utf8
 "PASS $($defs.Count) local definitions. No target changes."

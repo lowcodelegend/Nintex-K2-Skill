@@ -12,11 +12,38 @@ async function intake(x){
  await a.click('New');
  await a.field('txtSubject').waitFor();
  check((await a.value('lblStatus'))==='New' && !await a.field('btnReload').isVisible(),'New mode offered a reload.');
- await a.error('Save',/Enter a subject, department and description/);
+ step('accessible intake and keyboard validation');
+ for(const label of ['Subject (required)','Department (required)','Description (required)'])
+   check(await a.t.getByRole('textbox',{name:label,exact:true}).count()===1,'Missing or ambiguous input name.');
+ check(await a.t.getByRole('combobox',{name:/^Priority.*Normal/i}).isVisible(),'Expected a labelled priority choice.');
+ await a.field('txtSubject').focus();await a.t.keyboard.press('Tab');
+ check(await a.field('txtDepartment').evaluate(e=>document.activeElement===e),'Unexpected keyboard order.');
+ await a.field('btnSave').focus();await a.t.keyboard.press('Enter');
+ await until(async()=>await a.has('OK')&&/Enter a subject, department and description/.test(await a.t.locator('body').innerText()),
+   'Expected a field error on empty Save.');
+ const focus=async()=>a.t.evaluate(()=>document.activeElement?.innerText?.trim());
+ await until(async()=>await focus()==='OK','The rejection did not receive keyboard focus.');
+ await a.t.keyboard.press('Enter');
+ await until(async()=>!await a.has('OK')&&await focus()==='Save draft','Focus was not restored after rejection.');
+ mark('native accessible names, keyboard order, validation, dialog focus and return');
+ step('conditional draft');
  await a.input('txtSubject',title);
  await a.input('txtDepartment','Field services');
  await a.input('txtDetails','Document the site inspection.');
- await a.input('txtPriority','High');
+ const priority=a.t.getByRole('combobox').filter({visible:true}).first();
+ const choose=async label=>{
+   await priority.click();
+   await a.txt(label).click();
+   await until(async()=>(await priority.innerText()).trim()===label,'Priority choice was not applied.');
+ };
+ check(!await a.field('txtImpact').isVisible(),'Normal priority showed a conditional input.');
+ await choose('Critical');await a.field('txtImpact').waitFor();
+ await a.input('txtImpact','Retain on hide');
+ await choose('Normal');
+ await until(async()=>!await a.field('txtImpact').isVisible(),'Changing back did not hide Impact.');
+ await choose('High');await a.field('txtImpact').waitFor();
+ check(await a.field('txtImpact').inputValue()==='Retain on hide','Conditional edit discarded.');
+ await a.input('txtImpact','');
  await a.error('Save',/Explain the impact/);
  check(await a.field('txtSubject').inputValue()===title,'Validation lost entered values.');
  await a.input('txtImpact','Inspection due this week');
@@ -31,8 +58,42 @@ async function intake(x){
  const chart=a.t.locator('.GenericChartContainer').first();
  await until(async()=>((await chart.textContent())||'').includes('Draft'),'Draft missing from status chart.');
  await a.select('Draft');await a.seen(title);await a.open();
+ check(await a.field('txtImpact').isVisible()&&await a.field('txtImpact').inputValue()==='Inspection due this week','Stored priority did not hydrate the conditional field.');
  mark('personalized aggregate, status selection, parent selection and peer exclusion');
+ step('deferred related records');
+ await firstUse(x,a);
  return {a,b};
+}
+async function firstUse(x,a){
+ const {mark,tabName}=x;
+ const ready=a.t.locator('[name=dlbLoadedFiles]').first();
+ const flag=async()=> (await ready.textContent()).trim();
+ check(await ready.count()===1&&await flag()==='','Secondary data loaded before use.');
+ let calls=0;
+ const origin=new URL(a.t.url()).origin;
+ const requests=r=>{
+  const u=new URL(r.url());
+  if(r.method()==='POST'&&u.origin===origin&&/\/AjaxCall\.ashx$/i.test(u.pathname))calls++;
+ };
+ a.t.on('request',requests);
+ try{
+  await a.tab('Documents');
+  await until(async()=>await flag()==='current','Expected a delayed Files read.');
+  await wait(370);check(calls===1,'First focus needs exactly one call.');
+  await a.tab(tabName);await a.tab('Documents');await wait(440);
+  check(calls===1,'Second focus repeated a read.');
+  await a.tab(tabName);await a.click('Reload');
+  await until(async()=>await flag()==='','Refreshing the parent kept stale child state.');
+  await wait(1200);const before=calls;
+  const link=a.field('btnShowFiles');
+  check(await link.isVisible(),'Missing related documents link.');
+  await a.click('ShowFiles');
+  await until(async()=>await flag()==='current','Could not reload children on focus.');
+  await wait(340);check(calls-before===1,'Parent refresh did not schedule exactly one read.');
+  check(await a.t.getByRole('application',{name:/TXT, PDF or PNG up to 1 MiB/i}).isVisible(),'Missing K2 attachment name.');
+  await a.tab(tabName);
+  mark('secondary list first visit, return and explicit reload',{first:1,repeat:0,afterReload:1,programmatic:await link.isVisible()});
+ }finally{a.t.off('request',requests)}
 }
 async function evidence(x,a){
  const {mark,step,filename,original,revised,tabName}=x;

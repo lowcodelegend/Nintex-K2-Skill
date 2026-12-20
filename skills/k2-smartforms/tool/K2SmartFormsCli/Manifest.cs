@@ -325,7 +325,7 @@ namespace K2SmartFormsCli
                 if (view.WebComponents.Count > 0 && view.Type != "capture")
                     throw new CliException("View '" + view.Name + "' Web Component placement requires type 'capture'.");
                 if (view.WebComponents.Count > 0 &&
-                    (view.Charts.Count > 0 || view.MetricCards.Count > 0 || view.LifecycleTrackers.Count > 0 ||
+                    (view.CommandPanel!=null || view.Charts.Count > 0 || view.MetricCards.Count > 0 || view.LifecycleTrackers.Count > 0 ||
                      view.Sections.Count > 0 || view.Help.Count > 0))
                     throw new CliException("View '" + view.Name + "' full-body Web Component cannot be combined with native presentation transformers.");
                 foreach (var control in view.WebComponents)
@@ -1036,6 +1036,7 @@ namespace K2SmartFormsCli
         public List<string> Properties { get; set; }
         public List<string> Methods { get; set; }
         public string DefaultListMethod { get; set; }
+        public bool FormDrivenList { get; set; }
         public ListSearchDefinition ListSearch { get; set; }
         public List<string> Options { get; set; }
         public string Area { get; set; }

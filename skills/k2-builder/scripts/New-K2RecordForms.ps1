@@ -12,6 +12,7 @@ $trial=Read-File trial
 $data=Read-File data
 $workflow=Read-File dispatch
 $expense=$spec.pattern -eq 'expense'
+$schedule=($spec.applicationDesign.capabilities -contains 'timeline' -or $spec.applicationDesign.capabilities -contains 'gantt')
 $code=$summary.shortCode
 $stem=$code+'_Core_'+$code+'_'
 $primary=$stem+'ChangeRecord'
@@ -36,6 +37,8 @@ $recordView="$code.$main details"
 $readPanel="$code.Decision"
 function Cell([string]$name,[string]$kind,[string]$label,[string]$show,[string]$style,[string]$enabled,[string]$hint,[int]$length=0){
  $c=[ordered]@{name=$name;kind=$kind;label=$label}
+ if($kind -notin 'Label','DataLabel'){$c.accessibleName=$label}
+ if($name -eq 'filUpload'){$c.allowedTypes='txt,pdf,png';$c.maxFileKiB=1024}
  if($show){$c.visibleWhen='dlb'+$show}
  if($enabled){$c.enabledWhen='dlb'+$enabled}
  if($style){$c.style=$style}
@@ -88,9 +91,9 @@ $titles[$header]='Workspace'
 $views+=@(@{name=$chart;type='capture';smartObject=($stem+'ByState');properties=@('Status','Total');defaultListMethod='List';methods=@();options=@()
  charts=@(@{name='chtStates';title='Records by status';type='column';categoryProperty='Status';valueProperty='Total';height=245;showLabels=$true;emptyState='No records are available.'})})
 $titles[$chart]='Current status'
-Add-List 'Summary' 'Select a status to filter the register' ByState @('Status','Total')
+Add-List 'Summary' 'Filter by status' ByState @('Status','Total')
 $board=@('RecordId','Subject','Status','Department')+$(if($expense){'Amount'}else{'Priority'})+@('CurrentStage','DueDate')
-Add-List 'Register' "Select a record to open it" Board $board
+Add-List 'Register' "Open a record" Board $board
 Add-List 'Inbox' 'Your notifications' Inbox @('RecordId','EventType','Message','CreatedAt')
 Add-List 'Events' 'Recent changes and comments' Audit @('ActionName','Note','ActorFqn','OccurredAt','Cycle')
 Add-List 'Files' 'Select a file for version history or download' Files @('DocumentId','FileName','Label','VersionNo','ByteCount','UploadedAt')
@@ -112,23 +115,34 @@ $outputs=[ordered]@{FormTitle='txtSubject';DepartmentName='txtDepartment';Detail
 if($expense){$outputs.TotalDisplay='lblAmount'}
 foreach($key in $keys){$outputs[$key]='dlb'+$key}
 Add-Panel "$code.Start" $nav @(
+ if($schedule){Row-Of (Btn Schedule 'Work schedule' $null quietaction)}
  if(!$expense){Row-Of (Btn Setup 'Stage and calendar setup' CanManage quietaction)}
  Row-Of (Btn New "New $($main.ToLowerInvariant())" CanOwn mainaction) (Btn Refresh 'Show all and refresh' $null quietaction)
 )
+$deferred=[ordered]@{}
+foreach($child in $related.Keys){
+ ($views|Where-Object name -ceq $child).formDrivenList=$true
+ $deferred[$child]='dlbLoaded'+$child.Split('.')[1]
+}
+$priority=Cell txtPriority DropDown 'Priority' -enabled CanEdit
+$priority.choices=@('Normal','High','Critical')
+$impact=Input-Cell txtImpact 'Impact (required for High or Critical)' 350 'Why is this urgent?' CanEdit
+$impact.hideWhen=@{source='txtPriority';value='Normal';whenHidden='retain'}
 $recordRows=@(
  Row-Of (Info lblStatus 'Status') (Info lblDate 'Business date')
  Row-Of (Info lblMessage 'Update')
  Row-Of (Input-Cell txtSubject 'Subject (required)' 125 'Short summary' CanEdit) (Input-Cell txtDepartment 'Department (required)' 90 'Team or department' CanEdit)
  Row-Of (Input-Cell txtDetails 'Description (required)' 1800 'Describe the request' CanEdit TextArea)
- Row-Of (Input-Cell txtPriority 'Priority (Normal, High or Critical)' 12 'Normal, High or Critical' CanEdit) (Input-Cell txtImpact 'Impact for High or Critical priority' 350 'Why is this urgent?' CanEdit)
+ Row-Of $priority $impact
  if($expense){Row-Of (Info lblAmount 'Claim total')}
  Row-Of (Btn Save 'Save draft' CanEdit mainaction) (Btn Reload 'Reload record' HasRecord quietaction)
- Row-Of (Btn Submit 'Submit for review' CanSubmit mainaction) (Btn Resume 'Resume pending start' CanResume quietaction)
+ Row-Of (Btn ShowFiles 'Supporting documents' HasRecord quietaction) (Btn Submit 'Submit for review' CanSubmit mainaction)
+ Row-Of (Btn Resume 'Resume pending start' CanResume quietaction)
  Row-Of (Input-Cell txtExplanation $(if($expense){'Reason for cancellation'}else{'Reason for cancellation or reopening'}) 500 'Explain the change' $null)
  Row-Of (Btn Cancel 'Cancel record' CanCancel destructiveaction) (Btn Reopen 'Reopen case' CanReopen quietaction)
 )
 if($expense){$recordRows[-1].cells=@($recordRows[-1].cells[0])}
-Add-Panel $recordView "$main information" $recordRows @(Debug-Fields $keys)
+Add-Panel $recordView "$main information" $recordRows @(Debug-Fields ($keys+@($deferred.Values|ForEach-Object {$_.Substring(3)})))
 $all=[ordered]@{}
 foreach($map in $related,$summaryReads){foreach($n in $map.Keys){$all[$n]=$map[$n]}}
 $clear=@{txtExplanation='#';txtNote='#';txtDocumentId='#';txtFileVersion='#';txtFileType='#';filUpload='#'}
@@ -136,8 +150,10 @@ if($expense){$clear+=@{txtLineId='#';txtDate='#';txtType='#';txtDescription='#';
  $clear+=@{txtStageId='#';txtStage='#';txtDays='#';txtWorkId='#';txtParticipant='#';txtPlanNote='#'}
 }
 Add-Rule Init New
+Add-Rule btnShowFiles -tab Documents
 Add-Rule btnNew New -refresh $related -sets $clear -tab $main
 Add-Rule btnRefresh -refresh $summaryReads
+if($schedule){Add-Rule btnSchedule -navigate "$code.Schedule"}
 if(!$expense){Add-Rule btnSetup -navigate "$code.Setup"}
 Add-Rule "$code.Summary" -refresh @{"$code.Register"='StateIn=@Status'}
 foreach($n in 'Register','Inbox'){Add-Rule "$code.$n" Open @{KeyIn='@RecordId'} $related $clear $main}
@@ -172,8 +188,8 @@ Add-Panel "$code.Documents" 'Supporting documents' @(
  Row-Of (Info lblFileMessage 'Update')
  Row-Of (Input-Cell txtFileType 'Document label' 80 'Receipt or evidence' CanFile) (Cell filUpload FilePostBack 'TXT, PDF or PNG up to 1 MiB' -enabled CanFile)
  Row-Of (Btn Attach 'Add file' CanFile mainaction) (Btn ReviseFile 'Add version' CanFile)
- Row-Of (Info txtDocumentId 'Selected document') (Input-Cell txtFileVersion 'Version to download' 6 'Latest when blank' $null)
- Row-Of (Btn Fetch 'Get file') (Btn Withdraw 'Withdraw file' CanFile destructiveaction)
+ Row-Of (Info txtDocumentId 'Selected document') (Input-Cell txtFileVersion 'Version to download' 6 'Latest when blank' HasRecord)
+ Row-Of (Btn Fetch 'Get file' HasRecord) (Btn Withdraw 'Withdraw file' CanFile destructiveaction)
  Row-Of (Cell filDownload FilePostBack 'Download' -enabled $null)
 )
 $docReads=[ordered]@{"$code.Files"='Parent=dlbRecordKey';"$code.Events"='Parent=dlbRecordKey'}
@@ -195,12 +211,14 @@ if(!$expense){. "$PSScriptRoot/../assets/records/investigation.ps1"}else{Add-Tab
 $workActions=if($expense){@('viewWorkflow','release')}else{@('viewWorkflow','release','redirect','share')}
 $pages+=@(@{name='Tasks';views=@();worklist=@{rows=20;refreshIntervalSeconds=300;openTaskInNewWindow=$true;showToolbar=$true;enableSearch=$true;actions=$workActions}})
 $mainFlow=New-Flow $recordView $false
+$mainFlow.deferredLists=$deferred
 $homeTitles=@{}
 foreach($name in $formViews){$homeTitles[$name]=$titles[$name]}
 $homeForm=[ordered]@{name=$homeName;views=$formViews;tabs=$pages;options=@();behaviors=@();viewTitles=$homeTitles
  preFill=@{enabled=$false;disabledReason='New, open and submit have separate commands.'};commandFlow=$mainFlow}
 $forms=@($homeForm)
 if(!$expense){. "$PSScriptRoot/../assets/records/setup.ps1"}
+if($schedule){. "$PSScriptRoot/../assets/records/schedule.ps1"}
 $taskViews=@($header,$readPanel)
 $jobRows=@(
  Row-Of (Info outStage 'Your task') (Info outTaskStatus 'Status')

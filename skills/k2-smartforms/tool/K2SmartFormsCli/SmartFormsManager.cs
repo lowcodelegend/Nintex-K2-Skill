@@ -776,6 +776,7 @@ namespace K2SmartFormsCli
                 definition = MasterDetailRules.ConfigureViewRuleSeams(definition, view.Name,
                     masterRelationships, detailRelationships, reviewRelationships);
             definition = RuntimeState.View(definition, view, _manifest.Application.DebugTables);
+            definition = RuntimeState.FormDrivenList(definition, view, false);
             definition = RuntimeState.ServerLoad(definition, _manifest.Application, view);
             definition = LabelWrappingDefinition.Apply(definition);
             VerifyRenderedView(definition, view, lookupSources);
@@ -791,6 +792,7 @@ namespace K2SmartFormsCli
             var isDetail = _manifest.Application.Forms.Where(f => f.MasterDetail != null)
                 .SelectMany(f => f.MasterDetail.Details)
                 .Any(d => string.Equals(d.View, view.Name, StringComparison.OrdinalIgnoreCase));
+            RuntimeState.FormDrivenList(definition, view, true);
             ListSearchRules.Verify(definition, view);
             ViewLookupDefinition.Verify(definition, view, lookupSources);
             if (!HasSpecializedBodyLayout(view))

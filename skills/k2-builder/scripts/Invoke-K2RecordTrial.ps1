@@ -24,8 +24,7 @@ function Invoke-UIPhase([string]$key){
 }
 if($Step -eq 'Retire'){
  foreach($key in $parts){Assert-Receipt $key}
- Compare-Inventory "$ev/inventory.json" $deployed
- & $state Retire $data $ev
+ Assert-WorkspaceBaseline
  Invoke-Bound $history @('Verify',$data,"$ev/final-$([guid]::NewGuid().ToString('N')).json")
  $wf=(Resolve-Path "$b/../../k2-workflows/scripts/k2wf.ps1").Path
  $sql=(Resolve-Path "$b/../../k2-sql-smartobjects/scripts/k2sql.ps1").Path
@@ -34,6 +33,7 @@ if($Step -eq 'Retire'){
  Invoke-Bound "$b/Set-K2RolePolicy.ps1" @('Undo',"$dir/policy.json",'confirm')
  Invoke-Bound $wf @('cleanup',"$dir/dispatch.json",'--delete-deployed','--confirm')
  Invoke-Bound "$f/k2forms.ps1" @('cleanup','--manifest',$forms,'--manifest-only','--confirm')
+ Remove-WorkspaceAssets
  Invoke-Bound $sql @('cleanup','--manifest',$data,'--delete-root-category','--drop-database','--confirm')
  foreach($role in $trial.roles){Invoke-Bound "$b/k2access.ps1" @('remove-role',"$dir/role-$role.json",'confirm')}
  & $e release-short-code --name $EnvironmentName --code $code --solution $summary.name --confirm

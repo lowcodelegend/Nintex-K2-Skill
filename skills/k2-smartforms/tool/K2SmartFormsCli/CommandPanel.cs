@@ -24,11 +24,16 @@ namespace K2SmartFormsCli
         public string Kind { get; set; }
         public string Label { get; set; }
         public string Hint { get; set; }
+        public string AccessibleName { get; set; }
+        public string AllowedTypes { get; set; }
+        public int MaxFileKiB { get; set; }
         public string Style { get; set; }
         public string VisibleWhen { get; set; }
         public string EnabledWhen { get; set; }
         public bool ReadOnly { get; set; }
         public int MaxLength { get; set; }
+        public List<string> Choices { get; set; }
+        public PanelVisibility HideWhen { get; set; }
     }
     public sealed class CommandFlow
     {
@@ -38,7 +43,8 @@ namespace K2SmartFormsCli
         public bool Task { get; set; }
         public Dictionary<string,string> Outputs { get; set; }
         public List<CommandRule> Rules { get; set; }
-        public CommandFlow(){Outputs=new Dictionary<string,string>();Rules=new List<CommandRule>();}
+        public Dictionary<string,string> DeferredLists { get; set; }
+        public CommandFlow(){DeferredLists=new Dictionary<string,string>();Outputs=new Dictionary<string,string>();Rules=new List<CommandRule>();}
     }
     public sealed class CommandRule
     {
@@ -68,7 +74,7 @@ namespace K2SmartFormsCli
         {
             var panel=v.CommandPanel;
             if(panel==null)return;
-            if(v.Type!="capture" || panel.Method!="Execute" || !v.Responsive || v.Methods.Count!=0 ||
+            if(v.Type!="capture" || (panel.Method!="Execute" && panel.Method!="List") || !v.Responsive || v.Methods.Count!=0 ||
                v.QuoteSummary || v.RecordEditorKey!=null || v.Charts.Count>0 || panel.Rows==null || panel.Rows.Count==0 ||
                panel.Rows.Any(r=>r==null || r.Cells==null || r.Cells.Count==0 || r.Cells.Count>3))
                 throw new CliException("Use a responsive command capture View with one to three controls per row.");
@@ -77,11 +83,19 @@ namespace K2SmartFormsCli
             {
                 if(cell==null || !Regex.IsMatch(cell.Name??"",@"\A[A-Za-z][a-zA-Z0-9_]{1,55}\z") ||
                     !names.Add(cell.Name) || string.IsNullOrWhiteSpace(cell.Label) ||
-                    !new[]{"TextBox","TextArea","Button","Label","DataLabel","FilePostBack"}.Contains(cell.Kind) ||
+                    !new[]{"TextBox","TextArea","Button","Label","DataLabel","FilePostBack","DropDown"}.Contains(cell.Kind) ||
                     (cell.Style!=null && (cell.Kind!="Button" || !new[]{"mainaction","destructiveaction","quietaction","normal"}.Contains(cell.Style))) ||
+                    (cell.AccessibleName!=null && (cell.AccessibleName.Length>255 || string.IsNullOrWhiteSpace(cell.AccessibleName))) ||
+                    (cell.Hint!=null && cell.Hint.Length>50) ||
+                    ((cell.AllowedTypes!=null || cell.MaxFileKiB!=0) && (cell.Kind!="FilePostBack" || cell.ReadOnly ||
+                      cell.MaxFileKiB<1 || cell.MaxFileKiB>1048576 || !Regex.IsMatch(cell.AllowedTypes??"",@"\A[a-z0-9]{1,12}(,[a-z0-9]{1,12}){0,19}\z"))) ||
                     cell.MaxLength<0 || cell.MaxLength>4000)
                     throw new CliException("Invalid command panel control on "+v.Name+".");
             }
+            if(panel.Method=="List" && (v.DefaultListMethod!="List" || v.WebComponents.Count!=0 ||
+               PanelControls(v).Any(c=>c.Kind!="Label"||c.VisibleWhen!=null||c.EnabledWhen!=null)))
+                throw new CliException("List-backed information panels may contain only static labels.");
+            CheckPanelChoices(v);
         }
         static XElement PanelElement(XElement v,PanelControl c)
         {
@@ -89,18 +103,32 @@ namespace K2SmartFormsCli
             if(c.EnabledWhen!=null)props.Add(P("IsEnabled","false"));
             if(c.Kind=="Label" || c.Kind=="Button")props.Add(P("Text",c.Label));
             if(c.Kind=="Button" && c.Style!=null && c.Style!="normal")props.Add(P("ButtonStyle",c.Style));
+            if(c.Kind=="DropDown")
+            {
+                props.Add(P("DataSourceType","Static"));
+                var options=P("FixedListItems",ChoiceData(c));
+                options.Element("DisplayValue").Value=string.Join("; ",c.Choices.ToArray());
+                props.Add(options);
+                props.Add(P("AllowEmptySelection","false"));
+            }
+            if(c.Kind!="Label" && c.Kind!="DataLabel")props.Add(P("AccessibilityText",c.AccessibleName??c.Label));
+            if(c.AllowedTypes!=null)
+            {
+                props.Add(P("AllowedTypes",c.AllowedTypes));
+                props.Add(P("MaxSize",c.MaxFileKiB+"KB"));
+            }
             if(c.ReadOnly)props.Add(P("IsReadOnly","true"));
             if(c.Kind=="DataLabel"){props.Add(P("LiteralVal","false"));props.Add(P("DataType","Text"));}
             if(c.Kind=="TextBox" || c.Kind=="TextArea")
             {
                 props.Add(P("DataType",c.Kind=="TextBox"?"Text":"Memo"));
                 if(c.MaxLength>0) props.Add(P("MaxLength",c.MaxLength.ToString()));
-                if(!string.IsNullOrWhiteSpace(c.Hint))props.Add(P("Watermark",c.Hint));
+                if(!string.IsNullOrWhiteSpace(c.Hint))props.Add(P("WaterMarkText",c.Hint));
             }
             if(c.Kind!="Button" && c.Kind!="Label")
             {
                 props.Add(P("Width","100%"));
-                props.Add(P("ToolTip",c.Label));
+                props.Add(P("Tooltip",c.Label));
             }
             var id=Add(v,c.Kind,c.Name,props);
             if(c.Kind=="Button")
@@ -135,10 +163,14 @@ namespace K2SmartFormsCli
                     if(((cell.Kind=="Button" || cell.Kind=="Label") && property("Text")!=cell.Label) ||
                        (cell.Style!=null && cell.Style!="normal" && property("ButtonStyle")!=cell.Style)||
                        (cell.Kind=="DataLabel" && property("LiteralVal")!="false") ||
+                       (cell.Kind=="DropDown" && (property("DataSourceType")!="Static"||property("FixedListItems")!=ChoiceData(cell))) ||
+                       (cell.AccessibleName!=null && property("AccessibilityText")!=cell.AccessibleName) ||
+                       (cell.AllowedTypes!=null && (property("AllowedTypes")!=cell.AllowedTypes || property("MaxSize")!=cell.MaxFileKiB+"KB")) ||
                        (cell.ReadOnly && property("IsReadOnly")!="true") ||
                        (cell.MaxLength>0 && property("MaxLength")!=cell.MaxLength.ToString()))
                         throw new CliException("Unexpected control configuration: "+cell.Name);
                 }
+                PanelChoices(v,spec,true);
                 return xml;
             }
             if(v.Element("Events")==null)v.Add(new XElement("Events"));
@@ -186,6 +218,7 @@ namespace K2SmartFormsCli
             }
             foreach(var label in controls.Elements("Control").Where(c=>(string)c.Attribute("Type")=="Label"))
                 ViewPresentationDefinition.SetBold(label);
+            PanelChoices(v,spec,false);
             return document.ToString(SaveOptions.DisableFormatting);
         }
     }

@@ -1,0 +1,197 @@
+/* Only the generated workspace receives the layout. The colour scheme owns native control states. */
+html:not(.designer) .runtime-form[data-k2-workspace="__CODE__"] {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1400px;
+  margin-inline: auto;
+  --desk-gap: clamp(10px,1.4vw,20px);
+  --desk-line: 1px solid var(--k2sp-border,#ccdce0);
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] :is(.grid-header-wrapper,.panel-header-wrapper) {
+  --view-header-background-color: transparent;
+  --view-header-text-color: var(--k2sp-text);
+  background-color: transparent;
+  color: var(--k2sp-text);
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] .row[data-k2-header-origin="__CODE__"]:not(:has(.view)) {
+  display: none;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] .view[data-k2-project-header] {
+  display: block;
+  width: 100% !important;
+  float: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] .view[data-k2-project-header] .innerpanel {
+  background: linear-gradient(112deg,#102f3c 0%,#0c4148 58%,#0c5957 100%);
+  border-radius: 14px;
+  padding: 5px 14px;
+  margin: 0;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-project-header] :is(.panel,.panel-body,.panel-body-m,.panel-body-m-c,.panel-body-wrapper,.root-table,.editor-cell) {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-project-header] .panel-header { display: none; }
+html:not(.designer) [data-k2-workspace="__CODE__"] [name="dlbApplicationTitle"] {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  color: #fff;
+  font-size: clamp(21px,2vw,29px);
+  font-weight: 600;
+  letter-spacing: -.03em;
+  line-height: 1.3;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] [name="dlbApplicationTitle"]::before {
+  content: "__CODE__";
+  font: 700 12px/1.1 "Segoe UI",sans-serif;
+  letter-spacing: .12em;
+  color: #c4ffed;
+  border: 1px solid #85c6bd;
+  padding: 9px 10px;
+  border-radius: 7px;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] .tab-box.form-tabs > ul.tab-box-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 4px;
+  height: auto;
+  min-height: 46px;
+  padding: 4px;
+  margin: 0 0 14px;
+  border-radius: 10px;
+  background-color: var(--k2sp-surface);
+  border: var(--desk-line);
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] .tab-box-tabs > li { max-width: 100%; }
+html:not(.designer) [data-k2-workspace="__CODE__"] .tab-box-tabs > li > a {
+  border-radius: 7px;
+  font-size: 14px;
+  min-height: 36px;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] .tab-box-tabs > li > a.active {
+  background-color: var(--k2sp-accent-strong);
+  color: white;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] .form > .row > .view:not([data-k2-project-header]) > .innerpanel {
+  border: var(--desk-line);
+  border-radius: 12px;
+  box-shadow: 0 2px 5px rgb(17 51 63 / 5%);
+  background: var(--k2sp-surface);
+  padding: 6px 12px 10px;
+  margin-bottom: 14px;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] .view :is(.panel-header,.grid-header) {
+  background: transparent;
+  border-bottom: 1px solid var(--k2sp-border);
+  margin: 0 0 10px;
+  min-height: 40px;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] :is(.panel-header-text,.grid-header-text) [data-sf-title] {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -.012em;
+  color: var(--k2sp-text);
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] :is([name="lblStatus"],[name="outTaskStatus"],[name="lblAmount"]) {
+  color: var(--k2sp-accent-strong);
+  font-size: 18px;
+  font-weight: 600;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] .view :is(.editor-cell,.runtime-list-item) {
+  overflow-wrap: anywhere;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] .editor-cell > [name$=" caption"] {
+  color: var(--k2sp-text);
+  font-size: 13px;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] .SourceCode-Forms-Controls-Web-Button {
+  border-radius: 7px;
+  font-weight: 500;
+  white-space: normal;
+  max-width: 100%;
+  min-height: 38px;
+  height: auto;
+  line-height: 1.4;
+  padding: 9px 15px;
+  box-sizing: border-box;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] :is(a,button,input,textarea,select,[tabindex]):focus-visible {
+  outline: 3px solid var(--k2sp-focus,#0b5b90);
+  outline-offset: 2px;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] .root-table:has([name="btnNew"]) {
+  display: flex !important;
+  gap: 8px;
+  align-items: center;
+  flex-flow: row wrap !important;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] .root-table:has([name="btnNew"]) > .editor-cell {
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  flex: 0 1 auto;
+  height: auto;
+  max-height: none;
+  width: auto !important;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] .root-table:has([name="btnNew"]) > .editor-cell:has(> [name="btnNew"]) { margin-inline-start: auto; }
+html:not(.designer) [data-k2-workspace="__CODE__"] .editor-cell:has(> [name="tblDebug"][style*="display: none"]),
+html:not(.designer) [data-k2-workspace="__CODE__"] .editor-cell:has(> [name="tblDebug"][style*="display:none"]) {
+  display: none !important;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] .form-tabs > .tab-box-body {
+  background-color: transparent;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] .form > .row > .view {
+  min-width: 0;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-summary="chart"] .panel-body .panel-header {
+  border: 0;
+  min-height: 30px;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-summary="chart"] .panel-body .panel-header-text [data-sf-title] {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--k2sp-muted);
+}
+/* The chart renderer emits a fixed fill and a 0.75rem inline style on this build. */
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-summary="chart"] .GenericChartContainer .k-chart-point path {
+  fill: #70c9bb;
+  stroke: #08645f;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-summary="chart"] .GenericChartContainer svg text {
+  font-size: 11px !important;
+  fill: var(--k2sp-text);
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] .grid-toolbars .toolbar:has([name="tblDebug"][style*="display: none"]):not(:has(a,input:not([type="hidden"]),select,button,textarea,[role="button"],[contenteditable="true"])),
+html:not(.designer) [data-k2-workspace="__CODE__"] .grid-toolbars .toolbar:has([name="tblDebug"][style*="display:none"]):not(:has(a,input:not([type="hidden"]),select,button,textarea,[role="button"],[contenteditable="true"])) {
+  display: none;
+}
+@media (min-width: 950px) {
+  html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-home] {
+    display: grid;
+    grid-template-columns: minmax(0,1.15fr) minmax(0,1fr);
+    column-gap: var(--desk-gap);
+  }
+  html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-home] > .row {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+  html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-home] > [data-k2-summary] { grid-column: auto; }
+}
+@media (max-width: 680px) {
+  html:not(.designer) [data-k2-workspace="__CODE__"] .form > .row > .view:not([data-k2-project-header]) > .innerpanel { padding-inline: 6px; }
+  html:not(.designer) [data-k2-workspace="__CODE__"] .root-table:has([name="btnNew"]) > .editor-cell { flex: 1 1 120px; min-height: 0; }
+  html:not(.designer) [data-k2-workspace="__CODE__"] .root-table:has([name="btnNew"]) .SourceCode-Forms-Controls-Web-Button { width: 100%; min-height: 44px; }
+  html:not(.designer) [data-k2-workspace="__CODE__"] .tab-box-tabs > li > a { min-height: 42px; }
+}
+@media (forced-colors: active) {
+  html:not(.designer) [data-k2-workspace="__CODE__"] :focus-visible { outline: 3px solid Highlight; }
+}

@@ -1,8 +1,8 @@
 # SDK inventory of generated artifacts. No credentials, payloads or connection metadata.
-param([Parameter(Mandatory)][string]$Manifest,[Parameter(Mandatory)][string]$Destination)
+param([Parameter(Mandatory)][string]$Manifest,[Parameter(Mandatory)][string]$Destination,[string]$Archive)
 $ErrorActionPreference='Stop'
 if($PSVersionTable.PSEdition -eq 'Core'){
- & powershell.exe -NoProfile -NonInteractive -File $PSCommandPath $Manifest $Destination
+ & powershell.exe -NoProfile -NonInteractive -File $PSCommandPath @PSBoundParameters
  if($LASTEXITCODE){throw 'SDK identity inspection failed.'}
  return
 }
@@ -22,6 +22,10 @@ $s=New-Object SourceCode.Forms.Management.FormsManager
 $inventory=[ordered]@{code=$code;root=$root;artifacts=@()}
 try{
  Open-K2Service $s
+ if($Archive){
+  if(Test-Path -LiteralPath $Archive){throw 'Use a fresh private backup folder.'}
+  [void][IO.Directory]::CreateDirectory($Archive)
+ }
  foreach($kind in 'Form','View'){
   $plural=$kind+'s'
   foreach($record in $m.application.$plural){
@@ -29,6 +33,10 @@ try{
    if(!$name.StartsWith("$code.") -or $record.reuseExisting){throw "Outside owned artifacts: $name"}
    $info=if($kind -eq 'View'){$s.GetView($name)}else{$s.GetForm($name)}
    if($info.Name -cne $name -or $info.IsCheckedOut -or !($info.CategoryPath+'\').StartsWith($root+'\')){throw "Inspect checkout and location for $name."}
+   if($Archive){
+    $xml=if($kind -eq 'View'){$s.GetViewDefinition($info.Guid)}else{$s.GetFormDefinition($info.Guid)}
+    $xml|Out-File -LiteralPath "$Archive/$kind-$($info.Guid).xml" -Encoding utf8 -NoClobber
+   }
    $consumers=@()
    if($kind -eq 'View'){$consumers=@($s.GetFormsForView($info.Guid).Forms|ForEach-Object {[string]$_.Guid}|Sort-Object -Unique)}
    $inventory.artifacts+=[ordered]@{kind=$kind;name=$name;id=[string]$info.Guid;version=$info.Version;consumers=$consumers}
