@@ -13,6 +13,7 @@ $spec=Get-Content "$PSScriptRoot/../assets/patterns/investigations.json" -Raw|Co
 $spec.shortCode=$Code
 $spec.owned=$false
 $spec.applicationDesign.access='shared'
+$spec.applicationDesign.concurrency='shared' # The single-writer coordinator is the only writer.
 $spec.applicationDesign.documents='k2'
 $spec.applicationDesign.uiHost='k2'
 $spec.applicationDesign.purpose='demo'

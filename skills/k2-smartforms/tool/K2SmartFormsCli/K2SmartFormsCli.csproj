@@ -71,6 +71,7 @@
   <ItemGroup>
     <Compile Include="Cli.cs" />
     <Compile Include="ViewConnections.cs" />
+    <Compile Include="ChartDrill.cs" />
     <Compile Include="RecordEditor.cs" />
     <Compile Include="ListSearchRules.cs" />
     <Compile Include="ListPresets.cs" />

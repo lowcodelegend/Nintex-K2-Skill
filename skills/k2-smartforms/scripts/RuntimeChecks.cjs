@@ -25,6 +25,8 @@ async function journey(run){
  let stage='session';
  const save=()=>fs.writeFileSync(out,JSON.stringify(evidence,null,2)+'\n');
  const mark=(event,detail={})=>{evidence.passed.push({event,...detail});save();console.log('PASS '+event)};
+ const renew=require('./RuntimeRenewal.cjs').renewReads({dir,accounts,code,root,
+   session:key=>sessions.has(key),report:key=>mark('approved renewal for a Runtime read',{account:key})});
  async function as(key){
    if(sessions.has(key))return sessions.get(key);
    const who=key==='owner'?'attended-dev':'attended-peer';
@@ -52,7 +54,10 @@ async function journey(run){
      const t=await context.newPage();opened.push(t);
      t.setDefaultTimeout(7500);
      await t.goto(url.href,{waitUntil:'domcontentloaded',timeout:45000});
-     check(safe(t),'Authentication expired. Do not repeat a pending write.');
+     if(!safe(t)&&await renew(t,url,key)){
+       await t.goto(url.href,{waitUntil:'domcontentloaded',timeout:45000});
+     }
+     check(safe(t),'Authentication expired or needs attendance. Never retry a rejected login or repeat a pending write.');
      if(deny)return t;
      await t.locator('.runtime-form .view:visible').first().waitFor({timeout:18000});
      await verify(t);
@@ -69,7 +74,8 @@ async function journey(run){
      opened.push(t);
      t.setDefaultTimeout(8000);
      const pathName=new URL('Form/'+code+'.Task/',root).pathname;
-     await t.waitForURL(u=>u.origin===root.origin&&u.pathname===pathName,{timeout:18000,waitUntil:'domcontentloaded'});
+     await t.waitForURL(u=>u.origin===root.origin&&u.pathname===pathName,{timeout:18000,waitUntil:'domcontentloaded'})
+       .catch(()=>{throw Error('Task window changed. Check authentication and current allocation before continuing.')});
      check(await t.opener()===source,'Unexpected task opener.');
      await t.locator('.runtime-form .view:visible').first().waitFor({timeout:17000});
      await verify(t);
@@ -90,7 +96,7 @@ async function journey(run){
  }catch(e){
    evidence.stoppedAt=stage;save();
    // Avoid serializing arbitrary page contents or login redirects into test logs.
-   const reason=e.name==='TimeoutError'?'UI timeout '+(e.stack.match(/(?:register-journey|register-editors|register-style|RegisterList|register-pages|record-journey|record-escalation|record-intake|RecordSession|RuntimeChecks|RecordInvestigation|RecordExpense).cjs:[0-9:]+/)||[''])[0]:(e.message||'unknown').split('\n')[0].replace(/https?:\/\/\S+/g,'[url]').slice(0,158);
+   const reason=e.name==='TimeoutError'?'UI timeout '+(e.stack.match(/(?:register-journey|register-editors|register-style|RegisterList|register-pages|record-pages|record-journey|record-escalation|record-intake|RecordSession|RuntimeChecks|RecordInvestigation|RecordExpense).cjs:[0-9:]+/)||[''])[0]:(e.message||'unknown').split('\n')[0].replace(/https?:\/\/\S+/g,'[url]').slice(0,158);
    console.error('STOP '+stage+' — '+reason);process.exitCode=1;
  }finally{
    for(const t of opened.reverse())if(!t.isClosed())await t.close().catch(()=>{});

@@ -22,13 +22,17 @@ function requireState(condition){if(!condition)throw Error('check failed')}
       const base=path.resolve(process.env.LOCALAPPDATA,'K2Skills');
       requireState(['attended-dev','attended-peer'].includes(session));
       const s=JSON.parse(fs.readFileSync(path.join(base,'Sessions',session+'.json'),'utf8').replace(/^\uFEFF/,''));
-      requireState(Number.isInteger(s.port)&&s.port>=1024&&s.port<=65535);
+      requireState(s.port===(session==='attended-peer'?9347:9346));
       requireState(path.resolve(s.profilePath).toLowerCase()===path.join(base,'BrowserProfiles',session).toLowerCase());
       requireState(root.origin===s.runtimeOrigin||root.origin==='https://localhost');
       step='connecting to the dedicated signed-in session';
       browser=await chromium.connectOverCDP('http://127.0.0.1:'+s.port,{timeout:6000});
       ctx=browser.contexts()[0];
-      requireState(ctx.pages().some(p=>{
+      // Discarded tabs may be absent from Playwright. The PowerShell preflight independently
+      // binds the loopback listener to the Edge process and its dedicated profile.
+      step='checking profile ownership before opening Designer';
+      const verified=Number.isInteger(s.edgeProcessId)&&s.edgeProcessId>0&&Number(process.env.K2_DESIGNER_PROFILE_PID)===s.edgeProcessId;
+      requireState(verified||ctx.pages().some(p=>{
         const u=new URL(p.url());
         return u.origin===s.runtimeOrigin&&/^\/Runtime\//i.test(u.pathname) ||
           u.origin===root.origin&&/^\/(?:Designer|Management)\//i.test(u.pathname);

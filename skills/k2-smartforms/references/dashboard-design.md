@@ -2,9 +2,30 @@
 
 ## Operational charts
 
-Declare each native chart on a dedicated capture View whose SmartObject parameterless List method returns a category property and numeric value property. The CLI replaces the generated source rows with the environment-registered K2 `GenericChart` and maps the List result into it during initialization. Do not duplicate the projection in a companion List View by default. When a customer explicitly needs a sortable/exportable or accessible data alternative, place that separate List View beside the chart and title it `<chart title> data`. Use column/line for trends, bar for rankings and stage distribution, and pie/donut only for a small mutually exclusive composition with proven nonzero data behavior on the target K2 build. Every chart needs a business title, empty-state text, tooltips, and deliberate label/legend choices. Keep KPI definitions and chart aggregations in governed SQL views or procedures rather than calculating business metrics in Form rules.
+For `charts`, use a dedicated capture View. Its parameterless List method returns one authorized row per category with a numeric value. Use a single-source SmartObject Query or a protected projection. Give the chart a short business title, empty state and readable labels. Keep the fields outside the chart as an accessible table of equivalent values. Use columns for comparisons and lines for ordered trends. Test composition charts with few categories, zeros and missing values. Check width, contrast, long titles, localization and refresh on the deployed build.
 
-Chart verification proves the native control, data method, category/value mapping, placement, and initialization rule. It does not prove visual legibility; capture the authenticated Runtime at the application's required viewports and states.
+### From a category to records
+
+Use native `GenericChart` for the selected category on this K2 build. Bind `ChartClick` to a List read. The generator passes the clicked Category property through K2 rules. Provide the same filter from a keyboard-operable summary List with the same reporting SmartObject, method, category and numeric value. Name the summary toolbar clearly, such as “Filter by department”. Keep the chart read-only. Never send a role or identity as a chart input.
+
+```json
+{
+  "connections":[
+    {"source":"APP.Group totals","event":"ListClick","actions":[
+      {"view":"APP.Record List","method":"GetList","fields":{"Category":"Category"}},
+      {"view":"APP.Record List","clearSearch":"Search property Category"}
+    ]},
+    {"source":"APP.Record Count","event":"ChartClick","chart":"chtRecordCount","actions":[
+      {"view":"APP.Record List","method":"GetList","fields":{"Category":"Category"}},
+      {"view":"APP.Record List","clearSearch":"Search property Category"}
+    ]}
+  ]
+}
+```
+
+Use `clearSearch` only for an existing textbox on this search path. A protected list can instead use `"filterParameter":"StateIn"` and a matching summary command refresh `"StateIn=@Status"` on a List method. Always apply caller scope before the filter. Replace a stale search when the chart narrows results. Provide Show all. Confirm all records remain reachable after a selection and on the last page.
+
+For [keyboard access](https://help.nintex.com/en-us/k2five/userguide/Current/Content/Create/K2Designer/Controls/RuntimeKeyboardAccessibility.htm), tab through the summary header to its rows, navigate with arrows, then press Space. On the tested build Enter could select without invoking the ListClick filter. Test the rendered column and keyboard action independently, including after a View replacement. Repeat without profile JS. Never infer keyboard support from a clickable SVG.
 
 ## Operational metric cards
 

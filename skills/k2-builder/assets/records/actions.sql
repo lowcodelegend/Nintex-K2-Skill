@@ -58,6 +58,8 @@
   BEGIN
    IF @TextIn IS NULL OR LEN(@TextIn)>70 OR ISNULL(@val,0) NOT BETWEEN 1 AND 30 OR
      ISNULL(@TypeIn,'') NOT IN ('Required','Optional') THROW 51051,'Enter a stage, 1 to 30 business days and a valid type.',1;
+   IF EXISTS(SELECT 1 FROM __APP__.StageDefinition WHERE Caption=@TextIn AND DefinitionId<>ISNULL(@child,0))
+    THROW 51160,'Choose a unique stage name. Retired definitions retain their names.',1;
    IF ISNULL(@child,0)>0
    BEGIN
     UPDATE __APP__.StageDefinition SET Caption=@TextIn,DurationDays=@val,Skippable=IIF(@TypeIn='Optional',1,0)
@@ -82,8 +84,18 @@
   ELSE IF @Verb='Calendar'
   BEGIN
    IF @date IS NULL OR @TextIn IS NULL OR LEN(@TextIn)>80 OR @date<CONVERT(date,@now) THROW 51055,'Enter a current or future holiday and a label.',1;
+   IF EXISTS(SELECT 1 FROM __APP__.Holiday WHERE BusinessDate=@date) THROW 51161,'A closure already exists on this date.',1;
    INSERT __APP__.Holiday(BusinessDate,Caption) VALUES(@date,@TextIn);
    SET @message=N'Holiday saved for future due dates.';
+  END
+  ELSE IF @Verb='ResetDay'
+  BEGIN
+   IF @demo=0 OR @shift=0 THROW 51162,'No simulated business date to reset.',1;
+   IF EXISTS(SELECT 1 FROM __APP__.Work WHERE TransferMode='Escalate' AND ClosedAt IS NULL)
+    THROW 51164,'Complete the escalated work before restoring the calendar.',1;
+   UPDATE __APP__.Policy SET DayShift=0 WHERE PolicyId=1;
+   SET @shift=0;
+   SET @message=N'Test calendar restored to today.';
   END
   ELSE
   BEGIN
@@ -104,6 +116,8 @@
     WHERE s.RecordId=@id AND w.Decision IS NOT NULL AND w.ClosedAt IS NULL) THROW 51058,'A decision is in progress. Refresh the record.',1;
   SELECT @seq=SortOrder FROM __APP__.Stage WHERE RecordId=@id AND Cycle=@cycle AND Independent=0 AND Status='Active';
   IF @seq IS NULL OR @seq>=90000 THROW 51059,'A review stage must be active.',1;
+  IF @Verb IN ('Insert','AddWork','MoveUp') AND (@NoteIn IS NULL OR LEN(@NoteIn)>500)
+   THROW 51163,'Give a reason for changing the work plan.',1;
   IF @Verb IN ('Insert','AddWork')
   BEGIN
    IF @TextIn IS NULL OR LEN(@TextIn)>70 OR ISNULL(@val,0) NOT BETWEEN 1 AND 30 OR
@@ -127,7 +141,7 @@
     SET @message=N'Independent work saved. Refresh to verify its assignment.';
    END
    ELSE SET @message=N'Optional review inserted after the active stage.';
-   SET @note=CONCAT(@message,N' ',@TextIn);
+   SET @note=CONCAT(@TextIn,N' · ',@NoteIn);
   END
   ELSE
   BEGIN
@@ -148,20 +162,21 @@
     UPDATE __APP__.Stage SET SortOrder=-1 WHERE StageId=@child;
     UPDATE __APP__.Stage SET SortOrder=@order WHERE StageId=@stage;
     UPDATE __APP__.Stage SET SortOrder=@seq WHERE StageId=@child;
-    SET @message=N'Pending stages reordered.';SET @note=CONCAT(@child,N' before ',@stage);
+    SET @message=N'Pending stages reordered.';SET @note=CONCAT(@child,N' before ',@stage,N' · ',@NoteIn);
    END
   END
  END
  ELSE IF @Verb IN ('Reminder','Escalate')
  BEGIN
   IF @canPlan=0 OR @status<>'In progress' THROW 51067,'Manager access to an active case required.',1;
-  DECLARE @due date,@assigned nvarchar(256);
+  -- A sandbox shift affects deadline checks only. No fabricated audit or assignment times.
+  DECLARE @due date,@assigned nvarchar(256),@asOf date=CONVERT(date,DATEADD(day,@shift,@now));
   SELECT @work=w.WorkId,@due=s.DueDate,@assigned=w.Assignee FROM __APP__.Stage s JOIN __APP__.Work w ON w.StageId=s.StageId
     WHERE s.RecordId=@id AND s.StageId=@child AND s.Cycle=@cycle AND s.Status='Active' AND w.ClosedAt IS NULL AND w.Decision IS NULL;
-  IF @work IS NULL OR @due IS NULL OR @due>CONVERT(date,@now) THROW 51068,'Select work that is due or overdue.',1;
+  IF @work IS NULL OR @due IS NULL OR @due>@asOf THROW 51068,'Select work that is due or overdue.',1;
   IF @Verb='Escalate'
   BEGIN
-   IF @due>=CONVERT(date,@now) OR @Caller=@assigned THROW 51069,'Escalation requires overdue work for another person.',1;
+   IF @due>=@asOf OR @Caller=@assigned THROW 51069,'Escalation requires overdue work for another person.',1;
    UPDATE __APP__.Stage SET Escalated=1 WHERE StageId=@child AND Escalated=0;
    IF @@ROWCOUNT<>1 THROW 51070,'This stage is already escalated.',1;
    UPDATE __APP__.Work SET Alternate=@Caller,TransferMode='Escalate' WHERE WorkId=@work AND Alternate IS NULL;

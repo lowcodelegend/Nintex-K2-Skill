@@ -1,5 +1,8 @@
 # k2forms CLI
 
+Use `scripts/k2forms.ps1 validate --manifest FILE` before deployment to check local bindings, rules, panel and list settings. It reads the manifest and linked data contract. The separate doctor and plan commands inspect live dependencies.
+
+
 Generation and `verify` reject missing/conflicting View context on Form SetControlProperties actions and unscoped View sources inside Form validation expressions. These checks complement authoring-model hydration; successful XML round trips alone do not prove that K2 Designer or P&D can resolve a rule reference.
 
 ## Commands

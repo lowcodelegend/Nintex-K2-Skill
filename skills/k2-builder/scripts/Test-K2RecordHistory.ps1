@@ -60,12 +60,13 @@ try{Open-K2Service $ac;$actor=$ac.GetCurrentUser()}finally{if($ac.Connection){$a
   if($method -eq 'Execute' -or $table.Rows.Count){throw "Direct-call denial failed on $name."}
  }
  if($Operation -eq 'Deny'){
-  $record=Read-TrialScalar 'SELECT ISNULL(MAX(RecordId),1) FROM __APP__.Record'
+  $record=Read-TrialScalar 'SELECT ISNULL(MIN(RecordId),1) FROM __APP__.Record'
   foreach($op in $data.k2.smartObjects.nativeRoleMethods){
    $params=@{}
    $suffix=$op.smartObject.Split('_')[-1]
    if($suffix -ceq 'ChangeRecord'){
-    foreach($verb in 'New','Save','Open','Fetch','OpenWork','Submit','Approve','Complete','Define','Cancel'){
+    $verbs=@('New','Save','Open','Fetch','OpenWork','Submit','Approve','Complete','Define','Cancel')
+    foreach($verb in $verbs){
       Call-Method $op.smartObject $op.method @{Verb=$verb;KeyIn=$record;ChildIn=1;WorkIn=1}
     }
     continue
@@ -73,6 +74,12 @@ try{Open-K2Service $ac;$actor=$ac.GetCurrentUser()}finally{if($ac.Connection){$a
    if($suffix -ceq 'Dispatch'){$params=@{LaunchRef=[guid]::NewGuid().ToString();Signal='Start';Origin=$owner;InstanceNo='1';PriorWork=0}}
    if($suffix -cin 'Files','Lines','Audit','Progress','Participants'){$params=@{Parent=$record}}
    Call-Method $op.smartObject $op.method $params
+  }
+  if($Output){
+   [ordered]@{code=$code;checked=[datetime]::UtcNow.ToString('o');record=$record;caller='nonmember'
+     methods=@($data.k2.smartObjects.nativeRoleMethods.smartObject)
+     actions=$verbs
+   }|ConvertTo-Json -Depth 6|Out-File -LiteralPath $Output -Encoding utf8 -NoClobber
   }
   "PASS direct denial on $($data.k2.smartObjects.nativeRoleMethods.Count) methods including task, history, file and approval paths."
   return

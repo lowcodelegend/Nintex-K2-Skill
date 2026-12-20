@@ -8,6 +8,7 @@ $dir=(Resolve-Path -LiteralPath $Directory).Path
 $m=Get-Content -LiteralPath "$dir/data.json" -Raw|ConvertFrom-Json
 $trial=Get-Content -LiteralPath "$dir/trial.json" -Raw|ConvertFrom-Json
 $code=$trial.code
+$slots=@(& "$PSScriptRoot/Get-K2StagePlan.ps1" -Brief "$dir/brief.json")
 $expense=$trial.kind -ceq 'expense'
 if(!$Confirm -or $code -cnotmatch '^[A-Z]{3,4}$' -or $trial.synthetic -ne $true -or !$m.k2.smartObjects.protectedService -or
  $m.database.server -ne 'localhost' -or $trial.kind -cnotin 'expense','investigation'){throw 'Confirm a generated local disposable SQL trial.'}
@@ -192,9 +193,9 @@ try{
   $job=Route 20 $launch
   $null=Change Approve @{WorkIn=$job.WorkId} Bob
   $next=Route 20 $launch $job.WorkId
-  Check ((Run-Sql "SELECT TOP (1) Note FROM [$code].History WHERE ActionName='Approve' ORDER BY EventId DESC") -like 'Approval *') 'correct approval history'
+  Check ((Run-Sql "SELECT TOP (1) Note FROM [$code].History WHERE ActionName='Approve' ORDER BY EventId DESC") -like ($slots[0].caption+' *')) 'correct approval history'
   if(!$next.Finished){
-   Check ((Change OpenWork @{WorkIn=$next.WorkId} Bob).CurrentTask -eq 'Finance check') 'second approval'
+   Check ((Change OpenWork @{WorkIn=$next.WorkId} Bob).CurrentTask -ceq $slots[1].caption) 'second approval'
    $null=Change Approve @{WorkIn=$next.WorkId} Bob
    $next=Route 20 $launch $next.WorkId
   }
@@ -202,26 +203,46 @@ try{
   Reject {Change AddLine $line} 'not editable'
   'PASS return and resubmission, threshold routing, final approval and immutable claim'
  }else{
+  $sample=& "$PSScriptRoot/Get-K2StageSamples.ps1" -Stages $slots
   $x=Change Open
-  $null=Change Define @{DefinitionIn=$x.DefinitionKey;TypeIn='Required';TextIn='New review';ValueIn=2}
+  Reject {Change Define @{DefinitionIn=$x.DefinitionKey;TypeIn='Optional';TextIn=$slots[0].caption;ValueIn=1}} 'unique stage name'
+  Reject {Change ResetDay @{DefinitionIn=$x.DefinitionKey}} 'No simulated'
+  $null=Change Define @{DefinitionIn=$x.DefinitionKey;TypeIn='Required';TextIn=$sample.newReview;ValueIn=2}
   Reject {Change Define @{DefinitionIn=$x.DefinitionKey;TypeIn='Required';TextIn='Stale';ValueIn=2}} 'Reopen'
   Check ((Count-Items Stage) -eq 3 -and (Count-Items StageDefinition) -eq 4) 'snapshot'
-  $null=Change Insert @{TextIn='Interview';ValueIn=1}
-  $null=Change Insert @{TextIn='Site visit';ValueIn=2}
-  $null=Change MoveUp @{ChildIn=(Run-Sql "SELECT StageId FROM [$code].Stage WHERE Caption='Site visit'")}
-  $extra=Change AddWork @{TextIn='Advice';ValueIn=1}
+  Reject {Change Insert @{TextIn=$sample.interview;ValueIn=1}} 'reason for changing'
+  $null=Change Insert @{TextIn=$sample.interview;ValueIn=1;NoteIn='Speak to witnesses'}
+  Reject {Change Insert @{TextIn=$sample.interview;ValueIn=2;NoteIn='Follow up'}} 'unique name'
+  $null=Change Insert @{TextIn=$sample.visit;ValueIn=2;NoteIn='Inspect premises'}
+  $null=Change MoveUp @{NoteIn='Visit before interview';ChildIn=(Run-Sql "SELECT StageId FROM [$code].Stage WHERE Caption=N'$($sample.visit)'")}
+  Reject {Change AddWork @{TextIn=$sample.advice;ValueIn=1}} 'reason for changing'
+  $extra=Change AddWork @{TextIn=$sample.advice;ValueIn=1;NoteIn='Obtain advice'}
   $other=Route 31 $extra.LaunchTicket
-  $activeId=Run-Sql "SELECT StageId FROM [$code].Stage WHERE Caption='Initial review'"
+  $activeId=Run-Sql "SELECT StageId FROM [$code].Stage WHERE SourceDefinition=1 AND Cycle=1"
   Reject {Change Reminder @{ChildIn=$activeId}} 'due or overdue'
-  $null=Change AdvanceDay @{DefinitionIn=$extra.DefinitionKey;ValueIn=12}
+  $days=1+[int](Run-Sql "SELECT DATEDIFF(day,ActivatedAt,DueDate) FROM [$code].Stage WHERE StageId=$activeId")
+  Check ($days -gt 1 -and $days -le 45) 'simulated deadline'
+  $script:defVersion=$extra.DefinitionKey
+  while($days -gt 0){
+   $n=[math]::Min(30,$days)
+   $shifted=Change AdvanceDay @{DefinitionIn=$script:defVersion;ValueIn=$n}
+   $script:defVersion=$shifted.DefinitionKey
+   $days-=$n
+  }
   $null=Change Reminder @{ChildIn=$activeId}
   Reject {Change Reminder @{ChildIn=$activeId}} 'already been'
   $null=Change Escalate @{ChildIn=$activeId}
+  Reject {Change ResetDay @{DefinitionIn=$script:defVersion} Bob} 'Manager'
+  Reject {Change ResetDay @{DefinitionIn=$script:defVersion}} 'Complete the escalated work'
   $null=Change Complete @{WorkIn=$current.WorkId} Alice
   $next=Route 10 $launch $current.WorkId
-  Check ((Run-Sql "SELECT TOP (1) Note FROM [$code].History WHERE ActionName='Complete' ORDER BY EventId DESC") -like 'Initial review *') 'completed stage before transition'
-  Check ((Change OpenWork @{WorkIn=$next.WorkId} Bob).CurrentTask -eq 'Site visit') 'reorder'
-  foreach($label in 'Interview','Further enquiries'){
+  Check ((Run-Sql "SELECT TOP (1) Note FROM [$code].History WHERE ActionName='Complete' ORDER BY EventId DESC") -like ($slots[0].caption+' *')) 'completed stage before transition'
+  $null=Change ResetDay @{DefinitionIn=$script:defVersion}
+  Check ((Run-Sql "SELECT DayShift FROM [$code].Policy") -eq 0) 'restored real date'
+  Check ((Run-Sql "SELECT COUNT(*) FROM [$code].Record WHERE UpdatedAt>DATEADD(second,2,SYSUTCDATETIME())") -eq 0) 'no synthetic modification times'
+  'PASS unique stages, plan reasons, deadline simulation and authorized reset'
+  Check ((Change OpenWork @{WorkIn=$next.WorkId} Bob).CurrentTask -eq $sample.visit) 'reorder'
+  foreach($label in $sample.interview,$slots[1].caption){
    $id0=Run-Sql "SELECT StageId FROM [$code].Stage WHERE Caption=N'$label'"
    $null=Change Skip @{ChildIn=$id0;NoteIn='Not required'}
   }
@@ -243,6 +264,23 @@ try{
   'PASS snapshot, insertion and ordering, due dates, reminders, escalation, optional and ad hoc work, closure, reopening and cancellation'
  }
  Check ((Run-Sql "SELECT COUNT(*) FROM [$code].Work WHERE ClosedAt IS NULL") -eq 0) 'open jobs'
+ # Cross the previous silent 100-row boundary. This database is private to the generated procedure test.
+ $null=Run-Sql @"
+ ;WITH n AS (SELECT 1 AS i UNION ALL SELECT i+1 FROM n WHERE i<105)
+ INSERT [$code].Record(OwnerFqn,Subject,Department,Details,Priority)
+ SELECT N'LAB:Alice',CONCAT(N'Window ',RIGHT(CONCAT('000',i),3)),N'Loan inventory',N'Synthetic only',N'Normal' FROM n ORDER BY i
+ OPTION(MAXRECURSION 105);
+"@
+ $all=(Invoke-Method Board @{SearchIn=' Loan inven '}).Rows
+ Check ($all.Count -eq 105 -and $all[104].Subject -ceq 'Window 001') 'list beyond one hundred'
+ $early=[int]$all[104].RecordId
+ Check ((Invoke-Method Board @{SearchIn="$early"}).Rows.RecordId -contains $early) 'read oldest by key'
+ Check ((Invoke-Method Board @{SearchIn='Window 103';StateIn='Draft'}).Rows.Count -eq 1 -and
+    (Invoke-Method Board @{SearchIn='Window 103';StateIn='Approved'}).Rows.Count -eq 0) 'matching status and term'
+ Check ((Invoke-Method Board @{SearchIn='Window 103'} Bob).Rows.Count -eq 0 -and
+    (Invoke-Method Board @{SearchIn="$early"} Bob).Rows.Count -eq 0) 'unauthorized search'
+ Check ((Invoke-Method Board @{SearchIn='%[_]'}).Rows.Count -eq 0) 'literal wildcard input'
+ 'PASS 105 visible rows, oldest item by ID, subject, department, literal input, status and denial'
  'PASS local database checks complete'
 }finally{
  if($cn){$cn.Dispose()}

@@ -12,7 +12,7 @@ journey(async({dir,spec,code,contract,as,mark,step,folder})=>{
   const page=await owner.open(name);
   const button=text=>page.getByText(text,{exact:true}).filter({visible:true}).last();
   const field=key=>page.locator('[name="'+key+' Text Box"]:visible');
-  const first=code+' Monitor',second=code+' Chair',renamed=code+' Wide display';
+  const samples=contract.samples,{newItem:first,second,saved:renamed}=samples;
   const {list,has,search,navigate}=require('./RegisterList.cjs');
   const main=spec.application.views.find(v=>v.name===code+'.Record List');
   const admin=spec.application.views.find(v=>v.name===code+'.Saved searches');
@@ -23,7 +23,7 @@ journey(async({dir,spec,code,contract,as,mark,step,folder})=>{
   const click=async text=>{await button(text).click();await wait(300)};
   const input=async(key,value)=>{await field(key).fill(value);await field(key).blur()};
   const create=async(title,category,number)=>{
-    for(const key of fields)await input(key,key==='Title'?title:key===group?category:'Sample '+key+' '+number);
+    for(const key of fields)await input(key,key==='Title'?title:key===group?category:samples.fields.find(f=>f.name===key)[number===1?'one':'two']);
     await click('Create');await items(title);await view(category);
     await until(()=>button('Save').isVisible(),'Create did not enter edit mode');
     const id=await field(editor.recordEditorKey).inputValue();
@@ -37,26 +37,41 @@ journey(async({dir,spec,code,contract,as,mark,step,folder})=>{
         await has(records,'No items to display'),'Required fields missed');
   mark('empty state and blank save rejected');
   step('create records');
-  const one=await create(first,'Hardware',1);await click('New record');
+  const one=await create(first,samples.from,1);await click('New record');
   check(!(await field('RecordId').inputValue()),'Stale selection');
-  const two=await create(second,'Furniture',2);
-  check(one!==two,'Duplicate key');await view('Hardware');
+  const two=await create(second,samples.other,2);
+  check(one!==two,'Duplicate key');await view(samples.from);
   mark('two records and live Query chart',{one,two});
   step('group and list drill-through');
-  await page.locator('td').getByText('Hardware',{exact:true}).first().click();
+  await require('./ChartSelection.cjs').keyboardCategory(page,samples.from);
   await until(async()=>await has(records,first)&&!await has(records,second),'Group did not filter the linked list.');
+  mark('keyboard summary reached the selected group');
   await records.getByText(first,{exact:true}).click();
   await until(async()=>await field('RecordId').inputValue()===String(one),'Wrong selected key.');
   if(focus){
     await until(async()=>!await has(records,first)&&await field('Title').isVisible(),'Focused edit did not swap panels');
     mark('selected row loaded before focused edit');
   }
-  await input('Title',renamed);await input(group,'Displays');await click('Save');await view('Displays');
-  await until(async()=>!(await chart.textContent()).includes('Hardware'),'Old group survived');
+  await input('Title',renamed);await input(group,samples.group);await click('Save');await view(samples.group);
+  await until(async()=>!(await chart.textContent()).includes(samples.from),'Old group survived');
   await items(renamed,second);
   mark('group to record to edit with chart refresh');
   step('quick search and sort');
-  await search(page,records,main,group,renamed,second,mark);
+  await search(page,records,main,samples,renamed,second,mark);
+  step('chart category drill-through');
+  if(main.listSearch){
+   const input=records.locator('input[name^="Search property "]:visible');
+   await input.fill('No matches');await input.blur();await button('Find').click();
+   await until(()=>has(records,'No items to display'),'No empty search before selecting chart');
+  }
+  await require('./ChartSelection.cjs').clickCategory(page,samples.group);
+  await until(async()=>await has(records,renamed)&&!await has(records,second),'Native chart did not narrow to a single group.');
+  if(main.listSearch){
+   const input=records.locator('input[name^="Search property "]:visible');
+   check(await input.inputValue()===''||await input.evaluate(n=>n.classList.contains('watermark')),'Selected chart left a stale term');
+  }
+  mark('native chart category to selected rows');
+  await page.reload({waitUntil:'domcontentloaded'});await items(renamed,second);
   const header=records.locator('.grid-column-header-text[title="Title"]');
   await header.click();await wait(420);
   const firstRow=async()=>records.getByText(renamed,{exact:true}).or(records.getByText(second,{exact:true})).first().innerText();
@@ -66,18 +81,18 @@ journey(async({dir,spec,code,contract,as,mark,step,folder})=>{
   if(admin){
     await navigate(page,owner,'Saved filters',code+'.Filters');
     await items(renamed,second);
-    await search(page,records,admin,group,renamed,second,mark);
+    await search(page,records,admin,samples,renamed,second,mark);
   }
   step('save a personal filter');
   const configure=async t=>{await list(t).getByText('Configure a new filter',{exact:true}).locator('../..').click();await t.locator('#addFilterName').waitFor()};
   const ok=async()=>{await page.locator('.popup:visible a:visible').getByText('OK',{exact:true}).last().click();await wait(500)};
-  const filter=code+' display filter';
+  const filter=code+' personal filter';
   await configure(page);
   await page.locator('#addFilterName').click();await page.locator('#FilterName').fill(filter);
   await page.locator('#addButton_FilterWidget').click();
   await page.locator('.popup:visible tr:visible').filter({hasText:'RecordId'}).last().locator('a.dropdown').first().click();
   await page.getByText(group,{exact:true}).last().click();
-  await page.locator('.popup:visible .token-input-editor-area:visible').last().fill('Displays');await page.keyboard.press('Tab');await wait(250);
+  await page.locator('.popup:visible .token-input-editor-area:visible').last().fill(samples.group);await page.keyboard.press('Tab');await wait(250);
   step('save filter detail');await ok();step('refresh filter list');await page.locator('.popup:visible').getByText(filter,{exact:true}).filter({visible:true}).first().waitFor();step('commit filter list');await ok();
   step('reload saved filter');await page.reload();await items(renamed,second);step('choose personal filter');
   const selector=records.locator('a.input-control:visible').filter({hasText:'Default'}).first();
@@ -102,8 +117,8 @@ journey(async({dir,spec,code,contract,as,mark,step,folder})=>{
   await click('Delete');await click('Cancel');
   check(await field('Title').inputValue()===second&&await button('Delete').isVisible(),'Cancel changed the selected item');
   await click('Delete');await click('Confirm delete');
-  await until(async()=>!await has(records,second)&&!(await chart.textContent()).includes('Furniture'),'Delete did not refresh dashboard');
-  await page.reload();await items(renamed);await view('Displays');
+  await until(async()=>!await has(records,second)&&!(await chart.textContent()).includes(samples.other),'Delete did not refresh dashboard');
+  await page.reload();await items(renamed);await view(samples.group);
   check(!await has(records,second),'Removed item returned');
   mark('cancel, confirmed delete and reopen');
   step('debug inheritance');

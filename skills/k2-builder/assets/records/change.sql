@@ -28,7 +28,7 @@ BEGIN
  IF @KeyIn IS NOT NULL AND (@id IS NULL OR @id<0) THROW 51001,'Invalid record number.',1;
  IF @ChildIn IS NOT NULL AND (@child IS NULL OR @child<0) THROW 51002,'Invalid related number.',1;
  IF @Verb IN ('New','Open','OpenWork','Fetch','Resume') SET @read=1;
- IF @Verb IN ('Define','RetireStep','Calendar','AdvanceDay') SET @isConfig=1;
+ IF @Verb IN ('Define','RetireStep','Calendar','AdvanceDay','ResetDay') SET @isConfig=1;
  IF @Verb='New' BEGIN SET @id=NULL; SET @work=NULL; END
  IF @Verb='OpenWork' OR (@Verb='Fetch' AND @work IS NOT NULL) OR @Verb IN ('Approve','Return','Reject','Complete','GrantDelegate','GrantRedirect','Reconcile')
  BEGIN
@@ -59,7 +59,7 @@ BEGIN
   END
  END
  IF @isConfig=1 SELECT @def=DefinitionRevision FROM __APP__.Policy WITH(UPDLOCK,HOLDLOCK) WHERE PolicyId=1;
- SELECT @kind=Kind,@now=DATEADD(day,DayShift,SYSUTCDATETIME()),@shift=DayShift,@demo=Sandbox,@def=DefinitionRevision,
+ SELECT @kind=Kind,@now=SYSUTCDATETIME(),@shift=DayShift,@demo=Sandbox,@def=DefinitionRevision,
   @currency=Currency,@receipt=Receipts FROM __APP__.Policy WHERE PolicyId=1;
  IF ISNULL(@id,0)>0
  BEGIN

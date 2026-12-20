@@ -1,13 +1,15 @@
 #requires -Version 7.2
 # Repeatable application steps. Never automate prompts by guessing an environment, identities or approvals.
 [CmdletBinding()]
-param([Parameter(Mandatory,Position=0)][ValidateSet('Generate','Deploy','Verify','Test','Analyze','Style','Control','Inspect','Retire')][string]$Step,
+param([Parameter(Mandatory,Position=0)][ValidateSet('Generate','Deploy','Verify','Test','Analyze','Style','Control','Inspect','Simulate','Retire')][string]$Step,
  [Parameter(Mandatory)][string]$EnvironmentName,[Parameter(Mandatory)][string]$Directory,
- [string]$Brief,[string]$Accounts,[string]$Evidence,[switch]$UseSavedSignIn,[switch]$Confirm)
+ [string]$Brief,[string]$Accounts,[string]$Evidence,[ValidatePattern('^[A-Za-z][A-Za-z0-9-]{0,60}$')][string]$Continuation,[switch]$UseSavedSignIn,[switch]$Confirm)
 $ErrorActionPreference='Stop'
 Set-StrictMode -Off
+if($Continuation -and $Step -ne 'Retire'){throw 'A separate continuation can support retirement only.'}
 $b=$PSScriptRoot
 $e="$b/k2env.ps1"
+. "$b/application-environment.ps1"
 $f=(Resolve-Path "$b/../../k2-smartforms/scripts").Path
 function Read-Artifact($file){Get-Content -LiteralPath $file -Raw -Encoding utf8|ConvertFrom-Json}
 function Invoke-Bound([string]$file,[string[]]$options){
@@ -28,18 +30,20 @@ function Compare-Inventory($first,$current,$allowed=''){
   }elseif($other[0].version -ne $item.version){throw "Unexpected version change at $($item.name)."}
  }
 }
+$sessionOptions=@()
+if($UseSavedSignIn){$sessionOptions=@('--saved-read',"$PSHOME/pwsh.exe")}
 function Start-Journey($file,$log,[string[]]$extra=@()){
  if(!$Accounts){throw 'Provide a private map of owner and peer test identities.'}
  if(!$env:NODE_PATH -and (Test-Path -LiteralPath "$HOME/.cache/k2-runtime/node_modules/playwright-core")){$env:NODE_PATH="$HOME/.cache/k2-runtime/node_modules"}
- & node "$f/$file.cjs" $dir (Resolve-Path -LiteralPath $Accounts).Path $log confirm @extra
+ & node "$f/$file.cjs" $dir (Resolve-Path -LiteralPath $Accounts).Path $log confirm @extra @sessionOptions
  if($LASTEXITCODE -or !(Read-Artifact $log).complete){throw "Stopped at $file. Review the test receipt before any further writes."}
 }
 if($Step -in 'Deploy','Test','Style','Control','Retire' -and !$Confirm){throw 'Confirm the exact synthetic deployment and operation with -Confirm.'}
 if($Step -eq 'Generate'){
  if(!$Brief){throw 'Provide a brief file.'}
  $intent=Read-Artifact $Brief
- $decisions=& "$b/Resolve-K2Application.ps1" -Design $intent.applicationDesign -RequireReady
- if(!$decisions.readyForGeneration){throw 'Resolve discovery before generation.'}
+ $accepted=& "$b/Resolve-K2Trial.ps1" -Brief $intent
+ $decisions=$accepted.plan
  if($intent.pattern -cin 'expense','investigation'){
   if(!$Accounts){throw 'Provide a private map of test users and the workflow execution principal.'}
   & "$b/New-K2RecordData.ps1" -Brief $Brief -Directory $Directory -EnvironmentName $EnvironmentName -Accounts $Accounts
@@ -59,6 +63,9 @@ $root=$summary.application.rootCategoryPath
 if($code -cnotmatch '^[A-Z]{3,4}$' -or !$summary.name.StartsWith("$code.") -or $root -cne "K2 Skills\$($summary.name)" -or
  $spec.application.rootCategoryPath -cne $root -or $spec.application.solutionCode -cne $code){throw 'Mismatched project namespace.'}
 if($Step -eq 'Generate'){
+ & "$f/k2forms.ps1" validate --manifest $forms
+ if($LASTEXITCODE){throw 'Fix local Forms validation before deploying any artifacts.'}
+ Save-Artifact "$dir/discovery.json" $decisions
  & "$b/k2build.ps1" validate -Manifest $solution
  return
 }
@@ -70,6 +77,7 @@ if($Step -eq 'Analyze'){
 $trial=Read-Artifact "$dir/trial.json"
 if($trial.code -cne $code -or $trial.synthetic -isnot [bool] -or !$trial.synthetic -or $trial.kind -cnotin 'register','expense','investigation'){throw 'Expected a generated synthetic application.'}
 $protected=$trial.kind -cne 'register'
+if($Continuation -and !$protected){throw 'Register retirement uses the original SDK and browser key receipt.'}
 if($protected){
  $design=Read-Artifact "$dir/brief.json"
  $source=Read-Artifact $data
@@ -90,10 +98,12 @@ if(Test-Path -LiteralPath "$dir/reviewer-trial.json"){throw 'Check membership. U
 $deployed="$dir/deployed.json"
 if($Step -eq 'Deploy'){
  if(Test-Path -LiteralPath $deployed){throw 'Already deployed. Verify instead of repeating.'}
- & $e check-short-code --name $EnvironmentName --code $code --solution $summary.name --live
- & $e reserve-short-code --name $EnvironmentName --code $code --solution $summary.name --root-category $root --manifest $solution --live
+ & "$f/k2forms.ps1" validate --manifest $forms
+ if($LASTEXITCODE){throw 'Fix the local Forms contract before reservation.'}
+ Invoke-TrialEnvironment check-short-code --name $EnvironmentName --code $code --solution $summary.name --live
+ Invoke-TrialEnvironment reserve-short-code --name $EnvironmentName --code $code --solution $summary.name --root-category $root --manifest $solution --live
  if($protected){
-  $importer=(& $e show --name $EnvironmentName --summary --output json|ConvertFrom-Json).capabilities.workflowImporterSmartObjectId
+  $importer=(Invoke-TrialEnvironment show --name $EnvironmentName --summary --output json|ConvertFrom-Json).capabilities.workflowImporterSmartObjectId
   if(!$importer){throw 'An active workflow importer is required for this trial.'}
   foreach($role in $trial.roles){Invoke-Bound "$b/k2access.ps1" @('ensure-role',"$dir/role-$role.json",'confirm')}
   Invoke-Bound "$b/Invoke-K2Solution.ps1" @('deploy',$solution,'confirm','activate',$importer)
@@ -120,6 +130,26 @@ if($Step -in 'Verify','Retire','Style','Control','Inspect'){Test-WorkspaceAssets
 if($Step -eq 'Verify'){
  if($protected){Invoke-Bound "$b/Test-K2RecordHistory.ps1" @('Deny',$data)}
  Invoke-Bound "$b/Invoke-K2Solution.ps1" @('verify',$solution)
+ if($Evidence){
+  $ev=(Resolve-Path -LiteralPath $Evidence).Path
+  Assert-WorkspaceBaseline
+  $wave=(& "$b/Resolve-K2Application.ps1" -Design $summary.applicationDesign -RequireReady).wave
+  $fingerprint=[ordered]@{}
+  foreach($file in 'deployed.json','solution.json','forms.json','data.json','brief.json','trial.json','discovery.json','k2-data-access.json'){
+   $fingerprint[$file]=(Get-FileHash -LiteralPath "$dir/$file" -Algorithm SHA256).Hash
+  }
+  if($protected){
+   foreach($file in 'dispatch.json','application.sql','rights.json','policy.json'){
+    $fingerprint[$file]=(Get-FileHash -LiteralPath "$dir/$file" -Algorithm SHA256).Hash
+   }
+  }else{$fingerprint['report.json']=(Get-FileHash -LiteralPath "$dir/report.json" -Algorithm SHA256).Hash}
+  $proof=[ordered]@{code=$code;kind=$trial.kind;wave=$wave;verifiedUtc=[datetime]::UtcNow.ToString('o');sha256=$fingerprint}
+  $file="$ev/$wave-verify.json"
+  if(Test-Path -LiteralPath $file){
+   $prior=Read-Artifact $file
+   foreach($name in $fingerprint.Keys){if($prior.sha256.$name -cne $fingerprint[$name]){throw 'Trial changed since prior verification. Check the source and receipts.'}}
+  }else{Save-Artifact $file $proof}
+ }
  return
 }
 if(!$Evidence){throw 'Provide a private evidence directory.'}
@@ -127,6 +157,18 @@ $ev=[IO.Path]::GetFullPath($Evidence)
 if($Step -eq 'Test'){
  if(!$Accounts -or (Test-Path -LiteralPath $ev)){throw 'Use a private identity map and a new evidence folder.'}
  & "$f/Test-K2ApplicationSessions.ps1" -Manifest $forms -Accounts $Accounts -UseSavedSignIn:$UseSavedSignIn
+}
+if($Step -eq 'Simulate'){
+ if(!$protected){throw 'Simulation requires the completed local document scenario.'}
+ if((Test-Path -LiteralPath "$ev/providers.json") -or (Test-Path -LiteralPath "$ev/connector-proof.json")){throw 'Review the existing connector receipts.'}
+ Assert-WorkspaceBaseline
+ & "$f/Test-K2ApplicationSessions.ps1" -Manifest $forms -Accounts $Accounts -UseSavedSignIn:$UseSavedSignIn
+ $capture="$ev/connector-$([guid]::NewGuid().ToString('N')).json"
+ Start-Journey record-connector $capture
+ & "$b/test-document-integration.ps1" -Manifest $data -Proof $capture -Receipt "$ev/providers.json"
+ Save-Artifact "$ev/connector-proof.json" (Read-Artifact $capture)
+ & "$b/Test-K2RecordState.ps1" Retire $data $ev
+ return
 }
 if($Step -in 'Style','Control','Inspect'){
  if(!$protected -and $Step -eq 'Control'){throw 'The schedule component requires the investigation pattern.'}
@@ -146,8 +188,8 @@ if($Step -eq 'Retire'){
   Remove-WorkspaceAssets
  }
  Invoke-Bound "$b/Invoke-K2Solution.ps1" @('cleanup',$solution,'confirm')
- & $e release-short-code --name $EnvironmentName --code $code --solution $summary.name --confirm
- & $e check-short-code --name $EnvironmentName --code $code --live
+ Release-TrialNamespace
+ Save-Artifact "$ev/retired.json" @{code=$code;utc=[datetime]::UtcNow.ToString('o');removed=$true}
  return
 }
 if($Step -ne 'Test' -or (Test-Path -LiteralPath $ev)){throw 'Test needs a fresh evidence folder.'}
@@ -158,12 +200,12 @@ if(!$v.charts[0].height){throw 'This trial needs a grouped report.'}
 $before=(Read-Artifact $deployed).artifacts|Where-Object name -ceq $v.name
 if(!$before.id -or $before.consumers.Count -ne 1){throw 'Trial requires one owned chart consumer.'}
 Start-Journey register-journey $test
-Invoke-Bound $check @('Check',$data,$test)
+Invoke-Bound $check @('Check',$data,$test,'read',"$ev/register-created.json")
 if(@($spec.application.forms|Where-Object subformEditor).Count -or @($spec.application.views|Where-Object {$_.listSettings.editOnDoubleClick}).Count){
  Start-Journey register-editors "$ev/edit.json" @('edit')
- Invoke-Bound $check @('CheckEdit',$data,$test)
+ Invoke-Bound $check @('CheckEdit',$data,$test,'read',"$ev/register-edited.json")
  Start-Journey register-editors "$ev/restore.json" @('restore')
- Invoke-Bound $check @('Check',$data,$test)
+ Invoke-Bound $check @('Check',$data,$test,'read',"$ev/register-restored.json")
 }
 Copy-Item -LiteralPath $deployed -Destination "$ev/before.json"
 $replacement="$ev/appearance.json"
@@ -182,6 +224,6 @@ try{
  Invoke-Bound $check @('Page',$data,$test,'confirm')
  Start-Journey register-pages "$ev/pages.json"
 }finally{
- if(Test-Path -LiteralPath "$test.paging.json"){Invoke-Bound $check @('Restore',$data,$test,'confirm')}
+ if(Test-Path -LiteralPath "$test.paging.json"){Invoke-Bound $check @('Restore',$data,$test,'confirm',"$ev/register-paged.json")}
 }
 "PASS tested $code with two accounts. Keep the synthetic receipt for retirement."

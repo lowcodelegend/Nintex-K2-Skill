@@ -1351,6 +1351,38 @@ namespace K2SmartFormsCli
                 "<Property><Name>ObjectID</Name><DisplayValue>Case Metrics</DisplayValue><NameValue>CaseMetrics</NameValue><Value>object-id</Value></Property></Properties><Results/></Action></Actions></Handler></Handlers></Event></Events></View></Views>";
             var transformed = ViewChartLayoutDefinition.Apply(xml, view);
             ViewChartLayoutDefinition.Verify(transformed, view);
+            var summary=NewView("Totals","CaseMetrics","list","Period","Count");
+            var list=NewView("Cases","Case","list","Period","Subject");
+            list.DefaultListMethod="GetList";
+            var call=new ViewCall { View=list.Name,Method="GetList",Fields=new Dictionary<string,string>{{"Period","Period"}} };
+            var chartLink=new ViewConnection {Source=view.Name,Chart="chtCaseTrend",Event="ChartClick",Actions=new List<ViewCall>{call}};
+            var summaryLink=new ViewConnection {Source=summary.Name,Event="ListClick",Actions=new List<ViewCall>{call}};
+            var dashboard=new FormDefinition {Name="Home",Views=new List<string>{summary.Name,list.Name,view.Name},
+                Connections=new List<ViewConnection>{chartLink}};
+            var embedded=new[]{summary,view,list};
+            AssertThrows(()=>FormPreFillRules.CheckConnections(dashboard,embedded),"ListClick route");
+            dashboard.Connections.Add(summaryLink);
+            summary.DefaultListMethod="List";
+            summary.SmartObject="DifferentMetrics";
+            AssertThrows(()=>FormPreFillRules.CheckConnections(dashboard,embedded),"ListClick route");
+            summary.SmartObject=view.SmartObject;
+            summary.Properties.Remove("Count");
+            AssertThrows(()=>FormPreFillRules.CheckConnections(dashboard,embedded),"ListClick route");
+            summary.Properties.Add("Count");
+            FormPreFillRules.CheckConnections(dashboard,embedded);
+            var category=FormPreFillRules.ChartParameter(chartLink.Chart,"chart-control","chart-instance","list-instance",call);
+            Assert((string)category.Attribute("SourceID")=="CategoryValue"&&(string)category.Attribute("TargetType")=="ObjectProperty"&&
+                (string)category.Attribute("SourcePath")=="chart-control","category, never metric, is the drill key");
+            chartLink.Actions[0]=new ViewCall{View=list.Name,Method="GetList",FilterParameter="Caller"};
+            AssertThrows(()=>FormPreFillRules.CheckConnections(dashboard,embedded),"filter parameter");
+            chartLink.Actions[0].FilterParameter="StateIn";
+            var filterRule=new CommandRule{Source="Button",Refresh=new Dictionary<string,string>{{list.Name,"StateIn=@Period"}}};
+            dashboard.CommandFlow=new CommandFlow{Rules=new List<CommandRule>{filterRule}};
+            AssertThrows(()=>FormPreFillRules.CheckConnections(dashboard,embedded),"filter parameter");
+            filterRule.Source=summary.Name;
+            FormPreFillRules.CheckConnections(dashboard,embedded);
+            chartLink.Chart="notAChart";
+            AssertThrows(()=>FormPreFillRules.CheckConnections(dashboard,embedded),"source event");
             var document = XDocument.Parse(transformed);
             Assert(document.Descendants("Control").Any(x => (string)x.Attribute("Type") == "GenericChart" && (string)x.Element("Name") == "chtCaseTrend"), "native GenericChart emitted");
             Assert(document.Descendants("Cell").Any(x => (string)x.Attribute("ColumnSpan") == "2"), "chart spans generated grid");

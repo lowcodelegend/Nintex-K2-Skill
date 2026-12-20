@@ -11,6 +11,7 @@ namespace K2SmartFormsCli
     {
         public string Source { get; set; }
         public string Event { get; set; }
+        public string Chart { get; set; }
         public List<ViewCall> Actions { get; set; }
     }
 
@@ -20,6 +21,8 @@ namespace K2SmartFormsCli
         public string Method { get; set; }
         public string Chart { get; set; }
         public string Panel { get; set; }
+        public string FilterParameter { get; set; }
+        public string ClearSearch { get; set; }
         public Dictionary<string,string> Fields { get; set; }
     }
 
@@ -33,11 +36,14 @@ namespace K2SmartFormsCli
             foreach(var rule in form.Connections)
             {
                 if(rule==null || String.IsNullOrEmpty(rule.Source) || !embedded.ContainsKey(rule.Source) ||
-                   rule.Actions==null || rule.Actions.Count==0 || !seen.Add(rule.Source+"/"+rule.Event))
+                   rule.Actions==null || rule.Actions.Count==0 || !seen.Add(rule.Source+"/"+rule.Event+"/"+rule.Chart))
                     throw new CliException("Connections require distinct events on embedded Views with actions.");
                 var source=embedded[rule.Source];
-                if(rule.Event=="ListClick"?source.Type!="list":
-                    !new[]{"Create","Update","Delete","Save"}.Contains(rule.Event) || !source.Methods.Contains(rule.Event))
+                if((rule.Event=="ChartClick") != (rule.Chart!=null) ||
+                    (rule.Event=="ChartClick" ? !source.Charts.Any(c=>c.Name==rule.Chart) ||
+                       rule.Actions.Count(a=>a!=null && a.Panel==null && a.ClearSearch==null)!=1 :
+                    rule.Event=="ListClick"?source.Type!="list":
+                    !new[]{"Create","Update","Delete","Save"}.Contains(rule.Event) || !source.Methods.Contains(rule.Event)))
                     throw new CliException("Unexpected connection source event "+rule.Event);
                 var panels=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach(var call in rule.Actions)
@@ -45,6 +51,15 @@ namespace K2SmartFormsCli
                     if(call==null || String.IsNullOrEmpty(call.View) || !embedded.ContainsKey(call.View) || (call.View==rule.Source && call.Panel==null))
                         throw new CliException("A connection must target another embedded View.");
                     var target=embedded[call.View];
+                    if(call.FilterParameter!=null && (rule.Chart==null || call.Panel!=null))
+                        throw new CliException("Filter parameters are reserved for chart drill-through.");
+                    if(call.ClearSearch!=null)
+                    {
+                        if(call.Chart!=null || call.Method!=null || call.Fields!=null || call.Panel!=null || call.FilterParameter!=null ||
+                            !CanClearSearch(form,rule,target,call.ClearSearch))
+                            throw new CliException("Reset only an existing search input as its own action.");
+                        continue;
+                    }
                     if(call.Panel!=null)
                     {
                         if((call.Panel!="expand" && call.Panel!="collapse") || call.Method!=null || call.Fields!=null ||
@@ -57,7 +72,8 @@ namespace K2SmartFormsCli
                     if(String.IsNullOrEmpty(call.Method) || target.DefaultListMethod!=call.Method ||
                        (call.Chart==null?target.Type!="list":!target.Charts.Any(c=>c.Name==call.Chart)))
                         throw new CliException("Refresh only the declared List method or chart on "+call.View);
-                    if(call.Fields!=null && (rule.Event!="ListClick" || call.Chart!=null ||
+                    if(rule.Chart!=null)CheckChartFilter(form,rule,call,source,target,embedded);
+                    else if(call.Fields!=null && (rule.Event!="ListClick" || call.Chart!=null ||
                        call.Fields.Any(p=>!source.Properties.Contains(p.Value) || !target.Properties.Contains(p.Key))))
                         throw new CliException("Select declared List fields for a drill-through.");
                 }
@@ -83,13 +99,20 @@ namespace K2SmartFormsCli
             {
                 var source=rule.Source;
                 var events=state.Element("Events");
+                var chart=rule.Chart==null?null:view(source).Descendants("Controls").Elements("Control")
+                    .Single(c=>(string)c.Attribute("Type")=="GenericChart" && (string)c.Element("Name")==rule.Chart);
+                var sourceType=chart==null?"View":"Control";
+                var trigger=chart==null?rule.Event:"OnClick";
+                var origin=chart==null?ids[source].ToString():(string)chart.Attribute("ID");
+                var label=rule.Chart??source;
                 var evt=events.Elements("Event").SingleOrDefault(x=>(string)x.Attribute("InstanceID")==inst[source] &&
-                    (string)x.Attribute("SourceType")=="View" && (string)x.Element("Name")==rule.Event && (string)x.Attribute("Type")=="User");
+                    (string)x.Attribute("SourceType")==sourceType && (string)x.Attribute("SourceID")==origin &&
+                    (string)x.Element("Name")==trigger && (string)x.Attribute("Type")=="User");
                 if(evt==null && !verify)
                 {
                     evt=new XElement("Event",new XAttribute("ID",NewId()),new XAttribute("DefinitionID",NewId()),new XAttribute("Type","User"),
-                        new XAttribute("SourceType","View"),new XAttribute("SourceID",ids[source]),new XAttribute("InstanceID",inst[source]),
-                        new XAttribute("SourceName",source),new XAttribute("SourceDisplayName",source),new XElement("Name",rule.Event),
+                        new XAttribute("SourceType",sourceType),new XAttribute("SourceID",origin),new XAttribute("InstanceID",inst[source]),
+                        new XAttribute("SourceName",label),new XAttribute("SourceDisplayName",label),new XElement("Name",trigger),
                         new XElement("Properties",Property("","ViewID",ids[source].ToString(),source,source),Property("","Location",spec.Name,null,null),
                             Property("","RuleFriendlyName","When "+source+" raises "+rule.Event,null,null)),
                         new XElement("Handlers",new XElement("Handler",new XAttribute("ID",NewId()),new XAttribute("DefinitionID",NewId()),
@@ -99,6 +122,8 @@ namespace K2SmartFormsCli
                 }
                 if(evt==null)throw new CliException("Missing connection on "+source+" "+rule.Event);
                 var actions=evt.Element("Handlers").Elements("Handler").Single().Element("Actions");
+                if(chart!=null && (verify?actions.Elements("Action").Count()!=rule.Actions.Count:actions.HasElements))
+                    throw new CliException("Unexpected chart click actions on "+source);
                 var last=-1;
                 foreach(var call in rule.Actions)
                 {
@@ -106,6 +131,11 @@ namespace K2SmartFormsCli
                     var method=call.Panel==null?call.Method:call.Panel=="expand"?"Expand":"Collapse";
                     var vid=ids[name].ToString();
                     var id=inst[name];
+                    if(call.ClearSearch!=null)
+                    {
+                        last=ClearSearchInput(actions,view(name),id,call.ClearSearch,verify,last);
+                        continue;
+                    }
                     var props=new XElement("Properties",Property("","Location",call.Chart==null?"View":"Control",null,null),
                         Property("","ViewID",vid,name,name),Property("","Method",method,method,method));
                     var action=new XElement("Action",new XAttribute("ID",NewId()),new XAttribute("DefinitionID",NewId()),
@@ -120,7 +150,9 @@ namespace K2SmartFormsCli
                         foreach(var result in results.Elements("Result"))result.SetAttributeValue("TargetInstanceID",id);
                         action.Add(results);
                     }
-                    if(call.Fields!=null && call.Fields.Count>0)
+                    if(chart!=null && call.Panel==null)
+                        action.Add(new XElement("Parameters",ChartParameter(rule.Chart,origin,inst[source],id,call)));
+                    else if(call.Fields!=null && call.Fields.Count>0)
                     {
                         var parameters=new XElement("Parameters");
                         foreach(var pair in call.Fields)

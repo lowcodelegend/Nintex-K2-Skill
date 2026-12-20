@@ -13,8 +13,18 @@ journey(async context=>{
  const p=await home(owner);
  await p.seen(title);
  await appearance(x,p.t,true);
+ await require('./ChartSelection.cjs').checkProtected(x,p,x.expense?'Approved':'Cancelled');
  for(const width of [1366,768,375]){
   const audit=await fit(p.t,width,style,true);
+  const filter=p.t.getByRole('textbox',{name:/Subject, department or ID/i});
+  check(await filter.count()===1&&await filter.isVisible(),'Search needs a visible and accessible label.');
+  const hint=await filter.evaluate(e=>{
+    const s=getComputedStyle(e),canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+    ctx.font=[s.fontWeight,s.fontSize,s.fontFamily].join(' ');
+    const available=e.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight);
+    return available>=ctx.measureText('Search term').width-1;
+  });
+  check(hint,'Clipped search hint on '+width+'px.');
   if(width!==768)await capture(p.t,'home-'+width);
   mark('home and chart at '+width+'px',audit);
  }
@@ -36,11 +46,12 @@ journey(async context=>{
  await p.txt('High').click();
  await p.field('txtImpact').waitFor();
  await p.error('Save',/Enter a subject, department and description/);
+ await wait(410);
  await capture(p.t,'entry-375');
  await p.tab('Home');await p.open();
  await p.equals('lblStatus',x.expense?'Approved':'Cancelled');
  await p.tab('Progress');
- await p.seen(x.expense?'Approval':'Initial review');
+ await p.seen(x.expense?x.stages.approval:x.stages.review);
  await appearance(x,p.t,true);
  await p.tab(tabName);
  await p.click('ShowFiles');
@@ -71,7 +82,7 @@ journey(async context=>{
    const sheet=x.panel(page);
    await appearance(x,page,false);
    if(user===owner){
-    await sheet.seen('Specialist opinion · Completed · cycle 1');
+    await sheet.seen(x.sample.independent+' · Completed · cycle 1');
     check(await page.locator('span.runtime-list-item:visible').filter({hasText:title}).count()===6,'Calendar count changed.');
    }else{
     await sheet.seen('No items to display');check(!await sheet.has(title),'Unauthorized calendar item.');

@@ -18,8 +18,8 @@ async function schedule(x,populated){
    const rows=sheet.t.locator('span.runtime-list-item:visible').filter({hasText:title});
    if(expected){
      await until(async()=>await rows.count()===expected,'Calendar and assigned stages differ.');
-     await sheet.seen('Specialist opinion · Completed · cycle 1');
-     await sheet.seen('Initial review · Cancelled · cycle 2');
+     await sheet.seen(x.sample.independent+' · Completed · cycle 1');
+     await sheet.seen(x.stages.review+' · Cancelled · cycle 2');
      await sheet.t.screenshot({path:path.join(folder,'native-schedule.png'),scale:'css'});
    }else{
      await sheet.seen('No items to display');

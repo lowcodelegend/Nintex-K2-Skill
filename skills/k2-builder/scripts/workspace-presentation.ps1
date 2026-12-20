@@ -3,6 +3,51 @@ $styleScripts=(Resolve-Path "$b/../../k2-style-profiles/scripts").Path
 $styleCli="$styleScripts/k2style.ps1"
 . "$b/workspace-assets.ps1"
 . "$b/workspace-component.ps1"
+function Test-RetirementContinuation([string]$part,[object]$receipt){
+ # An interrupted trial can never qualify. A reviewed continuation can support removal only
+ # when terminal state and actual process histories are independently checked again below.
+ if($Step -ne 'Retire' -or !$Continuation -or $receipt.complete -isnot [bool] -or $receipt.complete -or
+    !$receipt.stoppedAt -or $receipt.code -cne $code -or $receipt.journey -cne $trial.kind){return $false}
+ $check=Read-Artifact "$ev/$Continuation.json"
+ if($check.complete -isnot [bool] -or !$check.complete -or $check.stoppedAt -or $check.code -cne $code -or
+    $check.journey -cne $trial.kind -or $check.started -le $receipt.started -or $check.finished -le $check.started){return $false}
+ foreach($log in $receipt,$check){
+  if('owner identity' -cnotin $log.passed.event -or 'peer identity' -cnotin $log.passed.event){return $false}
+ }
+ $events=@($receipt.passed.event)+@($check.passed.event)
+ $required=switch($part){
+  investigation {
+   'invitation, comment, conflict, reopen, revocation, open-page denial and empty restricted dashboard'
+   'retained snapshot, runtime insertion, ordering and optional skip with reason'
+   'authorized K2 Share to exact recipient, retained owner, delegated attachment and action'
+   'redirect, original page denial and target completion'
+   'early and duplicate reminder denied, inbox delivered, overdue escalation approved'
+  }
+  completion {
+   'manager received escalated task, separate K2 process started and original process advanced'
+   'direct Confirm reissued work, independent work blocked closure, stale decision refused then recovered'
+   'closure, reasoned reopening, fresh template, cancellation and outstanding work acknowledged'
+   if($spec.application.forms.name -ccontains "$code.Schedule"){
+    $event=@($check.passed|Where-Object event -ceq 'native work schedule, back link and filtered stage count')
+    if($event.Count -ne 1 -or $event[0].owner -ne 6 -or $event[0].peer -ne 0){throw 'Expected a completed schedule read.'}
+   }
+  }
+  expense {
+   'workflow started from saved parent'
+   'return reason, reviewer download, correction and resubmission'
+   'approval, threshold finance, immutable status, personalized notices and ended grant'
+   'second record, exact threshold route, reason validation and terminal rejection'
+  }
+  default {throw 'Unknown interrupted step.'}
+ }
+ $last=-1
+ foreach($label in $required){
+  $position=[array]::IndexOf($events,$label)
+  if($position -le $last -or [array]::LastIndexOf($events,$label) -ne $position){return $false}
+  $last=$position
+ }
+ return $true
+}
 function Assert-WorkspaceBaseline {
  if(!$protected){
   foreach($file in 'test','pages'){
@@ -27,7 +72,11 @@ function Assert-WorkspaceBaseline {
  $parts=if($trial.kind -eq 'expense'){@('expense')}else{@('investigation','completion')}
  foreach($key in $parts){
   $receipt=Read-Artifact "$ev/$key.json"
-  if(!$receipt.complete -or $receipt.code -cne $code -or $receipt.journey -cne $trial.kind -or
+  if(Test-RetirementContinuation $key $receipt){
+   Write-Warning 'Separate browser continuation for retirement. The qualification stays incomplete.'
+   continue
+  }
+  if($receipt.complete -isnot [bool] -or !$receipt.complete -or $receipt.stoppedAt -or $receipt.code -cne $code -or $receipt.journey -cne $trial.kind -or
     @($receipt.passed).Count -lt 4){throw "Complete the $key journey and its independent checks first."}
  }
  & "$b/Test-K2RecordState.ps1" Retire $data $ev
@@ -99,8 +148,11 @@ function Invoke-WorkspaceWave {
   if($protected){
    Start-Journey workspace-journey $receipt
    & "$b/Test-K2RecordState.ps1" Retire $data $ev
+  }elseif($phase -eq 'native'){
+   Start-Journey register-native $receipt
+   Invoke-Bound "$b/Test-K2RegisterData.ps1" @('Check',$data,"$ev/test.json")
   }else{
-   if($phase -ne 'style'){throw 'Complete the register Style wave first.'}
+   if($phase -ne 'style'){throw 'Expected native or styled register.'}
    Start-Journey register-style $receipt
    if($Confirm){
     $snapshot="$ev/paging-$([guid]::NewGuid().ToString('N'))"
@@ -117,16 +169,31 @@ function Invoke-WorkspaceWave {
    }
    Invoke-Bound "$b/Test-K2RegisterData.ps1" @('Check',$data,"$ev/test.json")
   }
-  if($phase -eq 'control'){Test-CalendarDesigner}
+  $designerReceiptProof=@(Test-CalendarDesigner -Absent:($phase -ne 'control'))
+  $designerReceiptProof
+  $result=@($designerReceiptProof|Where-Object {$_ -cmatch '^\{"counts":'})
+  if($result.Count -ne 1){throw 'Missing isolated Designer metrics.'}
+  $metrics=$result[0]|ConvertFrom-Json
+  $metrics|Add-Member code $code
+  $metrics|Add-Member wave $phase
+  if(!(Test-Path -LiteralPath "$ev/$phase-designer.json")){Save-Artifact "$ev/$phase-designer.json" $metrics}
   $file="$ev/$phase-proof.json"
   if(!(Test-Path -LiteralPath $file)){Save-Artifact $file (Read-Artifact $receipt)}
   "PASS inspected $phase and compared business state."
   return
  }
  if(@($plan.remainingWaves)[0] -ne $Step){throw 'Check discovery choices and requested wave order.'}
- if($phase -eq 'style'){
-  $prior=Read-Artifact "$ev/style-proof.json"
-  if(!$prior.complete -or $prior.code -cne $code -or $prior.journey -cne $trial.kind){throw 'Inspect the current Style Profile before adding a component.'}
+ $prior=Read-Artifact "$ev/$phase-proof.json"
+ $verified=Read-Artifact "$ev/$phase-verify.json"
+ $designerReceipt=Read-Artifact "$ev/$phase-designer.json"
+ if(!$prior.complete -or $prior.code -cne $code -or $prior.journey -cne $trial.kind -or $prior.stoppedAt -or
+    $verified.code -cne $code -or $verified.wave -cne $phase -or $verified.verifiedUtc -lt $prior.finished -or
+    $designerReceipt.code -cne $code -or $designerReceipt.wave -cne $phase -or !$designerReceipt.landingVisible -or
+    $designerReceipt.pageErrors -ne 0 -or $designerReceipt.failedAssets -ne 0 -or $designerReceipt.diff -ne 0){
+  throw 'Inspect and verify the current wave before adding a presentation dependency.'
+ }
+ foreach($name in 'forms.json','solution.json','deployed.json','brief.json','data.json','trial.json','k2-data-access.json','discovery.json'){
+  if($verified.sha256.$name -cne (Get-FileHash -LiteralPath "$dir/$name").Hash){throw "Review the changed $name before adding another wave."}
  }
  if($Step -eq 'Style'){Add-WorkspaceStyle}
  elseif($Step -eq 'Control'){Add-CalendarComponent}

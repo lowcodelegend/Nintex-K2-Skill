@@ -42,9 +42,12 @@ $currency=if($expense){$spec.currency}else{'NIL'}
 $threshold=if($expense){[string]$spec.financeFrom}else{'0'}
 if($currency -cnotmatch '^[A-Z]{3}$' -or $threshold -cnotmatch '^(0|[1-9][0-9]{0,7})(\.[0-9]{1,2})?$' -or
  $spec.requireDocument -isnot [bool]){throw 'Specify requireDocument as a Boolean and a three-letter currency and exact positive financeFrom threshold for claims.'}
-$definitions=if($expense){"(N'Approval','Review',100,3,0,0),(N'Finance check','Finance',200,2,0,$threshold)"}else{
- "(N'Initial review','Review',100,2,0,0),(N'Further enquiries','Review',200,3,1,0),(N'Closure','Manage',90000,1,0,0)"
-}
+$slots=@(& "$PSScriptRoot/Get-K2StagePlan.ps1" -Brief $spec)
+$definitions=@(foreach($slot in $slots){
+ $minimum=if($slot.key -ceq 'finance'){$threshold}else{'0'}
+ $caption=$slot.caption.Replace("'","''")
+ "(N'$caption','$($slot.role)',$($slot.position),$($slot.days),$([int]$slot.optional),$minimum)"
+}) -join ','
 $roleUsers=[ordered]@{Submitters=$privateRoster.owner;Reviewers=$privateRoster.peer;Managers=$privateRoster.owner;Engine=$privateRoster.engine}
 $roles=[ordered]@{AccessOwn='Submitters';AccessReview='Reviewers';AccessManage='Managers'}
 if($expense){$roles.AccessFinance='Finance';$roleUsers.Finance=$privateRoster.peer}
@@ -121,7 +124,9 @@ function Save-File($file,$item){$item|ConvertTo-Json -Depth 70|Out-File -Literal
 Save-File brief $spec
 Save-File plan $p
 Save-File 'k2-data-access' $policy
-Save-File trial @{code=$code;kind=$spec.pattern;synthetic=$true;roles=@($roleUsers.Keys);process="$folder\$processName"}
+$trial=[ordered]@{code=$code;stages=$slots;kind=$spec.pattern;synthetic=$true;roles=@($roleUsers.Keys);process="$folder\$processName"}
+if(!$expense){$trial.stageSamples=& "$PSScriptRoot/Get-K2StageSamples.ps1" -Stages $slots}
+Save-File trial $trial
 foreach($role in $roleUsers.Keys){
  Save-File "role-$role" @{k2=$k;role=@{name="$code.$role";description="Managed by $name";Users=@($roleUsers[$role])}}
 }

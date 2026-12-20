@@ -33,6 +33,7 @@ async function verifyDownload(page,control,folder,name,bytes){
    check(source.isFile() && !source.isSymbolicLink() && source.size<=1048576,'Unsafe download target.');
    const buffer=fs.readFileSync(owned);
    check(buffer.equals(Buffer.from(bytes)),'Downloaded bytes differ for '+name+'.');
+   return {bytes:buffer.length,sha256:require('node:crypto').createHash('sha256').update(buffer).digest('hex')};
  }finally{
    try{await cdp.send('Browser.setDownloadBehavior',{behavior:'default',eventsEnabled:true})}
    finally{

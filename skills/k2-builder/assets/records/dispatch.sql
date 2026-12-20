@@ -17,7 +17,7 @@ BEGIN
  IF @run IS NULL OR LEN(@LaunchRef)<>36 OR ISNULL(@pi,0)<=0 OR @prior IS NULL OR @prior<0
  OR @Origin IS NULL OR @Signal IS NULL OR @Signal<>IIF(@prior=0,'Start','Confirm')
  THROW 52001,'Invalid process correlation.',1;
- SELECT @kind=Kind,@now=DATEADD(day,DayShift,SYSUTCDATETIME()) FROM __APP__.Policy;
+ SELECT @kind=Kind,@now=SYSUTCDATETIME() FROM __APP__.Policy;
  SELECT @id=RecordId FROM __APP__.DispatchRun WHERE LaunchRef=@run AND LaunchedBy=@Origin;
  IF @id IS NULL THROW 52002,'No authorized launch.',1;
  BEGIN TRAN;

@@ -35,6 +35,8 @@ $browserHelper = Join-Path $PSScriptRoot 'k2forms-runtime-browser.ps1'
 if(Get-Command node -ErrorAction SilentlyContinue){
     & node "$PSScriptRoot/test-keycloak-autofill.cjs"
     if($LASTEXITCODE){throw 'Edge sign-in safety test failed.'}
+    & node "$PSScriptRoot/test-runtime-renewal.cjs"
+    if($LASTEXITCODE){throw 'Runtime renewal safety test failed.'}
 }
 & $browserHelper SelfTest | Out-Host
 if ($LASTEXITCODE -ne 0) { throw "k2forms Runtime browser helper self-test failed with exit code $LASTEXITCODE." }

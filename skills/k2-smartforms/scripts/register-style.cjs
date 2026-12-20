@@ -6,7 +6,7 @@ const {has,list,navigate}=require('./RegisterList.cjs');
 journey(async x=>{
  const {as,spec,code,contract,step,mark,dir,folder}=x;
  check(contract.kind==='register'&&spec.application.styleProfile===code+'.Workspace','Expected the register profile.');
- const owner=await as('owner'),name=code+'.Home',title=code+' Wide display';
+ const owner=await as('owner'),name=code+'.Home',title=contract.samples.saved;
  const home=await owner.open(name);
  const waitForRow=async t=>until(()=>has(list(t),title),'Missing saved record');
  await waitForRow(home);

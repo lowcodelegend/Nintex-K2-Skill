@@ -30,7 +30,8 @@ if($scope -eq 'data'){Ask futureApp 'Will this data model support a wider applic
 $available='maintenance','browse','admin','dashboard','drafts','approval','correction','history','comments','documents','participants','notifications','adhoc','worklist','sla','timeline','gantt','stages','parallel','reports','lines','search','reopen','cancel','assignment','delegation','escalation'
 if($d.PSObject.Properties['capabilities'] -and $d.capabilities -isnot [array]){throw 'Use a capabilities array.'}
 $cap=@($d.capabilities|Where-Object {$_})
-foreach($v in $cap){if($v -cnotin $available){throw "Unknown capability $v"}}
+if(@($cap|Sort-Object -Unique).Count -ne $cap.Count -or $cap.Count -ne @($d.capabilities|Where-Object {$null -ne $_}).Count){throw 'Use distinct non-empty capability names.'}
+foreach($v in $cap){if($v -isnot [string] -or $v -cnotin $available){throw "Unknown capability $v"}}
 if($d.documents -and $d.documents -ne 'none' -and 'documents' -notin $cap){$cap+='documents'}
 $shape=if('stages' -in $cap -or $d.process -in 'dynamic','configured'){'case'}elseif('approval' -in $cap -or 'correction' -in $cap -or $d.process -in 'simple','tracked'){'process'}else{'data'}
 $architecture=Choice architecture @('data','process','case') $shape
@@ -57,9 +58,25 @@ if($full){
  if($architecture -eq 'process' -and $mode -eq 'guided'){Ask process 'Is workflow history sufficient, or must the record track its business stage?' @('simple','tracked')}
  if($architecture -eq 'case' -and $mode -eq 'guided'){Ask process 'Can authorised users add stages to running cases, or are stages configured in advance?' @('configured','dynamic','tracked')}
 }
+$concurrency=Choice concurrency @('shared','revision','existing') $(if($d.atomicWrites){'revision'}elseif($d.storage -eq 'existing'){'existing'}else{'shared'})
+$portability=Choice portability @('prefer-native','definitions-only','extensions') 'prefer-native'
+if($mode -eq 'guided' -and $full -and $purpose -ne 'demo'){
+ if('maintenance' -in $cap -or 'lines' -in $cap -or $process -ne 'none'){
+  Ask concurrency 'Can simultaneous updates overwrite one another or must stale changes be rejected?' @('revision','existing','shared')
+ }
+ if($d.storage -in 'sql','smartbox-sql','existing' -or $d.customCode -or $d.styleProfile -or 'gantt' -in $cap -or $d.documents -in 'custom','sharepoint'){
+  Ask portability 'Must deployment fit in native definitions, or can we provision dependencies separately?' @('prefer-native','definitions-only','extensions')
+ }
+}
 $storage=Choice storage @('auto','smartbox','sql','existing','smartbox-sql') auto
-if($storage -eq 'auto'){$storage=if($d.atomicWrites -or $d.relationalIntegrity){'sql'}elseif($d.crossObjectReporting){'smartbox-sql'}else{'smartbox'}}
+if($storage -eq 'auto'){$storage=if($d.atomicWrites -or $d.relationalIntegrity -or $concurrency -eq 'revision'){'sql'}elseif($d.crossObjectReporting){'smartbox-sql'}else{'smartbox'}}
 if($mode -eq 'guided' -and $full -and $purpose -ne 'demo'){Ask storage 'Any system-of-record or database constraints?' @('auto','smartbox','smartbox-sql','sql','existing')}
+if($concurrency -eq 'revision' -and $storage -like 'smartbox*'){$checks+='Specify a trusted version-checked command or change the backend before selecting revision control.'}
+if($concurrency -eq 'existing' -and $storage -ne 'existing'){$checks+='Identify the existing service responsible for concurrent writes.'}
+if($storage -eq 'existing'){
+ Ask recordSource 'Which verified service or system owns these records?' @()
+ if($d.PSObject.Properties['recordSource'] -and ($d.recordSource -isnot [string] -or !$d.recordSource.Trim())){$checks+='Specify the existing recordSource.'}
+}
 $access=Choice access @('shared','owner','roles','existing') shared
 if($scope -ne 'component'){
  Ask access 'Who may see and change records and documents?' @('owner','roles','shared','existing')
@@ -94,6 +111,10 @@ if($hostUI -ne 'k2'){
  $hostUri=$null
  if(![uri]::TryCreate([string]$d.hostUrl,[UriKind]::Absolute,[ref]$hostUri) -or $hostUri.Scheme -ne 'https' -or $hostUri.UserInfo -or $hostUri.Query -or $hostUri.Fragment){$checks+='Specify an HTTPS hostUrl without query or fragment'}
 }
+if($portability -eq 'definitions-only' -and ($storage -ne 'smartbox' -or $hostUI -ne 'k2' -or $docs -in 'sharepoint','custom' -or $d.customCode -or $d.control -or 'gantt' -in $cap)){
+ $checks+='Resolve external service, host, code or component dependencies before requesting a definitions-only package.'
+}
+if($concurrency -eq 'revision'){$deps+='Reject stale writes and reconcile repeated requests with a trusted, transactional revision check'}
 $styled=$d.styleProfile -or $d.customCode
 $custom='gantt' -in $cap -or $d.control
 $waves=@('native')
@@ -116,9 +137,9 @@ if($scope -eq 'application'){
  if('reports' -in $cap){$recipes+='Reporting'}
 }
 $result=[pscustomobject]@{
- scope=$scope;purpose=$purpose;architecture=$architecture;storage=$storage;documents=$docs;uiHost=$hostUI
+ scope=$scope;purpose=$purpose;discovery=$mode;concurrency=$concurrency;portability=$portability;architecture=$architecture;storage=$storage;documents=$docs;uiHost=$hostUI
  hybridDocuments=($docs -in 'sharepoint','custom' -or ($docs -eq 'k2' -and $storage -eq 'sql'))
- access=if($questions.key -contains 'access'){'unresolved'}else{$access}
+ access=if($scope -ne 'component' -and !$d.PSObject.Properties['access']){'unresolved'}else{$access}
  remainingWaves=$remaining;process=$process;capabilities=$cap;recipes=$recipes;waves=$waves;wave=$wave
  nextQuestions=@($questions|Select-Object -First 4);questions=$questions;pending=$checks;dependencies=$deps
  readyForGeneration=($questions.Count+$checks.Count -eq 0)

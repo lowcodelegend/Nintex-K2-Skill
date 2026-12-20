@@ -9,14 +9,14 @@ async function navigate(t,session,caption,target){
  await t.locator('.runtime-form .view:visible').first().waitFor();
  await session.verify(t);await wait(350);
 }
-async function search(t,records,view,group,first,second,mark){
+async function search(t,records,view,samples,first,second,mark){
  const q=records.locator('[id$="_quickSearchTxt"]:visible');
  const subset=()=>until(async()=>await has(records,first)&&!await has(records,second),'Search did not narrow to the requested row');
  const both=()=>until(async()=>await has(records,first)&&await has(records,second),'Reset did not recover both rows');
  if(view.listSearch){
   check(!await q.count()&&!await records.locator('.filterContainer:visible').count(),'Overlapping search tools');
   const spec=view.listSearch,target=spec.inputs[0].target;
-  const value=k=>k==='Title'?first:k===group?'Displays':'Sample '+k+' 1';
+  const value=k=>k==='Title'?first:samples.fields.find(f=>f.name===k).one;
   const input=records.locator('input[name="Search property '+target+'"]:visible');
   const press=async label=>{await records.locator('a.toolbar-button:visible').filter({hasText:label}).getByText(label,{exact:true}).first().click();await wait(330)};
   await input.fill('No such register entry');await input.blur();
@@ -29,14 +29,14 @@ async function search(t,records,view,group,first,second,mark){
    await press(p.text);
    await until(async()=>await input.inputValue()===term,'Selected preset diverged from the search field');
    if(term===value(target))await subset();
-   else if(term===(target==='Title'?second:target===group?'Furniture':'Sample '+target+' 2'))
+   else if(term===(target==='Title'?second:samples.fields.find(f=>f.name===target).two))
     await until(async()=>await has(records,second)&&!await has(records,first),'Wrong preset');
    else await until(()=>has(records,'No items to display'),'Unexpected preset match');
    await press(reset.text);await both();
   }
   mark('dedicated search, empty result, exact match and reset',{presets:spec.presets.length-1});
  }else if(view.listSettings.filtering){
-  await q.fill('Wide');await q.press('Enter');await subset();
+  await q.fill('Updated');await q.press('Enter');await subset();
   await q.fill('');await q.press('Enter');await both();
   mark('native quick search and reset');
  }else check(!await q.count(),'Unexpected search');

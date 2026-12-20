@@ -22,6 +22,12 @@ $objects=@()
 $views=@()
 $forms=@()
 $contracts=@()
+function Get-RegisterCaption([string]$name){
+ $words=$name.Replace('_',' ') -creplace '([A-Z]+)([A-Z][a-z])','$1 $2' -creplace '([a-z0-9])([A-Z])','$1 $2'
+ return (($words -split ' +'|Where-Object {$_}|ForEach-Object {
+   if($_ -ceq 'Id'){'ID'}elseif($_ -cmatch '^[A-Z]{2,}$'){$_}else{$_.ToLowerInvariant()}
+ }) -join ' ')
+}
 function PropertySpec($key,$type='Text'){
  $item=[ordered]@{name=$key;displayName=$key;type=$type}
  if($type -eq 'Text'){$item.maxLength=250}
@@ -105,7 +111,7 @@ if($p.scope -eq 'application'){
   if($spec.reportGroup){
    if($spec.reportGroup -isnot [string] -or $spec.reportGroup -cnotin $objects[0].properties.name){throw 'Unknown reportGroup.'}
    $report.group=$spec.reportGroup
-   $report.title="Records by $($spec.reportGroup)"
+   $report.title="Records by $(Get-RegisterCaption $spec.reportGroup)"
   }elseif('Status' -in $objects[0].properties.name){$report.group='Status'}
   Save-Artifact 'report.json' $report
  }
@@ -161,7 +167,7 @@ if($standalone){
    $ui.application.views+=@($summary)
    $contracts+=@{name=$summary.name;source=$summary.smartObject;method=$report.method;properties=$summary.properties}
    $landingForm.views=@($header,$report.view,$summary.name,"$code.Record List",$edit.name)
-   $landingForm.viewTitles[$summary.name]="Filter by $($report.group.ToLowerInvariant())"
+   $landingForm.viewTitles[$summary.name]="Filter by $(Get-RegisterCaption $report.group)"
    $landingForm.connections=@(foreach($method in 'Create','Save','Delete'){
     @{source=$edit.name;event=$method;actions=@(@{view=$report.view;method=$report.method;chart=$recipe.view.charts[0].name},@{view=$summary.name;method=$report.method})}
    })
@@ -215,6 +221,7 @@ Save-Artifact 'k2-data-access.json' $policy
 $solution=@{schemaVersion=1;shortCode=$code;name="$code.$title";application=@{rootCategoryPath=$root};components=$components;applicationDesign=$d;policies=@{dataModelComplexity='small';modernForms=$true;versionFreeNames=$true;masterDetails=@();workflowEntries=@()};verification=@{runtimeBaseUrl=$url;scenarios=@()}}
 Save-Artifact 'solution.json' $solution
 if($standalone -and $openEdits){
- Save-Artifact 'trial.json' @{code=$code;synthetic=$true;kind='register'}
+ $samples=& "$PSScriptRoot/Get-K2RegisterSamples.ps1" -Brief $spec
+ Save-Artifact 'trial.json' @{code=$code;synthetic=$true;kind='register';samples=$samples}
 }
 if(!$standalone){Write-Warning 'Draft only. Complete data access, views, workflows and integration before deployment.'}

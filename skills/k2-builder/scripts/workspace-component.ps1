@@ -4,7 +4,6 @@ $controlCli="$controlScripts/k2controls.ps1"
 $controlTag=$code.ToLowerInvariant()+'-case-gantt'
 $controlPath="$dir/control"
 $controlZip="$controlPath/$controlTag.zip"
-$designer=([uri]$spec.verification.runtimeBaseUrl).GetLeftPart('Authority')+'/Designer/'
 function Invoke-ControlCli([string]$action,[string[]]$options=@()){
  $k=$spec.k2
  $cmd=@($action,'--host',$k.host,'--port',[string]$k.port,'--security-label',$k.securityLabel)
@@ -20,7 +19,9 @@ function Assert-CalendarAbsent {
  if(!($listing -match '^Registered modern controls: \d+$') -or ($listing -match ('^'+[regex]::Escape($controlTag)+'\s'))){throw 'Control exists or inventory is unknown.'}
 }
 function Test-CalendarDesigner([switch]$Absent){
- $opts=@{DesignerUrl=$designer}
+ # PowerShell resolves variables in its caller's scope. Resolve the URL here, independent of the previous wave receipt.
+ $base=[uri]$spec.verification.runtimeBaseUrl
+ $opts=@{DesignerUrl=($base.GetLeftPart('Authority')+'/Designer/')}
  if($Absent){$opts.AbsentTag=$controlTag}else{$opts.Tag=@($controlTag)}
  & "$controlScripts/Test-ControlBrowser.ps1" @opts
 }

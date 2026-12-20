@@ -6,7 +6,7 @@ journey(async({dir,spec,code,contract,as,mark,step,folder})=>{
   check(contract.kind==='register'&&ticket.code===code&&/^Page[0-9a-f]{10}$/.test(ticket.marker),'Mismatched seed receipt.');
   const t=await (await as('owner')).open(code+'.Home');
   const view=require('./RegisterList.cjs').list(t);
-  const names=[code+' Wide display', ...Array.from({length:23},(_,n)=>ticket.marker+' '+String(n+1).padStart(2,'0'))];
+  const names=[contract.samples.saved, ...Array.from({length:23},(_,n)=>ticket.marker+' '+String(n+1).padStart(2,'0'))];
   const rows=async()=> (await view.locator('.grid-content-cell-wrapper:visible span').allTextContents()).filter(x=>names.includes(x));
   const button=side=>view.locator('a.paging-'+side+':visible').first();
   const visit=async(side,size,exclude=[])=>{
@@ -35,7 +35,13 @@ journey(async({dir,spec,code,contract,as,mark,step,folder})=>{
   const chart=spec.application.views.find(v=>v.charts?.length).charts[0];
   const box=t.locator('[name="'+chart.name+'"]:visible').first();
   await until(async()=>await box.evaluate((n,h)=>n.clientHeight===h,chart.height)&&(await box.innerText()).includes(ticket.marker),'Revised chart height or data did not persist.');
-  await view.getByText(a[0],{exact:true}).click();
-  await until(async()=>await t.locator('[name="Title Text Box"]:visible').inputValue()===a[0],'Other consumer binding lost.');
-  mark('chart renders at declared height and neighboring edit still loads',{height:chart.height});
+  await require('./ChartSelection.cjs').clickCategory(t,ticket.marker);
+  // A separate page boundary distinguishes a fresh grouping request from the previous result.
+  const groupFirst=await visit(null,10,[names[0]]);
+  const groupNext=await visit('right',10,[names[0],...groupFirst]);
+  const final=await visit('right',3,[names[0],...groupFirst,...groupNext]);
+  check(new Set([...groupFirst,...groupNext,...final]).size===23,'Incorrect rows after the chart drill-through.');
+  await view.getByText(final[0],{exact:true}).click();
+  await until(async()=>await t.locator('[name="Title Text Box"]:visible').inputValue()===final[0],'Other consumer binding lost.');
+  mark('chart renders at declared height and neighboring edit still loads',{height:chart.height,lastGroupPage:final.length});
 }).catch(()=>{console.error('Unable to start the register page test.');process.exitCode=1});

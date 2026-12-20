@@ -5,7 +5,7 @@ const {list,has,navigate}=require('./RegisterList.cjs');
 
 journey(async({dir,spec,code,contract,as,mark,step,folder})=>{
  const fixture=json(path.join(folder,'test.json'));
- const original=code+' Wide display',edited=code+' Revised display';
+ const original=contract.samples.saved,edited=contract.samples.edited;
  const edit=process.argv[6]==='edit';
  const start=edit?original:edited,end=edit?edited:original;
  const key=fixture.passed.find(x=>x.event==='two records and live Query chart')?.one;

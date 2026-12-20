@@ -5,8 +5,8 @@ Add-Panel "$code.Planning" 'Manage the current cycle' @(
  Row-Of (Info lblPlanMessage 'Update') (Btn RefreshPlan 'Refresh stages' CanSchedule quietaction)
  Row-Of (Info txtStageId 'Selected stage') (Info txtWorkId 'Active work')
  Row-Of (Input-Cell txtStage 'New review name' 70 'Unique in this cycle' CanSchedule) (Input-Cell txtDays 'Business days (1 to 30)' 2 'Days' CanSchedule)
+ Row-Of (Input-Cell txtPlanNote 'Reason for change or transfer' 500 'Explain the change' CanSchedule)
  Row-Of (Btn Insert 'Insert optional review' CanSchedule mainaction) (Btn AddWork 'Start independent work' CanSchedule)
- Row-Of (Input-Cell txtPlanNote 'Reason for a skip or transfer' 500 'Explain the change' CanSchedule)
  Row-Of (Btn MoveUp 'Move earlier' CanSchedule) (Btn Skip 'Skip optional review' CanSchedule destructiveaction)
  Row-Of (Btn Reminder 'Send reminder' CanSchedule) (Btn Escalate 'Escalate overdue work' CanSchedule)
  Row-Of (Cell lblTransfer Label 'Authorise the manager here, then use the matching K2 worklist action.' CanSchedule)
@@ -14,7 +14,7 @@ Add-Panel "$code.Planning" 'Manage the current cycle' @(
 )
 Add-Rule btnRefreshPlan Open @{KeyIn='dlbRecordKey'} $all $planClear
 Add-Rule "$code.Route" -sets @{txtStageId='@StageId';txtWorkId='@WorkId'}
-$newWork=@{TextIn='txtStage';ValueIn='txtDays'}
+$newWork=@{TextIn='txtStage';ValueIn='txtDays';NoteIn='txtPlanNote'}
 Add-Rule btnInsert Insert $newWork $planReads $planClear
 Add-Rule btnAddWork AddWork $newWork $planReads $planClear -start
 foreach($action in 'MoveUp','Skip','Reminder','Escalate'){

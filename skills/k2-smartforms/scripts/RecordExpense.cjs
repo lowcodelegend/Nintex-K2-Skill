@@ -25,8 +25,8 @@ async function lines(x,a){
  await a.click('AddLine');await a.seen('Rail fare');
  await wait(700);await a.select('Rail fare');await a.equals('txtLineId','1');
  check(await a.field('txtType').inputValue()==='Travel','Missing line selection.');
- await a.input('txtAmount',amount);await a.click('EditLine');
- await a.equals('lblLineMessage','Claim total '+total+'.');
+ await a.input('txtAmount',x.run.parts[0]);await a.click('EditLine');
+ await a.equals('lblLineMessage','Claim total '+coin+' '+x.run.parts[0]+'.');
  await details('Duplicate entry','2025-10-21');
  await a.input('txtAmount','0.27');await a.click('AddLine');await a.seen('Duplicate entry');
  await wait(710);await a.select('Duplicate entry');
@@ -34,29 +34,36 @@ async function lines(x,a){
  check(await a.field('txtDescription').inputValue()==='Duplicate entry','Wrong selected line.');
  await a.click('RemoveLine');
  await until(async()=>!await a.has('Duplicate entry')&&await a.has('Rail fare'),'Wrong remaining line.');
+ for(const [i,part] of x.run.parts.slice(1).entries()){
+  const label='Connecting fare '+(i+1);
+  await details(label,'2025-10-22');
+  await a.input('txtAmount',part);await a.click('AddLine');
+  await a.seen(label);
+ }
+ await a.equals('lblLineMessage','Claim total '+total+'.');
  await a.tab('Claim');await a.equals('lblAmount',total);
  if(brief.requireDocument)await a.error('Submit',/required supporting document/);
- mark('claim line validation, create, selection, update, delete, exact total and submission requirements',{total});
+ mark('claim line validation, create, selection, update, delete, exact total and submission requirements',{total,lines:x.run.parts.length});
 }
 async function review(x){
  const {mark,step,owner,peer,managed,openTask,decide,reviewFile}=x;
  step('approval return');
- const first=await openTask(peer,'Approval');
+ const first=await openTask(peer,x.stages.approval);
  await reviewFile(first);
  await first.error('Return',/Give a reason/);
  await decide(first,'Return','Add cost centre');
  const a=await managed();
  await a.current('Changes requested');
- await a.tab('History');await a.seen('Approval · Add cost centre');
+ await a.tab('History');await a.seen(x.stages.approval+' · Add cost centre');
  await a.tab('Claim');await a.input('txtDetails','Corrected site inspection. Cost centre 72.');
  await a.click('Save');await a.equals('lblMessage','Draft saved.');
  await wait(530);
  await a.click('Submit');await a.current('In progress');
  mark('return reason, reviewer download, correction and resubmission');
  step('approval and finance');
- const second=await openTask(peer,'Approval');
+ const second=await openTask(peer,x.stages.approval);
  await decide(second,'Approve');
- const finance=await openTask(peer,'Finance check');
+ const finance=await openTask(peer,x.stages.finance);
  check(await finance.value('outAmount')===x.brief.currency+' '+x.run.total,'Finance total mismatch.');
  await decide(finance,'Approve');
  await a.current('Approved');
@@ -78,18 +85,18 @@ async function alternate(x){
  await p.click('Save');await p.equals('lblStatus','Draft');await wait(710);
  await p.tab('Lines');
  await p.input('txtDate','2025-08-01');await p.input('txtType','Travel');
- await p.input('txtDescription','Eligibility test');await p.input('txtAmount','0.01');
+ await p.input('txtDescription','Eligibility test');await p.input('txtAmount',x.run.lower);
  await p.click('AddLine');await p.seen('Eligibility test');
  if(brief.requireDocument){
    await p.tab('Documents');await p.attach('Small-'+x.run.id+'.txt','Small fare\n');await p.seen('Small-'+x.run.id+'.txt');
  }
  await p.tab('Claim');await p.click('Submit');await p.current('In progress');
- await p.tab('Progress');await p.stage('Approval','Active');
- const higher=Number(brief.financeFrom)<=0.01;
- check(await p.has('Finance check')===higher,'Unexpected finance stage at threshold.');
+ await p.tab('Progress');await p.stage(x.stages.approval,'Active');
+ const higher=Number(brief.financeFrom)<=Number(x.run.lower);
+ check(await p.has(x.stages.finance)===higher,'Unexpected finance stage at threshold.');
  const {list,rows}=await tasks(peer);
  const task=x.panel(await peer.task(list.t,()=>rows.locator('.WorklistItemFirstCell span').first().click()));
- await task.equals('outStage','Approval');await task.equals('outSubject',alt);
+ await task.equals('outStage',x.stages.approval);await task.equals('outSubject',alt);
  await task.error('Reject',/Give a reason/);
  await decide(task,'Reject','Excluded by policy');
  await p.refresh();await p.open(alt);await p.equals('lblStatus','Rejected');

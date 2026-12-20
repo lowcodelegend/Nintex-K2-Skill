@@ -13,7 +13,9 @@ Add-Panel "$code.Template" 'Configure future cycles' @(
  Row-Of (Input-Cell txtHoliday 'Holiday (YYYY-MM-DD)' 10 'Date' CanManage) (Input-Cell txtHolidayName 'Holiday name' 80 'Reason for closure' CanManage)
  Row-Of (Btn Calendar 'Add holiday' CanManage)
  if($trial.synthetic){
-  Row-Of (Input-Cell txtShift 'Simulation days (1 to 30)' 2 'Test only' CanManage) (Btn AdvanceDay 'Advance test calendar' CanManage)
+  Row-Of (Cell lblDemo Label 'Simulate reminder and escalation checks only. Assignment and history dates stay unchanged.' CanManage)
+  Row-Of (Input-Cell txtShift 'Simulation days (1 to 30)' 2 'Test only' CanManage)
+  Row-Of (Btn AdvanceDay 'Advance test calendar' CanManage) (Btn ResetDay 'Restore today' CanManage quietaction)
  }
 ) @(Debug-Fields $setupFields)
 $confReset=@{txtStepId='#';txtStepName='#';txtStepDays='#';txtHoliday='#';txtHolidayName='#';txtShift='#'}
@@ -27,7 +29,10 @@ foreach($type in 'Required','Optional'){
 }
 Add-Rule btnRetireStep RetireStep ($confChange+@{ChildIn='txtStepId'}) $confReads $confResult
 Add-Rule btnCalendar Calendar ($confChange+@{DateIn='txtHoliday';TextIn='txtHolidayName'}) $confReads $confResult
-if($trial.synthetic){Add-Rule btnAdvanceDay AdvanceDay ($confChange+@{ValueIn='txtShift'}) $confReads $confResult}
+if($trial.synthetic){
+ Add-Rule btnAdvanceDay AdvanceDay ($confChange+@{ValueIn='txtShift'}) $confReads $confResult
+ Add-Rule btnResetDay ResetDay $confChange $confReads $confResult
+}
 $adminViews=@($header,"$code.Definition","$code.Template")
 $adminTitles=@{}
 foreach($name in $adminViews){$adminTitles[$name]=$titles[$name]}

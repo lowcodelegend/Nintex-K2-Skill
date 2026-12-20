@@ -4,7 +4,7 @@ This project-local log captures reusable evidence for improving the K2 skills th
 
 - Initialized: 2026-10-28
 - Last reviewed: 2026-12-20
-- Next learning ID: `K2L-0065`
+- Next learning ID: `K2L-0072`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -860,3 +860,71 @@ Reviewed the queue and the preceding journeys. Prioritize upstream code for defe
 ## Review history - 2026-12-20 register tasks and list styling
 
 Reviewed 0017, 0018, 0024, 0027 and 0036. Priorities are the shared List and title settings (0062), editor bindings and removal order (0063) and mobile profile checks (0064). Extend existing validation and search rules. No pull request was opened.
+
+### K2L-0065 - Keep chart and keyboard selections equivalent
+
+- Owner: $k2-smartforms
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: On this K2 build a native GenericChart column passed CategoryValue to a List read. Enter highlighted the summary row but Space applied the ListClick rule. A SmartBox register with 24 records returned 23 in the chosen category even after an in-place View update. The protected case query cleared an unmatched term when a category was chosen.
+- Acceptance: Validate the summary method, category and metric, restrict resets to search bindings, and check the final page and neighboring editor. Never use a chart property for caller identity.
+
+### K2L-0066 - Check bindings before provisioning dependent components
+
+- Owner: $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: A new setup-only calendar action inherited a business record key and revision. Local Forms validation caught the absent controls before deployment. Setup commands now use the configuration revision.
+- Acceptance: Reject a missing input before reservation and test business and configuration concurrency independently.
+
+### K2L-0067 - Bind qualification to unchanged code and retained evidence
+
+- Owner: $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: Changing a lazy-loaded browser helper interrupted the schedule read after cancellation. Fresh read-only recovery saw six manager rows and zero for the reviewer, 37 independent data checks and three terminal processes. Eleven altered register receipts were declined.
+- Acceptance: Compare the running build before each step. Reject missing checks, changed definitions, inconsistent keys, unordered operations and mixed releases. Preserve interrupted receipts and require a fresh independent build after repairs.
+
+## Review history - 2026-12-20 chart interaction and qualification
+
+Reviewed 0044, 0047, 0059 and 0060. Priorities for the skills source are the chart fallback (0065), local validation (0066) and reproducibility checks (0067). Use the existing access and ownership gates. No release or remote change is implied.
+
+### K2L-0068 - Keep the application calendar independent of trial time
+
+- Owner: $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: Changing the day for a deadline affected work transfers. A fresh trial with customized review deadlines declined early and duplicate reminders, escalated only after the due date and verified that the bounded simulation had been reset after closure.
+- Acceptance: Apply time offsets only to SLA checks. Preserve business dates for assignments and templates, prevent a reset during escalation, enforce reasons on optional work, and read the stored date after the trial.
+
+### K2L-0069 - Distinguish a fresh authenticated read from a repeated action
+
+- Owner: $k2-smartforms
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: OIDC expiry interrupted a decision in a long test. Independent checks identified the outstanding assignment. The recovery preserved the earlier receipts and completed the original assignment once. A separate harness tests renewal of read-only navigation.
+- Acceptance: Require opt-in for one dedicated renewal, recheck both identities, block on error, rejection or MFA, and never resubmit a decision automatically. Preserve the interrupted trial as assisted.
+
+### K2L-0070 - Check the entire authorized result set before hiding a pager
+
+- Owner: $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: A synthetic set of 105 authorized expense records reached page 11. Subject and ID searches returned the oldest accessible record. Another user saw no such result. The temporary drafts were removed.
+- Acceptance: Use a documented window only for bounded summaries. Verify older keys, filter changes from the last page, clear, denial and cleanup through the independent store.
+
+## Review history - 2026-12-20 native trials
+
+Reviewed 0034, 0045, 0053, 0059 and 0062. Keep the calendar, read renewal and complete list checks in the respective source skills. No change to sign-in credentials or shared applications is required.
+
+### K2L-0071 - Resolve the Designer endpoint separately from inspection results
+
+- Owner: $k2-smartforms-web-components
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: During the third presentation wave a PowerShell caller variable shadowed the Designer endpoint. The URL check stopped before registration. Recomputing the URL from the approved manifest allowed the baseline and post-registration checks. All 699 sampled elements were unchanged.
+- Acceptance: Require an HTTPS Designer endpoint derived locally from the bound project. Check the unregistered state and registered CSS separately. Re-run all waves from a fresh deployment.
+
+## Review history - 2026-12-20 control setup
+
+Reviewed 0039, 0060 and 0061. Retain both Designer checks and isolate the new endpoint lookup (0071) in the Builder integration. Reuse the existing component verification scripts.

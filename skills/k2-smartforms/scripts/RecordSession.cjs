@@ -9,6 +9,8 @@ async function fixture(state){
  check((expense||contract.kind==='investigation') && brief.synthetic===true && run.code===code &&
        /^[0-9a-f]{8}$/.test(run.id) && contract.kind===brief.pattern,'Use a generated isolated trial.');
  const owner=await as('owner'),peer=await as('peer');
+ const stages=Object.fromEntries(contract.stages.map(s=>[s.key,s.caption]));
+ const sample=contract.stageSamples||{template:'Request records',visit:'Site visit',independent:'Specialist opinion'};
  const name=code+'.Home',tabName=expense?'Claim':'Case';
  const title=code+' '+run.id+' '+(expense?'Site visit':'Incident report');
  function panel(t){
@@ -76,7 +78,7 @@ async function fixture(state){
    const download=async(k,bytes,name)=>{
      const control=field(k);
      await until(async()=>await control.isVisible() && (await control.innerText()).includes(name),'File control has no result.');
-     await require('./RecordDownload.cjs').verifyDownload(t,control,folder,name,bytes);
+     return await require('./RecordDownload.cjs').verifyDownload(t,control,folder,name,bytes);
    };
    return {t,txt,field,value,equals,has,seen,tab,input,select,click,error,reload,ready,refresh,open,current,stage,attach,download};
  }
@@ -101,7 +103,10 @@ async function fixture(state){
    await list.t.close();return work;
  };
  const decide=async(task,id,note='Checked supporting information')=>{
+   step('decision '+id+' on the open task');
+   check(await task.field('txtDecision').isEditable(),'Task changed. Check sign-in and current task authority.');
    await task.input('txtDecision',note);
+   step('submitted '+id+' decision, verify outcome before retrying');
    await task.click(id);
    await until(async()=>await task.value('outNotice')==='Action sent to K2.','K2 action did not return.');
    check(!await task.field('btnConfirm').isVisible(),'Confirm remained visible after action.');
@@ -120,6 +125,6 @@ async function fixture(state){
    await task.download('filReviewDownload',revised,filename);
    check(await task.value('outStage')!=='' && await task.field('txtDecision').isEnabled(),'Reading the attachment lost task context.');
  };
- return {...state,run,brief,expense,name,tabName,title,owner,peer,panel,home,tasks,openTask,decide,confirmOnly,filename,original,revised,managed,reviewFile};
+ return {...state,run,brief,expense,stages,sample,name,tabName,title,owner,peer,panel,home,tasks,openTask,decide,confirmOnly,filename,original,revised,managed,reviewFile};
 }
 module.exports={fixture};

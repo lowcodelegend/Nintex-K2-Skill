@@ -9,7 +9,6 @@ if(!$Confirm -or !(Get-Command Compare-Inventory -CommandType Function -ErrorAct
  !$protected -or $Directory -cne $dir -or !$trial.synthetic){throw 'Run via Invoke-K2Application with confirmed project context.'}
 $history="$b/Test-K2RecordHistory.ps1"
 $state="$b/Test-K2RecordState.ps1"
-$parts=if($trial.kind -ceq 'expense'){@('expense')}else{@('investigation','completion')}
 function Assert-Receipt([string]$key){
  $receipt=Read-Artifact "$ev/$key.json"
  if(!$receipt.complete -or $receipt.code -cne $code -or $receipt.journey -cne $trial.kind -or
@@ -18,12 +17,11 @@ function Assert-Receipt([string]$key){
 function Invoke-UIPhase([string]$key){
  $out="$ev/$key.json"
  if(Test-Path -LiteralPath $out){throw 'Never replay a trial.'}
- & node "$f/record-journey.cjs" $dir (Resolve-Path -LiteralPath $Accounts).Path $out confirm $key $EnvironmentName "$PSHOME/pwsh.exe"
+ & node "$f/record-journey.cjs" $dir (Resolve-Path -LiteralPath $Accounts).Path $out confirm $key $EnvironmentName "$PSHOME/pwsh.exe" @sessionOptions
  if($LASTEXITCODE){throw "Trial interrupted in $key. Reconcile first."}
  Assert-Receipt $key
 }
 if($Step -eq 'Retire'){
- foreach($key in $parts){Assert-Receipt $key}
  Assert-WorkspaceBaseline
  Invoke-Bound $history @('Verify',$data,"$ev/final-$([guid]::NewGuid().ToString('N')).json")
  $wf=(Resolve-Path "$b/../../k2-workflows/scripts/k2wf.ps1").Path
@@ -36,8 +34,7 @@ if($Step -eq 'Retire'){
  Remove-WorkspaceAssets
  Invoke-Bound $sql @('cleanup','--manifest',$data,'--delete-root-category','--drop-database','--confirm')
  foreach($role in $trial.roles){Invoke-Bound "$b/k2access.ps1" @('remove-role',"$dir/role-$role.json",'confirm')}
- & $e release-short-code --name $EnvironmentName --code $code --solution $summary.name --confirm
- & $e check-short-code --name $EnvironmentName --code $code --live
+ Release-TrialNamespace
  $connection=[System.Data.SqlClient.SqlConnection]::new('Server=localhost;Database=master;Integrated Security=True;Connect Timeout=10')
  try{
   $connection.Open();$cmd=$connection.CreateCommand()
@@ -45,7 +42,7 @@ if($Step -eq 'Retire'){
   [void]$cmd.Parameters.AddWithValue('@database',$summary.name)
   if($cmd.ExecuteScalar() -ne 0){throw 'The trial database remains.'}
  }finally{$connection.Dispose()}
- Save-Artifact "$ev/retired.json" @{code=$code;utc=[datetime]::UtcNow.ToString('o');removed=$true}
+ Save-Artifact "$ev/retired.json" @{code=$code;utc=[datetime]::UtcNow.ToString('o');removed=$true;continuation=$Continuation}
  "PASS retired $code."
  return
 }
@@ -58,16 +55,25 @@ if(!$env:NODE_PATH -and (Test-Path "$HOME/.cache/k2-runtime/node_modules/playwri
 $run=[ordered]@{code=$code;id=[guid]::NewGuid().ToString('N').Substring(0,8)}
 if($trial.kind -ceq 'expense'){
  $threshold=[decimal]::Parse($design.financeFrom,[cultureinfo]::InvariantCulture)
- $total=[math]::Max(526.47d,$threshold)
- if($total -gt 1000000d){throw 'Use a multi-line finance threshold scenario above the single-line cap.'}
+ # Exercise the inclusive threshold. A zero threshold sends every positive claim to Finance.
+ $total=if($threshold -gt 0){$threshold}else{526.47d}
  $run.total=$total.ToString('0.00',[cultureinfo]::InvariantCulture)
+ $run.parts=@()
+ $balance=$total
+ while($balance -gt 0){
+  $item=[math]::Min(1000000d,$balance)
+  if($balance -eq $total -and $total -gt 0.01d -and $total -le 1000000d){$item-=[math]::Min(0.27d,$total-0.01d)}
+  $run.parts+=@($item.ToString('0.00',[cultureinfo]::InvariantCulture))
+  $balance-=$item
+ }
+ $run.lower=([math]::Min(1000000d,[math]::Max(0.01d,$threshold-0.01d))).ToString('0.00',[cultureinfo]::InvariantCulture)
 }
 [void][IO.Directory]::CreateDirectory($ev)
 Save-Artifact "$ev/scenario.json" $run
 Copy-Item -LiteralPath $deployed -Destination "$ev/inventory.json"
 & $state Empty $data $ev
 & "$b/Test-K2RecordSql.ps1" -Directory $dir -Confirm |Tee-Object -FilePath "$ev/transactions.log"
-Invoke-Bound $history @('Deny',$data)
+Invoke-Bound $history @('Deny',$data,"$ev/deny-before.json")
 Invoke-UIPhase $trial.kind
 if($trial.kind -eq 'investigation'){
  $work=& $state Escalation $data $ev
@@ -75,7 +81,19 @@ if($trial.kind -eq 'investigation'){
  foreach($op in 'plan','confirm','verify'){Invoke-Bound $esc @($data,[string]$work,$op)}
  Invoke-UIPhase 'completion'
 }
-Invoke-Bound $history @('Deny',$data)
+Invoke-Bound $history @('Deny',$data,"$ev/deny-after.json")
 Invoke-Bound $history @('Verify',$data,"$ev/workflows.json")
 & $state Verify $data $ev
+if($trial.kind -eq 'expense'){
+ $pageCheck="$b/Test-K2RecordPaging.ps1"
+ try{
+  & $pageCheck Seed $data $ev -Confirm
+  Start-Journey record-pages "$ev/record-pages.json"
+ }finally{
+  if(Test-Path -LiteralPath "$ev/window.json"){
+   & $pageCheck Restore $data $ev -Confirm
+   & $state Retire $data $ev
+  }
+ }
+}
 "PASS authenticated $code journeys, SQL inspection and workflow reconciliation."

@@ -2,6 +2,12 @@
 function Set-RegisterExperience($spec,$app,$index,$landing,$editor,$summary,$props,$cap){
  $code=$spec.shortCode
  $option=$spec.listExperience
+ if($spec.PSObject.Properties['listExperience'] -and $option -isnot [pscustomobject]){throw 'Use an object for listExperience.'}
+ foreach($key in 'presets','columns','tasks'){
+  if($option -and $option.PSObject.Properties[$key] -and ($option.$key -isnot [array] -or @($option.$key|Where-Object {$_ -isnot [string] -or !$_.Trim() -or $_.Trim() -cne $_}).Count -or
+    @($option.$key|Sort-Object -Unique).Count -ne $option.$key.Count)){throw "Use a distinct list of plain names for $key."}
+ }
+ if('Find' -in $option.presets -or 'All records' -in $option.presets){throw 'Presets must be distinct from the search actions.'}
  if($option -and @($option.PSObject.Properties.Name|Where-Object {$_ -cnotin 'search','field','presets','tasks','focus','summaryPaging','columns'}).Count){throw 'Unknown listExperience option.'}
  $mode=if($null -ne $option.search){$option.search}elseif('search' -in $cap){'purpose'}else{'none'}
  if($mode -cnotin 'purpose','native','none' -or ($mode -eq 'none' -and 'search' -in $cap)){throw 'Choose purpose or native for searchable lists.'}
@@ -20,7 +26,8 @@ function Set-RegisterExperience($spec,$app,$index,$landing,$editor,$summary,$pro
  if($mode -eq 'purpose'){
   $target=if($option.field){$option.field}elseif($spec.reportGroup){$spec.reportGroup}else{'Title'}
   if($target -cnotin $index.properties -or $target -cnotin @($props|Where-Object type -eq 'Text').name){throw 'Select a visible text field to search.'}
-  $label=$target -creplace '([a-z])([A-Z])','$1 $2'
+  $lower=Get-RegisterCaption $target
+  $label=$lower.Substring(0,1).ToUpperInvariant()+$lower.Substring(1)
   $index.listSearch=@{buttonText='Find';autoLoad=$true;inputs=@(@{target=$target;label=$label});presets=@()}
   foreach($value in $option.presets){
    if($value -isnot [string] -or !$value.Trim() -or $value.Length -gt 40 -or $value -match '[<>\p{Cc}]'){throw 'Use short plain preset labels.'}
@@ -54,6 +61,16 @@ function Set-RegisterExperience($spec,$app,$index,$landing,$editor,$summary,$pro
    if(!$binding){$binding=@{source=$editor.name;event=$verb;actions=@()};$landing.connections+=@($binding)}
    $binding.actions+=@(@{view=$index.name;panel='expand'})
   }
+ }
+ if($editor -and $summary){
+  $graph=$app.views|Where-Object {$_.charts -and $_.charts[0].categoryProperty -ceq $spec.reportGroup}
+  $groupLink=$landing.connections|Where-Object {$_.source -ceq $summary.name -and $_.event -ceq 'ListClick'}
+  if(!$groupLink -or @($graph).Count -ne 1){throw 'Group totals and chart must use the same grouping field.'}
+  if($mode -eq 'purpose'){
+   $groupLink.actions+=@(@{view=$index.name;clearSearch="Search property $target"})
+  }
+  if($option.focus -ne $false){$groupLink.actions+=@(@{view=$index.name;panel='expand'})}
+  $landing.connections+=@(@{source=$graph.name;event='ChartClick';chart=$graph.charts[0].name;actions=$groupLink.actions})
  }
  if(!$tasks){return}
  $header.projectLinks=[ordered]@{Home=$landing.name}

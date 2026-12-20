@@ -66,7 +66,7 @@ function Add-List($name,$label,$source,[string[]]$fields){
 function Add-Rule([string]$source,[string]$verb,[hashtable]$inputs=@{},[System.Collections.IDictionary]$refresh=@{},
  [hashtable]$sets=@{},[string]$tab,[switch]$start,[switch]$complete,[string]$navigate){
  $map=@{}
- if($verb -and $verb -notin 'New','Open','OpenWork','Define','RetireStep','Calendar','AdvanceDay'){
+ if($verb -and $verb -notin 'New','Open','OpenWork' -and !$inputs.ContainsKey('DefinitionIn')){
   $map.KeyIn='dlbRecordKey'
   if($verb -notin 'Resume','Fetch'){$map.VersionIn='dlbVersionKey';$map.RequestIn='dlbRequestToken'}
  }
@@ -118,6 +118,7 @@ Add-Panel "$code.Start" $nav @(
  if($schedule){Row-Of (Btn Schedule 'Work schedule' $null quietaction)}
  if(!$expense){Row-Of (Btn Setup 'Stage and calendar setup' CanManage quietaction)}
  Row-Of (Btn New "New $($main.ToLowerInvariant())" CanOwn mainaction) (Btn Refresh 'Show all and refresh' $null quietaction)
+ Row-Of (Input-Cell txtFind 'Subject, department or ID' 125 'Search term' $null) (Btn Find 'Search' $null quietaction)
 )
 $deferred=[ordered]@{}
 foreach($child in $related.Keys){
@@ -152,10 +153,11 @@ if($expense){$clear+=@{txtLineId='#';txtDate='#';txtType='#';txtDescription='#';
 Add-Rule Init New
 Add-Rule btnShowFiles -tab Documents
 Add-Rule btnNew New -refresh $related -sets $clear -tab $main
-Add-Rule btnRefresh -refresh $summaryReads
+Add-Rule btnRefresh -refresh $summaryReads -sets @{txtFind='#'}
+Add-Rule btnFind -refresh @{"$code.Register"='SearchIn=txtFind'}
 if($schedule){Add-Rule btnSchedule -navigate "$code.Schedule"}
 if(!$expense){Add-Rule btnSetup -navigate "$code.Setup"}
-Add-Rule "$code.Summary" -refresh @{"$code.Register"='StateIn=@Status'}
+Add-Rule "$code.Summary" -refresh @{"$code.Register"='StateIn=@Status'} -sets @{txtFind='#'}
 foreach($n in 'Register','Inbox'){Add-Rule "$code.$n" Open @{KeyIn='@RecordId'} $related $clear $main}
 Add-Rule btnReload Open @{KeyIn='dlbRecordKey'} $all $clear
 Add-Rule btnSave Save @{SubjectIn='txtSubject';TeamIn='txtDepartment';DetailsIn='txtDetails';PriorityIn='txtPriority';ReasonIn='txtImpact'} $all
@@ -216,6 +218,10 @@ $homeTitles=@{}
 foreach($name in $formViews){$homeTitles[$name]=$titles[$name]}
 $homeForm=[ordered]@{name=$homeName;views=$formViews;tabs=$pages;options=@();behaviors=@();viewTitles=$homeTitles
  preFill=@{enabled=$false;disabledReason='New, open and submit have separate commands.'};commandFlow=$mainFlow}
+$homeForm.connections=@(@{source=$chart;chart='chtStates';event='ChartClick';actions=@(
+ @{view="$code.Register";method='List';filterParameter='StateIn'},
+ @{view="$code.Start";clearSearch='txtFind'}
+)})
 $forms=@($homeForm)
 if(!$expense){. "$PSScriptRoot/../assets/records/setup.ps1"}
 if($schedule){. "$PSScriptRoot/../assets/records/schedule.ps1"}
@@ -268,6 +274,32 @@ $document=[ordered]@{schemaVersion=1;name=$summary.name;dataAccessManifest='k2-d
  application=@{rootCategoryPath=$root;theme='Lithium';solutionCode=$code;initialization='server';debugTables=$true;checkIn=$true
    replaceExisting=$false;views=$views;forms=($forms+@($taskForm))}
  verification=@{runtimeBaseUrl=$summary.verification.runtimeBaseUrl}}
+foreach($ui in $document.application.forms){
+ $ui.viewTitles.Remove($header)
+ $ui.untitledViews=@{($header)='The project title is already in this header.'}
+ $ui.viewSettings=@{}
+ if($chart -in $ui.views){
+  $ui.viewTitles.Remove($chart)
+  $ui.untitledViews[$chart]='The native chart has its own heading.'
+ }
+ foreach($name in $ui.views){
+  if($name -eq "$code.Inbox"){$ui.viewSettings[$name]=@{collapsible=$true;collapsed=$false}}
+  elseif($name -eq "$code.Work calendar"){$ui.viewSettings[$name]=@{collapsible=$true}}
+  else{$ui.viewSettings[$name]=@{collapsible=$false}}
+ }
+}
+foreach($v in $views|Where-Object type -ceq 'list'){
+ $v.listSettings=@{multiSelect=$false;filtering=$false;paging=$true;pageSize=10}
+ if($v.name -eq "$code.Summary"){$v.listSettings=@{filtering=$false;paging=$false;multiSelect=$false}}
+ # Use the mandatory toolbar for a single semantic label on static sections.
+ if($v.name -notin "$code.Work calendar","$code.Inbox"){
+  $v.listSettings.toolbarLabel=$titles[$v.name]
+  foreach($ui in $document.application.forms|Where-Object {$v.name -in $_.views}){
+   $ui.viewTitles.Remove($v.name)
+   $ui.untitledViews[$v.name]='The list toolbar supplies the heading.'
+  }
+ }
+}
 $file="$dir/$OutputName"
 $document|ConvertTo-Json -Depth 90|Out-File -LiteralPath $file -NoClobber -Encoding utf8
 & "$PSScriptRoot/Test-K2DataAccess.ps1" -Path "$dir/k2-data-access.json" -Stage Forms -Manifest $file -RequireResolved

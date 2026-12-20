@@ -28,6 +28,14 @@ namespace K2SmartFormsCli
             }
 
             var manifest = SmartFormsManifest.Load(GetOption(options, "manifest", true));
+            if (command == "validate")
+            {
+                if (options.Count != 1) throw new CliException("Use validate --manifest <path>.");
+                Console.WriteLine("LOCAL VALIDATION SUCCEEDED: " + manifest.Name +
+                    " (" + manifest.Application.Views.Count + " View(s), " + manifest.Application.Forms.Count +
+                    " Form(s)). Live dependencies and behavior require verification.");
+                return 0;
+            }
             var manager = new SmartFormsManager(manifest);
 
             switch (command)
@@ -260,6 +268,7 @@ namespace K2SmartFormsCli
             Console.WriteLine("k2forms - generate CRUD SmartForms over K2 SmartObjects");
             Console.WriteLine();
             Console.WriteLine("Usage:");
+            Console.WriteLine("  k2forms validate --manifest <path>  (local contract only)");
             Console.WriteLine("  k2forms doctor  --manifest <path>");
             Console.WriteLine("  k2forms plan    --manifest <path>");
             Console.WriteLine("  k2forms deploy  --manifest <path> --confirm [--resume | --forms-only]");

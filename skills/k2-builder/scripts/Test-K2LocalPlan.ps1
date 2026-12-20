@@ -75,7 +75,10 @@ foreach($component in $spec.application.views.webComponents|Where-Object {$_}){
  & "$PSScriptRoot/../../k2-smartforms-web-components/scripts/validate-control.ps1" -Package $zip -MatchSource "$dir/control/source" -Tag $tag -Placement $manifest
  $assets+=@([ordered]@{kind='modern-control';name=$tag;sha256=$hash;requirement='Inspect archive and target registration independently. Local plan does not prove ZIP inclusion.'})
 }
-[ordered]@{mode='local-analysis';artifactsVerifiedOnTarget=$false;assets=$assets;references=$references;code=$code;definitions=@($defs.Keys|Sort-Object);datasets=@();promoted=$false;
+[ordered]@{mode='local-analysis';checkedUtc=[datetime]::UtcNow.ToString('o')
+ formsSha256=(Get-FileHash -LiteralPath $manifest).Hash
+ planSha256=(Get-FileHash -LiteralPath $log).Hash
+ artifactsVerifiedOnTarget=$false;assets=$assets;references=$references;code=$code;definitions=@($defs.Keys|Sort-Object);datasets=@();promoted=$false;
  external=@('User identities, grants, K2 role memberships, workflow Start and local connection configuration','SQL schema and data if used','Hosted assets and connectors if used')
 }|ConvertTo-Json -Depth 8|Out-File -LiteralPath "$evidence/inventory.json" -NoClobber -Encoding utf8
 "PASS $($defs.Count) local definitions. No target changes."

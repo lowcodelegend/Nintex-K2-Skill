@@ -7,6 +7,10 @@ journey(async state=>{
    check(mode==='expense','Unexpected expense journey.');
    return require('./RecordExpense.cjs').expense(x);
  }
+ if(mode==='schedule-read'){
+   check(x.spec.application.forms.some(f=>f.name===x.code+'.Schedule'),'No schedule found.');
+   return require('./RecordSchedule.cjs').schedule(x,true);
+ }
  const phases=require('./RecordInvestigation.cjs');
  check(['investigation','completion'].includes(mode),'Choose one investigation test phase.');
  await phases[mode](x);

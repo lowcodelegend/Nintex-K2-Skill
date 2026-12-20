@@ -16,7 +16,7 @@ function Read-Design($path){Get-Content -LiteralPath $path -Raw|ConvertFrom-Json
 function Save-Design($path,$obj){$obj|ConvertTo-Json -Depth 50|Set-Content -LiteralPath $path}
 try{
  $q=Plan '{"scope":"data","capabilities":["documents"]}'
- Assert-Design ($q.questions.Count -eq 1 -and $q.questions[0].key -eq 'futureApp') 'Ask about the app first'
+ Assert-Design ($q.questions.Count -eq 1 -and $q.questions[0].key -eq 'futureApp' -and $q.access -eq 'unresolved') 'Ask about the app first'
  $q=Plan '{"scope":"data","futureApp":"yes","architecture":"case"}'
  Assert-Design ($q.questions.key -contains 'process' -and !$q.recipes.Count) 'Early questions, data-only output'
  Assert-Design ((Plan '{"atomicWrites":true}').storage -eq 'sql') 'Atomic selection'
@@ -38,6 +38,57 @@ try{
    Assert-Design ($r.uiHost -ceq $ui -and $r.documents -ceq $backend -and $r.storage -ceq 'sql') 'Document and host coupling'
   }
  }
+ . "$PSScriptRoot/application-environment.ps1"
+ $e={ $global:LASTEXITCODE=1; 'A native failure may still have output' }
+ Expect-Failure {Invoke-TrialEnvironment check-short-code} 'Environment operation'
+ $global:LASTEXITCODE=0
+ $e={ $global:LASTEXITCODE=0; 'Unrecognized inventory' }
+ Expect-Failure {$null=Release-TrialNamespace} 'Live availability'
+ $trial="$PSScriptRoot/Resolve-K2Trial.ps1"
+ foreach($recipe in 'expense-desk','investigation-desk','equipment'){
+  $intent=Read-Design "$base/$recipe.json"
+  $accepted=& $trial -Brief $intent
+  Assert-Design ($accepted.plan.readyForGeneration -and $accepted.plan.wave -ceq 'native') 'Unexpected trial'
+  $intent.applicationDesign.capabilities+=@('parallel')
+  Expect-Failure {& $trial -Brief $intent} 'Unimplemented trial'
+ }
+ $intent=Read-Design "$base/expense-desk.json"
+ $intent|Add-Member stagePlan ([pscustomobject]@{finance=[pscustomobject]@{caption='Count costs';days=4}})
+ $stages=@(& "$PSScriptRoot/Get-K2StagePlan.ps1" -Brief $intent)
+ Assert-Design ($stages[1].days -eq 4 -and $stages[1].caption -ceq 'Count costs' -and $stages[0].caption -ceq 'Approval') 'Stage overrides'
+ $intent.stagePlan.finance.days=31
+ Expect-Failure {& $trial -Brief $intent} 'business days'
+ $intent.stagePlan.finance.days=3
+ $intent.stagePlan.finance.caption='Approval'
+ Expect-Failure {& $trial -Brief $intent} 'Duplicate'
+ $intent.stagePlan.finance|Add-Member role Engine
+ Expect-Failure {& $trial -Brief $intent} 'caption and days'
+ $intent=Read-Design "$base/investigation-desk.json"
+ $samples=& "$PSScriptRoot/Get-K2StageSamples.ps1" -Stages @([pscustomobject]@{caption='Site visit'},[pscustomobject]@{caption='Site visit 2'},[pscustomobject]@{caption='Specialist opinion'})
+ Assert-Design ($samples.visit -ceq 'Site visit 3' -and $samples.independent -ceq 'Specialist opinion 2') 'Test tasks collided with real steps'
+ $intent|Add-Member fees 10
+ Expect-Failure {& $trial -Brief $intent} 'additional requirements'
+ $intent=Read-Design "$base/expense-desk.json"
+ $intent.financeFrom='21.999'
+ Expect-Failure {& $trial -Brief $intent} 'decimal string'
+ $intent.financeFrom='0.00'
+ $null=& $trial -Brief $intent
+ $intent.requireDocument='false'
+ Expect-Failure {& $trial -Brief $intent} 'Boolean requireDocument'
+ $intent=Read-Design "$base/equipment.json"
+ $intent|Add-Member pattern unknown
+ Expect-Failure {& $trial -Brief $intent} 'known trial'
+ $intent.pattern='register'
+ $intent.fields+=@('Cost:Decimal','Units:Number')
+ $null=& $trial -Brief $intent
+ $intent.reportGroup='Cost'
+ Expect-Failure {& $trial -Brief $intent} 'text field'
+ Assert-Design ((Plan '{"concurrency":"revision"}').storage -eq 'sql') 'Revision storage'
+ Assert-Design ((Plan '{"storage":"existing"}').questions.key -contains 'recordSource') 'Missing existing source'
+ Assert-Design ((Plan '{"scope":"data","futureApp":"yes","capabilities":["gantt","maintenance"]}').questions.key -contains 'portability') 'External assets'
+ Assert-Design ((Plan '{"storage":"sql","portability":"definitions-only"}').pending.Count -gt 0) 'Contradictory packaging'
+ Assert-Design ((Plan '{"storage":"smartbox","concurrency":"revision"}').pending.Count -gt 0) 'Contradictory concurrency'
+ Expect-Failure {Plan '{"capabilities":["browse","browse"]}'} 'distinct'
  $p="$dir/equipment"
  & "$PSScriptRoot/New-K2Pattern.ps1" -Brief "$base/equipment.json" -Directory $p
  $u=(Read-Design "$p/forms.json").application

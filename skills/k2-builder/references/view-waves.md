@@ -14,11 +14,11 @@ Default to a stable native Form shell with independently replaceable business Vi
 
 ## Waves
 
-1. Start with wave native. No Style Profile, custom controls or injected scripts. Use native theme, headings, responsive tables, semantic buttons, header unless embedded, validation, lists and Dynamic Chart. Provide an accessible schedule list with dates, status and owner when Gantt is requested. Verify Designer open/edit, Runtime, keyboard, widths, data, direct permission checks and actual task paths. Record evidence before marking nativeVerified.
+1. Start with wave native. No Style Profile, custom controls or injected scripts. Use native theme, headings, responsive tables, semantic buttons, header unless embedded, validation, lists and a native chart. For a Gantt request, retain the authorized schedule with dates, record and status. Show names only when appropriate. Verify Designer open/edit, Runtime, keyboard, widths, data, direct permission checks and actual task paths. Record evidence before marking nativeVerified.
 2. If styleProfile or customCode is requested, set wave style. Apply Style Profile branding and only required reviewed CSS/JS. Recheck affected screens before marking styledVerified. Keep the native baseline available.
 3. For requested gantt or other control set wave control after earlier checks. Skip optional styling when unnecessary. Register dependencies before the enhanced View. Test CSS and scripts against unrelated Designer and Runtime pages, accessible fallback, resize, data and events. Re-run native journeys. An explicit advanced request still requires completing this wave. Never imply the fallback satisfies it.
 
-Booleans in applicationDesign are recorded assertions, not automated proof. Preserve per-wave evidence. The Builder wrapper checks manifest ordering. Individual specialist commands require the same discipline.
+Booleans in applicationDesign are recorded assertions, not automated proof. Preserve per-wave evidence. The qualification runner checks manifest ordering, phase receipts, Designer landing and style isolation, Runtime behavior and inventory. Test any required Designer open, edit and save paths separately. Individual specialist commands require the same discipline.
 
 ## Change one View
 
