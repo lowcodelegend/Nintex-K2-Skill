@@ -193,7 +193,7 @@ namespace K2SqlCli
 
         private static void PrintVersion()
         {
-            Console.WriteLine("k2sql 0.10.1");
+            Console.WriteLine("k2sql 0.11.0");
         }
 
         private static void PrintHelp()
