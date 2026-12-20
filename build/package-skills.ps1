@@ -301,6 +301,25 @@ try {
         foreach ($builtFile in @($skill.builtFiles)) {
             Copy-DeclaredBuildFile $repositoryRoot $skillDirectory $stagedSkill ([string]$builtFile)
         }
+        # Local run evidence needs the precise build and file set, including scripts and CLI binaries.
+        $fileIndex = [ordered]@{}
+        $prefix = $stagedSkill.TrimEnd('\','/') + [IO.Path]::DirectorySeparatorChar
+        foreach ($item in (Get-ChildItem -LiteralPath $stagedSkill -Recurse -File -Force | Sort-Object FullName)) {
+            if (-not $item.FullName.StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase)) { throw 'Unexpected staged file.' }
+            $relative = $item.FullName.Substring($prefix.Length).Replace('\','/')
+            if ($relative -ieq 'release-info.json') { throw 'release-info.json is reserved for build metadata.' }
+            $fileIndex[$relative] = (Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256).Hash
+        }
+        $stamp = [ordered]@{
+            schema = 1
+            suite = $configuration.suiteVersion
+            skill = $skill.name
+            version = $skill.version
+            revision = $gitCommit
+            development = [bool]$AllowDirty
+            files = $fileIndex
+        }
+        Write-Utf8NoBom (Join-Path $stagedSkill 'release-info.json') (($stamp | ConvertTo-Json -Depth 6) + [Environment]::NewLine)
         Assert-PackageContent $stagedSkill
         Get-SkillMetadata $stagedSkill | Out-Null
 

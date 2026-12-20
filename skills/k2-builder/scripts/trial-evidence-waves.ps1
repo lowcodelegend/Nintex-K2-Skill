@@ -1,0 +1,98 @@
+# Dot-sourced by Test-K2ApplicationEvidence. Bind each check to the definitions inspected at that point.
+$baseline=if($kind -eq 'register'){'evidence/after.json'}else{'evidence/inventory.json'}
+$previous=Read-Proof $baseline
+$before=(Read-Proof 'brief.json').applicationDesign
+$tag=$code.ToLowerInvariant()+'-case-gantt'
+foreach($phase in $waves){
+ $styled=($phase -eq 'style' -or ($phase -eq 'control' -and 'style' -in $waves))
+ $waveProof=Read-Journey "$phase-proof"
+ $verification=Read-Proof "evidence/$phase-verify.json"
+ $designer=Read-Proof "evidence/$phase-designer.json"
+ $package=Read-Proof "plan-$phase/inventory.json"
+ $index=[array]::IndexOf($waves,$phase)
+ $next=if($index+1 -lt $waves.Count){$waves[$index+1]}
+ if($phase -ne 'native'){
+  $old=Read-Proof "$phase/before.json"
+  $after=Read-Proof "$phase/after.json"
+  Compare-Versions $previous $old @()
+  $allowed=if($phase -eq 'style'){$screens.application.forms.name}else{"$code.Schedule overview"}
+  Compare-Versions $old $after @($allowed)
+  $previous=$after
+  $baseline="$phase/after.json"
+ }
+ Require-Result ($verification.code -ceq $code -and $verification.kind -ceq $kind -and $verification.wave -ceq $phase -and
+  $verification.verifiedUtc -ge $waveProof.finished -and $package.checkedUtc -ge $verification.verifiedUtc) "Missing or unordered verification at $phase"
+ $must=@('deployed.json','solution.json','forms.json','data.json','brief.json','trial.json','discovery.json','k2-data-access.json')
+ if($kind -eq 'register'){$must+='report.json'}else{$must+=@('dispatch.json','application.sql','rights.json','policy.json')}
+ foreach($file in $must){
+  $path=if($file -ceq 'deployed.json'){$baseline}
+    elseif($next -and $file -in 'solution.json','forms.json'){"$next/$($file.Replace('.json','-before.json'))"}
+    else{$file}
+  Require-Result ($verification.sha256.$file -ceq (Get-FileHash -LiteralPath "$dir/$path" -Algorithm SHA256).Hash) "$phase source differs at $file"
+ }
+ $manifest=if($next){Read-Proof "$next/forms-before.json"}else{$screens}
+ $app=$manifest.application
+ $uiCount=@($previous.artifacts|Where-Object kind -in @('Form','View')).Count
+ Require-Result (($app.views.Count+$app.forms.Count) -eq $uiCount -and $app.debugTables -and
+   $app.initialization -ceq 'server' -and [bool]$app.styleProfile -eq $styled -and
+   [bool](@($app.views.webComponents|Where-Object {$_}).Count) -eq ($phase -eq 'control')) "Wave composition at $phase"
+ Require-Result ($designer.code -ceq $code -and $designer.wave -ceq $phase -and $designer.nodes -gt 0 -and $designer.landingVisible -and
+  $designer.diff -eq 0 -and $designer.pageErrors -eq 0 -and $designer.failedAssets -eq 0 -and $designer.counts.$tag -eq [int]($phase -eq 'control')) "Designer isolation at $phase"
+ Require-Result ($package.code -ceq $code -and $package.mode -ceq 'local-analysis' -and $package.datasets -is [array] -and !$package.datasets.Count -and
+   $package.artifactsVerifiedOnTarget -eq $false -and $package.promoted -eq $false -and $package.formsSha256 -ceq $verification.sha256.'forms.json' -and
+   $package.planSha256 -ceq (Get-FileHash -LiteralPath "$dir/plan-$phase/plan.log").Hash) "Package scope at $phase"
+ $expect=@($previous.artifacts|Where-Object kind -in @('Form','View')|ForEach-Object {$_.kind+'/'+$_.name})
+ if($kind -eq 'register'){$expect+=@("SmartObject/$($code)_Record","SmartObject/$($code)_Reporting")}
+ else{
+  $expect+=@($data.k2.smartObjects.nativeRoleMethods|ForEach-Object {'SmartObject/'+$_.smartObject})
+  $expect+=@("Workflow/$code.Route work","HTML5Process/$($trial.process)")
+  Require-Result (($package.references -join ',') -ceq "$code.Core") 'Unexpected service instance'
+ }
+ if($styled){$expect+="StyleProfile/$code.Workspace"}
+ Require-Result ((($package.definitions|Sort-Object) -join '|') -ceq (($expect|Sort-Object) -join '|')) "Unexpected artifact dependency at $phase"
+ $hosted=@($package.assets|Where-Object kind -ceq hosted)
+ $controls=@($package.assets|Where-Object kind -ceq 'modern-control')
+ Require-Result ($controls.Count -eq [int]($phase -eq 'control') -and $hosted.Count -eq $(if($styled){3}else{0}) -and
+  $package.assets.Count -eq $controls.Count+$hosted.Count) "Unplanned asset at $phase"
+ if($styled){
+  $profile=Read-Proof 'style/profile.json'
+  foreach($file in $profile.styleProfile.files){
+   $match=@($hosted|Where-Object name -ceq $file.target)
+   Require-Result ($file.source -cmatch '^[a-zA-Z0-9_.-]+[.](?:css|js)$' -and $match.Count -eq 1 -and
+    $match[0].sha256 -ceq (Get-FileHash -LiteralPath "$dir/style/$($file.source)").Hash) "Mismatched hosted asset at $phase"
+  }
+ }
+ $label=if($kind -ne 'register'){'home and chart'}elseif($styled){'styled register'}else{'native register'}
+ $samples=@()
+ foreach($width in 1366,768,375){
+  $metric=Find-Check $waveProof "$label at $($width)px"
+  Require-Result ($metric.width -eq $width -and $metric.overflow -le 2 -and $metric.offscreen -eq 0) "Layout at $phase $width"
+  if($styled){
+   Require-Result ($metric.sampled -gt 0 -and $metric.minimum -ge 4.5 -and $metric.chart.aligned -and $metric.chart.minFont -ge 10) "Styled chart or contrast at $width"
+  }
+  $samples+=$metric
+ }
+ $checks=@($samples.event)
+ if($kind -ne 'register'){
+  $checks+=@('native chart cleared search and selected authorized status','keyboard status filter reached the same authorized rows','record read, mobile validation, reduced motion dropdown, history, stages and files','intended visibility and manager authorization')
+  if($styled){$checks+='native navigation and inputs when the profile script is blocked'}
+  if('timeline' -in $discovery.capabilities){$checks+='retained the native schedule and zero unassigned rows'}
+ }elseif(!$styled){$checks+='peer opened exact saved key with configured panels'}
+ $waveResults.Add([ordered]@{name=$phase;definitions=$package.definitions.Count;datasetCount=0;assets=$package.assets.Count
+  screenCount=$uiCount;designerNodes=$designer.nodes;designerChanges=$designer.diff;sampleMinimum=($samples.minimum|Measure-Object -Minimum).Minimum
+  contrastAcceptance=if($styled){'sampled'}else{'observed only'};planSha256=$package.planSha256})
+ Add-Finding 8 "Authenticated $phase layout, Designer and local package inventory" "$phase-proof" $checks "$phase-verify.json, $phase-designer.json, plan-$phase/inventory.json"
+ if($phase -eq 'control'){
+  $visible=Find-Check $waveProof 'schedule dates, progress, row scope, keyboard and repeat selection'
+  $empty=Find-Check $waveProof 'empty schedule, no hidden rows'
+  $registered=Read-Proof 'control/live.json'
+  Require-Result ($visible.count -eq 6 -and $empty.count -eq 0 -and $visible.refreshes -ge 1 -and $empty.refreshes -ge 1 -and
+   $registered.tag -ceq $tag -and $registered.sha256 -ceq (Get-FileHash -LiteralPath "$dir/control/$tag.zip").Hash -and
+   $registered.sha256 -ceq $controls[0].sha256) 'Schedule isolation and ZIP'
+  Add-Finding 8 'Gantt data, keyboard operation, refresh and empty state' control-proof @($visible.event,$empty.event) 'control/live.json, control-designer.json, state.json'
+ }
+}
+Compare-Versions $previous (Read-Proof 'deployed.json') @()
+$downstream=if($kind -eq 'register'){'peer opened exact saved key with configured panels'}else{'intended visibility and manager authorization'}
+Add-Finding 1 'Project-scoped native definitions, profiles and service bindings' native-proof @($downstream) 'plan-native/inventory.json, native-verify.json'
+Add-Finding 2 'Recorded choices and applied presentation order' native-proof @($downstream) 'brief.json, discovery.json, per-wave verification'

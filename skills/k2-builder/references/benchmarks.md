@@ -1,50 +1,44 @@
-# Repeatable native benchmark slices
+# Generate and verify a complete application
 
-Use an isolated local test environment, fresh reserved short codes and synthetic data only. Validate the profile, review permissions, confirm the root is absent, and use a new directory per run. Stop on failures. Keep receipts and backups until verification and retirement. Avoid real notifications.
+Use for **new, synthetic, local** projects on Windows with an authorized K2 environment, HTTPS Runtime and two dedicated test accounts. Match business intent in [discovery](composition.md). If policies, roles or data shape differ, compose with specialist skills. Use [component examples](prototype-slices.md) for a read-only register, a SmartBox coordinator or isolated smoke tests.
 
-## Register
+## Choose one brief
 
-Copy assets/patterns/register.json and set a reserved shortCode. Run New-K2Pattern.ps1 -Brief FILE -Directory FRESH -EnvironmentName ENV. Review the shared read contract and plan. Invoke Invoke-K2Solution.ps1 through k2env with deploy SOLUTION confirm, then verify SOLUTION. Expect a header, list and native category report. Compare empty and populated groups to controlled records. Replace one View per [wave guidance](view-waves.md). A shared read demo grants no maintenance UI. For edits, design the write boundary before creating the editor.
+Copy one JSON file into a private work directory. Change `shortCode` (3–4 uppercase letters), `title` and the business choices. Preserve the required capabilities. Start from the business request and explain material assumptions. `Resolve-K2Trial.ps1 -Brief FILE` validates the supported combination. A trial exercises the whole preset, including its listed features.
 
-## Claims
+- [Shared register](../assets/patterns/equipment.json) uses SmartBox CRUD and a separate single-source Query. Title and RecordId are implicit. Set `fields` with Text names or `Units:Number` and `Cost:Decimal`. Require Title and the form's mandatory fields. Choose a separate text `reportGroup`. Adjust `listExperience` for search, presets and editor tasks per [list choices](../../k2-smartforms/references/list-experience.md). Remove optional tasks that don't fit. This preset explicitly permits shared synthetic edits. Never use it for confidential or owner-scoped records.
+- [Expense](../assets/patterns/expense-desk.json) supports draft lines, totals, receipts, return, correction, approval, rejection and finance from the inclusive `financeFrom` amount in `currency`. Enter a decimal string and a three-letter currency. `requireDocument` is independent. Optional `stagePlan` overrides `approval` and `finance` captions and business days, e.g. `{"approval":{"caption":"Lead review","days":3},"finance":{"caption":"Budget check","days":2}}`. The ordinary reviewer holds both review and finance for the test. Separate actors require additional accounts and tests.
+- [Investigation](../assets/patterns/investigation-desk.json) provides protected participation, comments, versioned documents, stage templates and snapshots, optional and independent work, transfers, reminders, escalation and lifecycle actions. The `stagePlan` slots are `review`, `optional` and `closure` with the same options. Days are integers 1–30. To omit Gantt remove `gantt` from capabilities. Keep `timeline` for a native schedule. [Stage behavior](stage-composition.md) covers business and workflow boundaries.
 
-Use the [SQL fixture](claims.md) for protected transactional writes and dispatch recovery. Use separate owner and reviewer identities. Run the attachment quarantine and stale edit tests. Keep native K2 File coverage on the case fixture. Run test-document-integration.ps1 for external simulations. Require a real library, host and identity tests before accepting any live integration.
+Protected presets use application-owned SQL on localhost, advanced SmartObjects with connected user mappings and K2 roles, native Forms and real K2 work. No new broker. K2 File values are stored in the protected application database. The inbox is local. Email is disabled. Allow the synthetic clock, policy and test membership changes only on these isolated projects.
 
-## Investigations
+All begin unstyled. To add a Style Profile with scoped hosted CSS and JS set `applicationDesign.styleProfile` and `customCode` true. Select those extensions only with user approval. A requested Gantt keeps its native list. The later control wave registers a project-specific package after Designer isolation checks. Use separate hosting and registration plans for promotion.
 
-Use PowerShell 7.2+ in the Builder skill directory. This publishes four synthetic workflows and grants test process rights. Review definitions first. These examples assume the validated local sandbox and an already reserved QIV.Investigations.
+## Run from the installed Builder directory in PowerShell 7
+
+Validate `scripts/k2env.ps1` first. A protected trial needs a local workflow importer and an authorized database creator. Supply a private JSON identity map with `owner`, `peer` and, for protected workflows, `engine`. Values are distinct qualified K2 names. The owner manages the synthetic app, the peer is an ordinary reviewer and the engine is the actual execution identity. No credentials. Never print identity files or commit output. Use [dedicated Edge](../../k2-smartforms/references/saved-sign-in.md) on the same VM, owner first. Confirm both sign-ins before writes. Add `-UseSavedSignIn` only for explicitly approved browser autofill. Stop on rejection or MFA.
 
 ```powershell
-$envName='nintex-local'
-$d="$HOME/QIV-run"
 $b=(Resolve-Path ./scripts).Path
-$importer=(& "$b/k2env.ps1" show --name $envName --summary --output json|ConvertFrom-Json).capabilities.workflowImporterSmartObjectId
-function Invoke-Fixture([string]$script,[string[]]$arguments){
- & "$b/k2env.ps1" invoke --name $envName --command "$b/$script.ps1" @arguments
- if($LASTEXITCODE){throw 'Inspect checkpoint and reconcile before retrying'}
+$run=@{
+  EnvironmentName=$envName
+  Directory=$freshDirectory
+  Accounts=$identityFile
+  Brief=$briefFile
+  RequireRelease=$true
 }
-& "$b/New-K2CaseBenchmark.ps1" -Code QIV -Directory $d -EnvironmentName $envName
-Invoke-Fixture Invoke-K2Solution @('deploy',"$d/solution.json",'confirm','activate',$importer)
-foreach($task in 'Review','Advice','Close','Followup'){
- Invoke-Fixture k2access @('deploy',"$d/$task-rights.json",'confirm')
-}
-function Invoke-CaseStep([string]$verb,[int]$revision){
- Invoke-Fixture Invoke-K2CaseBenchmark @("$d/coordinator.json",$verb,"$revision",'confirm')
-}
-Invoke-CaseStep Initialize 0
-Invoke-CaseStep Insert 1
-Invoke-CaseStep AdHoc 2
-Invoke-CaseStep Complete 3
-Invoke-CaseStep Complete 4
-Invoke-CaseStep Complete 5
-Invoke-CaseStep Verify 6
-Invoke-Fixture Invoke-K2Solution @('verify',"$d/solution.json")
+# Add $run.UseSavedSignIn=$true when authorized.
+# Add $run.SimulateConnectors=$true for isolated provider tests on protected apps.
+& "$b/Invoke-K2Qualification.ps1" @run
+# After verifying intent, environment, ownership and authorization
+& "$b/Invoke-K2Qualification.ps1" @run -Confirm
+& "$b/Test-K2ApplicationEvidence.ps1" -Directory $freshDirectory -RequireRelease
 ```
 
-Check Review remains active during insertion and the independent Followup. Verify Advice then Close, three stage rows and four completed engine tasks. The coordinator requires one local writer and serial actions. Its journal and mutex cannot provide distributed transactions. Reconcile pending starts against K2 before recovery. Never delete the journal to retry. Use the application service for actual role checks, record isolation, atomic revisions, retries and multi-user dispatch.
+Preview makes no deployment. Confirm uses a new directory, checks and reserves the code live, publishes the project, tests both users and verifies stored state. It runs inspection, verification and local package analysis on every requested wave. Never separately reserve the code first for this runner. Keep the installation unchanged until it returns. Live trials run sequentially. The register intentionally amends a chart View, checks the consumer IDs and replays its keyboard and chart selections. Temporary paging data is removed after checking traversal. The protected trial compares SQL state with K2 reporting. `-SimulateConnectors` tests local bytes with mock SharePoint and custom hosts. No external communication or target import.
 
-## Inspect and retire
+## Review and cleanup
 
-Use the [shared browser runner](../../k2-smartforms/references/saved-sign-in.md) against forms.json. Check actual counts, empty state, task context, denied access, identity and inherited debug state. Run package plan against the exact category. Record connector and permissions dependencies. Stop if unexpected data, consumers or active workflows appear.
-
-For this case run Invoke-CaseStep Clear 6 after completion. For the register remove only tracked seed rows. For both run Invoke-Fixture Invoke-K2Solution @('cleanup',"$d/solution.json",'confirm') against their own manifests. Check categories and release reservations. Claims have a separate database retirement procedure.
+- Review `run.json`, `run-result.json`, `qualification.json`, per-wave plans and `evidence`. Read the records supporting each claim. `scripts/test-qualification.ps1 -Directory DIR` checks that altered copies fail offline. The evidence gate validates consistency. Record the prompt, installed release, independent operator, changes and assistance separately. Any code repair needs a fresh trial for independent acceptance.
+- On interruption, keep the output. Inspect the last browser receipt, applied roles, business revisions, operation receipts, task history and current K2 state. Never replay Deploy, Test, Start or a decision on timeout. For inspection and recovery see [individual operations](application-operations.md).
+- Keep a requested flagship. Retire a disposable trial only with removal authorization and verified ownership. Use `Invoke-K2Application.ps1 Retire -EnvironmentName $envName -Directory $freshDirectory -Evidence "$freshDirectory/evidence" -Confirm`. It removes the project's data, definitions, roles, assets and reservation. Verify `evidence/retired.json` and namespace availability. Preserve unrelated projects and local proof.
