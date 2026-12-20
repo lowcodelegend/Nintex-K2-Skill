@@ -14,6 +14,12 @@ SmartBox stores data inside K2 and is well suited to small, application-owned re
 - File and Image properties;
 - environments where provisioning an application database is disproportionate.
 
+## Shared registers
+
+Use the [Builder trial](../../k2-builder/references/benchmarks.md) for a new synthetic shared register. Its publication order is SmartBox, a single-source Query, then the native Forms. Verify both the underlying records and the grouped result. Confirm that a user who can run the Query is allowed to see every represented row. The shared preset deliberately gives both test users access. It cannot prove owner-only privacy.
+
+Choose a stable key, a short display title, a text grouping field and separate Number or Decimal values. Keep a visible route to later pages. Provide the same filters for a keyboard user and a chart user. Verify that selecting a group, editing its membership and deleting the last matching row refresh the records and counts together. For additional editors see [list interaction choices](../../k2-smartforms/references/list-experience.md). Include the Query and its dependency in local package analysis. Exclude operational rows.
+
 ## Prefer SQL Server
 
 - enforced foreign keys or master-detail relationships;

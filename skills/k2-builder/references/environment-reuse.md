@@ -62,7 +62,7 @@ Discovery and refresh inventory three- or four-letter prefixes already visible o
 & '<k2-builder-root>\scripts\k2env.ps1' list-short-codes --name spk2-local
 ```
 
-A reservation is idempotent only for the same solution name and rejects another solution. `--live` refreshes only the targeted prefix instead of trusting the age of broad discovery inventory. `inspect-short-code` reports live Form/View names, categories, GUIDs, versions, and checkout owners. An observed but unreserved code also fails: use `--adopt-existing` only after this inventory proves the artifacts are the same solution created before the registry existed. `release-short-code` requires the matching solution name and `--confirm`; live artifacts can keep a released code observed and therefore unavailable.
+When creating a new project with no previous registration, combine the check and reservation in one call using only the reserve command above with `--live --new-only`. This rejects any previous registration, even one with the same title. Review existing work before adopting. For ongoing projects, a normal reservation is idempotent for the same solution name and rejects another solution. `--live` refreshes only the targeted prefix instead of trusting the age of broad discovery inventory. `inspect-short-code` reports live Form/View names, categories, GUIDs, versions, and checkout owners. An observed but unreserved code also fails: use `--adopt-existing` only after this inventory proves the artifacts are the same solution created before the registry existed. `release-short-code` requires the matching solution name and `--confirm`; live artifacts can keep a released code observed and therefore unavailable.
 
 ## Maintenance
 

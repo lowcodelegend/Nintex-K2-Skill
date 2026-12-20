@@ -7,7 +7,7 @@ namespace K2EnvironmentCli
 {
     internal static class Cli
     {
-        public const string Version = "0.11.0";
+        public const string Version = "0.12.0";
 
         public static int Run(string[] args)
         {
@@ -298,6 +298,13 @@ namespace K2EnvironmentCli
             var code = ShortCodeRegistry.NormalizeCode(options.Require("code"));
             var solution = ShortCodeRegistry.NormalizeSolutionName(code, options.Require("solution"), true);
             var registration = ShortCodeRegistry.Find(profile, code);
+            if (options.Has("new-only"))
+            {
+                if (!options.Has("live") || options.Has("adopt-existing"))
+                    throw new CliException("A new-only reservation requires live discovery and cannot adopt existing work.");
+                if (registration != null)
+                    throw new CliException("A new-only reservation cannot reuse a registered code. Inspect the previous project first.");
+            }
             if (registration != null && !ShortCodeRegistry.SameSolution(registration, solution))
                 throw new CliException("Short code " + code + " is already reserved for '" + registration.SolutionName + "' in environment '" + name + "'.");
             var observed = ResolveObservation(store, profile, code, options.Has("live"));
@@ -782,7 +789,7 @@ namespace K2EnvironmentCli
             Console.WriteLine("  set-common-header [--name NAME] (--view NAME_OR_GUID [--footer NAME_OR_GUID] [--instance-name TEXT] [--title TEXT] [--collapsible true|false] [--initialize-event EVENT] [--server-rule EVENT ...] [--server-load-order transfers-then-rules|rules-then-transfers] [--footer-title TEXT] [--parameter NAME=VALUE ...] [--control-transfer CONTROL=VALUE ...] | --no-common-header)");
             Console.WriteLine("  check-short-code [--name NAME] --code ABC [--solution 'ABC.Solution Name'] [--live]");
             Console.WriteLine("  inspect-short-code [--name NAME] --code ABC [--output json]");
-            Console.WriteLine("  reserve-short-code [--name NAME] --code ABC --solution 'ABC.Solution Name' [--root-category PATH] [--manifest PATH] [--adopt-existing] [--live]");
+            Console.WriteLine("  reserve-short-code [--name NAME] --code ABC --solution 'ABC.Solution Name' [--root-category PATH] [--manifest PATH] [--adopt-existing] [--live] [--new-only]");
             Console.WriteLine("  list-short-codes [--name NAME] [--output json]");
             Console.WriteLine("  release-short-code [--name NAME] --code ABC --solution 'ABC.Solution Name' --confirm");
             Console.WriteLine("Common: --root PATH overrides the default %CODEX_HOME%\\k2 store.");
@@ -807,7 +814,7 @@ namespace K2EnvironmentCli
                 var token = args[i];
                 if (!token.StartsWith("--")) throw new CliException("Unexpected argument: " + token);
                 var name = token.Substring(2);
-                if (name == "default" || name == "no-style-profile" || name == "no-common-header" || name == "no-langflow" || name == "adopt-existing" || name == "confirm" || name == "summary" || name == "live") { result._switches.Add(name); continue; }
+                if (name == "default" || name == "no-style-profile" || name == "no-common-header" || name == "no-langflow" || name == "adopt-existing" || name == "new-only" || name == "confirm" || name == "summary" || name == "live") { result._switches.Add(name); continue; }
                 if (i + 1 >= args.Length || args[i + 1].StartsWith("--")) throw new CliException("Missing value for --" + name + ".");
                 List<string> values;
                 if (!result._values.TryGetValue(name, out values)) { values = new List<string>(); result._values[name] = values; }

@@ -85,4 +85,5 @@ Only `File` is supported. Deployment fails unless the exact SmartObject belongs 
 - Use `queries` for scalar assertions; values compare as invariant strings.
 - Use `smartObjectServiceObjects` for exact broker service-object names. For this K2 SQL broker they are typically `schema-object`.
 - Use `minimumGeneratedSmartObjects` to catch empty or incomplete discovery.
-- Keep `smokeTestListMethods` true to execute parameterless List methods through the K2 runtime API. Procedures requiring parameters are reported as skipped.
+- For [advanced native role methods](native-role-methods.md) set `smokeTestListMethods` false and run explicit authorized and denied journeys.
+- For ordinary unguarded discovery keep `smokeTestListMethods` true to execute parameterless List methods through the K2 runtime API. Procedures requiring parameters are reported as skipped.

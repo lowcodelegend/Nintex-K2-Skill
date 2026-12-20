@@ -67,6 +67,9 @@ if($Step -eq 'Generate'){
  if($LASTEXITCODE){throw 'Fix local Forms validation before deploying any artifacts.'}
  Save-Artifact "$dir/discovery.json" $decisions
  & "$b/k2build.ps1" validate -Manifest $solution
+ $structure=& "$b/Test-K2TrialIntent.ps1" -Directory $dir -Initial
+ Save-Artifact "$dir/design-checks.json" $structure
+ "PASS checked the project boundary, shared header and discovery decisions before deployment."
  return
 }
 if($Step -eq 'Analyze'){
@@ -100,8 +103,7 @@ if($Step -eq 'Deploy'){
  if(Test-Path -LiteralPath $deployed){throw 'Already deployed. Verify instead of repeating.'}
  & "$f/k2forms.ps1" validate --manifest $forms
  if($LASTEXITCODE){throw 'Fix the local Forms contract before reservation.'}
- Invoke-TrialEnvironment check-short-code --name $EnvironmentName --code $code --solution $summary.name --live
- Invoke-TrialEnvironment reserve-short-code --name $EnvironmentName --code $code --solution $summary.name --root-category $root --manifest $solution --live
+ Invoke-TrialEnvironment reserve-short-code --name $EnvironmentName --code $code --solution $summary.name --root-category $root --manifest $solution --live --new-only
  if($protected){
   $importer=(Invoke-TrialEnvironment show --name $EnvironmentName --summary --output json|ConvertFrom-Json).capabilities.workflowImporterSmartObjectId
   if(!$importer){throw 'An active workflow importer is required for this trial.'}

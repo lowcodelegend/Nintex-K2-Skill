@@ -40,10 +40,10 @@ After first discovery, inspect `smartForms.styleProfiles`. If `smartForms.styleP
 
 The selector accepts an unambiguous display name, system name, or GUID. `refresh` re-inventories the server and preserves a selected profile by GUID, or preserves an explicit `none`; if the selected profile disappeared, selection returns to `unselected`.
 
-Then resolve `smartForms.commonHeaderSelection`. Start with `inspect-framework --hint psf`. If the live results contain a PSF-named Style Profile/header/footer, ask whether newly generated forms should use that discovered bundle; do not assume PSF exists or select it without agreement. Otherwise ask for a hint. Inspect live candidates and existing consumer mappings, and agree which callable user initialization/server rules the Form must invoke, how parameter values should be initialized, whether values must instead be transferred to controls on server load, and whether a paired footer has an ordering rule. If no shared framework is wanted, persist a deliberate `none`:
+Then resolve `smartForms.commonHeaderSelection`. Use `inspect-framework` with a hint from the project or live inventory. Confirm whether an existing bundle is wanted. Without one, plan a shared project header for standalone Forms. Inspect live candidates and existing consumer mappings, and agree which callable user initialization/server rules the Form must invoke, how parameter values should be initialized, whether values must instead be transferred to controls on server load, and whether a paired footer has an ordering rule. If no shared framework is wanted, persist a deliberate `none`:
 
 ```powershell
-& '<k2-builder-root>\scripts\k2env.ps1' inspect-framework --name spk2-local --hint 'psf'
+& '<k2-builder-root>\scripts\k2env.ps1' inspect-framework --name spk2-local --hint 'Header'
 & '<k2-builder-root>\scripts\k2env.ps1' set-common-header --name spk2-local --view '<exact-name-or-guid>' --footer '<exact-name-or-guid>' --instance-name Header --title '' --collapsible false --initialize-event Init --server-rule ServerPreRender --server-load-order rules-then-transfers --parameter 'AppId={{solution.code}}' --control-transfer 'Main Header Data Label={{form.name}}' --control-transfer 'Sub Header Data Label={{application.name}}'
 & '<k2-builder-root>\scripts\k2env.ps1' set-common-header --name spk2-local --no-common-header
 ```

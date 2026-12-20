@@ -146,7 +146,7 @@ if ($actualVersion -cne 'k2build 0.43.0') {
 }
 $environmentExecutable = Join-Path $skillRoot "tool\K2EnvironmentCli\bin\$Configuration\k2env.exe"
 $environmentVersion = (& $environmentExecutable version | Out-String).Trim()
-if ($environmentVersion -cne 'k2env 0.11.0') {
+if ($environmentVersion -cne 'k2env 0.12.0') {
     throw "Unexpected k2env version output: $environmentVersion"
 }
 
@@ -163,6 +163,18 @@ try {
         (Join-Path $capabilityEnvironmentRoot 'capability-test.json'),
         ($capabilityProfile | ConvertTo-Json -Depth 10),
         [Text.UTF8Encoding]::new($false))
+    $reserve=@('reserve-short-code','--root',$capabilityTestRoot,'--name','capability-test','--code','TST','--solution','TST.Reservation')
+    $regFile=Join-Path $capabilityEnvironmentRoot 'capability-test.json'
+    $null=& $environmentExecutable @reserve
+    if($LASTEXITCODE -ne 0){throw 'Cannot create an offline test reservation.'}
+    $before=(Get-FileHash -LiteralPath $regFile).Hash
+    foreach($flags in @('--new-only','--new-only --live --adopt-existing','--new-only --live')){
+        $switches=$flags -split ' '
+        $result=& $environmentExecutable @reserve @switches 2>&1 | Out-String
+        if($LASTEXITCODE -eq 0 -or $result -notmatch 'new-only reservation' -or (Get-FileHash -LiteralPath $regFile).Hash -cne $before){
+            throw 'A new reservation must reject an existing code, adoption or offline use without writing.'
+        }
+    }
     $testFlowId = '11111111-1111-1111-1111-111111111111'
     $unavailable = (& $environmentExecutable set-langflow --root $capabilityTestRoot --name capability-test --langflow-url 'http://127.0.0.1:1' --langflow-flow-id $testFlowId --output json | Out-String) | ConvertFrom-Json
     if ($LASTEXITCODE -ne 0 -or
@@ -244,4 +256,4 @@ finally {
 & "$PSScriptRoot/test-data-contract.ps1"
 & "$PSScriptRoot/test-composition.ps1"
 & "$PSScriptRoot/test-document-integration.ps1"
-Write-Output "k2-builder 0.43.0 validation passed ($Configuration); k2env 0.11.0 built at $environmentExecutable."
+Write-Output "k2-builder 0.43.0 validation passed ($Configuration); k2env 0.12.0 built at $environmentExecutable."
