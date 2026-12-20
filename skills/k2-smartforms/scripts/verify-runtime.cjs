@@ -217,7 +217,9 @@ async function verify(){
     let preview;
     if(process.argv[7]){
       step="bind reviewed preview assets";
-      const deployed=JSON.parse(fs.readFileSync(path.join(path.dirname(manifest),"style-profile-manifest.json"),"utf8").replace(/^\uFEFF/,""));
+      const candidates=["style-profile-manifest.json","style/profile.json"].map(f=>path.join(path.dirname(manifest),f)).filter(f=>fs.existsSync(f));
+      assert.equal(candidates.length,1,"Select a single deployed profile manifest.");
+      const deployed=JSON.parse(fs.readFileSync(candidates[0],"utf8").replace(/^\uFEFF/,""));
       const attach=require("./runtime-preview.cjs").prepare(input,deployed,process.argv[7]);
       const expected=landing(contract.form).pathname.toLowerCase();
       preview=await attach(p,q=>safe(q)&&new URL(q.url()).pathname.toLowerCase()===expected);

@@ -59,6 +59,25 @@ async function fit(page,width,profile,checkChart=false){
  }
  return audit;
 }
+// Relative K2 resources share a path. The method, lowercase control tag and
+// versioned fileName disambiguate them. Never match by handler path alone.
+function profileRequest(page,profile,file){
+ const source=new URL(page.url());
+ if(!profile.packaged){
+  const expected=profile.hosting.baseUrl+'/'+file.target;
+  return u=>u.origin+u.pathname===expected;
+ }
+ const tag=profile.packaged.tag;
+ const expected=new URL(file.url,source);
+ const method=file.type==='css'?'GETCUSTOMCONTROLSTYLEFILE':'GETCUSTOMCONTROLSCRIPTFILE';
+ const name=file.target;
+ check(expected.origin===source.origin&&source.protocol==='https:'&&expected.pathname==='/Runtime/Runtime/AnonymousResources.ashx'&&
+  expected.search==='?method='+method+'&controlName='+tag+'&fileName='+name&&name.startsWith(tag+'-')&&
+  !expected.hash&&!expected.username&&!expected.password,'Unexpected profile resource URL.');
+ return url=>url.origin===expected.origin&&url.pathname===expected.pathname&&
+  [...expected.searchParams].every(([k,v])=>url.searchParams.getAll(k).length===1&&url.searchParams.get(k)===v)&&
+  !url.searchParams.has('fileHash');
+}
 async function appearance(x,page,tabs){
  const {code,spec,dir}=x;
  if(!spec.application.styleProfile)return;
@@ -72,13 +91,17 @@ async function appearance(x,page,tabs){
   check(header&&bar&&header.y+header.height<=bar.y+1,'Tab strip is not below the shared header.');
  }
  const profile=json(path.join(dir,'style','profile.json'));
- const urls=profile.styleProfile.files.map(p=>new URL(profile.hosting.baseUrl+'/'+p.target).href);
- const passed=await page.evaluate(expected=>{
-  const rows=performance.getEntriesByType('resource').map(row=>new URL(row.name).origin+new URL(row.name).pathname);
-  return expected.every(url=>rows.filter(h=>h===url).length===1)&&
-   getComputedStyle(document.querySelector('.runtime-form')).getPropertyValue('--k2sp-accent').trim().length>0;
- },urls);
- check(passed,'Missing or duplicate profile resources.');
+ if(profile.packaged){
+  check(profile.packaged.tag===code.toLowerCase()+'-profile-assets'&&
+   (await page.locator(profile.packaged.tag).count())===0,'The profile carrier must be unplaced.');
+ }
+ const observed=await page.evaluate(()=>({
+   rows:performance.getEntriesByType('resource').map(r=>r.name).filter(h=>h.startsWith(location.origin+'/')),
+   colour:getComputedStyle(document.querySelector('.runtime-form')).getPropertyValue('--k2sp-accent').trim()
+ }));
+ const rows=observed.rows.map(u=>new URL(u));
+ check(observed.colour&&profile.styleProfile.files.length===3&&profile.styleProfile.files.every(f=>
+   rows.filter(profileRequest(page,profile,f)).length===1),'Missing or duplicate profile resources.');
 }
 async function nativeFallback(x){
  const {owner,home,dir,code,mark,step}=x;
@@ -86,10 +109,10 @@ async function nativeFallback(x){
  const blocked=profile.styleProfile.files.find(f=>f.type==='js');
  check(blocked,'Missing progressive enhancement.');
  const p=await home(owner);
- const url=profile.hosting.baseUrl+'/'+blocked.target;
+ const matches=profileRequest(p.t,profile,blocked);
  let count=0;
  step('native fallback without profile script');
- await p.t.route(request=>request.origin+request.pathname===url,route=>{count++;return route.abort('blockedbyclient')});
+ await p.t.route(matches,route=>{count++;return route.abort('blockedbyclient')});
  await p.reload();await owner.verify(p.t);
  check(count===1&&!await p.t.locator('[data-k2-workspace]').count(),'Did not isolate the optional script.');
  await p.click('New');await p.field('txtSubject').waitFor();
@@ -97,4 +120,4 @@ async function nativeFallback(x){
  await p.t.close();
  mark('native navigation and inputs when the profile script is blocked');
 }
-module.exports={fit,appearance,nativeFallback,projectBadge};
+module.exports={fit,appearance,nativeFallback,projectBadge,profileRequest};

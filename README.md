@@ -1,6 +1,8 @@
 # Nintex K2 Skills
 
-Start with [composable application design](docs/composable-applications.md) for discovery, hybrid documents and native build waves. See [qualification criteria](docs/l5-delivery.md) and [three short business prompts](docs/qualification-prompts.md) for signed-in end-to-end trials. The [1.3.1 results](docs/l5-results.md) record three independent builds, interruptions and the tested limits.
+See [phase status and remaining gaps](docs/phase-status.md). Start with [composable application design](docs/composable-applications.md) for discovery, hybrid documents and native build waves. See [qualification criteria](docs/l5-delivery.md) and [three short business prompts](docs/qualification-prompts.md) for signed-in end-to-end trials. The [1.3.1 results](docs/l5-results.md) record three independent builds, interruptions and the tested limits.
+
+Generated workspaces with custom CSS and JavaScript now use [package-carried Style Profile assets](skills/k2-style-profiles/references/packaged-assets.md) by default. The control stays off Forms and Views. This avoids per-project IIS edits. See [memory checks](skills/k2-style-profiles/references/less-memory.md) and the [live migration results](docs/profile-delivery.md).
 
 
 Build self-hosted K2 Five applications from manifests, not clicks. Ten portable Agent Skills and ten operational tools create SQL-, SmartBox-, JSSP-, or custom .NET-backed SmartObjects, modern Web Component controls, custom Style Profiles, modern SmartForms, and HTML5 workflows; assemble complete verified solutions; and promote them through guarded K2 Package and Deployment releases.

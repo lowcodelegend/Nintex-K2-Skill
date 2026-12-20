@@ -74,14 +74,45 @@ foreach($phase in $waves){
   $expect+=@("Workflow/$code.Route work","HTML5Process/$($trial.process)")
   Require-Result (($package.references -join ',') -ceq "$code.Core") 'Unexpected service instance'
  }
- if($styled){$expect+="StyleProfile/$code.Workspace"}
+ $carrierFiles=$null
+ if($phase -eq 'control'){$expect+="Control/$tag"}
+ if($styled){
+  $expect+="StyleProfile/$code.Workspace"
+  $profile=Read-Proof 'style/profile.json'
+  Require-Result ($verification.sha256.'style/profile.json' -ceq (Get-FileHash -LiteralPath "$dir/style/profile.json").Hash) 'Style Profile receipt'
+  if($profile.packaged){
+   $carrierFiles=& "$PSScriptRoot/../../k2-style-profiles/scripts/Test-K2PackagedAssets.ps1" -Profile "$dir/style/profile.json" -Code $code
+   $expect+="Control/$($carrierFiles.tag)"
+  }
+ }
  Require-Result ((($package.definitions|Sort-Object) -join '|') -ceq (($expect|Sort-Object) -join '|')) "Unexpected artifact dependency at $phase"
  $hosted=@($package.assets|Where-Object kind -ceq hosted)
  $controls=@($package.assets|Where-Object kind -ceq 'modern-control')
- Require-Result ($controls.Count -eq [int]($phase -eq 'control') -and $hosted.Count -eq $(if($styled){3}else{0}) -and
-  $package.assets.Count -eq $controls.Count+$hosted.Count) "Unplanned asset at $phase"
- if($styled){
-  $profile=Read-Proof 'style/profile.json'
+ $resourceControls=@($package.assets|Where-Object kind -ceq 'profile-control')
+ Require-Result ($controls.Count -eq [int]($phase -eq 'control') -and $hosted.Count -eq $(if($styled -and !$carrierFiles){3}else{0}) -and
+  $resourceControls.Count -eq [int][bool]$carrierFiles -and $package.assets.Count -eq $controls.Count+$hosted.Count+$resourceControls.Count) "Unplanned asset at $phase"
+ if($carrierFiles){
+  foreach($file in 'style/carrier-live.json','style/resources.json','style/owned.json'){
+   Require-Result ($verification.sha256.$file -ceq (Get-FileHash -LiteralPath "$dir/$file").Hash) "Changed asset evidence at $phase"
+  }
+  $links=Read-Proof 'style/resources.json'
+  $controlRecord=Read-Proof 'style/carrier-live.json'
+  $managed=Read-Proof 'style/owned.json'
+  $t=$carrierFiles.tag
+  $isolation=$designer.carrier
+  Require-Result ($links.Count -eq 3 -and $managed.delivery -ceq 'package' -and $managed.tag -ceq $t -and
+   $managed.sha256 -ceq $carrierFiles.sha256 -and $controlRecord.tag -ceq $t -and $controlRecord.id -and [guid]$controlRecord.id -ne [guid]::Empty -and
+   $controlRecord.sha256 -ceq $carrierFiles.sha256 -and $resourceControls[0].name -ceq $t -and
+   $resourceControls[0].sha256 -ceq $carrierFiles.sha256) "Carrier ownership at $phase"
+  Require-Result ($isolation.counts.$t -eq 1 -and $isolation.nodes -gt 0 -and $isolation.landingVisible -eq $true -and
+   $isolation.diff -eq 0 -and $isolation.pageErrors -eq 0 -and $isolation.failedAssets -eq 0) "Carrier Designer isolation at $phase"
+  foreach($file in $carrierFiles.files){
+   $actual=@($links|Where-Object file -ceq $file.target)
+   $content=if($file.type -eq 'css'){@('text/css')}else{@('application/javascript','text/javascript')}
+   Require-Result ($actual.Count -eq 1 -and $actual[0].status -eq 200 -and $actual[0].mime -in $content -and
+     $actual[0].trailingCRLF -is [bool] -and $actual[0].sha256 -ceq (Get-FileHash -LiteralPath "$dir/style/$($file.source)").Hash) "Carrier resource content at $phase"
+  }
+ }elseif($styled){
   foreach($file in $profile.styleProfile.files){
    $match=@($hosted|Where-Object name -ceq $file.target)
    Require-Result ($file.source -cmatch '^[a-zA-Z0-9_.-]+[.](?:css|js)$' -and $match.Count -eq 1 -and

@@ -118,7 +118,14 @@ if($concurrency -eq 'revision'){$deps+='Reject stale writes and reconcile repeat
 $styled=$d.styleProfile -or $d.customCode
 $custom='gantt' -in $cap -or $d.control
 $waves=@('native')
-if($styled){$waves+='style';$deps+='Style Profile and referenced assets'}
+if($styled){
+ $waves+='style'
+ if($portability -eq 'definitions-only' -or ($d.PSObject.Properties['customCode'] -and !$d.customCode)){
+  $deps+='Native Style Profile colours only. Do not register a control or publish scripts.'
+ }else{
+  $deps+='For custom CSS or JS, include the unplaced control and profile explicitly, then verify the target K2 resource URLs.'
+ }
+}
 if($custom){$waves+='control';$deps+='Control package, registration and Designer isolation test'}
 $wave=Choice wave $waves native
 if($wave -ne 'native' -and !$d.nativeVerified){$checks+='Verify native wave first'}

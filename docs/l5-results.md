@@ -4,6 +4,8 @@
 
 Run the [three business requests](qualification-prompts.md) using the [qualification criteria](l5-delivery.md). The requests are four short paragraphs in total. Give a new operator its own business paragraph and the common paragraph. Environment selection, private test identities and permission to make synthetic changes come separately.
 
+See [phase status](phase-status.md) and the subsequent [profile delivery change](profile-delivery.md).
+
 ## Release and method
 
 - Eight installed application skills came from suite **1.3.1**, commit `55a6a5c1c372ffff94d48dbe729ca5d623049e23`. The two optional broker skills remained unchanged. The test server ran self-hosted K2 Five. There was no custom broker installation.

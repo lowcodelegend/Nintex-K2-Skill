@@ -7,9 +7,7 @@ description: Create, deploy and troubleshoot K2 Five Style Profiles, hosted or K
 For new applications follow [build waves](../k2-builder/references/view-waves.md). Verify a profile-free native baseline before adding a requested profile and reviewed assets.
 
 
-Follow the builder profile and project feedback process. Use an existing application category and unique names. For hosted files, copy `assets/template` into the solution and keep source files outside K2 installation directories.
-
-For a single KSPX without separate IIS hosting, use [packaged CSS and JavaScript](references/packaged-assets.md) on compatible K2 5.9+ servers. Include the carrier control explicitly in P&D and leave it off Forms and Views. Skip the IIS setup and verify both filename URLs in Runtime.
+Follow Builder environment and feedback guidance. Prefer native profile colours when sufficient. For generated workspaces with approved CSS/JS, default to [packaged assets](references/packaged-assets.md) on compatible K2. The project Web Component stays unplaced. Include it and its Style Profile explicitly in P&D. Verify links, public bytes, Designer and Runtime. Avoid IIS changes. See [Less memory](references/less-memory.md).
 
 - [List controls](references/list-controls.md) — responsive native filter tools, Quick Search, preset buttons, wide grids, pagers, focus, forced colours and mobile checks.
 - [Colour schemes](references/color-schemes.md) — edit palette.json, generate the adapter from installed Variables_Dynamic.css, and test variable and contextual coverage. Regenerate after K2 upgrades.

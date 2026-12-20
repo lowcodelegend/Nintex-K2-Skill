@@ -26,6 +26,7 @@
     <Reference Include="System" />
     <Reference Include="System.Core" />
     <Reference Include="System.Data" />
+    <Reference Include="SourceCode.Forms.Authoring"><HintPath>$(K2InstallDir)\Bin\SourceCode.Forms.Authoring.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="SourceCode.Forms.Management"><HintPath>$(K2InstallDir)\Bin\SourceCode.Forms.Management.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="System.IO.Compression" />
     <Reference Include="System.Web.Extensions" />

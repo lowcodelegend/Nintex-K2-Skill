@@ -27,13 +27,28 @@ namespace K2StyleProfilesCli
                 throw new CliException("IIS appcmd was not found: " + AppCmdPath);
         }
 
-        public void Deploy()
+        public void CheckHostingPermission(bool allowIis)
+        {
+            if (!_manifest.Hosting.Enabled) return;
+            var root = Path.GetFullPath(Environment.ExpandEnvironmentVariables(_manifest.Hosting.PhysicalPath));
+            if (!allowIis && _manifest.Hosting.ConfigureIis)
+                RequireMapping(root, false);
+            else if (!_manifest.Hosting.ConfigureIis && !Directory.Exists(root))
+                throw new CliException("Use an existing approved asset directory when configureIis is false.");
+        }
+
+        public void Deploy(bool allowIis)
         {
             if (!_manifest.Hosting.Enabled) return;
             CheckInputs();
             var root = Path.GetFullPath(Environment.ExpandEnvironmentVariables(_manifest.Hosting.PhysicalPath));
-            Directory.CreateDirectory(root);
-            if (_manifest.Hosting.ConfigureIis) EnsureVirtualDirectory(root);
+            CheckHostingPermission(allowIis);
+            if (_manifest.Hosting.ConfigureIis)
+            {
+                if (allowIis) Directory.CreateDirectory(root);
+                RequireMapping(root, allowIis);
+            }
+            if (!Directory.Exists(root)) throw new CliException("Missing approved asset directory.");
             foreach (var file in _manifest.GetHostedAssets().Where(x => !string.IsNullOrWhiteSpace(x.Source)))
             {
                 var destination = ResolveDestination(root, file.Target);
@@ -98,7 +113,7 @@ namespace K2StyleProfilesCli
             }
         }
 
-        private void EnsureVirtualDirectory(string physicalPath)
+        private void RequireMapping(string physicalPath, bool allowIis)
         {
             var key = _manifest.Hosting.ApplicationPath.TrimEnd('/') + _manifest.Hosting.VirtualPath;
             var existing = RunAppCmd("list vdir /app.name:\"" + _manifest.Hosting.ApplicationPath + "\" /path:" + _manifest.Hosting.VirtualPath + " /text:physicalPath", true).Trim();
@@ -109,6 +124,7 @@ namespace K2StyleProfilesCli
                 Console.WriteLine("IIS virtual directory: existing (" + key + ")");
                 return;
             }
+            if (!allowIis) throw new CliException("New IIS mapping refused. Use packaged assets, existing hosting, or explicitly authorize --allow-iis.");
             RunAppCmd("add vdir /app.name:\"" + _manifest.Hosting.ApplicationPath + "\" /path:" + _manifest.Hosting.VirtualPath + " /physicalPath:\"" + physicalPath + "\"", false);
             Console.WriteLine("IIS virtual directory: created (" + key + " -> " + physicalPath + ")");
         }

@@ -1,5 +1,7 @@
 # Style Profile manifest
 
+[Packaged workspaces](packaged-assets.md) use typed relative file URLs, `hosting.enabled=false`, `configureIis=false` and a separate resource verifier. The following example is for an existing approved file host.
+
 The JSON root contains `schemaVersion`, `name`, `k2`, `styleProfile`, `hosting`, and `verification`.
 
 ```json
@@ -34,7 +36,7 @@ The JSON root contains `schemaVersion`, `name`, `k2`, `styleProfile`, `hosting`,
   },
   "hosting": {
     "enabled": true,
-    "configureIis": true,
+    "configureIis": false,
     "siteName": "K2",
     "applicationPath": "K2/",
     "virtualPath": "/OPSAssets",
@@ -74,14 +76,14 @@ The JSON root contains `schemaVersion`, `name`, `k2`, `styleProfile`, `hosting`,
 - `files`: ordered CSS/JS contract. `type` is `css` or `js`.
 - `source`: path relative to the manifest. Required for managed hosting and byte verification.
 - `target`: single destination filename. Paths and traversal are rejected.
-- `url`: optional explicit absolute asset URL. When omitted, the CLI combines `hosting.baseUrl` and `target`.
+- `url`: a typed same-origin K2 resource path or an approved absolute HTTPS URL. When omitted, the CLI combines `hosting.baseUrl` and `target`.
 
 K2 stores file URLs percent-encoded. Manifests always use normal decoded URLs.
 
 ## `hosting`
 
 - `enabled=false`: do not copy files or configure IIS; every file must provide `url`.
-- `configureIis=true`: create the exact virtual directory if absent. If it exists with another physical path, stop without changing it.
+- `configureIis` defaults to false. Use a pre-existing directory. Only select true for an approved mapping. New mappings also require `--allow-iis`. Stop on mismatched paths.
 - `applicationPath`: IIS application name, normally `K2/`.
 - `virtualPath`: application-relative path beginning with `/`.
 - `physicalPath`: dedicated absolute directory outside K2 installation folders.

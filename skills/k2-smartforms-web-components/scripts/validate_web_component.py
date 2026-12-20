@@ -18,6 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from control_css import validate_css
+from profile_assets import TAG as CARRIER_TAG, validate_carrier
 
 
 LEGACY_PATTERNS = {
@@ -365,6 +366,10 @@ def validate_files(files: dict[str, bytes], expected_tag=None) -> list[str]:
         _check_name(relative)
         if relative not in files:
             errors.append("Declared resource not found: " + relative)
+    try:
+        profile_code = validate_carrier(files, manifest)
+    except ValueError as exc:
+        return errors + [str(exc)]
     texts = {}
     for relative, data in files.items():
         if relative not in declared:
@@ -386,7 +391,8 @@ def validate_files(files: dict[str, bytes], expected_tag=None) -> list[str]:
             errors.append(f"Legacy custom-control token '{match.group(0)}' is forbidden: {relative}")
         if path.suffix.lower() == ".css" and isinstance(tag, str) and TAG_RE.fullmatch(tag):
             design_only = relative in _strings(manifest.get("designtimeStyleFileNames")) and relative not in _strings(manifest.get("runtimeStyleFileNames"))
-            errors.extend(validate_css(text, tag, relative, design_only))
+            scope = profile_code if relative in _strings(manifest.get("runtimeStyleFileNames")) else None
+            errors.extend(validate_css(text, tag, relative, design_only, profile=scope))
             if re.search(r":host\b", text, re.I) and not path.name.startswith(tag + "-"):
                 errors.append(f"{relative}: prefix shadow stylesheet filenames with {tag}- to isolate the K2 style cache")
         if path.suffix.lower() in {".css", ".js"}:
@@ -408,6 +414,8 @@ def validate(source: Path) -> list[str]:
 
 
 def check_placement(manifest, plan):
+    if CARRIER_TAG.fullmatch(str(manifest.get("tagName", ""))):
+        return ["Profile assets must remain unplaced. Apply the Style Profile to the Form."]
     """Support a generated Web Component placement or a complete SmartForms manifest."""
     tag = manifest["tagName"]
     if "application" in plan:

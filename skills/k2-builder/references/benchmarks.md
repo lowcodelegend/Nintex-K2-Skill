@@ -20,7 +20,7 @@ For a case demo with realistic synthetic content, add an `exampleCase` to the to
 
 Protected presets use application-owned SQL on localhost, advanced SmartObjects with connected user mappings and K2 roles, native Forms and real K2 work. No new broker. K2 File values are stored in the protected application database. The inbox is local. Email is disabled. Allow the synthetic clock, policy and test membership changes only on these isolated projects.
 
-All begin unstyled. To add a Style Profile with scoped hosted CSS and JS set `applicationDesign.styleProfile` and `customCode` true. Select those extensions only with user approval. A requested Gantt keeps its native list. The later control wave registers a project-specific package after Designer isolation checks. Use separate hosting and registration plans for promotion.
+Start unstyled. For an approved custom workspace, set `applicationDesign.styleProfile` and `customCode` true. The Style step registers an [unplaced asset control](../../k2-style-profiles/references/packaged-assets.md) with named public URLs. It makes no IIS changes. The later Gantt wave retains its native list. Include both controls explicitly for promotion.
 
 ## Run from the installed Builder directory in PowerShell 7
 

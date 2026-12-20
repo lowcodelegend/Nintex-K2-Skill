@@ -7,6 +7,8 @@ description: Build, validate, package, register and troubleshoot modern K2 5.9+ 
 For new applications follow [build waves](../k2-builder/references/view-waves.md) even for explicit advanced controls. Verify the native alternative first and complete the requested component afterward.
 
 
+For an unplaced [Style Profile asset control](../k2-style-profiles/references/packaged-assets.md), use the dedicated generator and check profile links before removal. It never goes on a Form or View. The following placement rules apply to ordinary controls.
+
 Use native controls when sufficient. Follow the builder environment and feedback process. Use SmartForms for placement and rules and Style Profiles for application styling.
 
 1. Read the [manifest contract](references/manifest-contract.md). Scaffold with `scripts/scaffold-control.ps1` or adapt `assets/case-gantt`. Use an application-specific lowercase tag. Match the display name, tag, both registrations and placement. Prefix resource filenames with the full tag.

@@ -35,7 +35,7 @@ namespace K2StyleProfilesCli
                 case "deploy":
                     RequireConfirmation(options, "deploy");
                     manager.Doctor();
-                    manager.Deploy();
+                    manager.Deploy(HasFlag(options, "allow-iis"));
                     Console.WriteLine("DEPLOYMENT SUCCEEDED: " + manifest.Name);
                     return 0;
                 case "verify":
@@ -69,7 +69,7 @@ namespace K2StyleProfilesCli
             else Console.WriteLine("  K2 action: conflict (artifact exists and replacement is disabled)");
             if (manifest.Hosting.Enabled)
             {
-                Console.WriteLine("  IIS virtual directory: " + manifest.Hosting.ApplicationPath.TrimEnd('/') + manifest.Hosting.VirtualPath + " -> " + Environment.ExpandEnvironmentVariables(manifest.Hosting.PhysicalPath));
+                Console.WriteLine((manifest.Hosting.ConfigureIis ? "  IIS mapping (creation needs --allow-iis): " : "  Existing asset directory only: ") + manifest.Hosting.ApplicationPath.TrimEnd('/') + manifest.Hosting.VirtualPath + " -> " + Environment.ExpandEnvironmentVariables(manifest.Hosting.PhysicalPath));
                 Console.WriteLine("  Hosting action: copy " + manifest.GetHostedAssets().Count(x => !string.IsNullOrWhiteSpace(x.Source)) + " asset(s)");
             }
             else Console.WriteLine("  Hosting action: none (external URLs)");
@@ -129,7 +129,7 @@ namespace K2StyleProfilesCli
             return value == "help" || value == "--help" || value == "-h" || value == "/?";
         }
 
-        private static void PrintVersion() { Console.WriteLine("k2style 0.17.1"); }
+        private static void PrintVersion() { Console.WriteLine("k2style 0.18.0"); }
 
         private static void PrintHelp()
         {
@@ -138,7 +138,7 @@ namespace K2StyleProfilesCli
             Console.WriteLine("Usage:");
             Console.WriteLine("  k2style doctor  --manifest <path>");
             Console.WriteLine("  k2style plan    --manifest <path>");
-            Console.WriteLine("  k2style deploy  --manifest <path> --confirm");
+            Console.WriteLine("  k2style deploy  --manifest <path> --confirm [--allow-iis]");
             Console.WriteLine("  k2style verify  --manifest <path>");
             Console.WriteLine("  k2style inspect --manifest <path> [--definition]");
             Console.WriteLine("  k2style cleanup --manifest <path> --confirm [--assets]");

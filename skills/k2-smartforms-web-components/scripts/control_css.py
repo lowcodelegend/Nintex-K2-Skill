@@ -87,7 +87,15 @@ def _resources(tokens, report):
             _resources(t.content, report)
 
 
-def validate_css(text: str, tag: str, filename: str, designer: bool) -> list[str]:
+def validate_css(text: str, tag: str, filename: str, designer: bool, *, profile=None) -> list[str]:
+    # The separate carrier contract must already have matched. Never enable this for
+    # Designer CSS, ordinary controls, placement checks or the Designer CSSOM audit.
+    if profile:
+        from profile_assets import guard, tag_for
+        if designer or tag != tag_for(profile):
+            return [f"{filename}: invalid profile scope"]
+        prefix = guard(profile) + " "
+        marker = f'[data-k2-workspace="{profile}"]'
     errors = []
 
     def report(token, message):
@@ -103,7 +111,7 @@ def validate_css(text: str, tag: str, filename: str, designer: bool) -> list[str
                 allowed = {"width": "100%", "max-width": "none", "display": "block"}
                 if d.important or allowed.get(d.lower_name) != css.serialize(d.value).strip().lower():
                     report(d, "Designer wrapper permits width 100%, max-width none or display block only")
-            if d.name in _THEME:
+            if d.name in _THEME and not profile:
                 report(d, "consume the K2 theme variable with a fallback instead of defining " + d.name)
             _resources(d.value, report)
 
@@ -115,7 +123,7 @@ def validate_css(text: str, tag: str, filename: str, designer: bool) -> list[str
             if rule.type == "at-rule":
                 if rule.lower_at_keyword in _GROUPS and rule.content is not None:
                     rules(css.parse_rule_list(rule.content, skip_comments=True, skip_whitespace=True), depth + 1)
-                elif rule.lower_at_keyword == "keyframes" and rule.content is not None:
+                elif not profile and rule.lower_at_keyword == "keyframes" and rule.content is not None:
                     names = _parts(rule.prelude)
                     if len(names) != 1 or names[0].type != "ident" or not names[0].value.startswith(tag + "-"):
                         report(rule, "prefix animation names with " + tag + "-")
@@ -131,6 +139,14 @@ def validate_css(text: str, tag: str, filename: str, designer: bool) -> list[str
             elif rule.type == "qualified-rule":
                 wrapper = False
                 for branch in _branches(rule.prelude):
+                    if profile:
+                        # Every branch, including each branch inside @media, must require
+                        # the project marker on a non-Designer page before matching.
+                        value = css.serialize(branch).strip()
+                        rest = value[len(prefix):]
+                        if not value.startswith(prefix) or not rest.startswith((".theme-entry", marker, ".runtime-form"+marker)):
+                            report(rule, "missing the exact Runtime project guard")
+                        continue
                     anchor = _anchor(branch, tag, designer)
                     if not anchor:
                         sample = css.serialize(branch).strip().replace("\n", " ")[:100]

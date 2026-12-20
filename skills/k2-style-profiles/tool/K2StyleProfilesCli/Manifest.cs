@@ -222,7 +222,7 @@ namespace K2StyleProfilesCli
         {
             SiteName = "K2";
             ApplicationPath = "K2/";
-            ConfigureIis = true;
+            ConfigureIis = false;
             AdditionalFiles = new List<StyleFileOptions>();
         }
     }

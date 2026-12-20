@@ -5,7 +5,7 @@ $tokens=$null;$errors=$null
 $ast=[Management.Automation.Language.Parser]::ParseFile((Resolve-Path -LiteralPath $scriptPath),[ref]$tokens,[ref]$errors)
 if($errors.Count){throw 'Package script does not parse.'}
 # Import only pure configuration functions; tests require no K2 snap-in/server.
-foreach($name in @('Get-ArtifactNamespace','Get-ExcludeNamespace','Get-SelectedPackageArtifacts','Write-PackageConfiguration','Assert-PackageInventory')){
+foreach($name in @('Get-OptionalValue','Get-ExplicitArtifacts','Get-ArtifactNamespace','Get-ExcludeNamespace','Get-SelectedPackageArtifacts','Write-PackageConfiguration','Assert-PackageInventory')){
  $function=$ast.FindAll({param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst]},$true)|Where-Object Name -eq $name
  if(@($function).Count -ne 1){throw ('Missing function '+$name)}
  . ([scriptblock]::Create($function.Extent.Text))
@@ -21,7 +21,9 @@ $plan=[pscustomobject]@{
  Artifacts=@(
   [pscustomobject]@{Type='Form';Name='APP.Intake';Source='category'},
   [pscustomobject]@{Type='Form';Name='APP.Dashboard';Source='category'},
-  [pscustomobject]@{Type='View';Name='APP.Editor';Source='explicit'}
+  [pscustomobject]@{Type='View';Name='APP.Editor';Source='explicit'},
+  [pscustomobject]@{Type='StyleProfile';Name='APP.Workspace';Source='category'},
+  [pscustomobject]@{Type='Control';Name='app-profile-assets';Source='explicit'}
  )
  DataDecisions=@(
   [pscustomobject]@{SmartObject='APP_Status';PackageData=$true},
@@ -34,10 +36,17 @@ try{
  [xml]$configuration=Get-Content -LiteralPath $file -Raw
  $ns=[Xml.XmlNamespaceManager]::new($configuration.NameTable);$ns.AddNamespace('p','http://schemas.k2.com/Package')
  $members=@($configuration.SelectNodes('/p:c/p:p/p:incs/p:i',$ns))
- Assert ($members.Count -eq 4) 'Category-derived Forms were omitted when explicit includes exist.'
+ Assert ($members.Count -eq 6) 'Category-derived Forms were omitted when explicit includes exist.'
  Assert (@($members|Where-Object {$_.GetAttribute('n') -eq 'APP.Intake'}).Count -eq 1) 'Nested category Form is explicitly selected.'
  Assert (@($members|Where-Object {$_.GetAttribute('n') -eq 'APP_Requests'}).Count -eq 0) 'Excluded transactional data must remain excluded.'
  Assert ($configuration.SelectSingleNode('/p:c/p:p',$ns).GetAttribute('validate') -eq 'true') 'Native validation must remain enabled.'
+ $extra=@(Get-ExplicitArtifacts ([pscustomobject]@{artifacts=$plan.Artifacts[3,4]}))
+ Assert ($extra.Count -eq 2) 'Explicit profile and carrier support.'
+ foreach($item in $extra){
+  $row=@($members|Where-Object {$_.GetAttribute('n') -eq $item.Name})
+  Assert ($row.Count -eq 1 -and $row[0].GetAttribute('ns') -ceq ('urn:SourceCode/SmartForms/'+$item.Type)) 'Use the exact profile and control namespaces.'
+ }
+ AssertFailure {Get-ExplicitArtifacts ([pscustomobject]@{artifacts=@([pscustomobject]@{type='Control';name='APP Assets'})})} 'registered modern control tag'
  # Native Write-PackageConfig uses the dataset artifact display name.
  $data=$members|Where-Object {$_.GetAttribute('ns') -like '*/SmartObjectData?*'}
  $data.SetAttribute('n','APP_Status Data')

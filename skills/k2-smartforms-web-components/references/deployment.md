@@ -31,6 +31,10 @@ The live ZIP is available in the List method's ZipFile field on the tested serve
 
 For production, heed Nintex's warning about editing a control with live instances. Prefer a parallel tag and explicit migration for breaking resource, event, method, property or data changes. Verify on an authorized separate target before promotion. Use K2 Package and Deployment for application promotion where applicable. Inspect the actual packaged dependencies and resources with the package skill. Independently validate each source ZIP. Manual Management and P&D operations do not run this CLI's safeguards. See [Nintex considerations](https://help.nintex.com/en-US/nintexautomation/userguide/5.9.1/Content/Create/K2Designer/Controls/CustomControl/CustomControls.htm).
 
+## Profile links
+
+`inspect` checks visible Style Profiles for named resource links even with zero dependency rows. Use `check-removal --tag TAG --expected-id GUID` for a read-only test. A control can serve CSS or JavaScript without appearing on a Form. Switch or detach all such links before replacing or deleting it, then recheck. Also inspect consumers outside the visible K2 inventory. [Packaged profiles](../../k2-style-profiles/references/packaged-assets.md) use a generated contract and exact filename URLs.
+
 ## Verification and recovery
 
 Refresh the landing page and run the [Designer and Runtime checks](testing.md). A metadata match alone cannot establish these results. If a resource returns 500, compare the requested hash against the previous version. Retry in a fresh tab without browser caching and check server logs. A stale compiled Form on this dev target requested the previous hashes after registration. With verified stale evidence and authorization, clear only the affected application cache, then verify fresh resources and each consumer. The [Nintex cache reference](https://help.nintex.com/en-us/k2five/devref/current/Content/Controls/Debug-Ctrls.htm) is legacy documentation. Verify applicability first. This server responded to `/Runtime/CacheControl.ashx?m=clear`. Avoid routine cache clearing, IIS recycling and service restarts.

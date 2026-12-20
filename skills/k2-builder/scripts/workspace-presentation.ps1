@@ -3,6 +3,7 @@ $styleScripts=(Resolve-Path "$b/../../k2-style-profiles/scripts").Path
 $styleCli="$styleScripts/k2style.ps1"
 . "$b/workspace-assets.ps1"
 . "$b/workspace-component.ps1"
+. "$b/workspace-carrier.ps1"
 function Test-RetirementContinuation([string]$part,[object]$receipt){
  # An interrupted trial can never qualify. A reviewed continuation can support removal only
  # when terminal state and actual process histories are independently checked again below.
@@ -119,11 +120,22 @@ function Set-WorkspaceWave([string]$phase,[string[]]$changed){
  "PASS $phase definitions and preserved identities. Inspect authenticated Runtime before accepting the wave."
 }
 function Add-WorkspaceStyle {
+ $design=$summary.applicationDesign
+ if($design.portability -eq 'definitions-only' -or ($design.PSObject.Properties['customCode'] -and !$design.customCode)){
+  throw 'This workspace wave adds custom CSS and JavaScript. For native colours only, use the native Style Profile route.'
+ }
  if($spec.application.styleProfile -or (Test-Path -LiteralPath "$dir/style/owned.json") -or (Test-Path -LiteralPath "$dir/style/before.json") -or (Test-Path -LiteralPath "$dir/style-forms.json")){throw 'Inspect existing style assets. Never overwrite a wave.'}
  if(!(Test-Path -LiteralPath "$dir/style/profile.json")){& "$styleScripts/New-K2WorkspaceProfile.ps1" -Forms $forms -Output "$dir/style"}
  $profilePath="$dir/style/profile.json"
- $map=Get-WorkspaceHosting
- if($map.exists -or (Test-Path -LiteralPath $map.path)){throw 'Existing IIS assets. Choose a new project.'}
+ $style=Read-Artifact $profilePath
+ if($style.packaged){
+  $meta=Get-ProfileCarrier
+  $map=[ordered]@{delivery='package';tag=$meta.tag;sha256=$meta.sha256}
+ }else{
+  if(!$AllowIis){throw 'Existing hosted profile draft. Confirm the approved mapping with -AllowIis or generate a packaged profile.'}
+  $map=Get-WorkspaceHosting
+  if($map.exists -or (Test-Path -LiteralPath $map.path)){throw 'Existing IIS assets. Choose a new project.'}
+ }
  Invoke-Bound "$b/Test-K2WorkspaceIdentity.ps1" @('Before',$forms)
  Invoke-Bound $styleCli @('plan','--manifest',$profilePath)
  Backup-Workspace style
@@ -131,9 +143,13 @@ function Add-WorkspaceStyle {
  $draft.application|Add-Member -NotePropertyName styleProfile -NotePropertyValue "$code.Workspace"
  Save-Artifact "$dir/style-forms.json" $draft
  Save-Artifact "$dir/style/owned.json" $map
- Invoke-Bound $styleCli @('deploy','--manifest',$profilePath,'--confirm')
+ if($style.packaged){Install-ProfileCarrier}
+ $deploy=@('deploy','--manifest',$profilePath,'--confirm')
+ if(!$style.packaged -and $AllowIis){$deploy+='--allow-iis'}
+ Invoke-Bound $styleCli $deploy
  Invoke-Bound "$b/Test-K2WorkspaceIdentity.ps1" @('Created',$forms)
  Invoke-Bound $styleCli @('verify','--manifest',$profilePath)
+ if($style.packaged){Invoke-Bound "$b/Test-K2ProfileAssetUse.ps1" @('Linked',$forms)}
  Invoke-Bound "$f/k2forms.ps1" @('reconcile','--manifest',"$dir/style-forms.json",'--confirm')
  Invoke-Bound "$b/Test-K2WorkspaceIdentity.ps1" @('Attached',"$dir/style-forms.json")
  Set-WorkspaceWave style @($spec.application.forms.name)
@@ -174,6 +190,13 @@ function Invoke-WorkspaceWave {
   $result=@($designerReceiptProof|Where-Object {$_ -cmatch '^\{"counts":'})
   if($result.Count -ne 1){throw 'Missing isolated Designer metrics.'}
   $metrics=$result[0]|ConvertFrom-Json
+  if($spec.application.styleProfile -and (Read-Artifact "$dir/style/profile.json").packaged){
+   $carrierResult=@(Test-CarrierDesigner)
+   $carrierResult
+   $json=@($carrierResult|Where-Object {$_ -cmatch '^\{"counts":'})
+   if($json.Count -ne 1){throw 'Missing Designer profile resource metrics.'}
+   $metrics|Add-Member carrier ($json[0]|ConvertFrom-Json)
+  }
   # The shell can load while a generated Form contains source or rule errors.
   # Confirm that opening the editor changed no versions, consumers or checkout states, even on failure.
   $readback="$dir/designer-$([guid]::NewGuid().ToString('N')).json"

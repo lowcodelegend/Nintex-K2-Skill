@@ -49,8 +49,9 @@ namespace K2StyleProfilesCli
             });
         }
 
-        public void Deploy()
+        public void Deploy(bool allowIis)
         {
+            _assets.CheckHostingPermission(allowIis);
             var savedGuid = WithFormsManager(manager =>
             {
                 var authoring = new FormsManagerStyleProfileAuthoringSession(manager);
@@ -71,7 +72,7 @@ namespace K2StyleProfilesCli
                             existing.Guid);
                         if (!existing.IsCheckedOut && DefinitionMatches(existing, currentJson))
                         {
-                            _assets.Deploy();
+                            _assets.Deploy(allowIis);
                             Console.WriteLine("Style Profile is already current: " + existing.DisplayName + " (" + existing.Guid + ", v" + existing.Version + ")");
                             return existing.Guid;
                         }
@@ -82,7 +83,7 @@ namespace K2StyleProfilesCli
                         }
                     }
                     var definition = BuildDefinition(currentJson);
-                    _assets.Deploy();
+                    _assets.Deploy(allowIis);
                     var saved = AuthenticatedStyleProfileGateway.DeployAndCheckIn(
                         authoring,
                         definition,
@@ -215,7 +216,7 @@ namespace K2StyleProfilesCli
                 {
                     var expected = _manifest.StyleProfile.Files[index];
                     var expectedType = expected.Type == "css" ? CustomFileType.Css : CustomFileType.Js;
-                    if (actualFiles[index].Type != expectedType ||
+                    if (actualFiles[index].IsDisabled || actualFiles[index].Type != expectedType ||
                         !string.Equals(Uri.UnescapeDataString(actualFiles[index].Url), _manifest.ResolveUrl(expected), StringComparison.Ordinal))
                         throw new CliException("Deployed Style Profile file " + (index + 1) + " does not match the manifest.");
                 }
@@ -267,7 +268,7 @@ namespace K2StyleProfilesCli
             {
                 var expected = _manifest.StyleProfile.Files[index];
                 var expectedType = expected.Type == "css" ? CustomFileType.Css : CustomFileType.Js;
-                if (files[index].Type != expectedType ||
+                if (files[index].IsDisabled || files[index].Type != expectedType ||
                     !string.Equals(Uri.UnescapeDataString(files[index].Url), _manifest.ResolveUrl(expected), StringComparison.Ordinal))
                     return false;
             }

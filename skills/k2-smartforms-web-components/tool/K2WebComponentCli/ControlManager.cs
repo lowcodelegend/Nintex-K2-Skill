@@ -50,6 +50,7 @@ namespace K2WebComponentCli
                 if (_options.ExpectedId.HasValue) CheckTarget(row);
                 Console.WriteLine("Registered ZIP SHA-256={0}", RegisteredPackage.Hash(RegisteredPackage.Read(row)));
                 CheckDependencies(server, row, false);
+                CheckProfileLinks(tag, false);
                 return 0;
             });
         }
@@ -64,6 +65,44 @@ namespace K2WebComponentCli
                 RegisteredPackage.Backup(row, _options.Backup);
                 return 0;
             });
+        }
+
+        // The Management Dependencies method reports placements. A profile URL
+        // can reference an unplaced control without adding any dependency row.
+        private void CheckProfileLinks(string tag, bool changing)
+        {
+            var matches = 0;
+            var query = new System.Text.RegularExpressions.Regex(@"(?:[?&]|&amp;)controlName=" +
+                System.Text.RegularExpressions.Regex.Escape(tag) + @"(?:[&#]|$)",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase |
+                System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+            using (var manager = new FormsManager())
+            {
+                try
+                {
+                    manager.CreateConnection();
+                    manager.Connection.Open(ConnectionString());
+                    foreach (StyleProfileInfo item in manager.GetStyleProfiles().StyleProfiles)
+                    {
+                        var definition = manager.GetStyleProfileDefinition(item.Guid);
+                        if (string.IsNullOrWhiteSpace(definition))
+                            throw new CliException("Incomplete Style Profile inventory. Inspect dependencies before changing a control.");
+                        var profile = new SourceCode.Forms.Authoring.StyleProfile(definition, true);
+                        var links = profile.Files.Cast<SourceCode.Forms.Authoring.CustomFile>()
+                            .Count(file => query.IsMatch(Uri.UnescapeDataString(file.Url ?? string.Empty)));
+                        if (links == 0) continue;
+                        matches += links;
+                        Console.WriteLine("StyleProfile [{0}] v{1} checkout={2} links={3}", item.Guid, item.Version, item.IsCheckedOut, links);
+                    }
+                }
+                finally
+                {
+                    if (manager.Connection != null) { manager.Connection.Close(); manager.Connection.Dispose(); }
+                }
+            }
+            Console.WriteLine("Visible Style Profile links={0}", matches);
+            if (changing && matches != 0)
+                throw new CliException("Style Profiles reference this control. Switch or detach every link before replacing or removing its files.");
         }
 
         private void CheckDependencies(SmartObjectClientServer server, DataRow row, bool updating)
@@ -154,6 +193,7 @@ namespace K2WebComponentCli
                 if (before != null)
                 {
                     CheckDependencies(server, before, true);
+                    CheckProfileLinks(tag, true);
                     backupHash = RegisteredPackage.Backup(before, _options.Backup);
                 }
                 var draft = server.GetSmartObject(ManagementSmartObject);
@@ -173,6 +213,7 @@ namespace K2WebComponentCli
                     if (RegisteredPackage.Hash(RegisteredPackage.Read(existing)) != backupHash)
                         throw new CliException("Registered ZIP changed after backup. Inspect again.");
                     CheckDependencies(server, existing, true);
+                    CheckProfileLinks(tag, true);
                 }
                 var register = server.GetSmartObject(ManagementSmartObject);
                 register.MethodToExecute = "RegisterControl";
@@ -214,29 +255,46 @@ namespace K2WebComponentCli
             });
         }
 
+        private void RequireNoConsumers(SmartObjectClientServer server, DataRow row, string tag)
+        {
+            if (row == null) throw new CliException("Unknown control " + tag);
+            CheckTarget(row);
+            var id = Value(row, "ID");
+            var dependencyObject = server.GetSmartObject(ManagementSmartObject);
+            dependencyObject.MethodToExecute = "Dependencies";
+            Set(dependencyObject, "ID", id);
+            var dependencies = server.ExecuteListDataTable(dependencyObject);
+            if (dependencies.Rows.Count > 0)
+                throw new CliException("Control '" + tag + "' has " + dependencies.Rows.Count + " dependency row(s); remove it from Forms and Views before cleanup.");
+            if (string.Equals(Value(row, "Usage"), "True", StringComparison.OrdinalIgnoreCase))
+                throw new CliException("Usage and dependency inventory disagree. Check Management.");
+            CheckProfileLinks(tag, true);
+        }
+
+        public void CheckRemoval(string tag)
+        {
+            WithServer(server =>
+            {
+                RequireNoConsumers(server, Find(server, tag), tag);
+                Console.WriteLine("No visible placements or Style Profile links. No changes made.");
+                return 0;
+            });
+        }
+
         public void Cleanup(string tag)
         {
             WithServer(server =>
             {
                 var row = Find(server, tag);
                 if (row == null) { Console.WriteLine("Modern K2 Web Component is already absent: " + tag); return 0; }
-                CheckTarget(row);
+                RequireNoConsumers(server, row, tag);
                 var id = Value(row, "ID");
-                var dependencyObject = server.GetSmartObject(ManagementSmartObject);
-                dependencyObject.MethodToExecute = "Dependencies";
-                Set(dependencyObject, "ID", id);
-                var dependencies = server.ExecuteListDataTable(dependencyObject);
-                if (dependencies.Rows.Count > 0)
-                    throw new CliException("Control '" + tag + "' has " + dependencies.Rows.Count + " dependency row(s); remove it from Forms and Views before cleanup.");
-                if (string.Equals(Value(row, "Usage"), "True", StringComparison.OrdinalIgnoreCase))
-                    throw new CliException("Usage and dependency inventory disagree. Check Management.");
                 var hash = RegisteredPackage.Backup(row, _options.Backup);
                 var current = Find(server, tag);
                 CheckTarget(current);
                 if (RegisteredPackage.Hash(RegisteredPackage.Read(current)) != hash)
                     throw new CliException("Control changed after backup. Inspect before deleting.");
-                if (server.ExecuteListDataTable(dependencyObject).Rows.Count > 0)
-                    throw new CliException("Dependencies appeared after backup. Cleanup cancelled.");
+                RequireNoConsumers(server, current, tag);
                 var delete = server.GetSmartObject(ManagementSmartObject);
                 delete.MethodToExecute = "Delete";
                 Set(delete, "ID", id);

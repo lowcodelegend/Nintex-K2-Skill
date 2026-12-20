@@ -53,7 +53,7 @@ The manifest records intent; live K2 metadata remains authoritative.
 - `package.rootCategoryPath` is required and should be the solution-owned root category. Rootless explicit-item creation produced empty packages on the validated K2 build.
 - `package.catalogScope` defaults to `environment`. Use `project` when all SmartObjects belong to the selected root, as in the Builder trials. It resolves category GUIDs in batches of 64 and verifies each live name and definition ID. Missing, conflicting or external SmartObjects stop the plan. Review cross-project dependencies using environment scope. This option changes discovery cost and checks. It grants no access and never selects data rows.
 - `package.validate` and `package.includeDependencies` default to `true`.
-- Explicit artifact `type` values are `SmartObject`, `View`, `Form`, or `Workflow`; they supplement the required category selection. Set `name` and optional `includeDependencies`.
+- Explicit types are `SmartObject`, `View`, `Form`, `Workflow`, `StyleProfile` and `Control`. They supplement the required category. Use the registered lowercase tag for a modern Control. Dependency selection is package-wide.
 - `excludeTypes` accepts the same type values and excludes that entire artifact type.
 - `smartObjectData.classification` is `reference`, `transactional`, `environment`, or `unknown`.
 - `smartObjectData.action` is `auto`, `include`, or `exclude`. `auto` includes only a live packageable SmartBox reference dataset.
@@ -62,3 +62,16 @@ The manifest records intent; live K2 metadata remains authoritative.
 
 The wrapper refuses an `include` data action when live inspection does not prove native SmartBox eligibility.
 Generated deployment plans force the default `SmartObjectData` action to `Exclude` and service instances/environment fields to `UseExisting`. Add an explicit reviewed resolution to deploy packaged SmartBox data.
+
+## Unplaced asset controls
+
+K2 cannot infer an unplaced control from a URL. Add the [profile and its assets](../../k2-style-profiles/references/packaged-assets.md) to `package.artifacts`. Name any placed control explicitly too. Compare the exact definition names and namespaces in the generated native configuration.
+
+```json
+[
+  { "type": "StyleProfile", "name": "ABC.Workspace" },
+  { "type": "Control", "name": "abc-profile-assets" }
+]
+```
+
+Use `python -I -B -S scripts/inspect_profile_archive.py APP.kspx profile.json abc-profile-assets.zip` on an existing local archive. This checks the reviewed control ZIP bytes and the profile's ordered resource links. It reads without extracting. A local plan cannot establish inclusion or importability. Verify the target handler and registered files after an authorized import.

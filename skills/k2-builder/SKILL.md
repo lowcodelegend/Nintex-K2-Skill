@@ -5,7 +5,7 @@ description: Build, verify, repair or retire self-hosted K2 Five apps across Sma
 
 # K2 application builder
 
-Use [discovery](references/composition.md) for new projects. Ask consequential gaps only. For data first, ask if a wider app is planned. Separate [record access](references/data-first.md), [documents and hosting](references/documents-and-hosts.md) and [presentation waves](references/view-waves.md). Verify native Forms before adding a requested style or control, including a Gantt.
+Use [discovery](references/composition.md) for new projects. Ask consequential gaps only. For data first, ask if a wider app is planned. Separate [record access](references/data-first.md), [documents and hosting](references/documents-and-hosts.md) and [presentation waves](references/view-waves.md). Verify native Forms first. For approved CSS or JS use [packaged assets](../k2-style-profiles/references/packaged-assets.md) by default. Leave IIS unchanged. Add the requested Gantt separately.
 
 ## Choose by need
 

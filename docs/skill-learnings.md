@@ -4,7 +4,7 @@ This project-local log captures reusable evidence for improving the K2 skills th
 
 - Initialized: 2026-10-28
 - Last reviewed: 2026-12-20
-- Next learning ID: `K2L-0085`
+- Next learning ID: `K2L-0087`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -785,6 +785,8 @@ Reviewed open items and K2L-0053 through K2L-0055. Prioritize the three owning-s
 - Evidence: Build 5.1021.26324.1 loaded two typed fileName URLs on a native Form with zero carrier elements. The KSPX contained the matching control ZIP after explicit inclusion. The resource handler allowed anonymous reads.
 - Acceptance: Verify profile types and URLs, archive bytes, computed styling, script execution, no placement and Designer isolation. Cross-server import remains open.
 
+- Follow-up in 1.4.0. The generator and conversion tool produced identical archives. After migration four consumers retained the same profile ID. Both accounts loaded the new resources with the previous mapping removed. The Designer check observed no style changes across 695 elements. See K2L-0085 and K2L-0086 for operational checks.
+
 ## Review history - 2026-12-20 packaged assets
 
 Reviewed the queue and added the pattern to k2-style-profiles. Follow up in k2-package-deployment with explicit Control and StyleProfile selection and in k2-smartforms-web-components with a narrowly scoped carrier validation fixture.
@@ -1064,3 +1066,23 @@ Reviewed 0075, 0080 and 0083. Apply the shared badge fix to the Style Profile as
 ## Review history - 2026-12-20 independent trials
 
 Reviewed 0075 through 0084 and the existing backlog. Recommend the Builder review and its negative tests upstream together. Keep small targeted development checks in the project. Preserve earlier workflow portability and API questions for a separate release. The next operational item is the association between per-project IIS mappings and memory pressure.
+
+### K2L-0085 - Avoid creating IIS mappings for each generated workspace
+
+- Owner: $k2-style-profiles, $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: One IIS worker retained 29 Less and 12 esbuild processes through resource registration and changing the profile. After retiring the old mapping and reopening Designer and Runtime the same worker had 31 and 13. SQL memory waits cleared after a single resident-set trim in an earlier trial. These observations do not isolate a single cause.
+- Acceptance: Generate package resources by default for custom CSS and JavaScript. Require explicit opt-in to create IIS mappings. Record process ancestry, commit and SQL grant pressure independently. Keep sampling read-only.
+
+### K2L-0086 - Check profile links before removing a registered control
+
+- Owner: $k2-smartforms-web-components, $k2-package-deployment, $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: The resource control had zero placement dependencies and three live profile links. The removal check refused the operation. A separate local package contained the control ZIP and ordered profile links.
+- Acceptance: Block deletion while any profile references the control. Verify a zero-placement registration, check the actual archive and ordered links when supplied, and keep local inventory evidence distinct from target import.
+
+## Review history - 2026-12-20 packaged profile delivery
+
+Reviewed K2L-0056 and K2L-0083 through K2L-0086 and the existing queue. Recommend shipping the guarded resource delivery and read-only diagnostics together. Retain the previous layout, example portability and API support questions. Verify the internal resource handler on each new K2 build before adopting the pattern there.

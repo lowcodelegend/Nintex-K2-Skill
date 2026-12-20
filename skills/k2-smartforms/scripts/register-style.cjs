@@ -1,7 +1,7 @@
 'use strict';
 const path=require('node:path');
 const {journey,json,check,wait,until}=require('./RuntimeChecks.cjs');
-const {fit,appearance,projectBadge}=require('./WorkspaceChecks.cjs');
+const {fit,appearance,projectBadge,profileRequest}=require('./WorkspaceChecks.cjs');
 const {has,list,navigate}=require('./RegisterList.cjs');
 journey(async x=>{
  const {as,spec,code,contract,step,mark,dir,folder}=x;
@@ -86,9 +86,9 @@ journey(async x=>{
  const peer=await as('peer');
  const p=await peer.open(name);
  const profile=json(path.join(dir,'style','profile.json'));
- const url=profile.hosting.baseUrl+'/'+profile.styleProfile.files.find(o=>o.type==='js').target;
+ const matches=profileRequest(p,profile,profile.styleProfile.files.find(o=>o.type==='js'));
  let blocked=0;
- await p.route(u=>u.origin+u.pathname===url,route=>{blocked++;return route.abort('blockedbyclient')});
+ await p.route(matches,route=>{blocked++;return route.abort('blockedbyclient')});
  await p.reload({waitUntil:'domcontentloaded'});await waitForRow(p);await peer.verify(p);
  check(blocked===1&&!await p.locator('[data-k2-workspace]').count(),'Failed to isolate the custom script');
  await list(p).getByText(title,{exact:true}).click();

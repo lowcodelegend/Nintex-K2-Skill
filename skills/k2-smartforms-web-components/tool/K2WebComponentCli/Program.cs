@@ -28,7 +28,7 @@ namespace K2WebComponentCli
 
     internal static class Program
     {
-        private const string Version = "0.8.0";
+        private const string Version = "0.9.0";
 
         public static int Main(string[] args)
         {
@@ -58,6 +58,11 @@ namespace K2WebComponentCli
                         manager.Deploy(Path.GetFullPath(options.Package), options.Tag);
                         break;
                     case "verify": Require(options.Tag, "--tag"); manager.Verify(options.Tag); break;
+                    case "check-removal":
+                        Require(options.Tag, "--tag");
+                        if (!options.ExpectedId.HasValue) throw new CliException("Specify the exact --expected-id to check removal.");
+                        manager.CheckRemoval(options.Tag);
+                        break;
                     case "cleanup":
                         Require(options.Tag, "--tag");
                         if (!options.ExpectedId.HasValue) throw new CliException("Inspect first and specify the exact --expected-id for cleanup.");
@@ -128,6 +133,7 @@ namespace K2WebComponentCli
             Console.WriteLine("Modern K2 5.9+ Web Component control registration.");
             Console.WriteLine("Offline: check-package --package control.zip --tag element-name");
             Console.WriteLine("Read: doctor | list | inspect --tag TAG | verify --tag TAG [--package control.zip] | backup --tag TAG [--backup new.zip]");
+            Console.WriteLine("Read only: check-removal --tag TAG --expected-id GUID");
             Console.WriteLine("Register: deploy --package control.zip --tag TAG [--expected-id GUID] [--backup new.zip] --confirm");
             Console.WriteLine("Delete: cleanup --tag TAG --expected-id GUID [--backup new.zip] --confirm");
             Console.WriteLine("Updates and deletes save the current ZIP and checksum automatically.");

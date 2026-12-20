@@ -3,7 +3,7 @@
 [CmdletBinding()]
 param([Parameter(Mandatory,Position=0)][ValidateSet('Generate','Deploy','Verify','Test','Analyze','Style','Control','Inspect','Simulate','Retire')][string]$Step,
  [Parameter(Mandatory)][string]$EnvironmentName,[Parameter(Mandatory)][string]$Directory,
- [string]$Brief,[string]$Accounts,[string]$Evidence,[ValidatePattern('^[A-Za-z][A-Za-z0-9-]{0,60}$')][string]$Continuation,[switch]$UseSavedSignIn,[switch]$Confirm)
+ [string]$Brief,[string]$Accounts,[string]$Evidence,[ValidatePattern('^[A-Za-z][A-Za-z0-9-]{0,60}$')][string]$Continuation,[switch]$UseSavedSignIn,[switch]$AllowIis,[switch]$Confirm)
 $ErrorActionPreference='Stop'
 Set-StrictMode -Off
 if($Continuation -and $Step -ne 'Retire'){throw 'A separate continuation can support retirement only.'}
@@ -145,6 +145,14 @@ if($Step -eq 'Verify'){
     $fingerprint[$file]=(Get-FileHash -LiteralPath "$dir/$file" -Algorithm SHA256).Hash
    }
   }else{$fingerprint['report.json']=(Get-FileHash -LiteralPath "$dir/report.json" -Algorithm SHA256).Hash}
+  if($spec.application.styleProfile){
+   $fingerprint['style/profile.json']=(Get-FileHash -LiteralPath "$dir/style/profile.json").Hash
+   if((Read-Artifact "$dir/style/profile.json").packaged){
+    foreach($file in 'style/carrier-live.json','style/resources.json','style/owned.json'){
+     $fingerprint[$file]=(Get-FileHash -LiteralPath "$dir/$file").Hash
+    }
+   }
+  }
   $proof=[ordered]@{code=$code;kind=$trial.kind;wave=$wave;verifiedUtc=[datetime]::UtcNow.ToString('o');sha256=$fingerprint}
   $file="$ev/$wave-verify.json"
   if(Test-Path -LiteralPath $file){

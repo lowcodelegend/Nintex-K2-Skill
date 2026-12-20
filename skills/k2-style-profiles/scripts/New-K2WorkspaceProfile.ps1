@@ -2,7 +2,7 @@
 # Generate reviewable, content-addressed Style Profile assets. No deployment or network download.
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$Forms,[Parameter(Mandatory)][string]$Output,
- [string]$Palette,[string]$SiteName='K2',[string]$AssetRoot='C:\inetpub')
+ [string]$Palette,[ValidateSet('Package','Iis')][string]$Delivery='Package',[string]$SiteName='K2',[string]$AssetRoot='C:\inetpub')
 $ErrorActionPreference='Stop'
 $formsSpec=Get-Content -LiteralPath $Forms -Raw -Encoding utf8|ConvertFrom-Json
 $code=$formsSpec.application.solutionCode
@@ -13,10 +13,11 @@ if($code -cnotmatch '^[A-Z]{3,4}$' -or $root -cnotmatch "^K2 Skills\\$code\.[A-Z
  !$formsSpec.application.forms.Count -or $SiteName -cnotmatch '^[A-Za-z0-9][A-Za-z0-9. -]{0,50}$'){throw 'Check the application namespace, IIS site and HTTPS Runtime.'}
 $dest=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Output)
 if(Test-Path -LiteralPath $dest){throw 'Use a new project profile folder.'}
-if(![IO.Path]::IsPathFullyQualified($AssetRoot) -or !(Test-Path -LiteralPath $AssetRoot -PathType Container)){throw 'Choose an existing IIS assets parent directory.'}
+if($Delivery -eq 'Iis' -and (![IO.Path]::IsPathFullyQualified($AssetRoot) -or !(Test-Path -LiteralPath $AssetRoot -PathType Container))){throw 'Choose an existing IIS assets parent directory.'}
+if($Delivery -eq 'Package' -and ($PSBoundParameters.ContainsKey('AssetRoot') -or $PSBoundParameters.ContainsKey('SiteName'))){throw 'Select the approved IIS option explicitly before specifying an asset path or site.'}
 $folder=$code+'Workspace'
 $mapping="/$folder"
-$physical=Join-Path (Resolve-Path -LiteralPath $AssetRoot).Path $folder
+$physical=if($Delivery -eq 'Iis'){Join-Path (Resolve-Path -LiteralPath $AssetRoot).Path $folder}
 $url=$runtime.GetLeftPart('Authority')+$mapping
 $templates=(Resolve-Path "$PSScriptRoot/../assets/workspace").Path
 if(!$Palette){$Palette="$templates/palette.json"}
@@ -50,10 +51,11 @@ $style=[ordered]@{
  schemaVersion=1;name=$formsSpec.name;k2=$formsSpec.k2
  styleProfile=@{systemName=$manifestName;displayName=$manifestName;description='Responsive work queue and case screens.'
    categoryPath=$root;replaceExisting=$false;files=$files}
- hosting=@{enabled=$true;configureIis=$true;siteName=$SiteName;applicationPath="$SiteName/";virtualPath=$mapping;physicalPath=$physical;baseUrl=$url;additionalFiles=@()}
+ hosting=@{enabled=($Delivery -eq 'Iis');configureIis=($Delivery -eq 'Iis');siteName=$SiteName;applicationPath="$SiteName/";virtualPath=$mapping;physicalPath=$physical;baseUrl=$url;additionalFiles=@()}
  verification=@{requireHttps=$true;requireDesignerIsolation=$true;verifyHttp=$true;httpTimeoutSeconds=20}
 }
-$style|ConvertTo-Json -Depth 45|Out-File "$dest/profile.json" -Encoding utf8 -NoClobber
+if($Delivery -eq 'Package'){& "$PSScriptRoot/New-K2ProfileCarrier.ps1" -Directory $dest -Style $style -Code $code}
+else{$style|ConvertTo-Json -Depth 45|Out-File "$dest/profile.json" -Encoding utf8 -NoClobber}
 @{variables=$verified.coveredColourVariables;contexts=$verified.coveredContextualDeclarations;sourceHash=$build.sourceSha256;files=$files}|
  ConvertTo-Json -Depth 12|Out-File "$dest/coverage.json" -Encoding utf8 -NoClobber
 "PASS $manifestName generated with $($verified.coveredColourVariables) K2 colours in $($verified.coveredContextualDeclarations) selector contexts."

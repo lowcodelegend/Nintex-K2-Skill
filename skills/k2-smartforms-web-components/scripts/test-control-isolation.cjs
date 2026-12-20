@@ -138,7 +138,10 @@ async function run(browser, mode, group, calibrate=false) {
         }
       },tag);
       const hosts=page.locator('#instances '+tag);
-      await page.waitForFunction(t=>[...document.querySelectorAll('#instances '+t)].every(e=>
+      if(mode==='runtime' && /^[a-z]{3,4}-profile-assets$/.test(tag)){
+        assert(await hosts.evaluateAll(els=>els.length===2 && els.every(e=>e.hidden && !e.childElementCount && !e.shadowRoot && !e.getClientRects().length)),
+          'A placed profile carrier must remain empty and hidden.');
+      }else await page.waitForFunction(t=>[...document.querySelectorAll('#instances '+t)].every(e=>
         (e.shadowRoot||e).querySelector(':scope > :not(style)') || [...(e.shadowRoot||e).children].some(c=>c.localName!=='style')),tag);
       const [first,second]=[hosts.first(),hosts.last()];
       if(selfTest) {

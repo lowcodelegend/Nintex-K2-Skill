@@ -12,7 +12,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2.0
 
-$script:ToolVersion = '0.2.0'
+$script:ToolVersion = '0.3.0'
 $script:SmartBoxServiceClass = 'SourceCode.SmartObjects.Services.SmartBox.SBService'
 $script:SqlServiceClass = 'SourceCode.SmartObjects.Services.SQL.SqlServerService'
 $script:SmartBoxServiceTypeGuid = [Guid]'bb835c3f-aecb-4182-9ab3-26724c3a8860'
@@ -356,10 +356,13 @@ function Get-ExplicitArtifacts {
     foreach ($artifact in @(Get-OptionalValue $Package 'artifacts' @())) {
         $name = [string](Get-OptionalValue $artifact 'name' '')
         $type = [string](Get-OptionalValue $artifact 'type' '')
-        if ([string]::IsNullOrWhiteSpace($name) -or $type -notin @('SmartObject', 'View', 'Form', 'Workflow')) {
-            throw 'Each explicit artifact requires name and type SmartObject, View, Form, or Workflow.'
+        if ($type -eq 'Control' -and ($name -cnotmatch '^[a-z][a-z0-9]*(?:-[a-z0-9]+)+$' -or $name.Length -gt 128)) {
+            throw 'Use the registered modern control tag for an explicit Control.'
         }
-        $items += [pscustomobject]@{ Type = $type; Name = $name; Guid = $null; Category = ''; Source = 'explicit' }
+        if ([string]::IsNullOrWhiteSpace($name) -or $name -match '[\x00-\x1F]' -or $type -notin @('SmartObject', 'View', 'Form', 'Workflow', 'StyleProfile', 'Control')) {
+            throw 'Each explicit artifact requires name and type SmartObject, View, Form, Workflow, StyleProfile or Control.'
+        }
+        $items += [pscustomobject]@{ Type = $type; Name = $name; Guid = $null; Category = 'explicit'; Source = 'explicit' }
     }
     return $items
 }
@@ -505,6 +508,8 @@ function Get-ArtifactNamespace {
         'SmartObject' { return 'urn:SourceCode/SmartObjects/SmartObject' }
         'View' { return 'urn:SourceCode/SmartForms/View' }
         'Form' { return 'urn:SourceCode/SmartForms/Form' }
+        'StyleProfile' { return 'urn:SourceCode/SmartForms/StyleProfile' }
+        'Control' { return 'urn:SourceCode/SmartForms/Control' }
         'Workflow' { return 'urn:SourceCode/Workflows' }
         default { throw "Unsupported artifact type: $Type" }
     }
@@ -516,6 +521,8 @@ function Get-ExcludeNamespace {
         'SmartObject' { return 'urn:SourceCode/SmartObjects' }
         'View' { return 'urn:SourceCode/SmartForms' }
         'Form' { return 'urn:SourceCode/SmartForms' }
+        'StyleProfile' { return 'urn:SourceCode/SmartForms' }
+        'Control' { return 'urn:SourceCode/SmartForms' }
         'Workflow' { return 'urn:SourceCode/Workflow' }
         default { throw "Unsupported exclude type: $Type" }
     }

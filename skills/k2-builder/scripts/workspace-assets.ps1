@@ -33,16 +33,24 @@ function Get-WorkspaceHosting {
   $item=Get-Item -LiteralPath $physical -Force
   if(!$item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'Inspect hosted directory.'}
   foreach($asset in Get-ChildItem -LiteralPath $physical -Force){
-   if($asset.Name -cnotin $leafs -or $asset.PSIsContainer -or ($asset.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'Unmanaged contents in asset directory.'}
+   if($asset.Name -cnotin $leafs -or $asset.PSIsContainer -or $asset.LinkType -or ($asset.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'Unmanaged contents in asset directory.'}
+   $original=($m.styleProfile.files|Where-Object target -ceq $asset.Name).source
+   if((Get-FileHash -LiteralPath $asset.FullName).Hash -cne (Get-FileHash -LiteralPath "$dir/style/$original").Hash){throw 'Hosted file contents changed.'}
   }
  }
  return [pscustomobject]@{path=$physical;virtual="K2/$mapping";exists=[bool]$path;appcmd=$appcmd}
 }
 function Test-WorkspaceAssets {
  if($spec.application.styleProfile){
-  $map=Get-WorkspaceHosting
-  if(!$map.exists -or !(Test-Path "$dir/style/owned.json") -or $spec.application.styleProfile -cne "$code.Workspace"){
-   throw 'Check the Style Profile link and hosting receipt.'}
+  if(!(Test-Path "$dir/style/owned.json") -or $spec.application.styleProfile -cne "$code.Workspace"){throw 'Check the Style Profile link and delivery receipt.'}
+  $owned=Read-Artifact "$dir/style/owned.json"
+  $delivery=Read-Artifact "$dir/style/profile.json"
+  if($delivery.packaged){
+   if($owned.delivery -cne 'package' -or $owned.tag -cne $delivery.packaged.tag -or $owned.sha256 -cne $delivery.packaged.sha256){
+    throw 'Unexpected profile carrier ownership.'
+   }
+   Test-ProfileCarrier
+  }elseif($owned.delivery -or !(Get-WorkspaceHosting).exists){throw 'Check the existing hosted mapping.'}
   Invoke-Bound $styleCli @('verify','--manifest',"$dir/style/profile.json")
   Invoke-Bound "$b/Test-K2WorkspaceIdentity.ps1" @('Attached',$forms)
  }elseif(Test-Path "$dir/style/owned.json"){throw 'Inspect the interrupted style wave before further changes.'}
@@ -52,9 +60,21 @@ function Remove-WorkspaceAssets {
  if($summary.applicationDesign.wave -eq 'control'){Remove-CalendarComponent}
  if(!$spec.application.styleProfile){return}
  $owned=Read-Artifact "$dir/style/owned.json"
+ $delivery=Read-Artifact "$dir/style/profile.json"
+ if($delivery.packaged){
+  $meta=Get-ProfileCarrier
+  if($owned.delivery -cne 'package' -or $owned.tag -cne $meta.tag -or $owned.sha256 -cne $meta.sha256){throw 'Profile carrier ownership changed.'}
+  Invoke-Bound "$b/Test-K2WorkspaceIdentity.ps1" @('Detached',$forms)
+  Invoke-Bound "$b/Test-K2ProfileAssetUse.ps1" @('Linked',$forms)
+  Invoke-Bound $styleCli @('cleanup','--manifest',"$dir/style/profile.json",'--confirm')
+  Invoke-Bound "$b/Test-K2WorkspaceIdentity.ps1" @('Removed',$forms)
+  Remove-ProfileCarrier
+  return
+ }
  $map=Get-WorkspaceHosting
  if(!$map.exists -or $map.path -ne $owned.path -or $map.virtual -cne $owned.virtual -or $owned.exists -ne $false){throw 'Mapping ownership changed.'}
  Invoke-Bound "$b/Test-K2WorkspaceIdentity.ps1" @('Detached',$forms)
+ Invoke-Bound "$b/Test-K2ProfileAssetUse.ps1" @('Hosted',$forms)
  Invoke-Bound $styleCli @('cleanup','--manifest',"$dir/style/profile.json",'--assets','--confirm')
  Invoke-Bound "$b/Test-K2WorkspaceIdentity.ps1" @('Removed',$forms)
  $map=Get-WorkspaceHosting

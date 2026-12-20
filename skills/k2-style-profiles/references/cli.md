@@ -2,11 +2,13 @@
 
 ## Commands
 
+Use [packaged resources](packaged-assets.md) for generated custom workspaces. Run `Test-K2PackagedAssets.ps1` for actual relative URLs and bytes. `New-K2WorkspaceProfile.ps1 -Delivery Iis` is a separate authorized alternative. The Builder Style step needs `-AllowIis` to deploy that alternate draft.
+
 | Command | Mutates | Behavior |
 | --- | --- | --- |
 | `doctor --manifest <path>` | No | Validate the manifest, local sources, runtime-only guards, safe motion scoping, installed IIS/K2 prerequisites, authenticated K2 management connectivity, effective author context, and the public Style Profile load/deploy/check-in contract. |
 | `plan --manifest <path>` | No | Show create/update/conflict state, GUID/version/consumers, IIS mapping, exact ordered files, sources, URLs, and verification scope. |
-| `deploy --manifest <path> --confirm` | IIS and K2 | Create or validate the virtual directory, copy assets, create/update and check in the Style Profile, then run full verification. An already-current checked-in profile is not versioned again. |
+| `deploy --manifest <path> --confirm` | K2 and any configured file host | Check in and verify the Style Profile. Packaged profiles skip IIS. A hosted manifest may copy files. Creating a new mapping needs explicit `configureIis=true` and `--allow-iis`. An already-current checked-in profile is not versioned again. |
 | `verify --manifest <path>` | No | Verify checked-in metadata/category, exact ordered type/URL contract, hosted HTTP status/MIME type, and source/served SHA-256 equality. |
 | `inspect --manifest <path> [--definition]` | No | Print GUID, version, names, category, checkout state, consumer count, decoded files, and optionally raw K2 JSON. |
 | `cleanup --manifest <path> --confirm [--assets]` | K2; optional files | Delete the exact zero-consumer non-system profile. `--assets` also deletes only declared hosted files, not the directory or virtual directory. |

@@ -2,7 +2,7 @@
 
 Original design and baseline · 20 December 2026 · suite 1.2.0
 
-The verification and limitations below describe the 1.2.0 baseline. Later work uses the [eight-phase acceptance criteria](l5-delivery.md) and [independent business prompts](qualification-prompts.md). See the [independent results for 1.3.1](l5-results.md).
+The verification and limitations below describe the 1.2.0 baseline. Later work uses the [eight-phase acceptance criteria](l5-delivery.md) and [independent business prompts](qualification-prompts.md). See the [current phase table](phase-status.md), [independent results for 1.3.1](l5-results.md) and [1.4.0 styling change](profile-delivery.md).
 
 ## Goal
 
