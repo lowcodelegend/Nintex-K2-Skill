@@ -13,6 +13,8 @@ Use the [quick start](../README.md#quick-start) for your first build. The table 
 | Expense claims | [Review cycles](../skills/k2-builder/references/review-cycle.md), [claims](../skills/k2-builder/references/claims.md) and [approval matrices](../skills/k2-workflows/references/approval-matrices.md) | Receipts, return and resubmission, amount or department routing, reports and terminal decisions. |
 | Case investigations | [Stage composition](../skills/k2-builder/references/stage-composition.md) and [dispatch](../skills/k2-workflows/references/work-dispatch.md) | Template snapshots, optional work, independent tasks, participants, reminders, delegation, escalation, cancellation and reopening. |
 
+Read the [record workspace defaults](../skills/k2-builder/references/record-experience.md) for identity, references, direct intake, scoped worklists and contextual actions.
+
 ## Choose the building blocks
 
 | Concern | Options and evidence |

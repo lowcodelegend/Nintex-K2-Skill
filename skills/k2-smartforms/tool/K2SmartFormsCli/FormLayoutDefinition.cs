@@ -788,7 +788,8 @@ namespace K2SmartFormsCli
                 new XElement(ns + "Properties",
                     Property(ns, "ControlName", controlName, true),
                     Property(ns, "Text", controlName, true),
-                    Property(ns, "FilterGrouping", "(Default)", true),
+                    Property(ns, "FilterGrouping", worklist.ProcessFolder==null?"(Default)":"(Custom)", true),
+                    worklist.ProcessFolder==null?null:Property(ns,"FilterGroupingString",worklist.FolderFilter(),true),
                     Property(ns, "RefreshInterval", worklist.RefreshIntervalSeconds.ToString(), true),
                     Property(ns, "showToolBar", Bool(worklist.ShowToolbar), true),
                     Property(ns, "showFilter", Bool(worklist.ShowFilter), true),
@@ -930,6 +931,7 @@ namespace K2SmartFormsCli
             if (control == null || !string.Equals((string)control.Attribute("Type"), "Worklist", StringComparison.OrdinalIgnoreCase))
                 throw new CliException("K2 Form '" + formDefinition.Name + "' tab '" + tab.Name + "' does not contain a native Worklist control.");
             AssertProperty(control, "Rows", tab.Worklist.Rows.ToString(), formDefinition, tab);
+            if(tab.Worklist.ProcessFolder!=null)AssertProperty(control,"FilterGroupingString",tab.Worklist.FolderFilter(),formDefinition,tab);
             AssertProperty(control, "RefreshInterval", tab.Worklist.RefreshIntervalSeconds.ToString(), formDefinition, tab);
             AssertProperty(control, "showToolBar", Bool(tab.Worklist.ShowToolbar), formDefinition, tab);
             AssertProperty(control, "showFilter", Bool(tab.Worklist.ShowFilter), formDefinition, tab);

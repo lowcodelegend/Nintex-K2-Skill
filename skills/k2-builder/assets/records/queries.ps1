@@ -1,12 +1,12 @@
 # The service account can see the database. Each report starts from the same authorized rows.
 Add-Projection Board RecordId @'
-SELECT __MASKS__,r.RecordId,r.Subject,r.Department,r.Status,r.Priority,r.Amount,active.Caption AS CurrentStage,
+SELECT __MASKS__,r.RecordId,CONVERT(nvarchar(20),CONCAT('__APP__-',RIGHT('000000'+CONVERT(varchar(10),r.RecordId),IIF(r.RecordId<1000000,6,LEN(r.RecordId))))) AS Reference,r.Subject,r.Department,r.Status,r.Priority,r.Amount,active.Caption AS CurrentStage,
  CONVERT(nvarchar(10),active.DueDate,23) AS DueDate,r.UpdatedAt
 FROM __VISIBLE__ r
 OUTER APPLY(SELECT TOP(1) s.Caption,s.DueDate FROM __APP__.Stage s WHERE s.RecordId=r.RecordId AND s.Cycle=r.Cycle AND s.Status='Active' AND s.Independent=0 ORDER BY s.SortOrder) active
 WHERE (NULLIF(@StateIn,N'') IS NULL OR r.Status=@StateIn)
  AND (NULLIF(TRIM(@SearchIn),N'') IS NULL OR CHARINDEX(TRIM(@SearchIn),r.Subject)>0
-   OR CHARINDEX(TRIM(@SearchIn),r.Department)>0 OR r.RecordId=TRY_CONVERT(int,TRIM(@SearchIn)))
+   OR CHARINDEX(TRIM(@SearchIn),r.Department)>0 OR CONVERT(nvarchar(20),CONCAT('__APP__-',RIGHT('000000'+CONVERT(varchar(10),r.RecordId),IIF(r.RecordId<1000000,6,LEN(r.RecordId)))))=TRIM(@SearchIn) OR r.RecordId=TRY_CONVERT(int,TRIM(@SearchIn)))
 ORDER BY r.UpdatedAt DESC,r.RecordId DESC;
 '@ -Argument '@StateIn nvarchar(60)=NULL, @SearchIn nvarchar(125)=NULL'
 if($expense -and $spec.spendingReport){
@@ -26,8 +26,11 @@ SELECT __MASKS__,1 AS MetricId,COUNT(*) AS ClaimCount,COUNT(CASE WHEN r.Status='
 SELECT __MASKS__,r.Status,COUNT(*) AS Total FROM __VISIBLE__ r GROUP BY r.Status ORDER BY r.Status;
 '@
 }
+Add-Projection ByPriority Priority @'
+SELECT __MASKS__,r.Priority,COUNT(*) AS Total FROM __VISIBLE__ r GROUP BY r.Priority ORDER BY r.Priority;
+'@
 Add-Projection Inbox NoticeId @'
-SELECT __MASKS__,n.NoticeId,n.RecordId,n.EventType,n.Message,n.CreatedAt FROM __VISIBLE__ r
+SELECT __MASKS__,n.NoticeId,n.RecordId,CONVERT(nvarchar(20),CONCAT('__APP__-',RIGHT('000000'+CONVERT(varchar(10),r.RecordId),IIF(r.RecordId<1000000,6,LEN(r.RecordId))))) AS Reference,r.Subject,n.EventType,n.Message,n.CreatedAt FROM __VISIBLE__ r
  JOIN __APP__.Notice n ON r.RecordId=n.RecordId WHERE n.Recipient=@Caller ORDER BY n.NoticeId DESC;
 '@
 Add-Projection Audit EventId @'
@@ -40,7 +43,11 @@ SELECT __MASKS__,d.DocumentId,d.FileName,d.Label,d.VersionNo,v.ByteCount,v.Uploa
  WHERE r.RecordId=@Parent AND d.Withdrawn=0 ORDER BY d.DocumentId DESC;
 '@ -Parent
 Add-Projection Progress StageId @'
-SELECT __MASKS__,s.StageId,s.Caption,s.SortOrder,s.Status,s.Routing,s.Assignee,s.Skippable,s.Independent,
+SELECT __MASKS__,s.StageId,s.Caption,s.SortOrder,
+ CONVERT(nvarchar(18),CASE WHEN s.Independent=1 THEN N'Parallel' ELSE CONVERT(nvarchar(12),ROW_NUMBER() OVER(PARTITION BY s.Independent ORDER BY s.SortOrder,s.StageId)) END) AS Sequence,
+ CONVERT(bit,IIF(@manage=1 AND r.Status='In progress' AND s.Status='Active' AND w.WorkId IS NOT NULL,1,0)) AS ActiveSelection,
+ CONVERT(bit,IIF(@manage=1 AND r.Status='In progress' AND s.Status='Pending' AND s.Skippable=1,1,0)) AS OptionalSelection,
+ CONVERT(bit,IIF(@manage=1 AND r.Status='In progress' AND s.Status='Pending' AND s.Independent=0 AND s.SortOrder<90000,1,0)) AS PendingSelection,s.Status,s.Routing,s.Assignee,s.Skippable,s.Independent,
  s.ActivatedAt,s.DueDate,s.EndedAt,s.Escalated,s.DurationDays,s.DefinitionRevision,ISNULL(CONVERT(nvarchar(20),w.WorkId),N'') AS WorkId
  FROM __VISIBLE__ r JOIN __APP__.Stage s ON s.RecordId=r.RecordId AND s.Cycle=r.Cycle
  LEFT JOIN __APP__.Work w ON w.StageId=s.StageId AND w.ClosedAt IS NULL WHERE r.RecordId=@Parent ORDER BY s.SortOrder;
@@ -51,8 +58,17 @@ SELECT __MASKS__,l.LineId,CONVERT(nvarchar(10),l.SpentOn,23) AS SpentOn,l.Catego
  FROM __VISIBLE__ r JOIN __APP__.ExpenseLine l ON r.RecordId=l.RecordId WHERE r.RecordId=@Parent ORDER BY l.LineId;
 '@ -Parent
 }else{
+ Add-Projection Candidates Principal @'
+DECLARE @roster xml=TRY_CONVERT(xml,@AccessReview),@owners xml=TRY_CONVERT(xml,@AccessOwn);
+SELECT __MASKS__,p.Principal,CONVERT(nvarchar(40),CONCAT_WS(N', ',IIF(__APP__.InRole(p.Principal,@AccessReview)=1,'Reviewer',NULL),IIF(__APP__.InRole(p.Principal,@AccessOwn)=1,'Submitter',NULL))) AS ProjectRoles
+FROM (SELECT n.value('(text())[1]','nvarchar(256)') Principal FROM @roster.nodes('/values/value') r(n)
+ UNION SELECT n.value('(text())[1]','nvarchar(256)') FROM @owners.nodes('/values/value') r(n)) p
+WHERE @manage=1 AND p.Principal LIKE '_%:_%' AND EXISTS(SELECT 1 FROM __VISIBLE__ r WHERE r.RecordId=@Parent AND r.OwnerFqn<>p.Principal)
+ AND NOT EXISTS(SELECT 1 FROM __APP__.Participant WHERE RecordId=@Parent AND MemberFqn=p.Principal)
+ORDER BY p.Principal;
+'@ -Parent
  Add-Projection Participants MemberFqn @'
-SELECT __MASKS__,p.MemberFqn,p.AddedAt,p.AddedBy FROM __VISIBLE__ r JOIN __APP__.Participant p ON r.RecordId=p.RecordId
+SELECT __MASKS__,p.MemberFqn,CAST(N'Participant' AS nvarchar(20)) AS CaseRole,p.AddedAt,p.AddedBy FROM __VISIBLE__ r JOIN __APP__.Participant p ON r.RecordId=p.RecordId
  WHERE r.RecordId=@Parent AND (@manage=1 OR p.MemberFqn=@Caller) ORDER BY p.MemberFqn;
 '@ -Parent
  Add-Projection Templates DefinitionId @'

@@ -4,7 +4,7 @@ This project-local log captures reusable evidence for improving the K2 skills th
 
 - Initialized: 2026-10-28
 - Last reviewed: 2026-12-21
-- Next learning ID: `K2L-0090`
+- Next learning ID: `K2L-0093`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -1114,3 +1114,31 @@ Reviewed K2L-0056 and K2L-0083 through K2L-0086 and the existing queue. Recommen
 ## Review history - 2026-12-21 application grading and onboarding
 
 Reviewed K2L-0084 through K2L-0089 and the open workflow layout, example portability and API support questions. Recommend the three Builder changes above together with their offline tests. Keep the rubric outside the agent packet. Use the short README and linked guides for setup. Defer model results to a stable release.
+
+### K2L-0090 - Keep record context and choices visible in native workspaces
+
+- Owner: $k2-builder, $k2-smartforms, $k2-style-profiles
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: In a regenerated investigation, two users saw separate authorization results. The owner could follow a business reference across four tabs, select eligible people, change pending stages and read closed history.
+- Acceptance: Require the native case summary, two scoped charts, help, role display and selection-dependent actions. Verify the styled header reflects the same session and retain native fallback.
+
+### K2L-0091 - Handle initial evidence in the submission transaction
+
+- Owner: $k2-builder, $k2-smartforms
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: An untouched native upload supplied the scnull XML sentinel. Failed transactions consumed identity values. Scratch SQL rollback tests and live resumed submissions exposed both assumptions.
+- Acceptance: Normalize the exact empty envelope only for initial intake. Validate any supplied file, require evidence before dispatch and discover actual generated keys. Keep interrupted trials distinct from clean qualifications.
+
+### K2L-0092 - Limit embedded task lists to the owning workflow folder
+
+- Owner: $k2-smartforms, $k2-workflows
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: Two-account worklist checks exercised the generated native folder filter during delegation, redirection and escalation.
+- Acceptance: Bind the exact folder in native filter settings and check visible rows, task authorization and actual process recipients separately.
+
+## Review history - 2026-12-21 record experience
+
+Keep these changes in the application skills branch. Use a fresh build for a scored trial. Assisted recovery preserves failed browser receipts and is excluded from independent qualification.

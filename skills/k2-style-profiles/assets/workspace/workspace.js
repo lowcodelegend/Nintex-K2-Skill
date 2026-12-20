@@ -41,13 +41,29 @@
         }
       }
       header.setAttribute("data-k2-project-header", application);
+      // The native panel remains the fallback. Never use the displayed identity as an authority.
+      var identity = form.querySelector('[name="lblSession"],[name="outSession"],[name="lblSetupSession"],[name="lblScheduleSession"],[name="lblReportSession"]');
+      if (identity && header.querySelector(".innerpanel")) {
+        var user = header.querySelector("[data-k2-identity]");
+        if (!user) {
+          user = document.createElement("div");
+          user.setAttribute("data-k2-identity", application);
+          header.querySelector(".innerpanel").appendChild(user);
+        }
+        var current = identity.textContent.trim();
+        if (user.textContent !== current) user.textContent = current;
+        var sourceRow = identity.closest(".editor-row");
+        if (sourceRow && !sourceRow.querySelector("input,textarea,a,button,select") && current)
+          sourceRow.setAttribute("data-k2-identity-source", application);
+        else if (sourceRow) sourceRow.removeAttribute("data-k2-identity-source");
+      }
       if (!title.hasAttribute("role")) { title.setAttribute("role", "heading"); title.setAttribute("aria-level", "1"); }
       var home = form.querySelector('[name="btnNew"],[name="List Search Button"]')?.closest(".form");
       if (home && home.querySelector(".GenericChartContainer")) {
         var chart = home.querySelector(".GenericChartContainer").closest(".row");
-        if (chart && chart.parentElement === home && chart.nextElementSibling?.querySelector(".grid")) {
+        if (chart && chart.parentElement === home && chart.nextElementSibling?.querySelector(".grid,.GenericChartContainer")) {
           chart.setAttribute("data-k2-summary", "chart");
-          chart.nextElementSibling.setAttribute("data-k2-summary", "filters");
+          chart.nextElementSibling.setAttribute("data-k2-summary", chart.nextElementSibling.querySelector(".GenericChartContainer") ? "chart" : "filters");
           home.setAttribute("data-k2-home", application);
         }
       }

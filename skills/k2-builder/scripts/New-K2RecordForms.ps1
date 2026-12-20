@@ -38,14 +38,15 @@ $readPanel="$code.Decision"
 function Cell([string]$name,[string]$kind,[string]$label,[string]$show,[string]$style,[string]$enabled,[string]$hint,[int]$length=0){
  $c=[ordered]@{name=$name;kind=$kind;label=$label}
  if($kind -notin 'Label','DataLabel'){$c.accessibleName=$label}
- if($name -eq 'filUpload'){$c.allowedTypes='txt,pdf,png';$c.maxFileKiB=1024}
+ if($name -in 'filUpload','filEvidence'){$c.allowedTypes='txt,pdf,png';$c.maxFileKiB=1024}
  if($show){$c.visibleWhen='dlb'+$show}
  if($enabled){$c.enabledWhen='dlb'+$enabled}
  if($style){$c.style=$style}
  if($hint){$c.hint=$hint}
  if($length){$c.maxLength=$length}
- if($kind -eq 'FilePostBack' -and $name -ne 'filUpload'){$c.readOnly=$true;$c.visibleWhen='dlbFileReady'}
- if($name -eq 'txtExplanation'){$c.visibleWhen='dlbCanExplain'}
+ if($kind -eq 'FilePostBack' -and $name -notin 'filUpload','filEvidence'){$c.readOnly=$true;$c.visibleWhen='dlbFileReady'}
+ if($name -eq 'txtNote'){$c.visibleWhen='dlbCanComment'}
+ if($name -eq 'txtExplanation'){$c.visibleWhen='dlbReasonMode'}
  $c
 }
 function Btn($key,$text,$show,$style){Cell ('btn'+$key) Button $text $show $style}
@@ -71,6 +72,7 @@ function Add-Rule([string]$source,[string]$verb,[hashtable]$inputs=@{},[System.C
   if($verb -notin 'Resume','Fetch'){$map.VersionIn='dlbVersionKey';$map.RequestIn='dlbRequestToken'}
  }
  foreach($x in $inputs.Keys){$map[$x]=$inputs[$x]}
+ if($verb -and $contextLabels){foreach($label in $contextLabels){$sets[$label]='dlbRecordSummary'}}
  $script:rules+=@([ordered]@{source=$source;verb=if($verb){$verb}else{$null};inputs=$map;transfers=$sets;refresh=$refresh
   showTab=if($tab){$tab}else{$null};navigate=if($navigate){$navigate}else{$null};start=$start.IsPresent;confirm=$complete.IsPresent})
 }
@@ -84,42 +86,50 @@ function Add-Tab([string]$name,[array]$items){
  $script:formViews+=@($items)
 }
 function Debug-Fields([array]$keys){
- foreach($var in $keys){@{name='dlb'+$var;dataType=if($var -like 'Can*' -or $var -in 'FileReady','HasRecord'){'Boolean'}else{'Text'}}}
+ foreach($var in $keys){@{name='dlb'+$var;dataType=if($var -like 'Can*' -or $var -in 'FileReady','HasRecord','ReasonMode','FileSelected','EditFile','ActiveChoice','OptionalChoice','PendingChoice','ConfirmCancel','ConfirmReopen'){'Boolean'}else{'Text'}}}
 }
 $views+=@(@{name=$header;type='capture';smartObject=$primary;properties=@('FormTitle');projectTitle=$spec.title;methods=@();options=@()})
 $titles[$header]='Workspace'
 $views+=@(@{name=$chart;type='capture';smartObject=($stem+'ByState');properties=@('Status','Total');defaultListMethod='List';methods=@();options=@()
  charts=@(@{name='chtStates';title='Records by status';type='column';categoryProperty='Status';valueProperty='Total';height=245;showLabels=$true;emptyState='No records are available.'})})
 $titles[$chart]='Current status'
+$priorityChart="$code.Priority overview"
+$views+=@(@{name=$priorityChart;type='capture';smartObject=($stem+'ByPriority');properties=@('Priority','Total');defaultListMethod='List';methods=@();options=@()
+ charts=@(@{name='chtPriority';title='Records by priority';type='column';categoryProperty='Priority';valueProperty='Total';height=195;showLabels=$true;emptyState='No records are available.'})})
+$titles[$priorityChart]='Priority'
 Add-List 'Summary' 'Filter by status' ByState @('Status','Total')
-$board=@('RecordId','Subject','Status','Department')+$(if($expense){'Amount'}else{'Priority'})+@('CurrentStage','DueDate')
+$board=@('RecordId','Reference','Subject','Status','Department')+$(if($expense){'Amount'}else{'Priority'})+@('CurrentStage','DueDate')
 Add-List 'Register' "Open a record" Board $board
-Add-List 'Inbox' 'Your notifications' Inbox @('RecordId','EventType','Message','CreatedAt')
+Add-List 'Inbox' 'My updates · select a message to open the record' Inbox @('RecordId','Reference','Subject','EventType','Message','CreatedAt')
 Add-List 'Events' 'Recent changes and comments' Audit @('ActionName','Note','ActorFqn','OccurredAt','Cycle')
 Add-List 'Files' 'Select a file for version history or download' Files @('DocumentId','FileName','Label','VersionNo','ByteCount','UploadedAt')
-Add-List 'Route' 'Stages in this cycle' Progress @('StageId','Caption','Status','DueDate','Assignee','WorkId','Skippable','Escalated')
+Add-List 'Route' 'Stage order and current progress' Progress @('StageId','Sequence','Caption','Status','DueDate','Assignee','WorkId','Skippable','Escalated','ActiveSelection','OptionalSelection','PendingSelection')
 $related=[ordered]@{"$code.Files"='Parent=dlbRecordKey';"$code.Events"='Parent=dlbRecordKey';"$code.Route"='Parent=dlbRecordKey'}
-$summaryReads=[ordered]@{"$code.Register"='StateIn=#';"$code.Summary"='';$chart='chart:chtStates';"$code.Inbox"=''}
+$summaryReads=[ordered]@{"$code.Register"='StateIn=#';"$code.Summary"='';$chart='chart:chtStates';$priorityChart='chart:chtPriority';"$code.Inbox"=''}
 if($expense){
  Add-List 'Entries' 'Select a line to edit it' Lines @('LineId','SpentOn','Category','Description','Amount')
  $related["$code.Entries"]='Parent=dlbRecordKey'
 }else{
- Add-List 'Members' 'Case participants' Participants @('MemberFqn','AddedBy','AddedAt')
+ Add-List 'Members' 'Case participants' Participants @('MemberFqn','CaseRole','AddedBy','AddedAt')
+ Add-List 'Candidates' 'Choose an eligible user to invite' Candidates @('Principal','ProjectRoles')
+ $related["$code.Candidates"]='Parent=dlbRecordKey'
  Add-List 'Definition' 'Stage template for future submissions' Templates @('DefinitionId','Caption','Routing','StageType','DurationDays','DefinitionRevision')
  $related["$code.Members"]='Parent=dlbRecordKey'
 }
 $keys=@('RecordKey','VersionKey','RequestToken','LaunchTicket','FolioText','DefinitionKey','WorkKey','CanOwn','CanEdit','CanComment',
- 'CanManage','CanFile','CanSubmit','CanReview','CanConfirm','CanSchedule','CanInvite','CanCancel','CanReopen','CanResume','CanExplain','FileReady','HasRecord')
-$outputs=[ordered]@{FormTitle='txtSubject';DepartmentName='txtDepartment';DetailText='txtDetails';Urgency='txtPriority';Impact='txtImpact'
+ 'CanManage','CanFile','CanSubmit','CanReview','CanConfirm','CanSchedule','CanInvite','CanCancel','CanReopen','CanResume','CanExplain','FileReady','HasRecord','CanAddFile','FileSelected','EditFile','ReasonMode','RecordSummary','CanInsert','CanSend')
+$contextLabels=@('lblFileContext','lblHistoryContext','lblPlanContext')+$(if($expense){'lblClaimContext'}else{'lblPeopleContext'})
+$outputs=[ordered]@{SessionLabel='lblSession';FormTitle='txtSubject';DepartmentName='txtDepartment';DetailText='txtDetails';Urgency='txtPriority';Impact='txtImpact'
  RecordState='lblStatus';MessageText='lblMessage';CalendarDate='lblDate';DownloadFile='filDownload'}
 if($expense){$outputs.TotalDisplay='lblAmount'}
 foreach($key in $keys){$outputs[$key]='dlb'+$key}
 Add-Panel "$code.Start" $nav @(
+ Row-Of (Info lblSession 'Signed in · project roles')
  if($expense -and $spec.spendingReport){Row-Of (Btn Insights 'Spending report' $null quietaction)}
  if($schedule){Row-Of (Btn Schedule 'Work schedule' $null quietaction)}
  if(!$expense){Row-Of (Btn Setup 'Stage and calendar setup' CanManage quietaction)}
  Row-Of (Btn New "New $($main.ToLowerInvariant())" CanOwn mainaction) (Btn Refresh 'Show all and refresh' $null quietaction)
- Row-Of (Input-Cell txtFind 'Subject, department or ID' 125 'Search term' $null) (Btn Find 'Search' $null quietaction)
+ Row-Of (Input-Cell txtFind  'Subject, department or reference' 125 'Search term' $null) (Btn Find 'Search' $null quietaction)
 )
 $deferred=[ordered]@{}
 foreach($child in $related.Keys){
@@ -131,25 +141,27 @@ $priority.choices=@('Normal','High','Critical')
 $impact=Input-Cell txtImpact 'Impact (required for High or Critical)' 350 'Why is this urgent?' CanEdit
 $impact.hideWhen=@{source='txtPriority';value='Normal';whenHidden='retain'}
 $recordRows=@(
- Row-Of (Info lblStatus 'Status') (Info lblDate 'Business date')
- Row-Of (Info lblMessage 'Update')
- Row-Of (Input-Cell txtSubject 'Subject (required)' 125 'Short summary' CanEdit) (Input-Cell txtDepartment 'Department (required)' 90 'Team or department' CanEdit)
- Row-Of (Input-Cell txtDetails 'Description (required)' 1800 'Describe the request' CanEdit TextArea)
+ Row-Of (Cell lblStatus DataLabel 'Status' HasRecord) (Cell lblDate DataLabel 'Business date' HasRecord)
+ Row-Of (Input-Cell txtSubject 'Subject (required)' 125 'Short summary' CanEdit) (Input-Cell txtDepartment 'Department (required)' 90 '' CanEdit)
+ Row-Of (Input-Cell txtDetails 'Description (required)' 1800 '' CanEdit TextArea)
  Row-Of $priority $impact
  if($expense){Row-Of (Info lblAmount 'Claim total')}
- Row-Of (Btn Save 'Save draft' CanEdit mainaction) (Btn Reload 'Reload record' HasRecord quietaction)
- Row-Of (Btn ShowFiles 'Supporting documents' HasRecord quietaction) (Btn Submit 'Submit for review' CanSubmit mainaction)
+ Row-Of (Cell filEvidence FilePostBack $(if($spec.requireDocument){'Supporting document required before review · TXT, PDF or PNG up to 1 MiB'}else{'Optional supporting document · TXT, PDF or PNG up to 1 MiB'}) CanEdit)
+ Row-Of (Btn Save 'Save draft' CanEdit quietaction) (Btn Submit 'Submit for review' $(if($expense){'CanSubmit'}else{'CanSend'}) mainaction)
+ Row-Of (Cell lblMessage DataLabel 'Last action' HasRecord)
+ Row-Of (Btn ShowFiles 'Supporting documents' HasRecord quietaction) (Btn Reload 'Reload record' HasRecord quietaction)
  Row-Of (Btn Resume 'Resume pending start' CanResume quietaction)
+ Row-Of (Btn Explain 'Cancel record…' CanCancel quietaction) $(if(!$expense){Btn ExplainReopen 'Reopen case…' CanReopen quietaction}else{Cell lblClaimHelp Label 'Save a draft to add expense lines.' CanEdit})
  Row-Of (Input-Cell txtExplanation $(if($expense){'Reason for cancellation'}else{'Reason for cancellation or reopening'}) 500 'Explain the change' $null)
- Row-Of (Btn Cancel 'Cancel record' CanCancel destructiveaction) (Btn Reopen 'Reopen case' CanReopen quietaction)
+ Row-Of (Btn Cancel 'Confirm cancellation' ConfirmCancel destructiveaction) $(if(!$expense){Btn Reopen 'Confirm reopening' ConfirmReopen mainaction}else{Cell lblReason Label 'A reason is required.' ReasonMode}) (Btn Dismiss 'Go back' ReasonMode quietaction)
 )
-if($expense){$recordRows[-1].cells=@($recordRows[-1].cells[0])}
-Add-Panel $recordView "$main information" $recordRows @(Debug-Fields ($keys+@($deferred.Values|ForEach-Object {$_.Substring(3)})))
+$localKeys=@('ConfirmCancel','ConfirmReopen','ActiveChoice','PendingChoice','OptionalChoice','DocumentKey','StageKey','SelectedWork')
+Add-Panel $recordView "$main information" $recordRows @(Debug-Fields ($keys+$localKeys+@($deferred.Values|ForEach-Object {$_.Substring(3)})))
 $all=[ordered]@{}
 foreach($map in $related,$summaryReads){foreach($n in $map.Keys){$all[$n]=$map[$n]}}
-$clear=@{lblFileMessage='#';lblCommentMessage='#';txtExplanation='#';txtNote='#';txtDocumentId='#';txtFileVersion='#';txtFileType='#';filUpload='#'}
+$clear=@{filEvidence='#';dlbConfirmCancel='#false';dlbConfirmReopen='#false';dlbActiveChoice='#false';dlbPendingChoice='#false';dlbOptionalChoice='#false';lblFileMessage='#';lblCommentMessage='#';txtExplanation='#';txtNote='#';dlbDocumentKey='#';txtFileVersion='#';txtFileType='#';filUpload='#'}
 if($expense){$clear+=@{lblLineMessage='#';txtLineId='#';txtDate='#';txtType='#';txtDescription='#';txtAmount='#'}}else{
- $clear+=@{lblAccessMessage='#';lblPlanMessage='#';txtStageId='#';txtStage='#';txtDays='#';txtWorkId='#';txtParticipant='#';txtPlanNote='#'}
+ $clear+=@{lblAccessMessage='#';lblPlanMessage='#';dlbStageKey='#';txtStage='#';txtDays='#';dlbSelectedWork='#';txtParticipant='#';txtPlanNote='#'}
 }
 Add-Rule Init New
 Add-Rule btnShowFiles -tab Documents
@@ -162,15 +174,22 @@ if(!$expense){Add-Rule btnSetup -navigate "$code.Setup"}
 Add-Rule "$code.Summary" -refresh @{"$code.Register"='StateIn=@Status'} -sets @{txtFind='#'}
 foreach($n in 'Register','Inbox'){Add-Rule "$code.$n" Open @{KeyIn='@RecordId'} $related $clear $main}
 Add-Rule btnReload Open @{KeyIn='dlbRecordKey'} $all $clear
-Add-Rule btnSave Save @{SubjectIn='txtSubject';TeamIn='txtDepartment';DetailsIn='txtDetails';PriorityIn='txtPriority';ReasonIn='txtImpact'} $all
-Add-Rule btnSubmit Submit -refresh $all -start
+$intake=@{SubjectIn='txtSubject';TeamIn='txtDepartment';DetailsIn='txtDetails';PriorityIn='txtPriority';ReasonIn='txtImpact';FileIn='filEvidence'}
+Add-Rule btnSave Save $intake $all $clear
+if($expense){Add-Rule btnSubmit Submit -refresh $all -start}
+else{Add-Rule btnSubmit SendCase $intake $all $clear -start}
+$reasonClear=@{txtExplanation='#';dlbReasonMode='#false';dlbConfirmCancel='#false';dlbConfirmReopen='#false'}
+Add-Rule btnExplain -sets @{dlbReasonMode='#true';dlbConfirmCancel='dlbCanCancel';dlbConfirmReopen='#false'}
+if(!$expense){Add-Rule btnExplainReopen -sets @{dlbReasonMode='#true';dlbConfirmReopen='dlbCanReopen';dlbConfirmCancel='#false'}}
+Add-Rule btnDismiss -sets $reasonClear
 Add-Rule btnResume Resume -refresh $all -start
-Add-Rule btnCancel Cancel @{NoteIn='txtExplanation'} $all @{txtExplanation='#'}
-if(!$expense){Add-Rule btnReopen Reopen @{NoteIn='txtExplanation'} $all @{txtExplanation='#'}}
-Add-Tab Home @($header,"$code.Start",$chart,"$code.Summary","$code.Register","$code.Inbox")
+Add-Rule btnCancel Cancel @{NoteIn='txtExplanation'} $all $reasonClear
+if(!$expense){Add-Rule btnReopen Reopen @{NoteIn='txtExplanation'} $all $reasonClear}
+Add-Tab Home @($header,"$code.Start",$chart,$priorityChart,"$code.Summary","$code.Register","$code.Inbox")
 Add-Tab $main @($recordView)
 if($expense){
  Add-Panel "$code.Amounts" 'Expense lines' @(
+  Row-Of (Info lblClaimContext 'Claim')
   Row-Of (Info lblLineMessage 'Update')
   Row-Of (Input-Cell txtDate 'Expense date (YYYY-MM-DD)' 10 'YYYY-MM-DD' CanSubmit) (Input-Cell txtType 'Category' 60 'Travel, meals or other' CanSubmit)
   Row-Of (Input-Cell txtDescription 'Description' 200 'Expense detail' CanSubmit) (Input-Cell txtAmount "Amount ($($spec.currency))" 16 '0.00' CanSubmit)
@@ -189,31 +208,47 @@ if($expense){
  Add-Tab Lines @("$code.Amounts","$code.Entries")
 }
 Add-Panel "$code.Documents" 'Supporting documents' @(
+ Row-Of (Info lblFileContext $main)
  Row-Of (Info lblFileMessage 'Update')
  Row-Of (Input-Cell txtFileType 'Document label' 80 'Receipt or evidence' CanFile) (Cell filUpload FilePostBack 'TXT, PDF or PNG up to 1 MiB' -enabled CanFile)
- Row-Of (Btn Attach 'Add file' CanFile mainaction) (Btn ReviseFile 'Add version' CanFile)
- Row-Of (Info txtDocumentId 'Selected document') (Input-Cell txtFileVersion 'Version to download' 6 'Latest when blank' HasRecord)
- Row-Of (Btn Fetch 'Get file' HasRecord) (Btn Withdraw 'Withdraw file' CanFile destructiveaction)
+ Row-Of (Btn Attach 'Add file' CanAddFile mainaction) (Btn ReviseFile 'Add version' EditFile mainaction)
+ Row-Of (Cell txtFileVersion TextBox 'Version to download' FileSelected -length 6) (Btn Fetch 'Get file' FileSelected)
+ Row-Of (Btn ClearFile 'Clear selection' FileSelected quietaction) (Btn Withdraw 'Withdraw file' EditFile destructiveaction)
  Row-Of (Cell filDownload FilePostBack 'Download' -enabled $null)
 )
 $docReads=[ordered]@{"$code.Files"='Parent=dlbRecordKey';"$code.Events"='Parent=dlbRecordKey'}
-$fileReset=@{lblFileMessage='lblMessage';filUpload='#';txtFileType='#';txtDocumentId='#';txtFileVersion='#'}
-Add-Rule "$code.Files" -sets @{txtDocumentId='@DocumentId';txtFileVersion='@VersionNo'}
-Add-Rule btnAttach Attach @{TypeIn='txtFileType';FileIn='filUpload'} $docReads $fileReset
-Add-Rule btnReviseFile ReviseFile @{ChildIn='txtDocumentId';FileIn='filUpload'} $docReads $fileReset
-Add-Rule btnWithdraw Withdraw @{ChildIn='txtDocumentId'} $docReads $fileReset
-Add-Rule btnFetch Fetch @{ChildIn='txtDocumentId';FileVersionIn='txtFileVersion'} -sets @{lblFileMessage='lblMessage'}
+$fileReset=@{lblFileMessage='lblMessage';filUpload='#';txtFileType='#';dlbDocumentKey='#';txtFileVersion='#'}
+Add-Rule btnClearFile -sets ($fileReset+@{dlbFileSelected='#false';dlbEditFile='#false';dlbCanAddFile='dlbCanFile';dlbFileReady='#false';filDownload='#'})
+Add-Rule "$code.Files" -sets @{dlbFileSelected='#true';dlbEditFile='dlbCanFile';dlbCanAddFile='#false';dlbFileReady='#false';filDownload='#';dlbDocumentKey='@DocumentId';txtFileVersion='@VersionNo'}
+Add-Rule btnAttach Attach @{TypeIn='txtFileType';FileIn='filUpload'} $docReads ($fileReset+@{dlbFileSelected='#false';dlbEditFile='#false';dlbCanAddFile='dlbCanFile';dlbFileReady='#false'})
+Add-Rule btnReviseFile ReviseFile @{ChildIn='dlbDocumentKey';FileIn='filUpload'} $docReads ($fileReset+@{dlbFileSelected='#false';dlbEditFile='#false';dlbCanAddFile='dlbCanFile';dlbFileReady='#false'})
+Add-Rule btnWithdraw Withdraw @{ChildIn='dlbDocumentKey'} $docReads ($fileReset+@{dlbFileSelected='#false';dlbEditFile='#false';dlbCanAddFile='dlbCanFile';dlbFileReady='#false'})
+Add-Rule btnFetch Fetch @{ChildIn='dlbDocumentKey';FileVersionIn='txtFileVersion'} -sets @{lblFileMessage='lblMessage';dlbFileSelected='#true';dlbEditFile='dlbCanFile';dlbCanAddFile='#false'}
 Add-Tab Documents @("$code.Documents","$code.Files")
-Add-Panel "$code.Comment" 'Add to the record' @(
- Row-Of (Info lblCommentMessage 'Update')
+Add-Panel "$code.Comment" 'Record history' @(
+ Row-Of (Info lblHistoryContext $main)
+ Row-Of (Cell lblCommentMessage DataLabel 'Update' CanComment)
  Row-Of (Input-Cell txtNote 'Comment' 500 'Add information for other participants' CanComment TextArea)
  Row-Of (Btn Comment 'Add comment' CanComment mainaction)
 )
 Add-Rule btnComment Comment @{NoteIn='txtNote'} @{"$code.Events"='Parent=dlbRecordKey'} @{txtNote='#';lblCommentMessage='lblMessage'}
 Add-Tab History @("$code.Comment","$code.Events")
-if(!$expense){. "$PSScriptRoot/../assets/records/investigation.ps1"}else{Add-Tab Progress @("$code.Route")}
+if(!$expense){. "$PSScriptRoot/../assets/records/investigation.ps1"}else{
+ Add-Panel "$code.Planning" 'Claim progress' @(Row-Of (Info lblPlanContext 'Claim'))
+ Add-Tab Progress @("$code.Planning","$code.Route")
+}
+$routeText=($trial.stages|ForEach-Object {"$($_.caption) ($($_.days) working day$(if($_.days -ne 1){'s'}))"}) -join ' → '
+Add-Panel "$code.Help" "About $($spec.title)" @(
+ Row-Of (Cell lblAudience Label $(if($expense){'Staff submit expenses. Reviewers check receipts and Finance handles claims at the approval threshold.'}else{'Submitters report issues. Reviewers investigate assigned work. Managers plan stages, maintain templates and decide closure.'}))
+ Row-Of (Cell lblInstructions Label $(if($expense){'Save a draft, add lines and receipts, then submit. Use Tasks for assigned decisions.'}else{'Start on Home. Enter a case and attach evidence, then submit or keep a draft. Select a record on Home to work with it across tabs.'}))
+ Row-Of (Cell lblRoute Label "Initial route · $routeText. Progress shows the live order, deadlines and assignees.")
+ Row-Of (Cell lblTerms Label 'A round is one submission under a snapshot of the stage template. History keeps earlier rounds. Updates on Home are messages. Tasks require a decision.')
+ if(!$expense){Row-Of (Cell lblPlanHelp Label 'During active review a manager can insert a stage on Progress. Parallel work starts independently and must finish before closure. People grants case participation without changing project roles.')}
+)
+Add-Tab About @("$code.Help")
+$contextLabels=@()
 $workActions=if($expense){@('viewWorkflow','release')}else{@('viewWorkflow','release','redirect','share')}
-$pages+=@(@{name='Tasks';views=@();worklist=@{rows=20;refreshIntervalSeconds=300;openTaskInNewWindow=$true;showToolbar=$true;enableSearch=$true;actions=$workActions}})
+$pages+=@(@{name='Tasks';views=@();worklist=@{processFolder=$trial.process.Split('\')[0];rows=20;refreshIntervalSeconds=300;openTaskInNewWindow=$true;showToolbar=$true;enableSearch=$true;actions=$workActions}})
 $mainFlow=New-Flow $recordView $false
 $mainFlow.deferredLists=$deferred
 $homeTitles=@{}
@@ -230,6 +265,7 @@ if(!$expense){. "$PSScriptRoot/../assets/records/setup.ps1"}
 if($schedule){. "$PSScriptRoot/../assets/records/schedule.ps1"}
 $taskViews=@($header,$readPanel)
 $jobRows=@(
+ Row-Of (Info outSession 'Signed in · project roles')
  Row-Of (Info outStage 'Your task') (Info outTaskStatus 'Status')
  Row-Of (Info outSubject 'Subject') (Info outTeam 'Department')
  Row-Of (Info outDetails 'Description')
@@ -238,7 +274,7 @@ $jobRows=@(
  Row-Of (Info outNotice 'Update')
 )
 $taskKeys=@('WorkflowWork','RecordKey','VersionKey','RequestToken','WorkKey','CanReview','CanConfirm','FileReady')
-$outputs=[ordered]@{FormTitle='outSubject';DepartmentName='outTeam';DetailText='outDetails';Urgency='outPriority';Impact='outImpact'
+$outputs=[ordered]@{SessionLabel='outSession';FormTitle='outSubject';DepartmentName='outTeam';DetailText='outDetails';Urgency='outPriority';Impact='outImpact'
  RecordState='outTaskStatus';MessageText='outNotice';CurrentTask='outStage';DownloadFile='filReviewDownload'}
 if($expense){$outputs.TotalDisplay='outAmount'}
 foreach($key in $taskKeys|Where-Object {$_ -ne 'WorkflowWork'}){$outputs[$key]='dlb'+$key}
@@ -292,6 +328,8 @@ foreach($ui in $document.application.forms){
  }
 }
 foreach($v in $views|Where-Object type -ceq 'list'){
+ $technical=@($v.properties|Where-Object {$_ -in 'RecordId','StageId','DocumentId','WorkId','DefinitionId','LineId','CaseId','ActiveSelection','OptionalSelection','PendingSelection'})
+ if($technical){$v.selectionOnly=$technical}
  $v.listSettings=@{multiSelect=$false;filtering=$false;paging=$true;pageSize=10}
  if($v.name -in "$code.Summary","$code.Claim breakdown"){$v.listSettings=@{filtering=$false;paging=$false;multiSelect=$false}}
  # Use the mandatory toolbar for a single semantic label on static sections.

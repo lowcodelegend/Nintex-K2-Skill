@@ -4,6 +4,7 @@ description: Create, deploy and troubleshoot K2 Five Style Profiles, hosted or K
 ---
 
 # K2 Style Profiles
+Preserve the [native workspace](../k2-builder/references/record-experience.md). Style existing controls and keep headings, identity, muted hints and action groups readable without scripts.
 For new applications follow [build waves](../k2-builder/references/view-waves.md). Verify a profile-free native baseline before adding a requested profile and reviewed assets.
 
 

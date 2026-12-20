@@ -51,7 +51,7 @@ async function fixture(state){
    const reload=async()=>{await t.reload({waitUntil:'domcontentloaded'});await ready()};
    const ready=async()=>{
      await field('btnRefresh').waitFor({state:'visible',timeout:15500});
-     await until(async()=>/new record|open your tasks/.test(await value('lblMessage')),'No initial permissions or message');
+     await until(async()=>/Submitter|Reviewer|Manager|Finance/.test(await value('lblSession')),'No signed-in project roles.');
      await wait(380);
    };
    const refresh=async()=>{await tab('Home');await click('Refresh');await wait(900)};
@@ -97,6 +97,7 @@ async function fixture(state){
    await list.tab('Tasks');
    const rows=list.t.locator('.WorklistItemGridRow:visible').filter({hasText:code+'.Route work'});
    await until(async()=>await rows.count()===expected,'Unexpected number of project tasks.',18000);
+   check(await list.t.locator('.WorklistItemGridRow:visible').count()===expected,'Unrelated process in application worklist.');
    return {list,rows};
  };
  const openTask=async(person,stageName)=>{

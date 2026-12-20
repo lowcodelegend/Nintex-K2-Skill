@@ -289,6 +289,25 @@ try{
     (Invoke-Method Board @{SearchIn="$early"} Bob).Rows.Count -eq 0) 'unauthorized search'
  Check ((Invoke-Method Board @{SearchIn='%[_]'}).Rows.Count -eq 0) 'literal wildcard input'
  'PASS 105 visible rows, oldest item by ID, subject, department, literal input, status and denial'
+ if(!$expense){
+  $fresh=$record+@{KeyIn=$null;VersionIn=$null}
+  $before=Count-Items Record
+  if((Get-Content "$dir/brief.json" -Raw|ConvertFrom-Json).requireDocument){
+   Reject {Change SendCase $fresh} 'required supporting document'
+   Reject {Change SendCase ($fresh+@{FileIn='<file><name>scnull</name><content>scnull</content></file>'})} 'required supporting document'
+  }
+  Reject {Change SendCase ($fresh+@{FileIn=$file.Replace('.txt','.exe')})} 'safe TXT'
+  Check ((Count-Items Record) -eq $before) 'atomic rollback of incomplete intake'
+  $fresh.FileIn=$file
+  $token=[guid]::NewGuid().ToString()
+  $sent=Change SendCase $fresh Alice $token
+  $again=Change SendCase $fresh Alice $token
+  Check ($sent.RecordState -eq 'Submitted' -and $sent.LaunchTicket -and $sent.LaunchTicket -eq $again.LaunchTicket -and (Count-Items Record) -eq ($before+1)) 'one direct submission'
+  Check ($sent.SessionLabel -like '*Submitter*Manager*' -and $sent.RecordSummary -like "$code-*Journey*") 'identity and case summary'
+  Check ((Invoke-Method Candidates @{Parent=$sent.RecordKey}).Rows.Count -eq 1 -and (Invoke-Method Candidates @{Parent=$sent.RecordKey} Bob).Rows.Count -eq 0) 'scoped people lookup'
+  Check ((Invoke-Method Files @{Parent=$sent.RecordKey}).Rows.Count -eq 1) 'initial evidence persisted'
+  'PASS direct intake rollback, replay, file, caller context and manager lookup'
+ }
  'PASS local database checks complete'
 }finally{
  if($cn){$cn.Dispose()}

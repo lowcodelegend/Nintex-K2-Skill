@@ -12,12 +12,13 @@ journey(async context=>{
  step('workspace and personal status');
  const p=await home(owner);
  await p.seen(title);
+ await require('./RecordExperience.cjs')(x,p);
  if(brief.exampleCase)await require('./RecordExamples.cjs').switchCases(x,p);
  await appearance(x,p.t,true);
  await require('./ChartSelection.cjs').checkProtected(x,p,x.expense?'Approved':'Cancelled');
  for(const width of [1366,768,375]){
   const audit=await fit(p.t,width,style,true);
-  const filter=p.t.getByRole('textbox',{name:/Subject, department or ID/i});
+  const filter=p.t.getByRole('textbox',{name:/Subject, department or reference/i});
   check(await filter.count()===1&&await filter.isVisible(),'Search needs a visible and accessible label.');
   const hint=await filter.evaluate(e=>{
     const s=getComputedStyle(e),canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');

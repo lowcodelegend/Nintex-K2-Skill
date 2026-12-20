@@ -17,8 +17,9 @@ $views+=@([ordered]@{name=$amountName;type='capture';smartObject=($stem+'ByState
  categoryProperty='Status';valueProperty='Amount';height=280;showLabels=$true;valueDecimals=2;emptyState='No claim amounts available.'})})
 $titles[$amountName]='Claim amounts'
 Add-List 'Claim breakdown' "Amounts by status ($currency)" ByState @('Status','Total','Amount')
-$outputs=[ordered]@{CalendarDate='lblReportDate'}
+$outputs=[ordered]@{SessionLabel='lblReportSession';CalendarDate='lblReportDate'}
 Add-Panel "$code.Report actions" 'Spending report' @(
+ Row-Of (Info lblReportSession 'Signed in · project roles')
  Row-Of (Btn ReportBack 'Return to claims' $null quietaction) (Info lblReportDate 'Business date')
  Row-Of (Cell lblReportGuide Label 'Only claims available to you are included. Totals cover every status, including drafts and rejections. Approval figures count final decisions only.')
 )

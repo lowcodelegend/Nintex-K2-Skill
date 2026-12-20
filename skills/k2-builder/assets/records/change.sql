@@ -25,6 +25,8 @@ BEGIN
   @stage int,@cmd varchar(24),@open bit=0,@new bit=0,@isConfig bit=0,@data nvarchar(max),
   @isMyWork bit=0,@myRecord bit=0,@canPlan bit=0,@canAdd bit=0,@myJob nvarchar(70),@member nvarchar(256),
   @replayed bit=0,@digest binary(32),@seq int,@order int,@date date=TRY_CONVERT(date,@DateIn,23);
+ -- The native K2 File mapping serializes an untouched FilePostBack as this exact envelope.
+ IF @Verb IN ('Save','SendCase') AND @FileIn COLLATE Latin1_General_100_BIN2=N'<file><name>scnull</name><content>scnull</content></file>' SET @FileIn=NULL;
  IF @KeyIn IS NOT NULL AND (@id IS NULL OR @id<0) THROW 51001,'Invalid record number.',1;
  IF @ChildIn IS NOT NULL AND (@child IS NULL OR @child<0) THROW 51002,'Invalid related number.',1;
  IF @Verb IN ('New','Open','OpenWork','Fetch','Resume') SET @read=1;
@@ -73,7 +75,7 @@ BEGIN
   IF @replayed=0 AND @read=0 AND @isConfig=0 AND ISNULL(@expected,0)<>@rev
    THROW 51010,'Another user changed this record. Reopen the current version before saving.',1;
  END
- ELSE IF @Verb NOT IN ('New','Save') AND @isConfig=0 THROW 51011,'Save or open a record first.',1;
+ ELSE IF @Verb NOT IN ('New','Save','SendCase') AND @isConfig=0 THROW 51011,'Save or open a record first.',1;
  IF @replayed=1
  BEGIN
   SET @message=N'Already applied. Current record reloaded.';
@@ -84,7 +86,7 @@ BEGIN
    THROW 51012,'This task is unavailable.',1;
  IF @Verb IN ('New','Open','OpenWork')
  BEGIN
-  SET @message=IIF(@Verb='New',IIF(@own=1,N'Ready for a new record.',N'Select a record or open your tasks.'),N'Current version loaded.');
+  SET @message=IIF(@Verb='New',IIF(@own=1,N'',N'Select a record or open your tasks.'),N'Current version loaded.');
   GOTO OutputRecord;
  END
  IF @Verb='Resume'
@@ -95,8 +97,9 @@ BEGIN
   SET @message=N'Resuming the pending workflow.';
   GOTO OutputRecord;
  END
- IF @Verb='Save'
+ IF @Verb IN ('Save','SendCase')
  BEGIN
+  IF @Verb='SendCase' AND @kind<>'investigation' THROW 51040,'Enter claim lines before submission.',1;
   IF @own=0 OR (ISNULL(@id,0)<>0 AND @draft=0) THROW 51015,'Only your own editable draft can be saved.',1;
   IF @SubjectIn IS NULL OR @TeamIn IS NULL OR @DetailsIn IS NULL OR LEN(@SubjectIn)>125 OR LEN(@TeamIn)>90 OR LEN(@DetailsIn)>1800 OR LEN(@ReasonIn)>350
    THROW 51016,'Enter a subject, department and description within the field limits.',1;
@@ -110,6 +113,14 @@ BEGIN
   END
   ELSE UPDATE __APP__.Record SET Subject=@SubjectIn,Department=@TeamIn,Details=@DetailsIn,Priority=@PriorityIn,Justification=@ReasonIn WHERE RecordId=@id;
   SET @message=N'Draft saved.';
+  SET @draft=1;
+  SELECT @cycle=Cycle,@total=Amount,@owner=OwnerFqn FROM __APP__.Record WHERE RecordId=@id;
+  IF NULLIF(TRIM(@FileIn),N'') IS NOT NULL
+  BEGIN
+   SET @TypeIn=COALESCE(@TypeIn,N'Supporting document');
+   GOTO StoreFile;
+  END
+  IF @Verb='SendCase' GOTO SubmitRecord;
  END
  ELSE IF @Verb IN ('AddLine','EditLine','RemoveLine')
  BEGIN

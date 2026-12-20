@@ -1,10 +1,11 @@
 # A distinct Form provides a direct Execute boundary and independent loading.
 $setupFields=@('DefinitionKey','RequestToken','CanManage')
-$outputs=[ordered]@{DefinitionKey='dlbDefinitionKey';RequestToken='dlbRequestToken';CanManage='dlbCanManage'
+$outputs=[ordered]@{SessionLabel='lblSetupSession';DefinitionKey='dlbDefinitionKey';RequestToken='dlbRequestToken';CanManage='dlbCanManage'
  MessageText='lblPolicyMessage';CalendarDate='lblCurrentDay'}
 Add-Rule Init New
 Add-Rule btnBack -navigate $homeName
-Add-Panel "$code.Template" 'Configure future cycles' @(
+Add-Panel "$code.Template" 'Configure future rounds' @(
+ Row-Of (Info lblSetupSession 'Signed in · project roles')
  Row-Of (Btn Back 'Return to investigations' $null quietaction) (Info lblCurrentDay 'Business date')
  Row-Of (Info lblPolicyMessage 'Update') (Info txtStepId 'Selected definition')
  Row-Of (Input-Cell txtStepName 'Review name' 70 'Stage name' CanManage) (Input-Cell txtStepDays 'Business days (1 to 30)' 2 'Days' CanManage)

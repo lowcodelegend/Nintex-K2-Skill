@@ -4,10 +4,10 @@ $styleCli="$styleScripts/k2style.ps1"
 . "$b/workspace-assets.ps1"
 . "$b/workspace-component.ps1"
 . "$b/workspace-carrier.ps1"
-function Test-RetirementContinuation([string]$part,[object]$receipt){
- # An interrupted trial can never qualify. A reviewed continuation can support removal only
+function Test-ReviewedContinuation([string]$part,[object]$receipt){
+ # An interrupted trial can never qualify. A reviewed continuation can support development or removal
  # when terminal state and actual process histories are independently checked again below.
- if($Step -ne 'Retire' -or !$Continuation -or $receipt.complete -isnot [bool] -or $receipt.complete -or
+ if(!$Continuation -or $receipt.complete -isnot [bool] -or $receipt.complete -or
     !$receipt.stoppedAt -or $receipt.code -cne $code -or $receipt.journey -cne $trial.kind){return $false}
  $check=Read-Artifact "$ev/$Continuation.json"
  if($check.complete -isnot [bool] -or !$check.complete -or $check.stoppedAt -or $check.code -cne $code -or
@@ -73,8 +73,11 @@ function Assert-WorkspaceBaseline {
  $parts=if($trial.kind -eq 'expense'){@('expense')}else{@('investigation','completion')}
  foreach($key in $parts){
   $receipt=Read-Artifact "$ev/$key.json"
-  if(Test-RetirementContinuation $key $receipt){
-   Write-Warning 'Separate browser continuation for retirement. The qualification stays incomplete.'
+  if(Test-ReviewedContinuation $key $receipt){
+   Write-Warning "Assisted $Step using $Continuation. The qualification stays incomplete."
+   if($Step -ne 'Retire'){
+    Invoke-Bound "$b/Test-K2RecordHistory.ps1" @('Verify',$data,"$ev/assisted-$Step-$([guid]::NewGuid().ToString('N')).json")
+   }
    continue
   }
   if($receipt.complete -isnot [bool] -or !$receipt.complete -or $receipt.stoppedAt -or $receipt.code -cne $code -or $receipt.journey -cne $trial.kind -or

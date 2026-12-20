@@ -434,3 +434,18 @@ html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-amounts] svg text {
   fill: var(--k2sp-text);
   font-size: 12px !important;
 }
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-identity="__CODE__"] {
+  color: #dbf7f3;
+  font-size: .94rem;
+  overflow-wrap: anywhere;
+  padding: 0 10px 9px;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-identity-source="__CODE__"] {
+  display: none;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] :is(input,textarea).watermark,
+html:not(.designer) [data-k2-workspace="__CODE__"] :is(input,textarea)::placeholder {
+  color: #617482;
+  font-weight: 400;
+  opacity: 1;
+}

@@ -13,6 +13,7 @@ namespace K2SmartFormsCli
             var document = XDocument.Parse(xml, LoadOptions.PreserveWhitespace);
             ApplyEditableListDefaults(document, view);
             ListSettings.Apply(document, view, false);
+            SelectionColumns(document,view,false);
             ApplyResponsiveTable(document, view);
             ApplySingleLineInputs(document, view);
             ApplyRequiredInputs(document, view);
@@ -61,6 +62,7 @@ namespace K2SmartFormsCli
                 VerifyEditableListStructure(document, view);
             }
             VerifyHiddenProperties(document, view);
+            SelectionColumns(document,view,true);
             ListSettings.Apply(document, view, true);
             VerifyNoMissingControlMappings(document, view);
             VerifyPropertyLabels(document, view);
@@ -460,6 +462,36 @@ namespace K2SmartFormsCli
                 throw new CliException("Generated capture-list View '" + view.Name +
                     "' must contain exactly one root View control; found " + controls.Count + ".");
             return controls[0];
+        }
+
+        private static void SelectionColumns(XDocument doc, ViewDefinition view, bool verify)
+        {
+            if(view.SelectionOnly==null || view.SelectionOnly.Count==0)return;
+            if(view.Type!="list" || view.SelectionOnly.Except(view.Properties).Any() ||
+                !view.Properties.Except(view.SelectionOnly).Any())
+                throw new CliException("Selection-only fields require a visible list column on "+view.Name);
+            var controls=doc.Descendants("Control").Where(n=>n.Attribute("Type")!=null).ToList();
+            foreach(var key in view.SelectionOnly)
+            {
+                var ids=FindFieldControlIds(doc,view,key,"selection");
+                // Caption and value both bind to this field. Use only the data row.
+                var values=controls.Where(n=>ids.Contains((string)n.Attribute("ID")) && (string)n.Attribute("Type")!="Label")
+                    .Select(n=>(string)n.Attribute("ID")).ToList();
+                var cell=doc.Descendants("Cell").Single(n=>n.Elements("Control").Any(t=>values.Contains((string)t.Attribute("ID"))));
+                var index=cell.ElementsBeforeSelf("Cell").Count();
+                var grid=cell.Ancestors("Control").First(n=>n.Element("Columns")!=null);
+                var id=(string)grid.Element("Columns").Elements("Column").ElementAt(index).Attribute("ID");
+                var column=controls.Single(n=>(string)n.Attribute("ID")==id && (string)n.Attribute("Type")=="Column");
+                var props=column.Element("Properties");
+                var visible=props.Elements("Property").FirstOrDefault(n=>(string)n.Element("Name")=="IsVisible");
+                if(verify){
+                    if(visible==null || !String.Equals((string)visible.Element("Value"),"false",StringComparison.OrdinalIgnoreCase))
+                        throw new CliException("Technical column visible on "+view.Name);
+                }else{
+                    if(visible!=null)visible.Remove();
+                    props.Add(new XElement("Property",new XElement("Name","IsVisible"),new XElement("Value","false")));
+                }
+            }
         }
 
         private static void ApplyHiddenProperties(XDocument document, ViewDefinition view)

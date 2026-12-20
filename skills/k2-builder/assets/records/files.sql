@@ -1,7 +1,8 @@
  ELSE IF @Verb IN ('Attach','ReviseFile','Withdraw','Fetch')
  BEGIN
+  StoreFile:
   DECLARE @fileName nvarchar(140),@number int,@blob varbinary(max),@upload xml,@content nvarchar(max);
-  IF @Verb<>'Attach'
+  IF @Verb NOT IN ('Save','SendCase','Attach')
   BEGIN
    SELECT @fileName=FileName,@number=VersionNo FROM __APP__.Document WHERE DocumentId=@child AND RecordId=@id AND Withdrawn=0;
    IF @fileName IS NULL THROW 51025,'Select an available document on this record.',1;
@@ -39,7 +40,7 @@
       (RIGHT(LOWER(@name),4)='.png' AND SUBSTRING(@blob,1,8)<>0x89504E470D0A1A0A) OR
       (RIGHT(LOWER(@name),4)='.txt' AND CHARINDEX(0x00,@blob)>0)
     THROW 51033,'File does not match the type or size policy.',1;
-   IF @Verb='Attach'
+   IF @Verb IN ('Save','SendCase','Attach')
    BEGIN
     IF @TypeIn IS NULL OR LEN(@TypeIn)>80 THROW 51034,'Describe the document.',1;
     IF EXISTS(SELECT 1 FROM __APP__.Document WHERE FileName=@name AND RecordId=@id) THROW 51035,'Choose a version or a different file name.',1;
@@ -56,6 +57,7 @@
    -- Rebuild the two-field envelope. Never trust submitted metadata or return arbitrary XML.
    INSERT __APP__.DocumentVersion(DocumentId,VersionNo,FileValue,ByteCount,CreatedBy,UploadedAt)
     VALUES(@child,@number,CONCAT(N'<file><name>',@name,N'</name><content>',@content,N'</content></file>'),DATALENGTH(@blob),@Caller,@now);
+   IF @Verb='SendCase' GOTO SubmitRecord;
    SET @message=CONCAT(N'File saved · ',@name,N' · version ',@number,N'.');
   END
  END

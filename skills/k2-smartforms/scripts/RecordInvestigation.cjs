@@ -40,9 +40,9 @@ async function setup(x){
 async function participation(x,a,b){
  const {peer,step,mark,title}=x;
  step('invite, participate and revoke');
- await a.tab('People');await a.input('txtParticipant',peer.principal);await a.click('Invite');
+ await a.tab('People');await a.select(peer.principal);await a.equals('txtParticipant',peer.principal);await a.click('Invite');
  await a.equals('lblAccessMessage','Participant added.');await a.seen(peer.principal);
- await b.refresh();await b.seen('Invited to 1');await b.open();
+ await b.refresh();await b.seen('Access');await b.open();
  check(!await b.field('btnSave').isVisible(),'Participant saw an owner action.');
  await require('./RecordMembership.cjs').challenge(x,b,process.argv[7],process.argv[8]);
  await b.reload();await b.open();
@@ -54,7 +54,7 @@ async function participation(x,a,b){
  await a.equals('lblAccessMessage','Participant removed. Separate task grants still apply.');
  await b.input('txtNote','Should be refused');await b.error('Comment',/record is unavailable/);
  await b.refresh();
- check(!await b.has(title)&&!await b.has('Draft')&&!await b.has('Invited to 1'),'Revoked peer retained read access.');
+ check(!await b.has(title)&&!await b.has('Draft')&&!await b.has('Access'),'Revoked peer retained read access.');
  await b.t.close();
  mark('invitation, comment, conflict, reopen, revocation, open-page denial and empty restricted dashboard');
 }
@@ -138,7 +138,7 @@ async function grants(x,a,cfg){
  await a.tab('Case');await a.click('Reload');await wait(1100);await a.tab('Progress');
  await a.stage(x.sample.visit,'Active');await a.select(x.sample.visit);
  await a.input('txtPlanNote','Transfer to the manager');await a.click('GrantRedirect');
- await a.equals('txtWorkId','');await wait(420);
+ await until(async()=>!await a.field('btnGrantRedirect').isVisible(),'Stale transfer action.');await wait(420);
  await old.error('Complete',/unavailable|not authorized/i);await old.t.close();
  await finishRedirect(x,a,cfg);
 }
@@ -208,12 +208,15 @@ async function completion(x){
  mark('direct Confirm reissued work, independent work blocked closure, stale decision refused then recovered');
  step('closed case, reopen and cancel');
  await a.tab('Case');await a.current('Closed');
- await a.error('Reopen',/reason to reopen/);
+ await a.tab('History');await until(async()=>await a.t.locator('span.runtime-list-item:visible').count()>0,'Closed history empty.');
+ check(!await a.field('txtNote').isVisible()&&!await a.field('btnComment').isVisible(),'Closed history offered editing.');
+ await a.tab('Case');check(!await a.field('txtExplanation').isVisible(),'Unexpected reason before choosing a command.');
+ await a.click('ExplainReopen');await a.error('Reopen',/reason to reopen/);
  await a.input('txtExplanation','Additional correspondence');await a.click('Reopen');await a.equals('lblStatus','Draft');await wait(500);
  await a.click('Submit');await a.current('In progress');
  await a.tab('Progress');await a.stage(x.stages.review,'Active');
  check(!await a.has(x.sample.template)&&!await a.has(x.sample.visit)&&!await a.has(x.sample.independent),'Snapshot leaked into next cycle.');
- await a.tab('Case');await a.input('txtExplanation','Reopened review withdrawn');await a.click('Cancel');await a.equals('lblStatus','Cancelled');
+ await a.tab('Case');await a.click('Explain');await a.input('txtExplanation','Reopened review withdrawn');await a.click('Cancel');await a.equals('lblStatus','Cancelled');
  await confirmOnly(peer);
  mark('closure, reasoned reopening, fresh template, cancellation and outstanding work acknowledged');
  // Keep the deadline valid for both K2 grant verification and handoff.

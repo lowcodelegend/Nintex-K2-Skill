@@ -1,5 +1,6 @@
  ELSE IF @Verb='Submit'
  BEGIN
+  SubmitRecord:
   IF @draft=0 THROW 51040,'Only a saved draft can be submitted.',1;
   IF @kind='expense' AND (@total<=0 OR @total<>(SELECT SUM(Amount) FROM __APP__.ExpenseLine WHERE RecordId=@id))
    THROW 51041,'Add a valid expense line before submitting.',1;
@@ -7,6 +8,7 @@
    THROW 51042,'Add the required supporting document.',1;
   IF NOT EXISTS(SELECT 1 FROM __APP__.StageDefinition WHERE Active=1 AND MinimumTotal<=@total AND Skippable=0)
    THROW 51043,'Configure at least one mandatory stage.',1;
+  SET @event='Submit';
   SET @cycle+=1;
   INSERT __APP__.Stage(RecordId,Cycle,SourceDefinition,DefinitionRevision,Caption,Routing,SortOrder,DurationDays,Skippable)
    SELECT @id,@cycle,DefinitionId,@def,Caption,Routing,SortOrder,DurationDays,Skippable

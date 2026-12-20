@@ -45,7 +45,7 @@ async function switchCases(x,p){
  await p.open();
  await openFiles(1);
  await p.select(filename);
- await until(async()=>await p.value('txtDocumentId')==='1','Document key not selected.');
+ await until(async()=>await p.field('btnFetch').isVisible(),'Document key not selected.');
  await p.click('Fetch');
  await p.equals('lblFileMessage',filename+' · version 2 is ready.');
  await p.download('filDownload',x.revised,filename);
@@ -54,7 +54,7 @@ async function switchCases(x,p){
  await p.equals('lblStatus','Draft');
  check(await p.field('txtDepartment').inputValue()===drafts[0].department,'Wrong draft.');
  await openFiles(0);
- check(!await p.value('txtDocumentId')&&!await p.value('lblFileMessage')&&
+ check(!await p.field('btnFetch').isVisible()&&!await p.value('lblFileMessage')&&
        !await p.field('filDownload').isVisible()&&!await p.has(filename),'Stale file selection, message or download.');
  await p.tab('Home');
  await p.open();

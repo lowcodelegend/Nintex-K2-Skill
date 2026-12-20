@@ -6,7 +6,7 @@ param([Parameter(Mandatory,Position=0)][ValidateSet('Generate','Deploy','Verify'
  [string]$Brief,[string]$Accounts,[string]$Evidence,[ValidatePattern('^[A-Za-z][A-Za-z0-9-]{0,60}$')][string]$Continuation,[switch]$UseSavedSignIn,[switch]$AllowIis,[switch]$Confirm)
 $ErrorActionPreference='Stop'
 Set-StrictMode -Off
-if($Continuation -and $Step -ne 'Retire'){throw 'A separate continuation can support retirement only.'}
+if($Continuation -and $Step -notin 'Retire','Inspect','Style','Control','Verify'){throw 'Continuation is limited to reviewed development waves and retirement.'}
 $b=$PSScriptRoot
 $e="$b/k2env.ps1"
 . "$b/application-environment.ps1"

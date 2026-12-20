@@ -810,6 +810,8 @@ namespace K2SmartFormsCli
                 {
                     worklistCount++;
                     var worklist = tab.Worklist;
+                    if (worklist.ProcessFolder!=null && !Regex.IsMatch(worklist.ProcessFolder,@"\A[\p{L}\d][\p{L}\d ._\-]{0,120}\z"))
+                        throw new CliException("Supply a single workflow folder name.");
                     if (worklist.Rows < 1 || worklist.Rows > 200)
                         throw new CliException("Form '" + form.Name + "' worklist rows must be between 1 and 200.");
                     if (worklist.RefreshIntervalSeconds < 0)
@@ -1051,6 +1053,7 @@ namespace K2SmartFormsCli
 
     public sealed class ViewDefinition
     {
+        public List<string> SelectionOnly { get; set; }
         public List<CalculationDefinition> CalculatedFields { get; set; }
         public List<ConditionalFieldDefinition> ConditionalFields { get; set; }
         public List<GuidanceDefinition> Guidance { get; set; }
@@ -1466,6 +1469,14 @@ namespace K2SmartFormsCli
 
     public sealed class WorklistDefinition
     {
+        public string ProcessFolder { get; set; }
+        internal string FolderFilter()
+        {
+            return new JavaScriptSerializer().Serialize(new object[]{
+                new {type="filter",field="WorklistItemStatus",compareOperator="NotEqual",value="3",logicOperator="AndBracket",valueType="Integer"},
+                new {type="filter",field="ProcessFolder",compareOperator="Equal",value=ProcessFolder,displayValue=ProcessFolder,logicOperator="And",valueType="String"},
+                new {type="sort",sortfield="eventStartDate",order="Descending"}});
+        }
         public int Rows { get; set; }
         public int RefreshIntervalSeconds { get; set; }
         public bool ShowToolbar { get; set; }

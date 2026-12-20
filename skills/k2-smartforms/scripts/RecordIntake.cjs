@@ -34,7 +34,7 @@ async function intake(x){
   await verifyHint(a,x.brief.revisedSubjectHint);
   mark('revised native entry hint',{hint:x.brief.revisedSubjectHint});
  }
- check((await a.value('lblStatus'))==='New' && !await a.field('btnReload').isVisible(),'New mode offered a reload.');
+ check(!await a.field('lblStatus').isVisible() && !await a.field('btnReload').isVisible(),'New mode offered a reload.');
  step('accessible intake and keyboard validation');
  for(const label of ['Subject (required)','Department (required)','Description (required)'])
    check(await a.t.getByRole('textbox',{name:label,exact:true}).count()===1,'Missing or ambiguous input name.');
@@ -145,7 +145,7 @@ async function evidence(x,a){
  mark('upload, revision, invalid version, download both versions and compare content');
  step('withdraw supporting file');
  const other='Temp-'+x.run.id+'.txt';
- await a.attach(other,'Temporary evidence\n');await a.seen(other);await wait(480);await a.select(other);
+ await a.click('ClearFile');await a.attach(other,'Temporary evidence\n');await a.seen(other);await wait(480);await a.select(other);
  await a.click('Withdraw');
  await until(async()=>!await a.has(other)&&await a.has(filename),'Withdraw did not retain only current evidence.');
  await a.tab(tabName);

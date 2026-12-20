@@ -64,7 +64,7 @@ namespace K2SmartFormsCli
                 if(rule.Inputs==null || rule.Transfers==null||rule.Refresh==null ||
                    rule.Inputs.Keys.Any(k=>k=="Verb"||k=="Caller"||k.StartsWith("Access")||k.StartsWith("Mask")) ||
                    (rule.Source=="Init" && rule.Verb!=(flow.Task?"OpenWork":"New")) ||
-                   (rule.Start && (flow.Task || !new[]{"Submit","AddWork","Resume"}.Contains(rule.Verb))) ||
+                   (rule.Start && (flow.Task || !new[]{"Submit","SendCase","AddWork","Resume"}.Contains(rule.Verb))) ||
                    (rule.Confirm && (!flow.Task||!new[]{"Approve","Reject","Return","Complete",null}.Contains(rule.Verb))) ||
                    ((rule.Start || flow.Task)&&string.IsNullOrWhiteSpace(flow.Process)) ||
                    (flow.Task && string.IsNullOrWhiteSpace(flow.Activity)) ||
@@ -296,7 +296,7 @@ namespace K2SmartFormsCli
                             A("TargetInstanceID",target.Instance),A("TargetType","Control"),A("TargetID",target.Id)));
                     }
                     command.Add(args,results);plan.Add(command);
-                    if(new[]{"New","Open","OpenWork","Save","Submit","Resume","Cancel","Reopen","AddWork","Return","Approve","Reject","Complete","Fetch"}.Contains(entry.Verb))
+                    if(new[]{"New","Open","OpenWork","Save","Submit","SendCase","Resume","Cancel","Reopen","AddWork","Return","Approve","Reject","Complete","Fetch"}.Contains(entry.Verb))
                         foreach(var flag in flags)
                         {
                             var change=new XElement(flag);
@@ -337,6 +337,17 @@ namespace K2SmartFormsCli
                         transfers.Add(p);
                     }
                     plan.Add(CommandAction("Transfer",null,new XElement("Properties",P("Location","State")),transfers));
+                    // Apply only the properties whose state changed in this selection or local command.
+                    foreach(var widget in panels)
+                    {
+                        if(widget.VisibleWhen!=null && entry.Transfers.ContainsKey(widget.VisibleWhen))
+                        {
+                            var sourceFlag=field(widget.VisibleWhen);
+                            plan.Add(CommandProperty(field(widget.Name),sourceFlag,"IsVisible"));
+                            if(fields.ContainsKey(widget.Name+" caption"))
+                                plan.Add(CommandProperty(field(widget.Name+" caption"),sourceFlag,"IsVisible"));
+                        }
+                    }
                 }
                 foreach(var item in entry.Refresh)
                 {
