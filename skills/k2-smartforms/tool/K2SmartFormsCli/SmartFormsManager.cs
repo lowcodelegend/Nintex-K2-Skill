@@ -766,6 +766,7 @@ namespace K2SmartFormsCli
             definition = ViewChartLayoutDefinition.Apply(definition, view);
             definition = ViewMetricCardLayoutDefinition.Apply(definition, view);
             definition = RuntimeState.RecordEditor(definition,view,false);
+            definition = RuntimeState.DialogButtons(definition,view,_manifest.Application,false);
             definition = RuntimeState.QuotePanel(definition,view);
             definition = RuntimeState.ComposePanel(definition,view,false);
             definition = RuntimeState.Batch(definition,view,false);
@@ -776,6 +777,7 @@ namespace K2SmartFormsCli
                 definition = MasterDetailRules.ConfigureViewRuleSeams(definition, view.Name,
                     masterRelationships, detailRelationships, reviewRelationships);
             definition = RuntimeState.View(definition, view, _manifest.Application.DebugTables);
+            definition = RuntimeState.ProjectLinks(definition,view,_manifest.Verification.RuntimeBaseUrl,false);
             definition = RuntimeState.FormDrivenList(definition, view, false);
             definition = RuntimeState.ServerLoad(definition, _manifest.Application, view);
             definition = LabelWrappingDefinition.Apply(definition);
@@ -1058,7 +1060,7 @@ namespace K2SmartFormsCli
 
                 if (existing.Count > 0 && !resume)
                 {
-                    foreach (var form in _manifest.Application.Forms)
+                    foreach (var form in RemovalOrder(_manifest.Application))
                     {
                         if (!manager.CheckFormExists(form.Name)) continue;
                         var info = manager.GetForm(form.Name);
@@ -1137,6 +1139,7 @@ namespace K2SmartFormsCli
                             var preFill = ResolvedFormPreFill.Resolve(deploymentManager, form, _manifest.Application.Views, lookupSources);
                             definition = FormPreFillRules.Apply(definition, form, preFill);
                             definition = FormPreFillRules.Connections(definition,form,deploymentManager,false);
+                            definition = RuntimeState.DialogRules(definition,form,_manifest.Application,deploymentManager,false);
                             definition = FormPreFillRules.Basket(definition,form,_manifest.Application.Views,deploymentManager,false);
                             definition = RuntimeState.Commands(definition,form,_manifest.Application.Views,deploymentManager,_manifest.Verification.RuntimeBaseUrl,false);
                             definition = FormPreFillRules.Navigation(definition,form,_manifest.Application.Forms,_manifest.Verification.RuntimeBaseUrl,false);
@@ -1206,6 +1209,7 @@ namespace K2SmartFormsCli
                         throw new CliException("K2 View is in category '" + info.CategoryPath + "', expected '" + expectedCategory + "': " + expected);
                     if (_manifest.Application.CheckIn && info.IsCheckedOut) throw new CliException("K2 View remains checked out: " + expected);
                     RuntimeState.VerifyView(definition, declaredView, _manifest.Application.DebugTables);
+                    RuntimeState.ProjectLinks(definition,declaredView,_manifest.Verification.RuntimeBaseUrl,true);
                     ListSearchRules.Verify(definition, declaredView);
                     ViewLookupDefinition.Verify(definition, declaredView, lookupSources);
                     var masterRelationships = _manifest.Application.Forms.Where(f => f.MasterDetail != null &&
@@ -1225,6 +1229,7 @@ namespace K2SmartFormsCli
                     ViewMetricCardLayoutDefinition.Verify(definition, declaredView);
                     RuntimeState.Batch(definition,declaredView,true);
                     RuntimeState.RecordEditor(definition,declaredView,true);
+                    RuntimeState.DialogButtons(definition,declaredView,_manifest.Application,true);
                     RuntimeState.ComposePanel(definition,declaredView,true);
                     RuntimeState.Workspace(definition,declaredView,_manifest.Verification.RuntimeBaseUrl,true);
                     ViewLifecycleLayoutDefinition.Verify(definition, declaredView);
@@ -1272,6 +1277,7 @@ namespace K2SmartFormsCli
                     var preFill = ResolvedFormPreFill.Resolve(manager, declaredForm, _manifest.Application.Views, lookupSources);
                     FormPreFillRules.Verify(definition, declaredForm, preFill);
                     FormPreFillRules.Connections(definition,declaredForm,manager,true);
+                    RuntimeState.DialogRules(definition,declaredForm,_manifest.Application,manager,true);
                     FormPreFillRules.Basket(definition,declaredForm,_manifest.Application.Views,manager,true);
                     RuntimeState.Commands(definition,declaredForm,_manifest.Application.Views,manager,_manifest.Verification.RuntimeBaseUrl,true);
                     FormPreFillRules.Navigation(definition,declaredForm,_manifest.Application.Forms,_manifest.Verification.RuntimeBaseUrl,true);
@@ -1300,6 +1306,14 @@ namespace K2SmartFormsCli
             Console.WriteLine("K2 SmartForms verification: OK (" + _manifest.Verification.ExpectedViews.Count + " view(s), " + _manifest.Verification.ExpectedForms.Count + " form(s))");
         }
 
+        // Standalone editors are deployed before their parents. K2 prevents deletion while referenced.
+        internal static IEnumerable<FormDefinition> RemovalOrder(ApplicationOptions app)
+        {
+            var children = new HashSet<string>(app.Forms.Where(f=>f.SubformEditor!=null)
+                .Select(f=>f.SubformEditor.Target),StringComparer.OrdinalIgnoreCase);
+            return app.Forms.OrderBy(f=>children.Contains(f.Name));
+        }
+
         public void Cleanup(bool manifestOnly, bool deleteRootCategory)
         {
             if (!manifestOnly)
@@ -1315,7 +1329,7 @@ namespace K2SmartFormsCli
 
             WithFormsManager(delegate(FormsManager manager)
             {
-                foreach (var form in _manifest.Application.Forms)
+                foreach (var form in RemovalOrder(_manifest.Application))
                 {
                     if (!manager.CheckFormExists(form.Name))
                     {

@@ -4,6 +4,20 @@ $styleCli="$styleScripts/k2style.ps1"
 . "$b/workspace-assets.ps1"
 . "$b/workspace-component.ps1"
 function Assert-WorkspaceBaseline {
+ if(!$protected){
+  foreach($file in 'test','pages'){
+   $record=Read-Artifact "$ev/$file.json"
+   if($record.code -cne $code -or !$record.complete -or $record.journey -cne 'register'){throw 'Complete the shared register test first.'}
+  }
+  Invoke-Bound "$b/Test-K2RegisterData.ps1" @('Check',$data,"$ev/test.json")
+  $current="$ev/after.json"
+  if($spec.application.styleProfile){
+   Compare-Inventory $current "$dir/style/after.json" @($spec.application.forms.name)
+   $current="$dir/style/after.json"
+  }
+  Compare-Inventory $current $deployed
+  return
+ }
  $state=Read-Artifact "$ev/state.json"
  $workflowProof=Read-Artifact "$ev/workflows.json"
  if($state.code -cne $code -or $state.kind -cne $trial.kind -or $state.id -cne (Read-Artifact "$ev/scenario.json").id -or
@@ -82,8 +96,27 @@ function Invoke-WorkspaceWave {
  if($Step -eq 'Inspect'){
   & "$f/Test-K2ApplicationSessions.ps1" -Manifest $forms -Accounts $Accounts -UseSavedSignIn:$UseSavedSignIn
   $receipt="$ev/$phase-$([guid]::NewGuid().ToString('N')).json"
-  Start-Journey workspace-journey $receipt
-  & "$b/Test-K2RecordState.ps1" Retire $data $ev
+  if($protected){
+   Start-Journey workspace-journey $receipt
+   & "$b/Test-K2RecordState.ps1" Retire $data $ev
+  }else{
+   if($phase -ne 'style'){throw 'Complete the register Style wave first.'}
+   Start-Journey register-style $receipt
+   if($Confirm){
+    $snapshot="$ev/paging-$([guid]::NewGuid().ToString('N'))"
+    [void][IO.Directory]::CreateDirectory($snapshot)
+    $copy="$snapshot/test.json"
+    Copy-Item -LiteralPath "$ev/test.json" -Destination $copy
+    $registerCheck="$b/Test-K2RegisterData.ps1"
+    try{
+     Invoke-Bound $registerCheck @('Page',$data,$copy,'confirm')
+     Start-Journey register-pages "$snapshot/pages.json"
+    }finally{
+     if(Test-Path -LiteralPath "$copy.paging.json"){Invoke-Bound $registerCheck @('Restore',$data,$copy,'confirm')}
+    }
+   }
+   Invoke-Bound "$b/Test-K2RegisterData.ps1" @('Check',$data,"$ev/test.json")
+  }
   if($phase -eq 'control'){Test-CalendarDesigner}
   $file="$ev/$phase-proof.json"
   if(!(Test-Path -LiteralPath $file)){Save-Artifact $file (Read-Artifact $receipt)}

@@ -5,7 +5,7 @@ journey(async({dir,spec,code,contract,as,mark,step,folder})=>{
   const ticket=json(path.join(folder,'test.json.paging.json'));
   check(contract.kind==='register'&&ticket.code===code&&/^Page[0-9a-f]{10}$/.test(ticket.marker),'Mismatched seed receipt.');
   const t=await (await as('owner')).open(code+'.Home');
-  const view=t.locator('[id$="_quickSearchTxt"]:visible').last().locator('xpath=ancestor::div[contains(concat(" ",normalize-space(@class)," ")," view ")][1]');
+  const view=require('./RegisterList.cjs').list(t);
   const names=[code+' Wide display', ...Array.from({length:23},(_,n)=>ticket.marker+' '+String(n+1).padStart(2,'0'))];
   const rows=async()=> (await view.locator('.grid-content-cell-wrapper:visible span').allTextContents()).filter(x=>names.includes(x));
   const button=side=>view.locator('a.paging-'+side+':visible').first();
@@ -15,6 +15,16 @@ journey(async({dir,spec,code,contract,as,mark,step,folder})=>{
     return rows();
   };
   step('read all pages');
+  if(spec.application.styleProfile){
+    await t.setViewportSize({width:375,height:844});await wait(520);
+    const next=button('right');
+    check(!/disabled/.test(await next.getAttribute('class')),'Next page is disabled before the boundary.');
+    await next.scrollIntoViewIfNeeded();
+    const box=await next.boundingBox();
+    check(box.x>=0&&box.x+box.width<=376&&box.width>=32&&box.height>=32,'Next page action clipped');
+    await t.screenshot({path:path.join(folder,'active-pager.png')});
+    mark('enabled styled pager within 375px');
+  }
   const a=await visit(null,10),b=await visit('right',10,a),c=await visit('right',4,a.concat(b));
   check(names.every(n=>a.concat(b,c).includes(n)),'Duplicate or missing rows.');
   check((await button('right').getAttribute('class')).includes('disabled'),'Missing last page boundary.');

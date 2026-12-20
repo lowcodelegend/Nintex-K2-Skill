@@ -38,6 +38,21 @@ try{
    Assert-Design ($r.uiHost -ceq $ui -and $r.documents -ceq $backend -and $r.storage -ceq 'sql') 'Document and host coupling'
   }
  }
+ $p="$dir/equipment"
+ & "$PSScriptRoot/New-K2Pattern.ps1" -Brief "$base/equipment.json" -Directory $p
+ $u=(Read-Design "$p/forms.json").application
+ $main=$u.views|Where-Object name -ceq 'EQT.Record List'
+ $summary=$u.views|Where-Object name -ceq 'EQT.Group totals'
+ $inline=$u.views|Where-Object name -ceq 'EQT.Corrections list'
+ $child=$u.forms|Where-Object name -ceq 'EQT.Item editor'
+ Assert-Design ($main.listSearch.autoLoad -and $main.listSearch.presets.Count -eq 3 -and !$main.listSettings.filtering -and $main.listSettings.paging) 'Dedicated search and presets'
+ Assert-Design (($main.properties -join ',') -ceq 'RecordId,Title,Category' -and !$summary.listSettings.paging -and $summary.listSettings.toolbarLabel) 'Compact record and summary lists'
+ Assert-Design (($u.views|Where-Object name -ceq 'EQT.Saved searches').listSettings.filtering -and $inline.listSettings.editOnDoubleClick -and 'Delete' -notin $inline.methods) 'Admin search and update-only grid'
+ Assert-Design ($child.views.Count -eq 1 -and !$child.preFill.enabled -and ($u.forms|Where-Object subformEditor).subformEditor.target -ceq $child.name) 'Contained editor'
+ $choices=Read-Design "$base/equipment.json"
+ $choices.listExperience|Add-Member search native -Force
+ Save-Design "$dir/replacement.json" $choices
+ Expect-Failure {& "$PSScriptRoot/New-K2Pattern.ps1" -Brief "$dir/replacement.json" -Directory "$dir/conflict"} 'purpose-built'
  foreach($name in 'register','expenses','investigations'){
   $path="$dir/$name"
   & "$PSScriptRoot/New-K2Pattern.ps1" -Brief "$base/$name.json" -Directory $path -WarningAction SilentlyContinue
@@ -92,11 +107,11 @@ try{
  Assert-Design ($s.instances[1].status -eq 'Active' -and $s.instances[1].workflow -eq 'Advise') 'Stage routing'
  $s.mode='configured';$insert.revision=3;$insert.id='more'
  Expect-Failure {& $stage $s $insert} 'Invalid stage insertion'
- 'PASS discovery, deployment gates, nine document and host combinations, native scaffolds, view contracts, charts and stage insertion'
+ 'PASS shared editors, search, list defaults, discovery, deployment gates, nine document and host combinations, native scaffolds, view contracts, charts and stage insertion'
 }finally{
  $full=(Resolve-Path -LiteralPath $dir).Path
  if((Split-Path $full -Leaf) -notmatch '^k2-design-[a-f0-9-]{36}$' -or (Split-Path $full) -ne [IO.Path]::GetTempPath().TrimEnd('\','/')){throw 'Unexpected test directory'}
- foreach($sub in 'register','expenses','investigations'){
+ foreach($sub in 'register','expenses','investigations','equipment','conflict'){
   $child=Join-Path $full $sub
   if(Test-Path -LiteralPath $child){
    Get-ChildItem -LiteralPath $child -File -Filter '*.json'|ForEach-Object {Remove-Item -LiteralPath $_.FullName}

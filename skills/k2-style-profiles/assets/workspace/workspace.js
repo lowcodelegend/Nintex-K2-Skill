@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   var html = document.documentElement;
-  var match = /^\/Runtime\/(?:Runtime\/)?Form\/__CODE__\.(Home|Setup|Schedule|Task)\/?$/i.exec(location.pathname);
+  var match = /^\/Runtime\/(?:Runtime\/)?Form\/__CODE__\.(Home|Setup|Schedule|Task|Filters|Corrections|Details)\/?$/i.exec(location.pathname);
   if (!match || html.matches(".designer,[data-designer=true]") || window.self !== window.top) return;
   var application = "__CODE__";
   var key = "k2Workspace" + application;
@@ -26,9 +26,13 @@
       var title = form.querySelector('[name="dlbApplicationTitle"]');
       if (!title) return;
       var header = title.closest(".view");
-      if (!header || header.querySelector("input:not([type=hidden]),button,select,textarea,a[href]:not(.collapse-vertical)")) return;
+      if (!header || header.querySelector('input:not([type=hidden]),button,select,textarea,a[href]:not(.collapse-vertical):not([name^="Go to "])')) return;
+      var links = header.querySelectorAll('a[name^="Go to "]');
+      for (var link of links) {
+        if (link.getAttribute("name") === "Go to " + application + "." + match[1]) link.setAttribute("aria-current", "page");
+      }
       var box = form.querySelector(".tab-box.form-tabs");
-      if (box && box.contains(header) && !form.querySelector("#k2sp-tab-sidebar")) {
+      if (!links.length && box && box.contains(header) && !form.querySelector("#k2sp-tab-sidebar")) {
         var strip = box.querySelector(":scope > .tab-box-tabs");
         var row = header.closest(".row");
         if (strip && strip.children.length > 1 && row && row.querySelectorAll(".view").length === 1) {
@@ -38,10 +42,10 @@
       }
       header.setAttribute("data-k2-project-header", application);
       if (!title.hasAttribute("role")) { title.setAttribute("role", "heading"); title.setAttribute("aria-level", "1"); }
-      var home = form.querySelector('[name="btnNew"]')?.closest(".form");
+      var home = form.querySelector('[name="btnNew"],[name="List Search Button"]')?.closest(".form");
       if (home && home.querySelector(".GenericChartContainer")) {
         var chart = home.querySelector(".GenericChartContainer").closest(".row");
-        if (chart && chart.parentElement === home && chart.nextElementSibling?.querySelector(".grid-header")) {
+        if (chart && chart.parentElement === home && chart.nextElementSibling?.querySelector(".grid")) {
           chart.setAttribute("data-k2-summary", "chart");
           chart.nextElementSibling.setAttribute("data-k2-summary", "filters");
           home.setAttribute("data-k2-home", application);

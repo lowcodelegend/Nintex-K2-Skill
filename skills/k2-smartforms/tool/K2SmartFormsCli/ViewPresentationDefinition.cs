@@ -12,6 +12,7 @@ namespace K2SmartFormsCli
         {
             var document = XDocument.Parse(xml, LoadOptions.PreserveWhitespace);
             ApplyEditableListDefaults(document, view);
+            ListSettings.Apply(document, view, false);
             ApplyResponsiveTable(document, view);
             ApplySingleLineInputs(document, view);
             ApplyRequiredInputs(document, view);
@@ -60,6 +61,7 @@ namespace K2SmartFormsCli
                 VerifyEditableListStructure(document, view);
             }
             VerifyHiddenProperties(document, view);
+            ListSettings.Apply(document, view, true);
             VerifyNoMissingControlMappings(document, view);
             VerifyPropertyLabels(document, view);
             VerifyResponsiveTable(document, view);

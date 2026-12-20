@@ -29,6 +29,7 @@ namespace K2SmartFormsCli
                     throw new CliException("Generated form '" + definition.Name + "' has no AreaItem control for view '" + viewName + "'.");
 
                 SetControlProperty(control, "Title", definition.ResolveViewTitle(viewName));
+                foreach (var pair in ViewInstanceSettings.Properties(definition, viewName)) SetControlProperty(control, pair.Key, pair.Value);
                 viewAreas.Add(viewName, area);
             }
 
@@ -738,6 +739,7 @@ namespace K2SmartFormsCli
                 var control = controls.Elements().FirstOrDefault(x => x.Name.LocalName == "Control" && string.Equals((string)x.Attribute("ID"), id, StringComparison.OrdinalIgnoreCase));
                 if (control == null) throw new CliException("Generated form '" + definition.Name + "' has no AreaItem control for view '" + viewName + "'.");
                 SetProperty(control, "Title", definition.ResolveViewTitle(viewName));
+                foreach (var pair in ViewInstanceSettings.Properties(definition, viewName)) SetProperty(control, pair.Key, pair.Value);
             }
         }
 
@@ -752,6 +754,9 @@ namespace K2SmartFormsCli
                 var control = controls.Elements().FirstOrDefault(x => x.Name.LocalName == "Control" && string.Equals((string)x.Attribute("ID"), id, StringComparison.OrdinalIgnoreCase));
                 if (control == null) throw new CliException("K2 Form '" + definition.Name + "' has no AreaItem control for view '" + viewName + "'.");
                 var expected = definition.ResolveViewTitle(viewName);
+                foreach (var pair in ViewInstanceSettings.Properties(definition, viewName))
+                    if (!string.Equals(ReadProperty(control,pair.Key),pair.Value,StringComparison.OrdinalIgnoreCase))
+                        throw new CliException("Unexpected " + pair.Key + " on " + definition.Name + " for " + viewName);
                 var actual = ReadProperty(control, "Title") ?? string.Empty;
                 if (!string.Equals(actual, expected, StringComparison.Ordinal))
                     throw new CliException("K2 Form '" + definition.Name + "' view '" + viewName + "' has title '" + actual + "', expected '" + expected + "'.");

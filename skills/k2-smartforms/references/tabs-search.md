@@ -44,7 +44,7 @@ When expected artifacts are omitted, verification defaults to every declared vie
 
 ## Search a List method with inputs
 
-Use a read-only list View for a button-driven collection search. Keep return columns in properties and put the search controls in listSearch.inputs. The CLI adds the toolbar. The native grid receives results only when the user clicks Search. Omitting listSearch retains the normal automatic List for methods without required inputs.
+Use a read-only list View for a button-driven collection search. Keep return columns in properties and put the search controls in listSearch.inputs. The CLI adds the toolbar. Search runs on demand by default. For autoLoad, presets, paging and title bars use [native List options](list-experience.md). Omitting listSearch retains the normal automatic List for methods without required inputs.
 
 ```json
 {
@@ -62,7 +62,7 @@ Use a read-only list View for a button-driven collection search. Keep return col
 }
 ```
 
-Set targetType to property (the default) for SmartObject input properties or parameter for native method parameters. Use the exact input name from the method contract. For example, a ListCast method that declares ShowId as a numeric method parameter uses `{"target":"ShowId","targetType":"parameter","label":"Show ID"}`. Every binding creates a TextBox. Text, Memo, GUID, Number, AutoNumber and Decimal are supported. Declare one mapping per required input. Optional inputs can be omitted. Labels and buttonText must be nonempty. The CLI checks names case-insensitively and writes canonical names.
+Set targetType to property (the default) for SmartObject input properties or parameter for native method parameters. Use the exact input name from the method contract. For example, a ListCast method that declares ShowId as a numeric method parameter uses `{"target":"ShowId","targetType":"parameter","label":"Show ID"}`. Every binding creates a TextBox. Text, Memo, GUID, Number, AutoNumber and Decimal are supported. Declare one mapping per required input. Optional inputs can be omitted. Give each input a label. Provide buttonText for manual input only. The CLI checks names case-insensitively and writes canonical names.
 
 An input-only property can be absent from the result grid. Explicit List selections in capture.methods fail early. Keep single-record Read methods on capture. Search targets ordinary read-only list Views. Editable lists, content views, custom bodies and cascading dropdowns use separate contracts.
 

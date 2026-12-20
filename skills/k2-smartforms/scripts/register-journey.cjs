@@ -13,9 +13,11 @@ journey(async({dir,spec,code,contract,as,mark,step,folder})=>{
   const button=text=>page.getByText(text,{exact:true}).filter({visible:true}).last();
   const field=key=>page.locator('[name="'+key+' Text Box"]:visible');
   const first=code+' Monitor',second=code+' Chair',renamed=code+' Wide display';
-  const list=t=>t.locator('[id$="_quickSearchTxt"]:visible').last().locator('xpath=ancestor::div[contains(concat(" ",normalize-space(@class)," ")," view ")][1]');
+  const {list,has,search,navigate}=require('./RegisterList.cjs');
+  const main=spec.application.views.find(v=>v.name===code+'.Record List');
+  const admin=spec.application.views.find(v=>v.name===code+'.Saved searches');
   const records=list(page),chart=page.locator('.GenericChartContainer').first();
-  const has=(loc,text)=>loc.getByText(text,{exact:true}).first().isVisible();
+  const focus=spec.application.forms[0].viewSettings[main.name].collapsible;
   const items=async(...names)=>{for(const n of names)await until(()=>has(records,n),'Missing list entry '+n)};
   const view=async value=>until(async()=>((await chart.textContent())||'').includes(value),'Stale chart after changes');
   const click=async text=>{await button(text).click();await wait(300)};
@@ -45,19 +47,27 @@ journey(async({dir,spec,code,contract,as,mark,step,folder})=>{
   await until(async()=>await has(records,first)&&!await has(records,second),'Group did not filter the linked list.');
   await records.getByText(first,{exact:true}).click();
   await until(async()=>await field('RecordId').inputValue()===String(one),'Wrong selected key.');
+  if(focus){
+    await until(async()=>!await has(records,first)&&await field('Title').isVisible(),'Focused edit did not swap panels');
+    mark('selected row loaded before focused edit');
+  }
   await input('Title',renamed);await input(group,'Displays');await click('Save');await view('Displays');
   await until(async()=>!(await chart.textContent()).includes('Hardware'),'Old group survived');
   await items(renamed,second);
   mark('group to record to edit with chart refresh');
   step('quick search and sort');
-  const q=records.locator('[id$="_quickSearchTxt"]');
-  await q.fill('Wide');await q.press('Enter');await until(async()=>await has(records,renamed)&&!await has(records,second),'Quick Search failed');
-  await q.fill('');await q.press('Enter');await items(renamed,second);
+  await search(page,records,main,group,renamed,second,mark);
   const header=records.locator('.grid-column-header-text[title="Title"]');
   await header.click();await wait(420);
   const firstRow=async()=>records.getByText(renamed,{exact:true}).or(records.getByText(second,{exact:true})).first().innerText();
   await until(async()=>await firstRow()===second,'Ascending sort failed');await header.click();await until(async()=>await firstRow()===renamed,'Descending sort failed');
-  mark('quick search and two sort directions');
+  mark('two sort directions');
+  if(admin||main.listSettings.filtering){
+  if(admin){
+    await navigate(page,owner,'Saved filters',code+'.Filters');
+    await items(renamed,second);
+    await search(page,records,admin,group,renamed,second,mark);
+  }
   step('save a personal filter');
   const configure=async t=>{await list(t).getByText('Configure a new filter',{exact:true}).locator('../..').click();await t.locator('#addFilterName').waitFor()};
   const ok=async()=>{await page.locator('.popup:visible a:visible').getByText('OK',{exact:true}).last().click();await wait(500)};
@@ -78,7 +88,7 @@ journey(async({dir,spec,code,contract,as,mark,step,folder})=>{
   await option.click();
   await until(async()=>await has(records,renamed)&&!await has(records,second),'Saved filter did not persist');
   step('separate identity');
-  const p=await peer.open(name);
+  const p=await peer.open(admin?code+'.Filters':name);
   await until(()=>has(list(p),renamed),'Peer could not read shared records');
   await configure(p);
   check(!await has(p.locator('.popup:visible'),filter),'Saved filter leaked to peer');
@@ -86,8 +96,11 @@ journey(async({dir,spec,code,contract,as,mark,step,folder})=>{
   step('remove filter and check cancellation');
   await configure(page);await page.locator('.popup:visible').getByText(filter,{exact:true}).last().click();
   await page.locator('#removeFilterName').click();await click('Yes');await ok();await items(renamed,second);
+  if(admin){await navigate(page,owner,'Home',name);await items(renamed,second)}
+  }
   await records.getByText(second,{exact:true}).click();await until(async()=>await field('RecordId').inputValue()===String(two),'Wrong row before removal');
-  await click('Delete');await click('Cancel');await items(second);
+  await click('Delete');await click('Cancel');
+  check(await field('Title').inputValue()===second&&await button('Delete').isVisible(),'Cancel changed the selected item');
   await click('Delete');await click('Confirm delete');
   await until(async()=>!await has(records,second)&&!(await chart.textContent()).includes('Furniture'),'Delete did not refresh dashboard');
   await page.reload();await items(renamed);await view('Displays');
@@ -101,6 +114,14 @@ journey(async({dir,spec,code,contract,as,mark,step,folder})=>{
   await debug.close();mark('debug propagation',{expected});
   step('narrow screen');
   await page.setViewportSize({width:375,height:812});await wait(550);
+  if(main.listSearch){
+    const box=records.locator('input[name^="Search property "]:visible');
+    await box.scrollIntoViewIfNeeded();
+    const ok=await records.locator('input[name^="Search property "]:visible,a[name^="List "]:visible').evaluateAll(els=>
+      els.length>=3&&els.every(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.width>=24&&r.right<=innerWidth+2}));
+    check(ok,'Search tools outside the narrow viewport');
+    await page.screenshot({path:path.join(folder,'register-search.png')});
+  }
   await field('Title').scrollIntoViewIfNeeded();
   const fits=await field('Title').evaluate(n=>n.getBoundingClientRect().width>80&&n.getBoundingClientRect().right<=innerWidth+2);
   check(fits,'Title outside narrow viewport');

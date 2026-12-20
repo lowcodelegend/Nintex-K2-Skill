@@ -8,12 +8,16 @@ namespace K2SmartFormsCli
 {
     public sealed class ListSearchDefinition
     {
+        public ListSearchDefinition() { Presets=new List<ListSearchPreset>(); }
+        public List<ListSearchPreset> Presets { get; set; }
+        public bool AutoLoad { get; set; }
         public string ButtonText { get; set; }
         public List<ListSearchInput> Inputs { get; set; }
     }
 
     public sealed class ListSearchInput
     {
+        public bool PresetOnly { get; set; }
         public string Target { get; set; }
         public string TargetType { get; set; }
         public string Label { get; set; }
@@ -23,7 +27,7 @@ namespace K2SmartFormsCli
         internal string Mapping { get { return TargetType == "parameter" ? "MethodParameter" : "ObjectProperty"; } }
     }
 
-    internal static class ListSearchRules
+    internal static partial class ListSearchRules
     {
         private const string Button = "List Search Button";
         private static readonly StringComparer Same = StringComparer.OrdinalIgnoreCase;
@@ -39,7 +43,7 @@ namespace K2SmartFormsCli
             if (view.Type != "list" || view.Options.Contains("editable", Same) ||
                 view.WebComponents.Count != 0 || view.Charts.Count != 0 || view.MetricCards.Count != 0 || view.LifecycleTrackers.Count != 0)
                 throw Error(view, "listSearch requires an ordinary read-only list view.");
-            if (string.IsNullOrWhiteSpace(search.ButtonText) || search.Inputs == null || search.Inputs.Count == 0)
+            if (search.Inputs == null || search.Inputs.Count == 0)
                 throw Error(view, "listSearch needs buttonText and one or more inputs.");
             var seen = new HashSet<string>(Same);
             foreach (var input in search.Inputs)
@@ -51,6 +55,7 @@ namespace K2SmartFormsCli
                     throw Error(view, "targetType must be property or parameter.");
                 if (!seen.Add(input.ControlName)) throw Error(view, "Duplicate listSearch target " + input.Target);
             }
+            ValidatePresets(view);
             if (!view.Options.Contains("toolbar", Same)) view.Options.Add("toolbar");
         }
 
@@ -97,6 +102,7 @@ namespace K2SmartFormsCli
                         default: throw Error(view, "Unsupported search input type " + available[target] + " for " + target);
                     }
                 }
+            ValidateRequired(view);
             if (missing.Count != 0) throw Error(view, "Missing required List inputs: " +
                 string.Join(", ", missing.OrderBy(x => x, Same)) + ". Map each in listSearch.inputs.");
         }
@@ -138,6 +144,7 @@ namespace K2SmartFormsCli
 
         public static string Apply(string xml, ViewDefinition spec)
         {
+            xml=SetHeading(xml,spec,false);
             if (spec.ListSearch == null) return xml;
             var doc = XDocument.Parse(xml, LoadOptions.PreserveWhitespace);
             var view = doc.Descendants("View").Single();
@@ -152,31 +159,39 @@ namespace K2SmartFormsCli
             if (results == null) throw Error(spec, "Missing native grid result block for columns: " + string.Join(", ", spec.Properties));
             if (execute.Elements("Parameters").Any(p => p.HasElements))
                 throw Error(spec, "Native List already has input mappings. Cannot safely replace them.");
+            if(spec.ListSearch.AutoLoad)
+            {
+                execute=new XElement(execute);
+                results=execute.Element("Results");
+                execute.SetAttributeValue("ID",Id());
+                execute.SetAttributeValue("DefinitionID",Id());
+            }
+            else
+            {
+                execute.Remove();
+                if (!handler.Descendants("Action").Any()) handler.Remove();
+                if (!init.Descendants("Handler").Any()) init.Remove();
+            }
             execute.Elements("Parameters").Remove();
             var mappings = new XElement("Parameters");
             results.AddBeforeSelf(mappings);
-            foreach (var input in spec.ListSearch.Inputs)
+            foreach (var input in spec.ListSearch.Inputs.Where(i=>!i.PresetOnly))
             {
                 Add(view, cell, input.ControlName + " Label", "Label", Property("Text", input.Label));
                 var id = Add(view, cell, input.ControlName, "TextBox", Property("DataType", input.DataType),
-                    Property("Watermark", input.Label), Property("IsRequired", input.Required ? "true" : "false"));
+                    Property("Width","168px"),Property("WaterMarkText", input.Label), Property("AccessibilityText",input.Label), Property("IsRequired", input.Required ? "true" : "false"));
                 mappings.Add(new XElement("Parameter", new XAttribute("SourceType", "Control"), new XAttribute("SourceID", id),
                     new XAttribute("SourceName", input.ControlName), new XAttribute("SourceDisplayName", input.ControlName),
                     new XAttribute("TargetType", input.Mapping), new XAttribute("TargetID", input.Target),
                     new XAttribute("TargetName", input.Target), new XAttribute("TargetDisplayName", input.Target),
                     input.Required ? new XAttribute("IsRequired", "True") : null));
             }
-            var button = Add(view, cell, Button, "ToolBarButton", Property("Text", spec.ListSearch.ButtonText));
-            execute.Remove();
-            if (!handler.Descendants("Action").Any()) handler.Remove();
-            if (!init.Descendants("Handler").Any()) init.Remove();
-            view.Element("Events").Add(ControlRuleDefinition.BuildSystemEvent(XNamespace.None, button, "OnClick"),
-                new XElement("Event", new XAttribute("ID", Id()), new XAttribute("DefinitionID", Id()),
-                    new XAttribute("Type", "User"), new XAttribute("SourceID", button), new XAttribute("SourceType", "Control"),
-                    new XAttribute("SourceName", Button), new XAttribute("SourceDisplayName", Button),
-                    new XElement("Name", "OnClick"), new XElement("Properties", Property("ViewID", (string)view.Attribute("ID"))),
-                    new XElement("Handlers", new XElement("Handler", new XAttribute("ID", Id()),
-                        new XAttribute("DefinitionID", Id()), new XElement("Actions", execute)))));
+            if(mappings.HasElements)
+            {
+                var button=Add(view,cell,Button,"ToolBarButton",Property("Text",spec.ListSearch.ButtonText),Property("ImageClass","search"),Property("Tooltip",spec.ListSearch.ButtonText));
+                RuntimeState.BindClick(view,button,Button,new[]{execute});
+            }
+            Presets(view,cell,spec,execute,false);
             return doc.ToString(SaveOptions.DisableFormatting);
         }
 
@@ -191,23 +206,34 @@ namespace K2SmartFormsCli
 
         public static void Verify(string xml, ViewDefinition spec)
         {
+            SetHeading(xml,spec,true);
             if (spec.ListSearch == null) return;
             var view = XDocument.Parse(xml).Descendants("View").Single();
             var cell = Toolbar(view, spec);
+            var search=spec.ListSearch;
+            var calls = Calls(view, spec).ToList();
+            var manual=search.Inputs.Count(i=>!i.PresetOnly);
+            var initial=calls.Where(a=>new[]{"Init","ServerPreRender"}.Contains((string)a.Ancestors("Event").First().Element("Name")) &&
+                (string)a.Ancestors("Event").First().Attribute("SourceType")=="View").ToArray();
+            if(calls.Count!=search.Presets.Count+(manual>0?1:0)+(search.AutoLoad?1:0) ||
+               initial.Length!=(search.AutoLoad?1:0) || initial.Any(a=>a.Descendants("Parameter").Any()))
+                throw Error(spec,"Expected exactly one search Execute per button and " + (search.AutoLoad?"one initial List.":"no automatic List.")+" Found "+calls.Count+" calls and "+initial.Length+" initial.");
+            if(search.AutoLoad)VerifyGridResults(view,initial[0],spec);
+            Presets(view,cell,spec,calls.First(),true);
+            if(manual==0)return;
             var button = Placed(view, cell, spec, Button, "ToolBarButton");
             var id = (string)button.Attribute("ID");
             ControlRuleDefinition.VerifySystemEvent(view, id, "OnClick", spec.Name);
-            var calls = Calls(view, spec).ToList();
-            if (calls.Count != 1) throw Error(spec, "Expected exactly one search Execute and no automatic List.");
-            var execute = calls[0];
+            var execute=calls.SingleOrDefault(a=>(string)a.Ancestors("Event").First().Attribute("SourceID")==id);
+            if(execute==null)throw Error(spec,"Missing search button mapping.");
             var click = execute.Ancestors("Event").First();
             if ((string)click.Attribute("Type") != "User" || (string)click.Element("Name") != "OnClick" ||
                 (string)click.Attribute("SourceID") != id || Value(button, "Text") != spec.ListSearch.ButtonText ||
                 Value(execute, "ViewID") != (string)view.Attribute("ID"))
                 throw Error(spec, "Search must execute on the declared button in this view.");
             var mappings = execute.Elements("Parameters").Elements("Parameter").ToList();
-            if (mappings.Count != spec.ListSearch.Inputs.Count) throw Error(spec, "Search input mapping count mismatch.");
-            foreach (var input in spec.ListSearch.Inputs)
+            if (mappings.Count != manual) throw Error(spec, "Search input mapping count mismatch.");
+            foreach (var input in spec.ListSearch.Inputs.Where(i=>!i.PresetOnly))
             {
                 var control = Placed(view, cell, spec, input.ControlName, "TextBox");
                 if (Value(control, "DataType") != input.DataType ||

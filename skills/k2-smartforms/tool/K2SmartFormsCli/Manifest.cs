@@ -137,6 +137,20 @@ namespace K2SmartFormsCli
                 if(view.BatchEditor && (view.Type!="capture" || view.DefaultListMethod!="List" || view.RoleMenu!=null || view.QuoteSummary ||
                     view.Properties==null || view.Properties.Count!=1 || view.Properties[0]!="DraftState"))
                     throw new CliException("Batch editor requires a dedicated DraftState capture View.");
+                if(view.ProjectLinks!=null)
+                {
+                    if(string.IsNullOrWhiteSpace(view.ProjectTitle) || view.RoleMenu!=null ||
+                       view.ProjectLinks.Count<1 || view.ProjectLinks.Count>6 || view.ProjectLinks.Values.Distinct(StringComparer.OrdinalIgnoreCase).Count()!=view.ProjectLinks.Count)
+                        throw new CliException("Use 1-6 distinct projectLinks on a shared project header.");
+                    foreach(var link in view.ProjectLinks)
+                    {
+                        if(string.IsNullOrWhiteSpace(link.Key) || link.Key.Length>50 || link.Key.Any(c=>c=='<' || c=='>' || char.IsControl(c)) ||
+                           string.IsNullOrWhiteSpace(link.Value) || !link.Value.StartsWith(Application.SolutionCode+".",StringComparison.Ordinal) ||
+                           Application.Forms.Any(t=>t.SubformEditor!=null && t.SubformEditor.Target==link.Value))
+                            throw new CliException("Check plain captions and local, standalone Form targets in projectLinks.");
+                        FormPreFillRules.ValidateNavigation(new FormDefinition{Name=view.Name,NavigateToForm=link.Value},Application.Forms,Verification.RuntimeBaseUrl);
+                    }
+                }
                 if(view.RoleMenu!=null){
                     if(view.Type!="capture" || view.DefaultListMethod!="List" || !view.RoleMenu.ContainsKey("Requester") || view.RoleMenu.Count>8)
                         throw new CliException("roleMenu requires capture, List and Requester.");
@@ -418,6 +432,7 @@ namespace K2SmartFormsCli
                 if ((view.Type == "list" || view.Type == "content") && string.IsNullOrWhiteSpace(view.DefaultListMethod))
                     view.DefaultListMethod = "List";
                 ListSearchRules.ValidateManifest(view);
+                ListSettings.Validate(view);
                 view.Area = NormalizeArea(view.Area, "view", view.Name);
                 EnsureUniqueValues(view.LookupControls.Select(x => x == null ? null : x.Property), "lookup control property", view.Name);
                 foreach (var control in view.LookupControls)
@@ -517,6 +532,7 @@ namespace K2SmartFormsCli
                     throw new CliException("Form '" + form.Name + "' sets useCommonFooter=true but application.commonHeader has no footer.");
                 if (form.Views.Count == 0) throw new CliException("Form '" + form.Name + "' must reference at least one view.");
                 EnsureUniqueValues(form.Views, "view reference", form.Name);
+                ViewInstanceSettings.Validate(form);
                 foreach (var viewName in form.Views)
                     if (!viewNames.Contains(viewName)) throw new CliException("Form '" + form.Name + "' references undeclared view '" + viewName + "'.");
                 foreach (var item in form.ViewTitles)
@@ -546,6 +562,7 @@ namespace K2SmartFormsCli
                 ValidateMasterDetail(form, Application.Views);
                 ValidateGuidedJourney(form);
             }
+            SubformEditor.Validate(Application);
 
             foreach (var lookup in Application.Lookups.Where(x => !string.IsNullOrWhiteSpace(x.AdminForm)))
             {
@@ -1038,6 +1055,7 @@ namespace K2SmartFormsCli
         public string DefaultListMethod { get; set; }
         public bool FormDrivenList { get; set; }
         public ListSearchDefinition ListSearch { get; set; }
+        public ListSettings ListSettings { get; set; }
         public List<string> Options { get; set; }
         public string Area { get; set; }
         public List<LookupControlDefinition> LookupControls { get; set; }
@@ -1061,6 +1079,7 @@ namespace K2SmartFormsCli
         public bool BatchEditor {get;set;}
         public CommandPanel CommandPanel { get; set; }
         public bool QuoteSummary { get; set; }
+        public Dictionary<string,string> ProjectLinks { get; set; }
         public Dictionary<string,string> RoleMenu { get; set; }
         public List<ViewMetricCardDefinition> MetricCards { get; set; }
         public List<ViewLifecycleDefinition> LifecycleTrackers { get; set; }
@@ -1242,11 +1261,13 @@ namespace K2SmartFormsCli
         public WorkflowStartButtonDefinition WorkflowStartButton { get; set; }
         public CompletionButtonDefinition CompletionButton { get; set; }
         public FormPreFillDefinition PreFill { get; set; }
+        public SubformEditor SubformEditor { get; set; }
         public List<ViewConnection> Connections { get; set; }
         public CommandFlow CommandFlow { get; set; }
         public QuoteBasketDefinition QuoteBasket { get; set; }
         public string NavigateToForm { get; set; }
         public Dictionary<string, string> ViewTitles { get; set; }
+        public Dictionary<string,ViewInstanceSettings> ViewSettings { get; set; }
         public Dictionary<string, string> UntitledViews { get; set; }
 
         public FormDefinition()

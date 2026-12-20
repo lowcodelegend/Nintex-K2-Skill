@@ -562,6 +562,8 @@ namespace K2SmartFormsCli
             var candidates = controls.Where(x =>
                 string.Equals((string)x.Attribute("FieldID"), fieldId, StringComparison.OrdinalIgnoreCase) &&
                 !string.IsNullOrWhiteSpace((string)x.Attribute("ID"))).ToList();
+            if (candidates.Count>1 && allowReadOnlyDisplay && view.Type=="capture-list")
+                return ViewPresentationDefinition.FindEditableFieldControl(document,view,propertyName);
             if (candidates.Count != 1)
                 throw new CliException("Generated view '" + view.Name + "' has " + candidates.Count + " editable controls for lookup property '" + propertyName + "'; expected one. Candidates: " + string.Join("; ", candidates.Select(x => ((string)x.Attribute("Type") ?? "<type>") + "/" + (ChildValue(x, "Name") ?? (string)x.Attribute("ID"))).ToArray()));
             return candidates[0];

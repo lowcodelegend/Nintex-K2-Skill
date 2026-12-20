@@ -6,6 +6,8 @@ description: Build, verify or retire self-hosted K2 Five apps across data, Forms
 # K2 application builder
 For new apps follow [composable discovery](references/composition.md) before selecting templates. Ask consequential gaps only. Separate [document storage and host](references/documents-and-hosts.md) from records. Build [native waves](references/view-waves.md) first even for Gantt requests.
 
+For shared registers follow [list and editor choices](../k2-smartforms/references/list-experience.md). Choose common searches or presets, saved filters for admin tasks and paging where needed. Match focused, inline or subform editing to each task.
+
 For new data models start with [data-first access](references/data-first.md). Keep one access manifest across components and validate before provisioning roles or screens.
 
 For a cross-skill benchmark or Meridian operations app use [Meridian](references/meridian.md).

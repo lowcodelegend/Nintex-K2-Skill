@@ -120,7 +120,10 @@ if($standalone){
  if($ui){
   $landingForm=$ui.application.forms[0]
   $landingForm.viewTitles=@{"$code.Record List"='Records'}
-  $landingForm.viewTitles[$header]='Workspace'
+  $landingForm.untitledViews=@{($header)='Shared application header contains its own title.'}
+  $landingForm.viewSettings=@{("$code.Record List")=@{collapsible=$false};($header)=@{collapsible=$false}}
+  $indexView=$ui.application.views|Where-Object name -ceq "$code.Record List"
+  $summary=$null;$edit=$null
   if($report){$landingForm.viewTitles[$report.view]='Overview'}
  }
  if($report){
@@ -153,22 +156,34 @@ if($standalone){
   $landingForm.views=@($header,"$code.Record List",$edit.name)
   if($report -and $report.group){
    $summary=@{name="$code.Group totals";type='list';smartObject=$report.reportingObject;properties=$recipe.view.properties;methods=@();defaultListMethod=$report.method;options=@()}
+   $summary.listSettings=@{filtering=$false;paging=$true;pageSize=10;multiSelect=$false}
+   $landingForm.viewSettings[$summary.name]=@{collapsible=$false}
    $ui.application.views+=@($summary)
    $contracts+=@{name=$summary.name;source=$summary.smartObject;method=$report.method;properties=$summary.properties}
    $landingForm.views=@($header,$report.view,$summary.name,"$code.Record List",$edit.name)
-   $landingForm.viewTitles[$summary.name]="Select a $($report.group.ToLowerInvariant()) to filter records"
+   $landingForm.viewTitles[$summary.name]="Filter by $($report.group.ToLowerInvariant())"
    $landingForm.connections=@(foreach($method in 'Create','Save','Delete'){
     @{source=$edit.name;event=$method;actions=@(@{view=$report.view;method=$report.method;chart=$recipe.view.charts[0].name},@{view=$summary.name;method=$report.method})}
    })
    $landingForm.connections+=@{source=$summary.name;event='ListClick';actions=@(@{view="$code.Record List";method='GetList';fields=@{($report.group)=$report.group}})}
   }elseif($report){$landingForm.views+=@($report.view)}
   $landingForm.viewTitles[$edit.name]='Record details'
+  $landingForm.viewSettings[$edit.name]=@{collapsible=$false}
   $landingForm.behaviors=@('load-form-list-click','refresh-list-form-submit','refresh-list-form-load')
   $landingForm.preFill.disabledReason='Maintain one record at a time'
   $contracts+=@{name=$edit.name;key='RecordId';source=$edit.smartObject;methods=$edit.methods;properties=$fields}
   Save-Artifact 'view-contracts.json' @{views=$contracts}
  }
- if($ui){Save-Artifact 'forms.json' $ui}
+ if($ui){
+  . "$PSScriptRoot/register-experience.ps1"
+  Set-RegisterExperience $spec $ui.application $indexView $landingForm $edit $summary $objects[0].properties $cap
+  ($contracts|Where-Object name -ceq $indexView.name).properties=$indexView.properties
+  foreach($v in $ui.application.views|Where-Object {$_.name -cnotin $contracts.name -and !$_.projectTitle}){
+   $contracts+=@{name=$v.name;key='RecordId';source=$v.smartObject;properties=$v.properties;method=$v.defaultListMethod;methods=$v.methods}
+  }
+  Save-Artifact 'view-contracts.json' @{views=$contracts}
+  Save-Artifact 'forms.json' $ui
+ }
 }else{
  $policy.deferred=@('Finish application-specific access, methods, parent filters, integration and workflow contracts')
  $policy.roles=@($spec.roles|Where-Object {$_})

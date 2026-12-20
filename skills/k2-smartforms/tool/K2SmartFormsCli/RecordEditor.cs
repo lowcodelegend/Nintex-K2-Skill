@@ -7,12 +7,12 @@ namespace K2SmartFormsCli
 {
     internal static partial class RuntimeState
     {
-        static XElement Literal(string value)
+        internal static XElement Literal(string value)
         {
             return new XElement("Parameter",A("SourceType","Value"),A("SourceID","Sources"),
                 new XElement("SourceValue",new XAttribute(XNamespace.Xml+"space","preserve"),value));
         }
-        static XElement BindClick(XElement root,string id,string name,IEnumerable<XElement> actions)
+        internal static XElement BindClick(XElement root,string id,string name,IEnumerable<XElement> actions)
         {
             var e=Rule("Event",A("Type","User"),A("SourceType","Control"),A("SourceID",id),
                 A("SourceName",name),A("SourceDisplayName",name),new XElement("Name","OnClick"),

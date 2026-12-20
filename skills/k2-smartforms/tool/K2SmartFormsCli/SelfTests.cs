@@ -66,6 +66,7 @@ namespace K2SmartFormsCli
             TestServerLoad();
             TestAdaptiveWorkspace();
             TestListSearch();
+            TestListExperience();
             TestIdentityNormalization();
             TestCategoryCleanupPaths();
             TestViewOwnedMasterDetailRules();
@@ -435,6 +436,64 @@ namespace K2SmartFormsCli
                 "Web Component event drives one native Navigate action");
         }
 
+        private static void TestListExperience()
+        {
+            var list=new ViewDefinition {Name="YRD.Items",Type="list",SmartObject="YRD_Items",DefaultListMethod="GetList",
+                Properties=new List<string>{"RecordId","Title"},ListSettings=new ListSettings{Paging=false,Filtering=false,MultiSelect=false}};
+            var raw=XDocument.Parse("<Views><View><Controls><Control Type='View'><Properties>"+
+                "<Property><Name>PageSize</Name><Value>10</Value></Property><Property><Name>FilterDisplay</Name><Value>true</Value></Property>"+
+                "<Property><Name>Other</Name><Value>keep</Value></Property></Properties></Control></Controls></View></Views>");
+            ListSettings.Apply(raw,list,false);
+            ListSettings.Apply(raw,list,true);
+            Assert(!raw.ToString().Contains("PageSize") && !raw.ToString().Contains("FilterDisplay") && raw.ToString().Contains("keep"),"compact list");
+            list.ListSettings.PageSize=20;
+            AssertThrows(()=>ListSettings.Validate(list),"Omit");
+            list.ListSettings.Paging=true;
+            list.ListSettings.Filtering=true;
+            AssertThrows(()=>ListSettings.Apply(raw,list,true),"FilterDisplay");
+            ListSettings.Apply(raw,list,false);
+            ListSettings.Apply(raw,list,true);
+            Assert(raw.ToString().Contains("20"),"explicit page size");
+            list.ListSettings.PageSize=0;
+            AssertThrows(()=>ListSettings.Validate(list),"pageSize");
+            list.ListSettings.PageSize=10;
+            list.ListSettings.EditOnDoubleClick=true;
+            AssertThrows(()=>ListSettings.Validate(list),"capture-list");
+            list.ListSettings.EditOnDoubleClick=false;
+            var panel=new ViewInstanceSettings {Collapsed=true};
+            var parent=new FormDefinition {Name="YRD.Home",Views=new List<string>{list.Name},
+                ViewSettings=new Dictionary<string,ViewInstanceSettings>{{list.Name,panel}}};
+            ViewInstanceSettings.Validate(parent);
+            Assert(ViewInstanceSettings.Properties(parent,list.Name).Count(p=>p.Value=="true")==2,"collapse on arrival");
+            panel.Collapsible=false;
+            AssertThrows(()=>ViewInstanceSettings.Validate(parent),"way to expand");
+            panel.Collapsed=false;
+            parent.UntitledViews.Add(list.Name,"Includes a visible label");
+            Assert(ViewInstanceSettings.Properties(parent,list.Name).Count(p=>p.Value=="false")==2,"remove the title bar");
+            panel.Collapsible=true;
+            AssertThrows(()=>ViewInstanceSettings.Validate(parent),"visible title");
+            panel.Collapsible=false;
+            parent.Connections=new List<ViewConnection>{new ViewConnection {Source=list.Name,Event="ListClick",
+                Actions=new List<ViewCall>{new ViewCall {View=list.Name,Panel="collapse"}}}};
+            AssertThrows(()=>FormPreFillRules.CheckConnections(parent,new[]{list}),"expand button");
+            parent.Connections=null;
+            var detail=new ViewDefinition {Name="YRD.Fields",Type="capture",SmartObject=list.SmartObject,LayoutColumns=4,
+                Properties=list.Properties,ReadOnlyProperties=new List<string>{"RecordId"},Methods=new List<string>{"Load","Save"}};
+            var child=new FormDefinition {Name="YRD.Editor",Views=new List<string>{detail.Name},PreFill=new FormPreFillDefinition { Enabled=false }};
+            parent.SubformEditor=new SubformEditor {Source=list.Name,Target=child.Name,Key="RecordId",Heading="Edit"};
+            var app=new ApplicationOptions {Views=new List<ViewDefinition>{list,detail},Forms=new List<FormDefinition>{child,parent}};
+            SubformEditor.Validate(app);
+            Assert(SmartFormsManager.RemovalOrder(app).First()==parent,"delete referring Form before child");
+            detail.ReadOnlyProperties.Clear();
+            AssertThrows(()=>SubformEditor.Validate(app),"read-only");
+            detail.ReadOnlyProperties.Add("RecordId");
+            list.ListSettings.MultiSelect=true;
+            AssertThrows(()=>SubformEditor.Validate(app),"single-selection");
+            list.ListSettings.MultiSelect=false;
+            app.Forms.Reverse();
+            AssertThrows(()=>SubformEditor.Validate(app),"before");
+            Console.WriteLine("List headers, paging, selection, subform guards and removal order passed.");
+        }
         private static void TestListSearch()
         {
             var view = new ViewDefinition { Name = "TV.Shows", SmartObject = "TV_Shows", Type = "list", DefaultListMethod = "SearchShows" };
@@ -455,7 +514,7 @@ namespace K2SmartFormsCli
             ListSearchRules.ValidateManifest(view);
             bind();
             const string native = @"<Views><View ID='v'><Controls/><Canvas><Section Type='ToolBar'><Cell/></Section></Canvas>
-                <Sources><Source ContextType='Primary'><Fields><Field ID='title'><Name>Title</Name></Field></Fields></Source></Sources><Events><Event><Name>Init</Name><Handlers><Handler>
+                <Sources><Source ContextType='Primary'><Fields><Field ID='title'><Name>Title</Name></Field></Fields></Source></Sources><Events><Event SourceType='View'><Name>Init</Name><Handlers><Handler>
                 <Actions><Action Type='Execute'><Properties><Property><Name>ViewID</Name><Value>v</Value></Property>
                 <Property><Name>Method</Name><Value>SearchShows</Value></Property></Properties>
                 <Results><Result SourceType='ObjectProperty' SourceID='Title' TargetType='ViewField' TargetID='title'/></Results>
@@ -500,6 +559,30 @@ namespace K2SmartFormsCli
             wrong.SetElementValue("FieldName", "ShowId");
             jssp.Descendants("Result").Single(r => (string)r.Attribute("SourceID") == "ShowId").Remove();
             AssertThrows(delegate { ListSearchRules.Verify(jssp.ToString(), view); }, "property 'ShowId', found 0");
+            view.Properties=new List<string>{"Title"};
+            var search=view.ListSearch;
+            search.AutoLoad=true;
+            search.Presets.Add(new ListSearchPreset { Text="News",Values=new Dictionary<string,string>{{"Query","Daily"}} });
+            search.Presets.Add(new ListSearchPreset { Text="All",Values=new Dictionary<string,string>() });
+            ListSearchRules.ValidateManifest(view);
+            AssertThrows(()=>ListSearchRules.Bind(view,properties,properties.Keys,new Dictionary<string,string>(),new string[0]),"Required List");
+            ListSearchRules.Bind(view,properties,new string[0],new Dictionary<string,string>(),new string[0]);
+            view.ListSettings=new ListSettings { ToolbarLabel="Search catalogue" };
+            var presets=ListSearchRules.Apply(native,view);
+            ListSearchRules.Verify(presets,view);
+            Assert(presets.Contains("Daily") && presets.Contains("Search catalogue"),"Preset and label");
+            AssertThrows(()=>ListSearchRules.Verify(presets.Replace("Daily","Other"),view),"preset");
+            search.Presets[1].Values["Unknown"]="x";
+            AssertThrows(()=>ListSearchRules.ValidateManifest(view),"Preset");
+            search.Presets.RemoveAt(1);
+            search.AutoLoad=false;
+            query.PresetOnly=true;
+            search.ButtonText=null;
+            ListSearchRules.ValidateManifest(view);
+            ListSearchRules.Bind(view,properties,properties.Keys,new Dictionary<string,string>(),new string[0]);
+            var fixedOnly=ListSearchRules.Apply(native,view);
+            ListSearchRules.Verify(fixedOnly,view);
+            Assert(!fixedOnly.Contains("TextBox") && fixedOnly.Contains("Daily"),"button-only search");
             Console.WriteLine("JSSP grid results: system names, display labels, echoed inputs and invalid targets passed.");
             Console.WriteLine("List search: required properties, method parameters, manual execution and grid mappings passed.");
         }

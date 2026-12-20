@@ -41,7 +41,8 @@ async function journey(run){
    const verify=async t=>{
      check(safe(t),'Sign in manually in the dedicated Edge window first.');
      // Operator preflight only. Authorization must run on the server.
-     check(await t.evaluate(expected=>window.SourceCode?.Forms?.Settings?.User?.FQN?.toLowerCase()===expected.toLowerCase(),principal),
+     await t.waitForFunction(()=>Boolean(window.SourceCode?.Forms?.Settings?.User?.FQN),null,{timeout:12000});
+     check(safe(t)&&await t.evaluate(expected=>window.SourceCode?.Forms?.Settings?.User?.FQN?.toLowerCase()===expected.toLowerCase(),principal),
        'Dedicated Runtime identity did not match the expected principal.');
    };
    const open=async(name,params={},deny=false)=>{
@@ -75,12 +76,10 @@ async function journey(run){
      return t;
    };
    const client={bridge,open,verify,task,principal};sessions.set(key,client);
-   const landing=context.pages().filter(safe);
-   let ready=false;
-   for(const page of landing){
-     try{await verify(page);ready=true;break}catch{}
-   }
-   if(!ready){const probe=await open(code+'.Home');await probe.close()}
+   // An unrelated, discarded tab can block CDP evaluation indefinitely and can show
+   // stale identity state. Only inspect new pages opened for this project.
+   const probe=await open(code+'.Home');
+   await probe.close();
    mark(key+' identity');
    return client;
  }
@@ -91,7 +90,7 @@ async function journey(run){
  }catch(e){
    evidence.stoppedAt=stage;save();
    // Avoid serializing arbitrary page contents or login redirects into test logs.
-   const reason=e.name==='TimeoutError'?'UI timeout '+(e.stack.match(/(?:register-journey|record-journey|record-escalation|record-intake|RecordSession|RuntimeChecks|RecordInvestigation|RecordExpense).cjs:[0-9:]+/)||[''])[0]:(e.message||'unknown').split('\n')[0].replace(/https?:\/\/\S+/g,'[url]').slice(0,158);
+   const reason=e.name==='TimeoutError'?'UI timeout '+(e.stack.match(/(?:register-journey|register-editors|register-style|RegisterList|register-pages|record-journey|record-escalation|record-intake|RecordSession|RuntimeChecks|RecordInvestigation|RecordExpense).cjs:[0-9:]+/)||[''])[0]:(e.message||'unknown').split('\n')[0].replace(/https?:\/\/\S+/g,'[url]').slice(0,158);
    console.error('STOP '+stage+' — '+reason);process.exitCode=1;
  }finally{
    for(const t of opened.reverse())if(!t.isClosed())await t.close().catch(()=>{});

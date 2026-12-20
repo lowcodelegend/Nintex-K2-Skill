@@ -28,10 +28,10 @@ function Compare-Inventory($first,$current,$allowed=''){
   }elseif($other[0].version -ne $item.version){throw "Unexpected version change at $($item.name)."}
  }
 }
-function Start-Journey($file,$log){
+function Start-Journey($file,$log,[string[]]$extra=@()){
  if(!$Accounts){throw 'Provide a private map of owner and peer test identities.'}
  if(!$env:NODE_PATH -and (Test-Path -LiteralPath "$HOME/.cache/k2-runtime/node_modules/playwright-core")){$env:NODE_PATH="$HOME/.cache/k2-runtime/node_modules"}
- & node "$f/$file.cjs" $dir (Resolve-Path -LiteralPath $Accounts).Path $log confirm
+ & node "$f/$file.cjs" $dir (Resolve-Path -LiteralPath $Accounts).Path $log confirm @extra
  if($LASTEXITCODE -or !(Read-Artifact $log).complete){throw "Stopped at $file. Review the test receipt before any further writes."}
 }
 if($Step -in 'Deploy','Test','Style','Control','Retire' -and !$Confirm){throw 'Confirm the exact synthetic deployment and operation with -Confirm.'}
@@ -115,10 +115,8 @@ if($protected){
  Invoke-Bound "$b/k2access.ps1" @('verify',"$dir/rights.json")
  Invoke-Bound "$b/Set-K2RolePolicy.ps1" @('Verify',"$dir/policy.json")
 }
-if($protected){
- . "$b/workspace-presentation.ps1"
- if($Step -in 'Verify','Retire','Style','Control','Inspect'){Test-WorkspaceAssets}
-}
+. "$b/workspace-presentation.ps1"
+if($Step -in 'Verify','Retire','Style','Control','Inspect'){Test-WorkspaceAssets}
 if($Step -eq 'Verify'){
  if($protected){Invoke-Bound "$b/Test-K2RecordHistory.ps1" @('Deny',$data)}
  Invoke-Bound "$b/Invoke-K2Solution.ps1" @('verify',$solution)
@@ -131,7 +129,7 @@ if($Step -eq 'Test'){
  & "$f/Test-K2ApplicationSessions.ps1" -Manifest $forms -Accounts $Accounts -UseSavedSignIn:$UseSavedSignIn
 }
 if($Step -in 'Style','Control','Inspect'){
- if(!$protected){throw 'Use the Style Profiles or Web Components skill with a separately reviewed register.'}
+ if(!$protected -and $Step -eq 'Control'){throw 'The schedule component requires the investigation pattern.'}
  Invoke-WorkspaceWave
  return
 }
@@ -143,6 +141,10 @@ $test="$ev/test.json"
 $check="$b/Test-K2RegisterData.ps1"
 if($Step -eq 'Retire'){
  Invoke-Bound $check @('Purge',$data,$test,'confirm')
+ if($spec.application.styleProfile){
+  Invoke-Bound "$f/k2forms.ps1" @('cleanup','--manifest',$forms,'--manifest-only','--confirm')
+  Remove-WorkspaceAssets
+ }
  Invoke-Bound "$b/Invoke-K2Solution.ps1" @('cleanup',$solution,'confirm')
  & $e release-short-code --name $EnvironmentName --code $code --solution $summary.name --confirm
  & $e check-short-code --name $EnvironmentName --code $code --live
@@ -157,6 +159,12 @@ $before=(Read-Artifact $deployed).artifacts|Where-Object name -ceq $v.name
 if(!$before.id -or $before.consumers.Count -ne 1){throw 'Trial requires one owned chart consumer.'}
 Start-Journey register-journey $test
 Invoke-Bound $check @('Check',$data,$test)
+if(@($spec.application.forms|Where-Object subformEditor).Count -or @($spec.application.views|Where-Object {$_.listSettings.editOnDoubleClick}).Count){
+ Start-Journey register-editors "$ev/edit.json" @('edit')
+ Invoke-Bound $check @('CheckEdit',$data,$test)
+ Start-Journey register-editors "$ev/restore.json" @('restore')
+ Invoke-Bound $check @('Check',$data,$test)
+}
 Copy-Item -LiteralPath $deployed -Destination "$ev/before.json"
 $replacement="$ev/appearance.json"
 $v.charts[0].height=[int]$v.charts[0].height+15

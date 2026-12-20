@@ -4,7 +4,7 @@ This project-local log captures reusable evidence for improving the K2 skills th
 
 - Initialized: 2026-10-28
 - Last reviewed: 2026-12-20
-- Next learning ID: `K2L-0062`
+- Next learning ID: `K2L-0065`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -832,3 +832,31 @@ Reviewed the queue and added the pattern to k2-style-profiles. Follow up in k2-p
 ## Review history - 2026-12-20 presentation and component verification
 
 Reviewed the queue and the preceding journeys. Prioritize upstream code for deferred SmartForms reads (0057), Style Profile ownership (0060) and component registration and retirement (0061). Recheck calendar and spacing adjustments in a fresh application. No pull request was opened.
+
+### K2L-0062 - Design List tools and headers separately
+
+- Owner: $k2-smartforms
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: A native filter bar clipped Quick Search on a 375px screen. The redesigned register passed exact search, empty state, presets and reset, isolated personal filters, 10 + 10 + 4 paging and selected-row load before the panel swap. A label in a static, untitled panel needs no blank title bar.
+- Acceptance: Choose settings per shared View and header properties per Form instance. Round-trip through Designer hydration and Runtime. Recheck after a chart update and at 375px. Never hide the only route to more records.
+
+### K2L-0063 - Keep corrections and contained edits scoped
+
+- Owner: $k2-smartforms
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: Editable grids generated Add and Delete plus writes even when only Save was requested. The first edit could also hit an initial blank draft. K2 refused removal of a referenced subform. A native initial reset and command pruning allowed the first correction. Two users and separate SDK reads confirmed the change and subform restoration.
+- Acceptance: Reject drift in key, methods, entry points, missing validation and close/refresh rules. Verify invalid, Cancel, double-click, keyboard and confirmation paths. Remove referring Forms before their editors.
+
+### K2L-0064 - Test visible list controls and active pages
+
+- Owner: $k2-style-profiles
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: The default native paging wrapper measured zero width and was horizontally offset. Checking the document alone missed clipped inputs. A scoped layout kept the toolbar controls visible at 320–1366px and header cells aligned when scrolled. The 24-row styled test used Next and Previous and restored its rows.
+- Acceptance: Audit bounds and focus on actual controls. Keep disabled, current-page and hidden-last states. Verify the same keys in a second session without the profile script and retire only owned assets.
+
+## Review history - 2026-12-20 register tasks and list styling
+
+Reviewed 0017, 0018, 0024, 0027 and 0036. Priorities are the shared List and title settings (0062), editor bindings and removal order (0063) and mobile profile checks (0064). Extend existing validation and search rules. No pull request was opened.

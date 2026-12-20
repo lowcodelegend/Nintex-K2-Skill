@@ -29,6 +29,11 @@ async function status(port,forms,accounts,key,mode){
       return 'expired';
     }
     await page.locator('.runtime-form .view:visible').first().waitFor({timeout:20000});
+    // A visible server-rendered View may precede client Settings on a cold Style Profile.
+    // Never retry an actual mismatch or infer identity from the page title or a stale tab.
+    try{
+      await page.waitForFunction(()=>Boolean(window.SourceCode?.Forms?.Settings?.User?.FQN),null,{timeout:12000});
+    }catch{return page.url()===url.href?'unavailable':'attend'}
     if(page.url()!==url.href)return 'attend';
     return await page.evaluate(q=>window.SourceCode?.Forms?.Settings?.User?.FQN?.toLowerCase()===q.toLowerCase(),users[key])?'ready':'wrong-account';
   }finally{

@@ -107,7 +107,11 @@ namespace K2SmartFormsCli
                     sections.AddFirst(section);
                 }
                 if(section==null || section.Element("Control")==null)throw new CliException("No non-repeating debug host.");
-                Row(owner,section.Element("Control"),"tblDebug",table);
+                var grid=section.Element("Control");
+                var singleCell=grid.Elements("Rows").Elements("Row").Elements("Cells").Elements("Cell").ToList();
+                // Reuse the existing toolbar row. An empty extra row still consumes 3rem on the native theme.
+                if(list && singleCell.Count>0) singleCell[0].Add(table);
+                else Row(owner,grid,"tblDebug",table);
             }
             var fields=new List<HiddenVariableDefinition>(variables??Enumerable.Empty<HiddenVariableDefinition>());
             fields.Insert(0,new HiddenVariableDefinition{Name="dlbDebugOwner",DefaultValue=owner.Element("Name").Value});
@@ -259,6 +263,47 @@ namespace K2SmartFormsCli
                 }
             }
         }
+        // Shared project navigation. Access checks still belong on the targets and their methods.
+        internal static string ProjectLinks(string xml,ViewDefinition view,string runtime,bool verify)
+        {
+            if(view.ProjectLinks==null)return xml;
+            var doc=XDocument.Parse(xml);
+            var v=doc.Descendants("View").Single();
+            var body=v.Descendants("Section").Single(s=>(string)s.Attribute("Type")=="Body").Element("Control");
+            var links=new List<XElement>();
+            foreach(var pair in view.ProjectLinks)
+            {
+                var caption=pair.Key;
+                var name="Go to "+pair.Value;
+                var url=runtime.TrimEnd('/')+"/Form/"+Uri.EscapeDataString(pair.Value)+"/";
+                if(!verify)
+                {
+                    var id=Add(v,"Button",name,P("Text",caption),P("ButtonStyle","quietaction"));
+                    links.Add(new XElement("Control",A("ID",id)));
+                    var go=FormPreFillRules.RuleNavigation(url);
+                    go.Descendants("Property").Single(x=>(string)x.Element("Name")=="Location").Element("Value").Value="View";
+                    BindClick(v,id,name,new[]{go});
+                }
+                else
+                {
+                    var button=v.Element("Controls").Elements("Control").Single(c=>(string)c.Element("Name")==name);
+                    var id=(string)button.Attribute("ID");
+                    var go=v.Element("Events").Elements("Event").Where(e=>(string)e.Attribute("SourceID")==id &&
+                        (string)e.Attribute("Type")=="User" && (string)e.Element("Name")=="OnClick").Descendants("Action").Single();
+                    if((string)go.Attribute("Type")!="Navigate" || DialogProperty(go,"Target")!="_self" ||
+                        go.Descendants("Parameter").Single(p=>(string)p.Attribute("TargetID")=="BaseURL").Value!=url ||
+                        !body.Descendants("Control").Any(c=>(string)c.Attribute("ID")==id) || DialogProperty(button,"Text")!=caption)
+                        throw new CliException("Check the project header link to "+pair.Value);
+                }
+            }
+            if(!verify)
+            {
+                Row(v,body,"Project links",links[0]);
+                links[0].AddAfterSelf(links.Skip(1));
+            }
+            return doc.ToString(SaveOptions.DisableFormatting);
+        }
+
         static void Header(XElement owner,string text)
         {
             owner.Elements().Where(e=>e.Name!="Name"&&e.Name!="DisplayName"&&e.Name!="Controls").Remove();

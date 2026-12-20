@@ -1,0 +1,49 @@
+# Native Lists and editors
+
+Start with semantic layout in K2 Modern. Use a shared project header unless embedded. Keep business rules, selection and result mappings native. Lists shared by multiple Forms share their settings. Use separate Views if operators need different tools. Test without any Style Profile, then [style the native controls](../../k2-style-profiles/references/list-controls.md).
+
+## Show only useful tools
+
+- Small bounded summary or child list — `"listSettings":{"filtering":false,"paging":false,"multiSelect":false}`. Keep paging on when size is unknown or queries are expensive. Use a required parent key at the service boundary. Never auto-load an unconstrained child collection.
+- Everyday work — search a purpose-built method by text or supply preset buttons. Include a clear route back to all permitted results. Native SmartBox properties support equality in the register. Substrings, date ranges, nulls, ordered pagination and caller filtering need an appropriate method. Choose a dedicated projection only after measuring this app.
+- Administration or personal saved searches — `"listSettings":{"filtering":true,"paging":true,"pageSize":10,"multiSelect":false}`. Test with two users. In this CLI the native filter strip includes Quick Search. Worklist search uses its own settings.
+- Omit `pageSize` if paging is off. The CLI removes PageSize and FilterDisplay for unchecked settings. Avoid CSS clipping and a fake huge page size. A native page limit can strand records behind a hidden pager. Check beyond one page and cover the tail after a new filter or sort. Temporary simplification still needs a way to every authorized row.
+
+A read-only List View can carry these members. For this example the method exposes an optional Category input.
+
+```json
+{
+  "listSettings": {"filtering":false,"paging":true,"pageSize":10,"multiSelect":false},
+  "listSearch": {
+    "buttonText":"Find","autoLoad":true,
+    "inputs":[{"target":"Category","label":"Category"}],
+    "presets":[{"text":"Displays","values":{"Category":"Displays"}},{"text":"All records","values":{}}]
+  }
+}
+```
+
+Use `presetOnly:true` on an input to omit its textbox. Omit buttonText if all inputs use presets only. Each preset executes a separate native List call and synchronizes visible fields. Required inputs must exist on every path. No initial call unless autoLoad is set. See [method binding](tabs-search.md). A listSettings.toolbarLabel can name a compact List in its toolbar. Keep it short and plain.
+
+## Title bars and task-specific editors
+
+- Use `viewTitles` and `viewSettings` on the Form. A titled panel with `collapsible:false` is a persistent section. Use `collapsible:true, collapsed:true` for optional details. This changes visibility only. Defer expensive reads on first expansion only after measurement. Never collapse a section with no route to reopen it.
+- Give a View its own heading or a visible toolbar label, then put its name and reason in `untitledViews`. A blank title plus hidden collapse icon removes the whole title bar. Do this for self-titled charts and the shared app header. Keep `tblDebug` and inherited `showDebugTables`. Never put secrets there.
+- Focused edits — load the selected key first, expand Details and collapse the list. Re-expand the list after Save, Create and Delete. Leave an obvious route to create a new record. Here are Form members for a generated matching List and capture pair.
+
+```json
+{
+  "viewTitles":{"APP.Items":"Records","APP.Edit":"Details"},
+  "viewSettings":{"APP.Items":{"collapsible":true},"APP.Edit":{"collapsible":true,"collapsed":true}},
+  "behaviors":["load-form-list-click","refresh-list-form-submit","refresh-list-form-load"],
+  "connections":[
+    {"source":"APP.Items","event":"ListClick","actions":[{"view":"APP.Edit","panel":"expand"},{"view":"APP.Items","panel":"collapse"}]},
+    {"source":"APP.Edit","event":"Save","actions":[{"view":"APP.Items","panel":"expand"}]}
+  ]
+}
+```
+
+- Simple repeated corrections — on a standalone `capture-list` use options editable and toolbar, `methods:["GetList","Save"]`, defaultListMethod GetList, read-only key and `listSettings.editOnDoubleClick:true`. Add Create or Delete only if intended. The CLI removes unwanted generated commands and write mappings, verifies Edit and double-click, and cancels only the empty initial draft after the first read. Validate at row acceptance. Provide the Edit button for touch and keyboard. Enter accepts a row, Escape discards, Save persists. Test the first edit after a reload. These batch calls do not guarantee atomicity. Use a transactional method when required.
+- More fields in a contained edit — declare a dedicated single-View child Form before its parent. Use a four-column capture with only Load and Save, the same object, a read-only key, required fields and no pre-fill or shared header. On the parent set `"subformEditor":{"source":"APP.Items","target":"APP.Edit item","key":"RecordId","heading":"Edit item","width":720,"height":540}`. Use a standalone single-select List with an unparameterized initial read and no competing click rule. The Form opens the child on row selection, passes the key, loads only with a key, closes on successful Save or Cancel, and refreshes on Closed. Test invalid Save, Cancel, a second open, the child URL and independent readback. Remove the parent before its editor.
+- For shared destinations a projectTitle View accepts `projectLinks` mapping short captions to declared standalone Forms. Use a protected role menu where appropriate. Check all target URLs during promotion. Every key, filter and parameter is untrusted. Enforce direct access, row access and workflow rights separately.
+
+See Nintex [List settings](https://help.nintex.com/en-US/nintexautomation/userguide/5.10/Content/Create/Views/ListViewSettings.htm), [View properties](https://help.nintex.com/en-US/nintexautomation/userguide/5.10/Content/Create/Views/ViewProperties.htm), [editable Lists](https://help.nintex.com/en-US/nintexautomation/userguide/5.10/Content/Create/Views/EditableListViews.htm) and [subform sizing](https://help.nintex.com/en-US/nintexautomation/userguide/current/Content/How-Tos/SetWindowSize/HowToUseSetWindowSize.htm).

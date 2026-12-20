@@ -1,8 +1,8 @@
 # Separate SDK readback of browser effects. Use a fresh, dedicated SmartBox demo.
-param([Parameter(Mandatory)][ValidateSet('Check','Page','Purge','Restore')][string]$Action,
+param([Parameter(Mandatory)][ValidateSet('Check','CheckEdit','Page','Purge','Restore')][string]$Action,
  [Parameter(Mandatory)][string]$Manifest,[Parameter(Mandatory)][string]$Evidence,[string]$Confirmation)
 $ErrorActionPreference='Stop'
-if($Action -ne 'Check' -and $Confirmation -cne 'confirm'){throw 'Explicit confirmation required.'}
+if($Action -notin 'Check','CheckEdit' -and $Confirmation -cne 'confirm'){throw 'Explicit confirmation required.'}
 if($PSVersionTable.PSEdition -eq 'Core'){
  & powershell.exe -NoProfile -NonInteractive -File $PSCommandPath $Action $Manifest $Evidence $Confirmation
  if($LASTEXITCODE){throw 'Register data verification failed.'}
@@ -23,7 +23,7 @@ if($brief.syntheticSharedEdits -isnot [bool] -or !$brief.syntheticSharedEdits -o
  $m.application.rootCategoryPath -cne "K2 Skills\$code.$($brief.title)" -or $group -cnotin $brief.fields){throw 'Require the dedicated synthetic grouped register.'}
 $ids=@($run.passed|Where-Object event -ceq 'two records and live Query chart')
 $receipt="$Evidence.paging.json"
-$expected=$code+' Wide display'
+$expected=if($Action -ceq 'CheckEdit'){$code+' Revised display'}else{$code+' Wide display'}
 [void][Reflection.Assembly]::LoadFrom("$bin\SourceCode.SmartObjects.Client.dll")
 $cl=New-Object SourceCode.SmartObjects.Client.SmartObjectClientServer
 function Get-RegisterRows {
@@ -37,7 +37,7 @@ function Confirm-Sample($table){
  $query=$cl.GetSmartObject($code+'_Reporting');$query.MethodToExecute='RecordCount'
  $matches=$cl.ExecuteListDataTable($query)
  if($matches.Rows.Count -ne 1 -or $matches.Rows[0][$group] -cne 'Displays' -or $matches.Rows[0].Total -ne 1){throw 'Query does not match the retained item.'}
- 'PASS browser record, updated group, deleted ID and Query total persisted'
+ 'PASS browser record, updated group, deleted ID and Query total persisted ('+$Action+')'
 }
 function Remove-Sample($id) {
  $del=$cl.GetSmartObject($name);$del.MethodToExecute='Delete';$del.Properties['RecordId'].Value=$id

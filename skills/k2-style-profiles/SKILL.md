@@ -11,6 +11,7 @@ Follow the builder profile and project feedback process. Use an existing applica
 
 For a single KSPX without separate IIS hosting, use [packaged CSS and JavaScript](references/packaged-assets.md) on compatible K2 5.9+ servers. Include the carrier control explicitly in P&D and leave it off Forms and Views. Skip the IIS setup and verify both filename URLs in Runtime.
 
+- [List controls](references/list-controls.md) — responsive native filter tools, Quick Search, preset buttons, wide grids, pagers, focus, forced colours and mobile checks.
 - [Colour schemes](references/color-schemes.md) — edit palette.json, generate the adapter from installed Variables_Dynamic.css, and test variable and contextual coverage. Regenerate after K2 upgrades.
 - [Manifest](references/manifest.md) — load the adapter first, application styles next and behavior last. Use versioned targets for cache changes. Prefer same-origin HTTPS. Check CSP, asset hashes, exact virtual and physical paths. Preserve mismatched IIS mappings and TLS protections.
 - [Design](references/design.md) — scope every selector to `html:not(.designer)` or equivalent. Place `/* k2style: designer-guard */` beside a real early return before Designer DOM changes. Preserve native IDs, validation, accessibility and event handlers. Keep enhancements reversible, idempotent and usable if assets fail.

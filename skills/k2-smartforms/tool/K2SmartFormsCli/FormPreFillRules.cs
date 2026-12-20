@@ -537,7 +537,7 @@ namespace K2SmartFormsCli
             return doc.ToString(SaveOptions.DisableFormatting);
         }
 
-        private static XElement RuleNavigation(string url)
+        internal static XElement RuleNavigation(string url)
         {
             return new XElement("Action",new XAttribute("ID",NewId()),new XAttribute("DefinitionID",NewId()),
                 new XAttribute("Type","Navigate"),new XAttribute("ExecutionType","Synchronous"),

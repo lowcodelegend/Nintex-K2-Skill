@@ -19,6 +19,7 @@ namespace K2SmartFormsCli
         public string View { get; set; }
         public string Method { get; set; }
         public string Chart { get; set; }
+        public string Panel { get; set; }
         public Dictionary<string,string> Fields { get; set; }
     }
 
@@ -38,11 +39,21 @@ namespace K2SmartFormsCli
                 if(rule.Event=="ListClick"?source.Type!="list":
                     !new[]{"Create","Update","Delete","Save"}.Contains(rule.Event) || !source.Methods.Contains(rule.Event))
                     throw new CliException("Unexpected connection source event "+rule.Event);
+                var panels=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach(var call in rule.Actions)
                 {
-                    if(call==null || String.IsNullOrEmpty(call.View) || !embedded.ContainsKey(call.View) || call.View==rule.Source)
+                    if(call==null || String.IsNullOrEmpty(call.View) || !embedded.ContainsKey(call.View) || (call.View==rule.Source && call.Panel==null))
                         throw new CliException("A connection must target another embedded View.");
                     var target=embedded[call.View];
+                    if(call.Panel!=null)
+                    {
+                        if((call.Panel!="expand" && call.Panel!="collapse") || call.Method!=null || call.Fields!=null ||
+                            call.Chart!=null || !panels.Add(call.View)) throw new CliException("Use a single expand or collapse panel action per target.");
+                        if(call.Panel=="collapse" && ViewInstanceSettings.Properties(form,call.View)
+                            .Any(p=>p.Key=="IsCollapsible" && p.Value=="false"))
+                            throw new CliException("Keep a visible expand button for " + call.View);
+                        continue;
+                    }
                     if(String.IsNullOrEmpty(call.Method) || target.DefaultListMethod!=call.Method ||
                        (call.Chart==null?target.Type!="list":!target.Charts.Any(c=>c.Name==call.Chart)))
                         throw new CliException("Refresh only the declared List method or chart on "+call.View);
@@ -92,10 +103,11 @@ namespace K2SmartFormsCli
                 foreach(var call in rule.Actions)
                 {
                     var name=call.View;
+                    var method=call.Panel==null?call.Method:call.Panel=="expand"?"Expand":"Collapse";
                     var vid=ids[name].ToString();
                     var id=inst[name];
                     var props=new XElement("Properties",Property("","Location",call.Chart==null?"View":"Control",null,null),
-                        Property("","ViewID",vid,name,name),Property("","Method",call.Method,call.Method,call.Method));
+                        Property("","ViewID",vid,name,name),Property("","Method",method,method,method));
                     var action=new XElement("Action",new XAttribute("ID",NewId()),new XAttribute("DefinitionID",NewId()),
                         new XAttribute("Type","Execute"),new XAttribute("ExecutionType","Synchronous"),new XAttribute("InstanceID",id),props);
                     if(call.Chart!=null)
@@ -123,13 +135,16 @@ namespace K2SmartFormsCli
                     }
                     if(!verify){actions.Add(action);continue;}
                     var ordered=actions.Elements("Action").ToList();
-                    var bound=ordered.SingleOrDefault(a=>(string)a.Attribute("InstanceID")==id && ReadProperty(a,"Method")==call.Method &&
+                    var bound=ordered.SingleOrDefault(a=>(string)a.Attribute("InstanceID")==id && ReadProperty(a,"Method")==method &&
                         ReadProperty(a,"ControlID")==ReadProperty(action,"ControlID"));
                     if(bound==null || ordered.IndexOf(bound)<=last || (string)bound.Attribute("ExecutionType")!="Synchronous" ||
                        (string)bound.Attribute("Type")!="Execute" || ReadProperty(bound,"ViewID")!=vid ||
                        ReadProperty(bound,"ObjectID")!=ReadProperty(action,"ObjectID"))
                         throw new CliException("Connection target or order mismatch on "+name);
                     last=ordered.IndexOf(bound);
+                    if(call.Panel!=null && ordered.Skip(last+1).Any(a=>(string)a.Attribute("Type")=="Execute" &&
+                        new[]{"Load","Read"}.Contains(ReadProperty(a,"Method"))))
+                        throw new CliException("Load the selection before changing the panel state.");
                     foreach(var kind in new[]{"Parameter","Result"})
                     {
                         var actual=bound.Descendants(kind).ToArray();

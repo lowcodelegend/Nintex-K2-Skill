@@ -22,7 +22,7 @@ Use the validated builder environment and its feedback initialization for projec
 
 - CRUD and admin forms â€” [fields](references/fields.md), [layout](references/form-layout.md), [validation](references/validation.md) and [lookups](references/lookups.md). Inspect live method inputs. Keep keys bound. Use controlled lookup sources for foreign keys and countries. Mirror SQL constraints on editable fields and reuse existing validation pattern GUIDs.
 - Repeating children â€” [master-detail](references/master-detail.md) and [rule design](references/detail-design.md). Give each child its own editable list and mapped parent key. Verify parent Create result and Read by source field or bound control FieldID, then reopen after editing a child. Use a transactional service for atomic writes.
-- [Guided journeys](references/journey.md), [tabs, Worklist and search](references/tabs-search.md). Parameterized Lists use listSearch toolbar inputs. Keep single-record Read on capture Views.
+- [Guided journeys](references/journey.md), [tabs, Worklist and search](references/tabs-search.md). See [List tools and editors](references/list-experience.md). Prefer compact summaries and child lists, purpose-built search or presets for daily work, native filters for saved or admin searches, paging when needed. Choose focused details, inline correction or a contained subform by task. Remove duplicate titles with untitledViews. Keep Read on capture Views.
 - [Charts, metrics, trackers and registered components](references/visual-controls.md). Author custom controls in k2-smartforms-web-components. Use modern themes and explicitly selected framework assets. Check [design gates](references/design-gates.md) when composing controls.
 
 ## Deploy or change

@@ -73,6 +73,9 @@
     <Compile Include="ViewConnections.cs" />
     <Compile Include="RecordEditor.cs" />
     <Compile Include="ListSearchRules.cs" />
+    <Compile Include="ListPresets.cs" />
+    <Compile Include="SubformEditor.cs" />
+    <Compile Include="NativeViewOptions.cs" />
     <Compile Include="ControlRuleDefinition.cs" />
     <Compile Include="EnvironmentCommonHeader.cs" />
     <Compile Include="FieldValidationDefinition.cs" />
