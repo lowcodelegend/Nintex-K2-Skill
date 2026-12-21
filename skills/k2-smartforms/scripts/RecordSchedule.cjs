@@ -12,8 +12,15 @@ async function schedule(x,populated){
    await p.t.waitForURL(u=>u.pathname.endsWith('/Form/'+name+'/'),{timeout:12000});
    const sheet=panel(p.t);
    await sheet.field('btnCalendarBack').waitFor();
+   if(await sheet.field('lblDeadlineHelp').count()){
+    check(/60/.test(await sheet.field('lblWindow').innerText())&&/Progress.*Tasks/.test(await sheet.field('lblDeadlineHelp').innerText()),
+      'Explain report scope and next action');
+   }
    await who.verify(sheet.t);
-   await sheet.seen('Pending work stays on the Progress tab until assigned.');
+   const guide=spec.application.views.find(v=>v.name===code+'.Schedule overview')?.commandPanel?.rows
+      .flatMap(row=>row.cells).find(c=>c.name==='lblCalendarGuide')?.label;
+   check(guide&&/Pending.*Progress/.test(guide),'Native schedule must explain pending stages');
+   await sheet.seen(guide);
    const expected=populated&&who===owner?6:0;
    const rows=sheet.t.locator('span.runtime-list-item:visible').filter({hasText:title});
    if(expected){

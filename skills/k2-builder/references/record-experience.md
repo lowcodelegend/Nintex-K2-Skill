@@ -5,6 +5,7 @@ Apply to generated applications. Select only relevant features. Keep the native 
 ## Orient the user
 
 - Put the app name, signed-in identity and effective project roles together in the header when roles apply. Use the connected SmartObject caller and current role results. Keep the workflow identity separate. Never authorize from labels, URL parameters or browser state.
+- Separate [app navigation, reports and protected Settings](application-pages.md) from Home search and record actions. Explain each enabled feature at its decision point in About.
 - For demos and unfamiliar or multi-role apps, build an [About guide](about.md) with organisation examples, the business decision, a safe solo walkthrough and a glossary linking business terms to K2. Keep it available before selection.
 - Give records an immutable business reference, searchable alongside subject and department. Use an existing scheme first. A project prefix and zero-padded sequence works for a demo. Keep the full key as the sequence grows. Keep internal IDs in bindings or debug state. Use `selectionOnly` on list properties used only for rules. Visibility does not restrict read access.
 - Show a compact reference, subject, state and current round on record tabs. Load the parent once and transfer its summary with the key. On switch, clear stale rows, download values, selection flags, reasons and errors before exposing another record. Use an empty-state instruction without a selection. Global Home, Tasks and About need no case lock.

@@ -36,6 +36,32 @@ journey(async x=>{
     }
     x.mark(granted?'Superuser switched layouts with unchanged identity':'ordinary reviewer has no role selector');
    }
+   const definitions=x.spec.application;
+   const has=name=>definitions.forms.some(form=>form.name===x.code+'.'+name);
+   const start=definitions.views.find(v=>v.name===x.code+'.Start');
+   const pages=start?.commandPanel?.rows?.[0]?.cells?.filter(c=>c.kind==='Button'&&
+    ['btnSetup','btnSchedule','btnInsights'].includes(c.name))||[];
+   if(pages.length){
+    const nav=page.locator('[data-k2-pages]');
+    for(const entry of pages){
+     const target=entry.name.slice(3);
+     check(has(target),'Missing page '+target);
+     const action=nav.locator('[name="'+entry.name+'"]');
+     await action.waitFor({state:'attached'});
+     const allowed=target!=='Setup'||key==='owner';
+     check(await action.isVisible()===allowed,'Incorrect page visibility for '+target);
+     check(await page.locator('[name="'+entry.name+'"]').count()===1,'Duplicate page action '+target);
+    }
+    if(has('Setup')&&key==='peer'){
+     const denied=await user.open(x.code+'.Setup',{},true);
+     try{
+      await until(async()=>/not authorized|authorized to run|permission|access denied/i.test(await denied.locator('body').innerText())&&
+        (await denied.locator('body').innerText()).includes(x.code+'.Setup'),'Settings URL denial missing');
+      check(!await denied.locator('[name="btnCalendar"],[name="txtStepName"]').count(),'Settings content leaked');
+     }finally{await denied.close()}
+    }
+    x.mark('Native report navigation and manager-only Settings visibility',{key});
+   }
    if(bilingual){
     await lang('ar');
     check((await page.locator('.tab-text').first().innerText()).trim()==='الرئيسية','Untranslated Home');
@@ -66,6 +92,14 @@ journey(async x=>{
      await lang('en');
      await until(async()=>/different eligible reviewer/.test(await label('lblHandoff').innerText()),'Handoff did not return to English');
      check((await label('lblStop').innerText()).trim()==='Stop at Draft for a solo trial','Wrong solo stop point');
+     if(pages.length){
+      check((await label('lblTour').innerText()).includes('Stage deadlines')===has('Schedule'),'About does not match Schedule');
+      for(const [target,name,caption] of [['Setup','lblPolicyTour','Settings'],['Insights','lblReportTour','Spending report']]){
+       check(await label(name).count()===Number(has(target)),'About does not match '+target);
+       if(has(target))check((await label(name).innerText()).includes(caption),'Missing guide reference to '+caption);
+      }
+      if(has('Setup'))check(/future submissions/.test(await label('lblPolicyTour').innerText()),'Missing distinction between Settings and Progress');
+     }
      await page.setViewportSize({width:1366,height:920});
      await tab('Home').click();await lang('ar');
      await page.setViewportSize({width:390,height:920});

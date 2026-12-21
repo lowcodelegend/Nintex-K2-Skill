@@ -16,6 +16,11 @@ async function setup(x){
  await a.t.waitForURL(u=>u.pathname.endsWith('/Form/'+code+'.Setup/'),{timeout:13000});
  const admin=panel(a.t);
  await admin.field('btnDefineOptional').waitFor();
+ if(await admin.field('lblStageScope').count()){
+  for(const name of ['lblStageScope','lblHolidayScope','lblDemo'])check(await admin.field(name).isVisible(),'Settings must explain '+name);
+  const columns=await a.t.locator('.grid[name="'+code+'.Definition"] td[role=columnheader]:visible .grid-column-header-text').allTextContents();
+  check(columns.map(t=>t.trim()).join('|')==='Stage|Days|Role|Type','Template label drift');
+ }
  await owner.verify(a.t);
  mark('manager navigation, ordinary reviewer direct URL denial and absent setup controls');
  step('new review template and business calendar');

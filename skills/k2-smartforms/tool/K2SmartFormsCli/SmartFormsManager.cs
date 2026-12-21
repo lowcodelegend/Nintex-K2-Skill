@@ -847,24 +847,51 @@ namespace K2SmartFormsCli
 
             var generatedValue = generatedId.ToString();
             var expectedValue = expectedId.ToString();
+            // AutoGenerator can suffix a name already in the catalogue. K2
+            // keeps that temporary alias in the root and in its Init event.
+            // Only rebase references owned by this View, never caption text.
+            var oldName = view.Name;
+            var oldControl = rootControl.Name;
+            Func<string,bool> alias = text => !string.IsNullOrEmpty(text) &&
+                (string.Equals(text,oldName,StringComparison.Ordinal) || string.Equals(text,oldControl,StringComparison.Ordinal));
             view.Guid = expectedId;
             rootControl.Guid = expectedId;
+            rootControl.Name = viewName;
+            rootControl.DisplayName = viewName;
+            foreach (var p in rootControl.Properties.Cast<AuthoringProperty>().Where(p => p.Name == "ControlName"))
+            {
+                if (alias(p.Value)) p.Value = viewName;
+                if (alias(p.NameValue)) p.NameValue = viewName;
+                if (alias(p.DisplayValue)) p.DisplayValue = viewName;
+            }
             view.Name = viewName;
             view.DisplayName = viewName;
+            System.Action<AuthoringProperty> rebase = property =>
+            {
+                if (!string.Equals(property.Name, "ViewID", StringComparison.OrdinalIgnoreCase)) return;
+                if (string.Equals(property.Value, generatedValue, StringComparison.OrdinalIgnoreCase))
+                    property.Value = expectedValue;
+                if (!string.Equals(property.Value, expectedValue, StringComparison.OrdinalIgnoreCase)) return;
+                if (alias(property.NameValue)) property.NameValue = viewName;
+                if (alias(property.DisplayValue)) property.DisplayValue = viewName;
+                if (string.Equals(property.NameValue, generatedValue, StringComparison.OrdinalIgnoreCase))
+                    property.NameValue = expectedValue;
+                if (string.Equals(property.DisplayValue, generatedValue, StringComparison.OrdinalIgnoreCase))
+                    property.DisplayValue = expectedValue;
+            };
             foreach (var rule in view.Events.Cast<AuthoringEvent>())
             {
-                if (rule.SourceGuid == generatedId) rule.SourceGuid = expectedId;
-                foreach (var property in rule.Properties.Cast<AuthoringProperty>().Where(x =>
-                    string.Equals(x.Name, "ViewID", StringComparison.OrdinalIgnoreCase)))
+                if (rule.SourceGuid == generatedId)
                 {
-                    if (string.Equals(property.Value, generatedValue, StringComparison.OrdinalIgnoreCase))
-                        property.Value = expectedValue;
-                    if (string.Equals(property.NameValue, generatedValue, StringComparison.OrdinalIgnoreCase))
-                        property.NameValue = expectedValue;
-                    if (string.Equals(property.DisplayValue, generatedValue, StringComparison.OrdinalIgnoreCase))
-                        property.DisplayValue = expectedValue;
+                    rule.SourceGuid = expectedId;
+                    if (rule.SourceType == SourceCode.Forms.Authoring.Eventing.EventSourceType.View)
+                    {
+                        if (alias(rule.SourceName)) rule.SourceName = viewName;
+                        if (alias(rule.SourceDisplayName)) rule.SourceDisplayName = viewName;
+                    }
                 }
-                RebaseViewActionReferences(rule.Handlers.Cast<AuthoringHandler>(), generatedId, expectedId);
+                foreach (var property in rule.Properties.Cast<AuthoringProperty>()) rebase(property);
+                RebaseViewActionReferences(rule.Handlers.Cast<AuthoringHandler>(), generatedId, expectedId, rebase);
             }
 
             var rebased = view.ToXml();
@@ -874,12 +901,14 @@ namespace K2SmartFormsCli
             return rebased;
         }
 
-        private static void RebaseViewActionReferences(IEnumerable<AuthoringHandler> handlers, Guid generatedId, Guid expectedId)
+        private static void RebaseViewActionReferences(IEnumerable<AuthoringHandler> handlers, Guid generatedId, Guid expectedId,
+            System.Action<AuthoringProperty> rebase)
         {
             foreach (var action in handlers.SelectMany(handler => handler.Actions.Cast<AuthoringAction>()))
             {
                 if (action.ViewGuid == generatedId) action.ViewGuid = expectedId;
-                RebaseViewActionReferences(action.Handlers.Cast<AuthoringHandler>(), generatedId, expectedId);
+                foreach (var property in action.Properties.Cast<AuthoringProperty>()) rebase(property);
+                RebaseViewActionReferences(action.Handlers.Cast<AuthoringHandler>(), generatedId, expectedId, rebase);
             }
         }
 

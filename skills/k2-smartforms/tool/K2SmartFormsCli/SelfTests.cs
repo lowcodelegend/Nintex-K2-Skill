@@ -2367,20 +2367,27 @@ namespace K2SmartFormsCli
             var generatedId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
             var expectedId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
             var source = new SourceCode.Forms.Authoring.View("Evidence1", "Evidence1") { Guid = generatedId };
-            source.Controls.Add(new SourceCode.Forms.Authoring.Control { Type = "View", Guid = generatedId });
+            var root = new SourceCode.Forms.Authoring.Control { Type = "View", Guid = generatedId, Name = "Evidence1", DisplayName = "Evidence1" };
+            root.Properties.Add("ControlName", "Evidence1", "Evidence1", "Evidence1");
+            source.Controls.Add(root);
             var rule = new SourceCode.Forms.Authoring.Eventing.Event
             {
                 Name = "Init",
                 SourceType = SourceCode.Forms.Authoring.Eventing.EventSourceType.View,
-                SourceGuid = generatedId
+                SourceGuid = generatedId, SourceName = "Evidence1", SourceDisplayName = "Evidence1"
             };
             rule.Properties.Add("ViewID", generatedId.ToString(), generatedId.ToString(), generatedId.ToString());
+            rule.Properties.Add("Caption", "Evidence1");
             var handler = new SourceCode.Forms.Authoring.Eventing.Handler();
             handler.Actions.Add(new SourceCode.Forms.Authoring.Eventing.Action
             {
                 ActionType = SourceCode.Forms.Authoring.Eventing.ActionType.Transfer,
                 ViewGuid = generatedId
             });
+            var actionView = handler.Actions.Cast<SourceCode.Forms.Authoring.Eventing.Action>().Single().Properties
+                .Cast<SourceCode.Forms.Authoring.Property>().Single(x => x.Name == "ViewID");
+            actionView.NameValue = "Evidence1";
+            actionView.DisplayValue = "Evidence1";
             rule.Handlers.Add(handler);
             source.Events.Add(rule);
 
@@ -2395,9 +2402,16 @@ namespace K2SmartFormsCli
                 "View repair root control self-reference rebased");
             var viewIdProperties = document.Descendants("Property").Where(x => (string)x.Element("Name") == "ViewID").ToList();
             Assert((string)document.Descendants("Event").Single().Attribute("SourceID") == expectedId.ToString() &&
-                viewIdProperties.Count == 2 && viewIdProperties.SelectMany(x => x.Elements().Where(y => y.Name.LocalName != "Name"))
-                    .All(x => x.Value == expectedId.ToString()),
+                viewIdProperties.Count == 2 && viewIdProperties.All(x => (string)x.Element("Value") == expectedId.ToString()) &&
+                viewIdProperties.SelectMany(x => x.Elements().Where(y => y.Name.LocalName != "Name" && y.Name.LocalName != "Value"))
+                    .All(x => x.Value == expectedId.ToString() || x.Value == "Evidence"),
                 "View repair rebases the rule source, event property values, and action target");
+            var renamed = document.Descendants("Event").Single();
+            Assert((string)renamed.Attribute("SourceName") == "Evidence" && (string)renamed.Attribute("SourceDisplayName") == "Evidence" &&
+                (string)document.Descendants("Control").Single().Element("Name") == "Evidence" &&
+                (string)document.Descendants("Property").Single(x => (string)x.Element("Name")=="ControlName").Element("Value") == "Evidence" &&
+                (string)document.Descendants("Property").Single(x => (string)x.Element("Name")=="Caption").Element("Value") == "Evidence1",
+                "View repair removes the generated suffix on self-references only");
             Assert(rebased.IndexOf(generatedId.ToString(), StringComparison.OrdinalIgnoreCase) < 0,
                 "View repair old generated identity fully removed");
 

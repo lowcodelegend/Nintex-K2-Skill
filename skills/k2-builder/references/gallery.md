@@ -23,7 +23,7 @@ Use clear headings and spacing. Skip overlines, accent stripes and dot-separated
 
 ## Demo features
 
-Include [About](about.md) before a selection is required. Match the trial steps to the actual role options, stage plan, sample, labels and attachment policy. Ask for a domain example only if the request lacks one and the choice will affect the walkthrough.
+Place [reports and Settings](application-pages.md) by audience and scope. Include [About](about.md) before a selection is required. Match the trial steps to the actual role options, stage plan, sample, labels and attachment policy. Ask for a domain example only if the request lacks one and the choice will affect the walkthrough.
 
 For generated investigation or expense demos with approved profile scripting use `purpose: demo`, `access: roles`, `styleProfile: true`, `customCode: true`. Add `roleSwitcher: superusers` and/or `languages: en-ar` only when wanted. Defaults are off and English. The generator binds the designated synthetic owner to CODE.Superusers in addition to the owner's normal roles. Do not silently enroll others. Grant ordinary operational roles separately. The selector previews pages, never impersonates users, assigns tasks or broadens data rights. Use a second identity for real reviewer work. Superusers alone do not provide application access. Keep this elevation out of production.
 

@@ -4,7 +4,7 @@ This project-local log captures reusable evidence for improving the K2 skills th
 
 - Initialized: 2026-10-28
 - Last reviewed: 2026-12-21
-- Next learning ID: `K2L-0106`
+- Next learning ID: `K2L-0108`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -1270,3 +1270,21 @@ Recommend the K2L-0102 guide changes for the builder source branch. Before publi
 ## Review history - 2026-12-21 responsive workspaces and About
 
 Recommend K2L-0102, K2L-0104 and K2L-0105 together on the builder, SmartForms and Style Profile source branch. Both users opened About before record selection. A submitter followed the read-only route via an existing draft, checked the document controls, progress and history, then tried the sample fields without saving. The trial stopped before a workflow handoff. The two local generated examples passed manifest validation and differ in stage conditions and line entry. Recheck native and styled screens whenever the route, evidence requirements or captions change. K2L-0005, K2L-0008, K2L-0011 and K2L-0013 remain open for their owners.
+
+### K2L-0106 - Separate manager settings from reports and explain them in About
+- Owner: $k2-builder, $k2-smartforms, $k2-style-profiles
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: The runtime manager saw seven assigned stages and the reviewer saw one. The reviewer had no Settings entry and a direct request for the Form was denied. All five settings writes rejected the reviewer in a rollback-only SQL test. A stale manager change also failed. A regenerated policy matched all 44 existing targets. The two users opened the updated About before selecting a case. Its 24 mapped captions switched to Arabic and back.
+- Acceptance: Build navigation and About from enabled destinations. Explain the effect on future submissions, new deadlines and work in progress where each decision occurs. Scope settings to the authorized role, including private child Views. Fail before publishing if private Views are missing or shared. Preserve native navigation and check it again after styling, including return, keyboard, small screens and both real identities.
+
+### K2L-0107 - Rebind a generated View's own references during repair
+- Owner: $k2-smartforms
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: K2 added a numeric suffix while regenerating two existing lists. Their Init event references kept the temporary name and a required list parameter failed to bind. After rebinding the verified self-references, both repairs preserved identity and the manager could select and clear a stage with its expected duration.
+- Acceptance: Update the View, its own event source and ViewID properties on rules and nested actions only where the generated identity matches. Preserve unrelated text, names and references. Keep the missing-binding refusal. Cover this with the CLI self-test and verify the repaired Views and their Forms.
+
+## Review history - 2026-12-21 Settings and About
+
+Recommend K2L-0106 on the application branch across builder, SmartForms and Style Profiles and K2L-0107 in the SmartForms CLI on the same branch. Desktop and phone checks covered both languages, the real manager and reviewer, and direct access denial. Local expense and investigation builds covered different guide content. Changes to live settings and workflow handoffs were outside this check. K2L-0005, K2L-0008, K2L-0011 and K2L-0013 remain open for their owners.

@@ -27,9 +27,16 @@ Add-Panel "$code.Help" "About $($spec.title)" @(
  Row-Of (Cell lblAudience Label $audience)
  Row-Of (Cell lblNeed Label $need)
  if($sample){Row-Of (Cell lblExample Label "For example, the $department team reports «$($sample.subject)». $($sample.impact)")}
- Row-Of (Cell lblRouteTitle Label 'How work moves')
+ Row-Of (Cell lblRouteTitle Label 'Starting stage plan')
  Row-Of (Cell lblRoute Label $routeText)
- Row-Of (Cell lblTour Label 'To explore without saving, open a record on Home. Progress shows its actual stages, owners and deadlines. History shows what happened. A draft has no active review.')
+ if($pagesByKey.Setup){
+  Row-Of (Cell lblPolicyTour Label 'Managers use Settings to change reviews for future submissions. Each submission copies the current plan. To add a review to one running case, use Progress instead.')
+ }
+ if($pagesByKey.Schedule){
+  Row-Of (Cell lblTour Label 'To see what is due, open Stage deadlines from Home. Compare up to 60 assignments you can see. Return Home and open a record. Progress includes pending stages. History shows earlier decisions.')
+ }else{
+  Row-Of (Cell lblTour Label 'To explore without saving, open a record on Home. Progress shows its actual stages, owners and deadlines. History shows what happened. A draft has no active review.')
+ }
  Row-Of (Cell lblInstructions Label 'Try it on your own')
  if($demoPreview){
   Row-Of (Cell lblPreview Label 'Superuser preview is optional. If you see Role, choose Submitter. Changing the layout keeps your own permissions and assignments.')
@@ -41,7 +48,12 @@ Add-Panel "$code.Help" "About $($spec.title)" @(
   Row-Of (Cell lblTryLines Label "On Lines, enter today's date as YYYY-MM-DD, category Travel, description Rail ticket and amount 25. Choose Add line. The total should increase by $($spec.currency) 25.")
  }
  Row-Of (Cell lblTryFile Label "3. On Documents, enter Evidence as the document label. Select a test PDF under 1 MiB and choose Add file. Check the filename after reopening.$(if($spec.requireDocument){' A document is required for review.'})")
- if($demoPreview){
+ if($pagesByKey.Insights){
+  Row-Of (Cell lblReportTour Label 'Return Home to check the Spending report. The draft counts towards all amounts. Only final approvals count towards the approved amount.')
+ }
+ if($demoPreview -and $pagesByKey.Setup){
+  Row-Of (Cell lblTryRole Label '4. If Role is available, choose Reviewer to see Tasks. An empty list means you have no visible assignments. Choose Manager to compare Home, then restore Superuser. Settings requires manager access.')
+ }elseif($demoPreview){
   Row-Of (Cell lblTryRole Label '4. If Role is available, choose Reviewer to open Tasks. An empty list means you have no visible assignments. Choose Manager to compare Home, then restore Superuser.')
  }else{
   Row-Of (Cell lblTryRole Label '4. Open a submitted record you can access. Compare its current stage on Progress with the decisions on History.')
@@ -51,8 +63,15 @@ Add-Panel "$code.Help" "About $($spec.title)" @(
  Row-Of (Cell lblTerms Label 'How the business terms map to K2')
  Row-Of (Cell lblRecordTerm Label "A $($main.ToLowerInvariant()) is the business record. Its reference stays the same across submissions. K2 SmartObjects read and update the record.")
  Row-Of (Cell lblFormTerm Label 'Home is a K2 SmartForm. Each list or input area is a View. Selecting a row tells the other Views which record to load.')
- Row-Of (Cell lblRoundTerm Label 'Each submission starts a round with a copy of the stage plan. Resubmitting starts a new round. History keeps previous decisions.')
+ if($pagesByKey.Setup){
+  Row-Of (Cell lblRoundTerm Label 'A round is one submission and its stages. When work is assigned, the deadline skips weekends and holidays in Settings. Adding a holiday leaves existing deadlines in place.')
+  if($trial.synthetic){
+   Row-Of (Cell lblClockTerm Label 'Managers can advance the test date in Settings to check reminders and escalations on Progress. This affects the whole demo. Leave it unchanged during a solo trial.')
+  }
+ }else{
+  Row-Of (Cell lblRoundTerm Label 'Each submission starts a round with a copy of the stage plan. Resubmitting starts a new round. History keeps previous decisions.')
+ }
  Row-Of (Cell lblRoleTerm Label 'A role groups people who can do a job. An assignee receives a particular task. Tasks shows your K2 worklist for this app.')
  Row-Of (Cell lblStageTerm Label "A stage is a business step such as $($trial.stages[0].caption). A task is a K2 workflow assignment. Recent updates on Home are messages.")
- if(!$expense){Row-Of (Cell lblPlanHelp Label 'Managers can add a stage on Progress during review. Parallel work must finish before closure. People grants case participation without changing project roles.')}
+ if(!$expense){Row-Of (Cell lblPlanHelp Label 'People gives someone access to a particular case. Their project roles stay the same. Parallel work must finish before that case can close.')}
 )

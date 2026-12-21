@@ -10,6 +10,12 @@ For protected investigation and expense trials supply optional top-level `about.
 
 The native Help View uses the configured route, roles, working days and required evidence. For a bespoke multilingual brief, translate both custom paragraphs and any domain text using the [language plan](../../k2-smartforms/references/localization.md). The optional demo catalogue covers generated wording. Keep quoted values identical to the data a visitor will search for.
 
+## Explain choices in the process
+
+Before writing, inventory enabled pages, role-specific commands, reports, integrations and exceptions from the actual design. For each feature identify who needs it, what triggers the decision, where to go and what changes next. Weave each answer into the relevant step or business example. Rewrite that explanation when a capability changes. Avoid an extra feature list at the end.
+
+For example, introduce [Settings](application-pages.md) when explaining who sets up future reviews. Compare that with changing one live plan on Progress. Introduce a deadline report when the visitor needs to prioritise work, then take them to a case and on to Tasks for a decision. Explain spending totals when a draft first affects them. Mention external document storage at upload, including where to retrieve a file and what access is needed. Omit unavailable choices. Identify role restrictions without disclosing private data.
+
 ## Try it on your own
 
 - Start with required permissions and a synthetic example. Prefer a read-only tour of a prepared record if one exists. For a hands-on path, identify writes before the first click and explain what remains afterwards.

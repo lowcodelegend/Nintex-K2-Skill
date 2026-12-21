@@ -20,7 +20,7 @@ Add-List 'Claim breakdown' "Amounts by status ($currency)" ByState @('Status','T
 $outputs=[ordered]@{SessionLabel='lblReportSession';CalendarDate='lblReportDate'}
 Add-Panel "$code.Report actions" 'Spending report' @(
  Row-Of (Info lblReportSession 'Signed in with project roles')
- Row-Of (Btn ReportBack 'Return to claims' $null quietaction) (Info lblReportDate 'Business date')
+ Row-Of (Btn ReportBack 'Back to Home' $null quietaction) (Info lblReportDate 'Business date')
  Row-Of (Cell lblReportGuide Label 'Only claims available to you are included. Totals cover every status, including drafts and rejections. Approval figures count final decisions only.')
 )
 Add-Rule Init New

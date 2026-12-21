@@ -4,6 +4,8 @@ Use when business rules allocate actions or destinations by role. Keep a persona
 
 During modelling validate [data-first access](data-first.md) without Forms, users or role IDs. Link the same contract when binding the native policy.
 
+For [protected Settings](application-pages.md), check the whole destination, its child Views, direct access and each operation. Keep report rows scoped to the caller.
+
 ## One membership authority
 
 Use [K2 Management roles](https://help.nintex.com/en-US/nintexautomation/userguide/current/Content/K2-Management-Site/User_Management/Roles.htm) for all user and group changes. Provision approved roles once through Management or k2access ensure-role. Record the exact environment-specific role GUIDs. Never replay a bootstrap member list during ordinary app deployments. Role administration, workflow Start, task destinations, design and deployment rights are separate decisions.

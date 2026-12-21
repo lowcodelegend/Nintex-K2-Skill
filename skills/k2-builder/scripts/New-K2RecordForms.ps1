@@ -12,7 +12,7 @@ $trial=Read-File trial
 $data=Read-File data
 $workflow=Read-File dispatch
 $expense=$spec.pattern -eq 'expense'
-$schedule=($spec.applicationDesign.capabilities -contains 'timeline' -or $spec.applicationDesign.capabilities -contains 'gantt')
+. "$PSScriptRoot/../assets/records/navigation.ps1"
 $code=$summary.shortCode
 $stem=$code+'_Core_'+$code+'_'
 $primary=$stem+'ChangeRecord'
@@ -133,10 +133,10 @@ $outputs=[ordered]@{SessionLabel='lblSession';DisplaySubject='lblSubject';Displa
 if($expense){$outputs.TotalDisplay='lblAmount'}
 foreach($key in $keys){$outputs[$key]='dlb'+$key}
 Add-Panel "$code.Start" $nav @(
- Row-Of (Info lblSession 'Signed in with project roles')
- if($expense -and $spec.spendingReport){Row-Of (Btn Insights 'Spending report' $null quietaction)}
- if($schedule){Row-Of (Btn Schedule 'Work schedule' $null quietaction)}
- if(!$expense){Row-Of (Btn Setup 'Stage and calendar setup' CanManage quietaction)}
+ @{cells=@(
+   Info lblSession 'Signed in with project roles'
+   foreach($key in $pagesByKey.Keys){Btn $key $pagesByKey[$key].caption $pagesByKey[$key].gate quietaction}
+ )}
 
  Row-Of (Input-Cell txtFind  'Subject, department or reference' 125 'Search term' $null) (Btn Find 'Search' $null quietaction) (Btn Refresh 'Reset' $null quietaction)
  Row-Of (Btn New "New $($main.ToLowerInvariant())" CanOwn mainaction)
@@ -186,9 +186,7 @@ Add-Rule Init New
 Add-Rule btnNew New -refresh $related -sets $clear -tab $main
 Add-Rule btnRefresh -refresh $summaryReads -sets @{txtFind='#'}
 Add-Rule btnFind -refresh @{"$code.Register"='SearchIn=txtFind'}
-if($expense -and $spec.spendingReport){Add-Rule btnInsights -navigate "$code.Insights"}
-if($schedule){Add-Rule btnSchedule -navigate "$code.Schedule"}
-if(!$expense){Add-Rule btnSetup -navigate "$code.Setup"}
+foreach($key in $pagesByKey.Keys){Add-Rule "btn$key" -navigate "$code.$key"}
 Add-Rule "$code.Summary" -refresh @{"$code.Register"='StateIn=@Status'} -sets @{txtFind='#'}
 foreach($n in 'Register','Inbox'){Add-Rule "$code.$n" Open @{KeyIn='@RecordId'} $related $clear $main}
 Add-Rule btnReload Open @{KeyIn='dlbRecordKey'} $all $clear
@@ -278,9 +276,12 @@ $homeForm.connections=@(@{source=$chart;chart='chtStates';event='ChartClick';act
  @{view="$code.Start";clearSearch='txtFind'}
 )})
 $forms=@($homeForm)
-if($expense -and $spec.spendingReport){. "$PSScriptRoot/../assets/records/spending.ps1"}
-if(!$expense){. "$PSScriptRoot/../assets/records/setup.ps1"}
-if($schedule){. "$PSScriptRoot/../assets/records/schedule.ps1"}
+if($pagesByKey.Insights){. "$PSScriptRoot/../assets/records/spending.ps1"}
+if($pagesByKey.Setup){. "$PSScriptRoot/../assets/records/setup.ps1"}
+if($pagesByKey.Schedule){. "$PSScriptRoot/../assets/records/schedule.ps1"}
+foreach($key in $pagesByKey.Keys){
+ if("$code.$key" -cnotin $forms.name){throw "Missing destination $key."}
+}
 $taskViews=@($header,$readPanel)
 $jobRows=@(
  Row-Of (Info outSession 'Signed in with project roles')
@@ -346,10 +347,12 @@ foreach($ui in $document.application.forms){
  }
 }
 foreach($v in $views|Where-Object type -ceq 'list'){
- $technical=@($v.properties|Where-Object {$_ -in 'RecordId','StageId','DocumentId','WorkId','DefinitionId','LineId','CaseId','ActiveSelection','OptionalSelection','PendingSelection','Retirable','InviteSelection','RevokeSelection'})
+ $technical=@($v.properties|Where-Object {$_ -in 'RecordId','StageId','DocumentId','WorkId','DefinitionId','DefinitionRevision','LineId','CaseId','ActiveSelection','OptionalSelection','PendingSelection','Retirable','InviteSelection','RevokeSelection'})
  if($technical){$v.selectionOnly=$technical}
  $v.listSettings=@{multiSelect=$false;filtering=$false;paging=$true;pageSize=10}
  if($v.name -eq "$code.Inbox"){$v.listSettings.pageSize=4}
+ if($v.name -eq "$code.Definition"){$v.propertyLabels=@{Caption='Stage';Routing='Role';DurationDays='Days';StageType='Type'}}
+ if($v.name -eq "$code.Work calendar"){$v.propertyLabels=@{TaskName='Stage';StartDate='Assigned';EndDate='Due';Progress='Done %'}}
  if($v.name -in "$code.Summary","$code.Claim breakdown"){$v.listSettings=@{filtering=$false;paging=$false;multiSelect=$false}}
  # Use the mandatory toolbar for a single semantic label on static sections.
  if($v.name -notin "$code.Work calendar","$code.Inbox","$code.Summary"){
@@ -360,6 +363,7 @@ foreach($v in $views|Where-Object type -ceq 'list'){
   }
  }
 }
+$null=& "$PSScriptRoot/Get-K2RecordSettingsViews.ps1" -Application $document.application -Kind $trial.kind
 $file="$dir/$OutputName"
 $document|ConvertTo-Json -Depth 90|Out-File -LiteralPath $file -NoClobber -Encoding utf8
 & "$PSScriptRoot/Test-K2DataAccess.ps1" -Path "$dir/k2-data-access.json" -Stage Forms -Manifest $file -RequireResolved

@@ -68,6 +68,26 @@ try{
  Assert-Design ($samples.visit -ceq 'Site visit 3' -and $samples.independent -ceq 'Specialist opinion 2') 'Test tasks collided with real steps'
  $draft=[pscustomobject]@{subject='Damaged label';department='Goods in';description='Confirm the identifier.'}
  $case=[pscustomobject]@{subject='Supplier statement';department='Purchasing';description='Check the delivery records.';impact='Assess the stock.';drafts=@($draft)}
+ # A new Settings section inherits its parent policy and cannot leak onto Home.
+ & {
+  $probe="$PSScriptRoot/Get-K2RecordSettingsViews.ps1"
+  $header='APP.Application Header'
+  $private=@('APP.Template','APP.Definition','APP.Routing rules')
+  $app=@{solutionCode='APP';views=@(($private+@($header))|ForEach-Object {@{name=$_}})
+   forms=@(@{name='APP.Home';views=@($header)},@{name='APP.Setup';views=$private+@($header)})}
+  $actual=@(& $probe $app investigation)
+  Assert-Design (($actual -join ',') -ceq ($private -join ',')) 'Settings children need manager access'
+  Expect-Failure {& $probe $app expense} 'manager settings policy'
+  $app.forms[0].views+='APP.Routing rules'
+  Expect-Failure {& $probe $app investigation} 'exclusive'
+  $app.forms[0].views=@($header,'APP.routing rules')
+  Expect-Failure {& $probe $app investigation} 'exclusive'
+  $app.forms[0].views=@($header)
+  $app.forms[1].views+='APP.Missing'
+  Expect-Failure {& $probe $app investigation} 'exclusive'
+  $app.forms=@($app.forms[0])
+  Expect-Failure {& $probe $app investigation} 'dedicated manager settings'
+ }
  # Exercise the same native About copy as the generator, without a K2 connection.
  & {
   function Cell($name,$kind,$label){@{name=$name;label=$label}}
@@ -76,6 +96,11 @@ try{
    $text=$rows.cells.label -join ' '
    Assert-Design ($text.Contains('K2 workflow assignment') -and $text.Contains('different eligible reviewer')) 'About must explain K2 and the solo limit'
    Assert-Design ($text.Contains('Superuser') -eq !$expense) 'About described an unavailable switcher'
+   foreach($page in 'Setup','Schedule','Insights'){
+    $caption=@{Setup='Settings';Schedule='Stage deadlines';Insights='Spending report'}[$page]
+    Assert-Design ($text.Contains($caption) -eq $pagesByKey.Contains($page)) "About scope mismatch for $page"
+   }
+   Assert-Design ($text.Contains('test date') -eq ($trial.synthetic -and !$expense)) 'Scope the demo clock'
    if($expense){Assert-Design ($text.Contains('GBP 500.00') -and $text.Contains('Add line')) 'About missed the expense route'}
    else{Assert-Design ($text.Contains('optional') -and $text.Contains('Save draft')) 'About missed the investigation route'}
   }
@@ -86,7 +111,16 @@ try{
    $spec.applicationDesign|Add-Member styleProfile $true -Force
    $trial=@{stages=@(& "$PSScriptRoot/Get-K2StagePlan.ps1" -Brief $spec)}
    $code=$spec.shortCode
-   . "$PSScriptRoot/../assets/records/about.ps1"
+   foreach($extras in $true,$false){
+    $trial.synthetic=$extras
+    $spec|Add-Member spendingReport ($expense -and $extras) -Force
+    $spec.applicationDesign.capabilities=if($extras){@('timeline')}else{@('search')}
+    . "$PSScriptRoot/../assets/records/navigation.ps1"
+    Assert-Design ($pagesByKey.Contains('Schedule') -eq $extras) 'Unselected deadlines page'
+    Assert-Design ($pagesByKey.Contains('Insights') -eq ($expense -and $extras)) 'Spending report selection'
+    if(!$expense){Assert-Design ($pagesByKey.Setup.gate -ceq 'CanManage') 'Settings needs a trusted manager flag'}
+    . "$PSScriptRoot/../assets/records/about.ps1"
+   }
   }
  }
  $intent|Add-Member about ([pscustomobject]@{audience='Site teams at factories and warehouses.';need='Track damage from intake through inspection.'})
@@ -222,7 +256,7 @@ try{
  Assert-Design ($s.instances[1].status -eq 'Active' -and $s.instances[1].workflow -eq 'Advise') 'Stage routing'
  $s.mode='configured';$insert.revision=3;$insert.id='more'
  Expect-Failure {& $stage $s $insert} 'Invalid stage insertion'
- 'PASS shared editors, search, list defaults, discovery, deployment gates, nine document and host combinations, native scaffolds, view contracts, charts and stage insertion'
+ 'PASS shared editors, search, list defaults, discovery, deployment gates, nine document and host combinations, native scaffolds, view contracts, charts, stage insertion, private Settings and feature-specific About'
 }finally{
  $full=(Resolve-Path -LiteralPath $dir).Path
  if((Split-Path $full -Leaf) -notmatch '^k2-design-[a-f0-9-]{36}$' -or (Split-Path $full) -ne [IO.Path]::GetTempPath().TrimEnd('\','/')){throw 'Unexpected test directory'}

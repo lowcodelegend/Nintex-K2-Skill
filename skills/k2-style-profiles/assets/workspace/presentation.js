@@ -130,6 +130,7 @@
           return columns.findIndex(function (c) {return [key,words[key]].includes(c.textContent.trim());})+1;
         }
         var value=column(field),verb=action && column(action);
+        if (!value && name==="Work calendar") value=column("Task Name");
         if (!value || (action && !verb)) return;
         table.querySelectorAll("tr[aria-rowindex]").forEach(function (tr) {
           function get(i) {return tr.querySelector('td[aria-colindex="'+i+'"] .runtime-list-item');}
@@ -143,8 +144,63 @@
           return text.replace(/ \u00b7(?: |$)/,". ");
         return text;
       });
-      forCells("Work calendar","Task Name",null,function (text) {
+      forCells("Work calendar","Stage",null,function (text) {
         return text.replace(/ \u00b7 ([^\u00b7]+) \u00b7 round (\d+)$/, " ($1, round $2)");
+      });
+    }
+    // Retain K2's actual buttons, event handlers and role visibility. The
+    // unstyled View groups them beside the session, apart from case actions.
+    function applicationPages(header,start) {
+      var panel=header.querySelector(".innerpanel");
+      if (!panel || !start || !start.querySelector('[name="lblSession"]')) return;
+      var links=panel.querySelector("[data-k2-pages]");
+      var actions=[
+        ["btnInsights","Compare claim totals and approved spending"],
+        ["btnSchedule","Compare assigned stages and due dates"],
+        ["btnSetup","Manage the review template and holidays"]
+      ];
+      actions.forEach(function (pair) {
+        var el=start.querySelector('a.SourceCode-Forms-Controls-Web-Button[name="'+pair[0]+'"]');
+        if (!el || el.getAttribute("role")!=="button" || !el.parentElement.matches(".editor-cell")) return;
+        if (!links) {
+          links=document.createElement("nav");
+          links.dataset.k2Pages="";
+          panel.insertBefore(links,panel.querySelector(":scope > [data-workspace-tools]"));
+        }
+        el.parentElement.dataset.k2PageOrigin="";
+        el.dataset.k2Page=pair[0];
+        el.title=pair[1];
+        links.appendChild(el);
+      });
+      if (!links) return;
+      links.setAttribute("aria-label",phrase("Reports and settings"));
+      // A preview can suppress an existing control. It cannot grant access.
+      var flag=form.querySelector('[name="dlbCanManage"]');
+      var allow=Boolean(flag && /^(true|1)$/i.test(flag.textContent.trim()) && !["personal","pipeline"].includes(role));
+      links.toggleAttribute("data-settings-available",allow);
+      // Don't offer a full page navigation in the middle of a case edit.
+      var active=form.querySelector(".form-tabs a.tab.selected");
+      links.hidden=!links.querySelector(allow ? "a:not(.hidden)" : 'a:not(.hidden):not([name="btnSetup"])') ||
+        !!(active && !["Home","About","Tasks"].includes(active.dataset.originalTab));
+    }
+    function relatedPages() {
+      var settings=form.querySelector('[name="lblStageScope"]')?.closest(".root-table");
+      if (settings) {
+        settings.dataset.settingsPanel="";
+        settings.querySelectorAll('[name="lblStageSettings"],[name="lblHolidays"],[name="lblClock"]').forEach(function (el) {
+          el.setAttribute("role","heading");
+          el.setAttribute("aria-level","3");
+        });
+        var message=settings.querySelector('[name="lblPolicyMessage"]');
+        if (message) message.setAttribute("aria-live","polite");
+      }
+      var report=form.querySelector('[name="lblDeadlineHelp"]')?.closest(".root-table");
+      if (report) report.dataset.schedulePanel="";
+      [["Definition","settings",["Stage","Days","Role","Type"]],["Work calendar","deadlines",["Stage","Assigned","Due","Done %","Subject"]]].forEach(function (entry) {
+        var table=form.querySelector('.grid[name="'+application+'.'+entry[0]+'"]');
+        if (!table) return;
+        if (fieldsMatch(table,entry[2])) table.dataset.pageTable=entry[1];
+        else delete table.dataset.pageTable;
       });
     }
     function presentWorkspace(header) {
@@ -200,11 +256,13 @@
         var view = role || options.landing;
         home.dataset.landing = view;
         home.dataset.preview = role;
+        applicationPages(header,start);
         statusPicker(home,start);
         arrangeLists(home);
       }
       if (header.querySelector("[data-k2-identity]") && form.querySelector('[name$="Session"]')?.textContent.includes("\u00b7")) legacyCaptions();
       if (main) markGuide();
+      else relatedPages();
       localize();
     }
 

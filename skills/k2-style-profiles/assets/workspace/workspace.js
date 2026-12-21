@@ -244,7 +244,7 @@
       var title = form.querySelector('[name="dlbApplicationTitle"]');
       if (!title) return;
       var header = title.closest(".view");
-      if (!header || header.querySelector('input:not([type=hidden]),button,select:not([data-picker]),textarea,a[href]:not(.collapse-vertical):not([name^="Go to "])')) return;
+      if (!header || header.querySelector('input:not([type=hidden]),button,select:not([data-picker]),textarea,a[href]:not(.collapse-vertical):not([name^="Go to "]):not([data-k2-page])')) return;
       var links = header.querySelectorAll('a[name^="Go to "]');
       for (var link of links) {
         if (link.getAttribute("name") === "Go to " + application + "." + match[1]) link.setAttribute("aria-current", "page");

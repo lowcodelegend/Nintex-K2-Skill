@@ -13,7 +13,7 @@ html:not(.designer) [data-k2-workspace="__CODE__"] [data-workspace-tools] select
   padding:7px 12px; font:600 14px "Segoe UI",sans-serif; min-height:38px;
 }
 html:not(.designer) [data-k2-workspace="__CODE__"] :is([data-landing="personal"],[data-landing="pipeline"]) > [data-k2-summary="chart"],
-html:not(.designer) [data-k2-workspace="__CODE__"] :is([data-preview="personal"],[data-preview="pipeline"]) .editor-cell:has(> :is([name="btnSetup"],[name="btnSchedule"])),
+html:not(.designer) [data-k2-workspace="__CODE__"] :is([data-preview="personal"],[data-preview="pipeline"]) .editor-cell:has(> [name="btnSetup"]),
 html:not(.designer) [data-k2-workspace="__CODE__"] [data-preview="pipeline"] .editor-cell:has(> [name="btnNew"]) { display:none !important; }
 html:not(.designer) [data-k2-workspace="__CODE__"][dir="rtl"] :is(.panel-header-text,.grid-header-text,.editor-cell,.tab-text) {text-align:start;direction:rtl}
 html:not(.designer) [data-k2-workspace="__CODE__"][dir="rtl"] :is(.GenericChartContainer,.grid-body,.grid-column-headers,[data-k2-identity]) {direction:ltr}
@@ -123,11 +123,11 @@ html:not(.designer) [data-k2-workspace="__CODE__"] .grid[data-register]:not([dat
   --k2-list-min:0!important;
   --columns:1.08fr 2.35fr 1.18fr 1.27fr .92fr 1.1fr 1fr 1.06fr;
 }
-html:not(.designer) [data-k2-workspace="__CODE__"] .grid[data-register]:not([data-full-table]) .grid-body :is(.grid-column-header-table,.grid-column-headers,.grid-body-content,.grid-body-content-wrapper,.scroll-wrapper,.grid-content-table,tbody) {
+html:not(.designer) [data-k2-workspace="__CODE__"] :is(.grid[data-register]:not([data-full-table]),.grid[data-page-table]) .grid-body :is(.grid-column-header-table,.grid-column-headers,.grid-body-content,.grid-body-content-wrapper,.scroll-wrapper,.grid-content-table,tbody) {
   display:block;width:100%!important;min-width:0!important;box-sizing:border-box;
 }
-html:not(.designer) [data-k2-workspace="__CODE__"] .grid[data-register]:not([data-full-table]) .grid-body :is(colgroup,.grid-column-header-divider) {display:none}
-html:not(.designer) [data-k2-workspace="__CODE__"] .grid[data-register]:not([data-full-table]) .grid-body :is(.grid-column-header-table tr,tr[aria-rowindex]) {
+html:not(.designer) [data-k2-workspace="__CODE__"] :is(.grid[data-register]:not([data-full-table]),.grid[data-page-table]) .grid-body :is(colgroup,.grid-column-header-divider) {display:none}
+html:not(.designer) [data-k2-workspace="__CODE__"] :is(.grid[data-register]:not([data-full-table]),.grid[data-page-table]) .grid-body :is(.grid-column-header-table tr,tr[aria-rowindex]) {
   display:grid;grid-template-columns:var(--columns); align-items:stretch;
 }
 html:not(.designer) [data-k2-workspace="__CODE__"] .grid[data-register]:not([data-full-table]) .grid-body [data-record-column="Reference"] {order:1}
@@ -138,7 +138,7 @@ html:not(.designer) [data-k2-workspace="__CODE__"] .grid[data-register]:not([dat
 html:not(.designer) [data-k2-workspace="__CODE__"] .grid[data-register]:not([data-full-table]) .grid-body [data-record-column="Current Stage"] {order:6}
 html:not(.designer) [data-k2-workspace="__CODE__"] .grid[data-register]:not([data-full-table]) .grid-body [data-record-column="Due Date"] {order:7}
 html:not(.designer) [data-k2-workspace="__CODE__"] .grid[data-register]:not([data-full-table]) .grid-body [data-record-column="Status"] {order:8}
-html:not(.designer) [data-k2-workspace="__CODE__"] .grid[data-register]:not([data-full-table]) .grid-body :is([data-record-column],.grid-column-header-cell,.grid-column-header-cell-wrapper,.grid-column-header-cell-content,.grid-column-header-text,.grid-content-cell,.grid-content-cell-wrapper,.runtime-list-item) {
+html:not(.designer) [data-k2-workspace="__CODE__"] :is(.grid[data-register]:not([data-full-table]),.grid[data-page-table]) .grid-body :is([aria-colindex],.grid-column-header-cell,.grid-column-header-cell-wrapper,.grid-column-header-cell-content,.grid-column-header-text,.grid-content-cell,.grid-content-cell-wrapper,.runtime-list-item) {
   box-sizing:border-box; min-width:0;max-width:100%!important; width:100%!important;
   height:auto!important; min-height:0; line-height:1.42; white-space:normal;overflow-wrap:anywhere;
   padding:0!important; vertical-align:top; text-align:start;
@@ -149,7 +149,7 @@ html:not(.designer) [data-k2-workspace="__CODE__"] .grid[data-register]:not([dat
 html:not(.designer) [data-k2-workspace="__CODE__"] .grid[data-register]:not([data-full-table]) .grid-body [data-record-column="Subject"] .runtime-list-item {font-weight:500}
 html:not(.designer) [data-k2-workspace="__CODE__"] .grid[data-register]:not([data-full-table]) .grid-body :is([data-record-column="Reference"],[data-record-column="Due Date"]) .runtime-list-item {font-variant-numeric:tabular-nums}
 html:not(.designer) [data-k2-workspace="__CODE__"] .grid[data-register]:not([data-full-table]) .grid-body tr[aria-rowindex]:is(:hover,.highlighted) [data-record-column="Subject"] .runtime-list-item {text-decoration:underline}
-html:not(.designer) [data-k2-workspace="__CODE__"][dir="rtl"] .grid[data-register]:not([data-full-table]) .grid-body :is(.grid-column-header-table tr,tr[aria-rowindex]) {direction:rtl}
+html:not(.designer) [data-k2-workspace="__CODE__"][dir="rtl"] :is(.grid[data-register]:not([data-full-table]),.grid[data-page-table]) .grid-body :is(.grid-column-header-table tr,tr[aria-rowindex]) {direction:rtl}
 html:not(.designer) [data-k2-workspace="__CODE__"] .grid[data-register]:not([data-full-table]) .grid-body .runtime-list-item {unicode-bidi:plaintext}
 @container register (max-width:1080px) {
   html:not(.designer) [data-k2-workspace="__CODE__"] [data-table-toggle] {display:inline-block}
@@ -182,7 +182,7 @@ html:not(.designer) [data-k2-workspace="__CODE__"] .grid[data-register]:not([dat
 
 /* A pager is redundant only for a confirmed single page. Keep empty results,
    action tools, debugging and every reachable page. */
-html:not(.designer) [data-k2-workspace="__CODE__"] :is([data-updates],.row:has(.grid[data-register])) .grid-footer:has(.paging-left.disabled):has(.paging-right.disabled):not(:has(a:not(.disabled),input:focus,button)) {display:none}
+html:not(.designer) [data-k2-workspace="__CODE__"] :is([data-updates],.row:has(.grid[data-register]),.row:has(.grid[data-page-table])) .grid-footer:has(.paging-left.disabled):has(.paging-right.disabled):not(:has(a:not(.disabled),input:focus,button)) {display:none}
 html:not(.designer) [data-k2-workspace="__CODE__"] [data-updates] .grid .grid-toolbars:has([name="tblDebug"]):not(:has(.toolbar:not(.hidden) :is(a,button,input:not([type=hidden]),textarea,select,.SourceCode-Forms-Controls-Web-Label,[name="tblDebug"]:not([style*="display: none"]):not([style*="display:none"])))) {display:none}
 @container register (max-width:520px) {
   html:not(.designer) [data-k2-workspace="__CODE__"] .grid[data-register]:not([data-full-table]) .grid-body [data-short] {font-size:0!important}
@@ -228,9 +228,89 @@ html:not(.designer) [data-k2-workspace="__CODE__"] [data-application-guide] .roo
 html:not(.designer) [data-k2-workspace="__CODE__"] [data-application-guide] .root-table [name="lblStop"][role=heading] {font-size:17px!important}
 @media(min-width:1000px) {
   html:not(.designer) [data-k2-workspace="__CODE__"] [data-application-guide] .root-table {columns:2;column-gap:56px}
-  html:not(.designer) [data-k2-workspace="__CODE__"] [data-application-guide] .root-table > .editor-cell:has(> :is([name="lblAudience"],[name="lblNeed"],[name="lblExample"],[name="lblRouteTitle"],[name="lblRoute"],[name="lblTour"])) {column-span:all}
+  html:not(.designer) [data-k2-workspace="__CODE__"] [data-application-guide] .root-table > .editor-cell:has(> :is([name="lblAudience"],[name="lblNeed"],[name="lblExample"],[name="lblRouteTitle"],[name="lblRoute"],[name="lblPolicyTour"],[name="lblTour"])) {column-span:all}
   html:not(.designer) [data-k2-workspace="__CODE__"] [data-application-guide] .root-table > .editor-cell:has(> [name="lblTerms"]) {break-before:column}
 }
 @media(max-width:620px) {
   html:not(.designer) [data-k2-workspace="__CODE__"] [data-application-guide] .root-table {padding-inline:7px}
+}
+
+/* The native page buttons stay attached to their K2 rules. Never show a
+   button K2 has hidden or make the preview a permission source. */
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-page-origin]:not(:has(> .SFC)) {display:none!important}
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-pages][hidden],
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-pages]:not([data-settings-available]) [name="btnSetup"] {display:none!important}
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-pages] {
+  display:flex; align-items:center; flex-wrap:wrap; gap:6px; padding:5px 10px;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-pages] > a[data-k2-page]:not(.hidden) {
+  color:#fff; background:transparent; border:1px solid #9dccc9; border-radius:7px;
+  font:600 14px/1.35 "Segoe UI",Tahoma,sans-serif; padding:9px 13px; min-height:40px;
+  height:auto; text-align:center; white-space:normal; max-width:100%; box-sizing:border-box;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-pages] > a[data-k2-page]:not(.hidden):is(:hover,:focus-visible) {
+  background:#e7faf6; color:#133e46; outline:2px solid white; outline-offset:2px;
+}
+@media(min-width:1060px) {
+  html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-project-header] .innerpanel:has(> [data-k2-pages]) {
+    display:grid; align-items:center; grid-template-columns:minmax(0,1fr) auto auto; height:auto!important;
+  }
+  html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-project-header] .innerpanel:has(> [data-k2-pages]) > [data-workspace-tools] {grid-column:3;grid-row:1/3}
+  html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-pages] {grid-column:2;grid-row:1/3;max-width:330px;justify-content:flex-end}
+}
+@media(max-width:1059px) {
+  html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-pages] {padding-block:5px 10px}
+  html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-pages] > a[data-k2-page]:not(.hidden) {min-height:44px; padding:10px 12px}
+}
+@media(max-width:620px) {
+  html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-pages] > a[data-k2-page]:not(.hidden) {flex:1 0 auto; font-size:13px; padding-inline:7px}
+}
+
+/* Settings and cross-record reports have no case action bar. */
+html:not(.designer) [data-k2-workspace="__CODE__"] :is([data-settings-panel],[data-schedule-panel]) {
+  display:flex!important; flex-flow:row wrap!important; align-items:center; gap:6px 10px;
+  padding:6px 12px 16px; max-width:1100px; margin-inline:auto;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] :is([data-settings-panel],[data-schedule-panel]) > .editor-cell {
+  flex:1 1 100%; min-width:0!important; width:auto!important; padding:3px 0!important;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] :is([data-settings-panel],[data-schedule-panel]) > .editor-cell:has(> a[name^=btn]) {flex:0 1 auto}
+html:not(.designer) [data-k2-workspace="__CODE__"] :is([data-settings-panel],[data-schedule-panel]) > .editor-cell:has([name="lblCurrentDay"],[name="lblScheduleDay"]) {flex:0 1 auto;margin-inline-start:auto}
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-settings-panel] > .editor-cell:has([name=lblPolicyMessage].empty) {display:none!important}
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-settings-panel] > .editor-cell:has(input[type=text]) {flex:1 1 39%}
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-settings-panel] > .editor-cell:has(input[name="txtStepName"],input[name="txtStepDays"]) {flex:1 1 calc(50% - 6px)}
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-settings-panel] > .editor-cell:has(> a[name^=btn]) {align-self:flex-end}
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-settings-panel] > .editor-cell:has(> [role=heading]) {
+  margin-top:9px; padding-top:14px!important; border-top:var(--desk-line);
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-settings-panel] [role=heading] {font:600 18px/1.3 "Segoe UI",Tahoma,sans-serif!important;color:var(--k2sp-text)}
+html:not(.designer) [data-k2-workspace="__CODE__"] :is([data-settings-panel],[data-schedule-panel]) :is([name="lblWindow"],[name="lblDeadlineHelp"],[name="lblStageScope"],[name="lblHolidayScope"],[name="lblDemo"]) {
+  font:400 15px/1.45 "Segoe UI",Tahoma,sans-serif!important;color:var(--k2sp-text);
+  white-space:normal;overflow-wrap:anywhere;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-settings-panel] > .editor-cell:has(> [name="btnClearStep"]) {margin-inline-start:auto}
+@media(max-width:620px) {
+  html:not(.designer) [data-k2-workspace="__CODE__"] :is([data-settings-panel],[data-schedule-panel]) {padding-inline:4px; gap:5px 8px}
+  html:not(.designer) [data-k2-workspace="__CODE__"] [data-settings-panel] > .editor-cell:has(input[type=text]) {flex:1 1 100%}
+  html:not(.designer) [data-k2-workspace="__CODE__"] [data-settings-panel] > .editor-cell:has(> a[name^=btn]):not(:has([name=btnBack])) {flex:1 1 42%;align-self:stretch}
+  html:not(.designer) [data-k2-workspace="__CODE__"] [data-settings-panel] > .editor-cell > a[name^=btn]:not([name=btnBack]) {width:100%;height:100%;box-sizing:border-box}
+  html:not(.designer) [data-k2-workspace="__CODE__"] [data-settings-panel] > .editor-cell > a[name^=btn] {font-size:13px; white-space:normal; min-height:44px; height:auto;max-width:100%; padding:10px 8px; line-height:1.35;text-align:center}
+  html:not(.designer) [data-k2-workspace="__CODE__"] [data-settings-panel] > .editor-cell:has(> [name="btnClearStep"]) {margin:0}
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] .grid[data-page-table="settings"] .grid-body {
+  --k2-list-min:0!important;
+  --columns:minmax(0,1.75fr) minmax(0,.62fr) minmax(0,1fr) minmax(0,1.15fr);
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] .grid[data-page-table="deadlines"] .grid-body {
+  --k2-list-min:610px!important;overflow-x:auto!important;
+  --columns:minmax(0,1.75fr) minmax(0,.95fr) minmax(0,.95fr) minmax(0,.7fr) minmax(0,1.6fr);
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] .grid[data-page-table]:not([data-full-table]) .grid-body td[aria-colindex] {padding:9px 6px!important}
+html:not(.designer) [data-k2-workspace="__CODE__"] .grid[data-page-table]:not([data-full-table]) .grid-body .grid-column-header-text {text-transform:none;font-size:13px}
+html:not(.designer) [data-k2-workspace="__CODE__"][dir=rtl] .grid[data-page-table] .grid-body :is(.grid-column-header-table tr,tr[aria-rowindex]) {direction:rtl}
+html:not(.designer) [data-k2-workspace="__CODE__"] .grid[data-page-table="deadlines"]:not([data-full-table]) .grid-body > :is(.grid-column-headers,.grid-body-content) {min-width:var(--k2-list-min)!important}
+@media(max-width:520px){
+  html:not(.designer) [data-k2-workspace="__CODE__"] .grid[data-page-table="settings"] .grid-body {--columns:minmax(0,1.3fr) minmax(0,.55fr) minmax(0,.95fr) minmax(0,1fr)}
+  html:not(.designer) [data-k2-workspace="__CODE__"] .grid[data-page-table="settings"]:not([data-full-table]) .grid-body td[aria-colindex] {padding:9px 4px!important}
+  html:not(.designer) [data-k2-workspace="__CODE__"] .grid[data-page-table="settings"] .grid-body :is(.grid-column-header-text,.runtime-list-item) {font-size:12px}
 }

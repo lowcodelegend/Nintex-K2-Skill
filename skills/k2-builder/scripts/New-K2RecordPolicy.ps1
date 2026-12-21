@@ -29,6 +29,7 @@ if($peer.Count -ne 1){throw 'Supply a separate ordinary reviewer for the develop
 $reviewRoles=@('Reviewers')
 if($expense){$reviewRoles+='Finance'}
 $decisionRoles=if($expense){$reviewRoles}else{@('Reviewers','Managers')}
+$restricted=@(& "$PSScriptRoot/Get-K2RecordSettingsViews.ps1" -Application $ui.application -Kind $trial.kind)
 $targets=@()
 foreach($kind in 'Form','View'){
  foreach($item in $ui.application.($kind+'s')){
@@ -36,7 +37,7 @@ foreach($kind in 'Form','View'){
   $suffix=$item.name.Substring($code.Length+1)
   $allowed=$audience
   if($suffix -cin 'Task','Decision','Outcome','Evidence'){$allowed=@($decisionRoles)}
-  if($suffix -ceq 'Setup' -or ($suffix -cin 'Template','Definition' -and "$code.Setup" -cin $ui.application.forms.name)){$allowed=@('Managers')}
+  if($suffix -ceq 'Setup' -or $item.name -cin $restricted){$allowed=@('Managers')}
   $targets+=@{name=$item.name;kind=$kind;roles=@($allowed)}
  }
 }
