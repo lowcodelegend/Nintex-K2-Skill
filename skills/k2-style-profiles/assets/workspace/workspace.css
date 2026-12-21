@@ -518,3 +518,53 @@ html:not(.designer) [data-k2-workspace="__CODE__"] .form > .row:has([name="btnAt
     grid-column: auto;
   }
 }
+/* Preserve native submission order. On narrow screens stack labels before
+   controls and give frequently used actions a full-width target. */
+html:not(.designer) [data-k2-workspace="__CODE__"] :is(.k2-editor-toggle,.k2-file-link) {
+  font: inherit;
+  border: 0;
+  background: transparent;
+  color: var(--k2sp-accent-strong);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  padding: 6px 10px;
+  min-height: 36px;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] .k2-editor-toggle { display: block; margin-inline-start: auto; position: relative; z-index: 1; }
+html:not(.designer) [data-k2-workspace="__CODE__"] .k2-editor-toggle[hidden] { display: none; }
+html:not(.designer) [data-k2-workspace="__CODE__"] .k2-file-link[aria-busy="true"] { cursor: progress; }
+html:not(.designer) [data-k2-workspace="__CODE__"] .row[data-k2-editing] {
+  position: fixed !important;
+  inset: 5vh 0 auto !important;
+  margin: auto !important;
+  width: min(760px, 96vw) !important;
+  max-height: 90vh;
+  overflow: auto;
+  z-index: 50;
+  padding: 12px;
+  border-radius: 12px;
+  box-sizing: border-box;
+  box-shadow: 0 16px 60px rgba(13,43,57,.3);
+  background: var(--k2sp-surface,white);
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] .row:has([name="txtSubject"].hidden):has([name="lblMessage"].empty),
+html:not(.designer) [data-k2-workspace="__CODE__"] .row:has([name="lblSubject"].hidden):has([name="lblStatus"].hidden),
+html:not(.designer) [data-k2-workspace="__CODE__"] .row:has([name="btnExplain"].hidden):not(:has(a.visible)) { display: none; }
+html:not(.designer) [data-k2-workspace="__CODE__"] .editor-cell:has(> :is([name="btnSave"],[name="btnSubmit"])) {
+  align-items: flex-end;
+  text-align: right;
+}
+@media (min-width: 760px) {
+  html:not(.designer) [data-k2-workspace="__CODE__"] .root-table:has([name="btnNew"]) > .editor-cell:has([name="txtFind"]) { flex: 1 1 260px; }
+  html:not(.designer) [data-k2-workspace="__CODE__"] .root-table:has([name="btnNew"]) > .editor-cell:has(a) { align-self: flex-end; }
+  html:not(.designer) [data-k2-workspace="__CODE__"] .editor-cell:has(> [name="btnSave"]) { grid-column: 2 / 3 !important; justify-self: end; width: max-content !important; margin-inline-end: 170px; }
+  html:not(.designer) [data-k2-workspace="__CODE__"] .editor-cell:has(> [name="btnSubmit"]) { grid-column: 2 / 3 !important; justify-self: end; width: max-content !important; }
+}
+@media (max-width: 759px) {
+  html:not(.designer) [data-k2-workspace="__CODE__"] .root-table:has([name="btnNew"]) > .editor-cell > a[name^="btn"] { min-height: 58px; }
+
+  html:not(.designer) [data-k2-workspace="__CODE__"] .root-table:has([name="btnNew"]) > .editor-cell:has([name="txtFind"],[name="btnNew"]) { flex: 1 0 100% !important; }
+  html:not(.designer) [data-k2-workspace="__CODE__"] .root-table:has([name="btnNew"]) > .editor-cell:has(a) { flex: 1 1 42%; }
+  html:not(.designer) [data-k2-workspace="__CODE__"] .k2-file-link { min-height: 44px; }
+}

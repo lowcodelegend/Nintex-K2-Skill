@@ -1,7 +1,7 @@
 # Composed inside New-K2RecordForms. Stage definitions never edit an active cycle.
 $planClear=@{dlbActiveChoice='#false';dlbPendingChoice='#false';dlbOptionalChoice='#false';dlbStageKey='#';dlbSelectedWork='#';txtStage='#';txtDays='#';txtPlanNote='#';lblPlanMessage='lblMessage'}
 $planReads=[ordered]@{"$code.Route"='Parent=dlbRecordKey';"$code.Events"='Parent=dlbRecordKey';"$code.Inbox"=''}
-Add-Panel "$code.Planning" 'Case actions' @(
+Add-Panel "$code.Planning" 'Stage actions' @(
  Row-Of (Info lblPlanContext 'Case')
  Row-Of (Cell lblPlanMessage DataLabel 'Update' CanSchedule) (Btn RefreshPlan 'Refresh stages' CanSchedule quietaction)
  Row-Of (Cell lblPlanGuide Label 'Choose an active stage for task actions or a pending stage to change its order. Enter a name, duration and reason to insert a review.' CanSchedule)

@@ -4,7 +4,7 @@ This project-local log captures reusable evidence for improving the K2 skills th
 
 - Initialized: 2026-10-28
 - Last reviewed: 2026-12-21
-- Next learning ID: `K2L-0097`
+- Next learning ID: `K2L-0100`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -1182,3 +1182,30 @@ Reviewed the three findings above against K2L-0090 through K2L-0092. Recommend t
 ## Review history - 2026-12-21 responsive follow-up
 
 Pair K2L-0096 with the density checks in K2L-0093. Preserve the initial failure and the separate browser-source recheck. Recheck on K2 upgrades because native file helpers are implementation-specific.
+
+## Native-first record layouts
+
+### K2L-0097 - Native child tab visibility and list toolbar upload
+- Owner: $k2-smartforms, $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: The disposable case desk passed master switching and file checks. A collapsed inbox required an explicit expansion in the journey.
+- Acceptance: Hide dependent panels until selection, clear stale state, expand optional lists before interaction and test the native upload binding.
+
+### K2L-0098 - Upload readiness and atomic intake
+- Owner: $k2-builder, $k2-style-profiles
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: Early Save stored one of three files. Waiting stored all three. Duplicate names failed. An isolated browser check blocked early Save and resumed validation after transfer.
+- Acceptance: Verify counts and bytes after transfer, duplicate rollback and replay. Retain a native timing caveat until the host exposes reliable readiness without script.
+
+### K2L-0099 - Optional popup and protected actions
+- Owner: $k2-style-profiles, $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: Two-session inspection passed popup focus, Escape, input preservation, script-disabled navigation and latest-version byte comparison. All 44 independent state checks passed after assisted continuation.
+- Acceptance: Keep the native editor usable. Verify server denials independently of button visibility.
+
+## Review history - 2026-12-21 native-first application layouts
+
+Recommend K2L-0097 through K2L-0099 together on the feature branch. Recheck file readiness and keyboard handling on K2 upgrades.

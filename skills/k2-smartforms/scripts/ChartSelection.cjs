@@ -49,6 +49,7 @@ async function checkProtected(x,p,status){
  for(const method of [clickCategory,keyboardCategory]){
    await p.input('txtFind','Unmatched '+x.run.id);
    await p.click('Find');await until(()=>list.getByText('No items to display',{exact:true}).first().isVisible(),'Unable to clear the visible list');
+   if(method===keyboardCategory)await p.expand('Summary');
    await method(p.t,status);
    await until(async()=>await list.getByText(title,{exact:true}).first().isVisible()&&
      await list.locator('tr:visible').filter({has:p.t.getByText(status,{exact:true})}).count()===1&&

@@ -4,7 +4,7 @@ description: Create and repair self-hosted K2 Five SmartForms Views, native rule
 ---
 
 # SmartForms
-Use [record workspace defaults](../k2-builder/references/record-experience.md) before adding Views. Prefer one list with contextual actions per collection. Check control visibility, record access and Designer mappings separately.
+Prefer native tab visibility, read-only labels, responsive tables and list toolbar uploads. Keep actions scoped to the selection. Use [record workspace defaults](../k2-builder/references/record-experience.md) before adding Views. Prefer one list with contextual actions per collection. Check control visibility, record access and Designer mappings separately.
 Before provisioning run `scripts/k2forms.ps1 validate --manifest FILE` for local checks. See [dashboards](references/dashboard-design.md) for chart and keyboard selections.
 
 For new applications use [replaceable Views and native waves](../k2-builder/references/view-waves.md), [native reporting](../k2-builder/references/native-reporting.md) and [host-aware documents](../k2-builder/references/documents-and-hosts.md). Verify the native shell before requested enhancements.

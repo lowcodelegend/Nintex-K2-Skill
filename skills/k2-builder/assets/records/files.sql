@@ -57,6 +57,11 @@
    -- Rebuild the two-field envelope. Never trust submitted metadata or return arbitrary XML.
    INSERT __APP__.DocumentVersion(DocumentId,VersionNo,FileValue,ByteCount,CreatedBy,UploadedAt)
     VALUES(@child,@number,CONCAT(N'<file><name>',@name,N'</name><content>',@content,N'</content></file>'),DATALENGTH(@blob),@Caller,@now);
+   IF @Verb IN ('Save','SendCase')
+   BEGIN
+    IF @SecondFileIn IS NOT NULL BEGIN SET @FileIn=@SecondFileIn;SET @SecondFileIn=NULL;GOTO StoreFile;END
+    IF @ThirdFileIn IS NOT NULL BEGIN SET @FileIn=@ThirdFileIn;SET @ThirdFileIn=NULL;GOTO StoreFile;END
+   END
    IF @Verb='SendCase' GOTO SubmitRecord;
    SET @message=CONCAT(N'File saved · ',@name,N' · version ',@number,N'.');
   END

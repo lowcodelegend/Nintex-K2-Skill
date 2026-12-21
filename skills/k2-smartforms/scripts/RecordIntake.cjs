@@ -26,6 +26,8 @@ async function intake(x){
  const a=await home(owner),b=await home(peer);
  check(!await b.field('btnNew').isVisible() && await a.field('btnNew').isVisible(),'New record affordance did not respect role.');
  check(!await a.t.locator('.runtime-list-item:visible').count() && !await b.t.locator('.runtime-list-item:visible').count(),'Expected fresh project lists.');
+ check(!await a.t.locator('.tab-text:visible').filter({hasText:/^(Documents|History|Lines|Progress|People)$/}).count(),'Child tabs visible before parent');
+ check(await a.t.locator('.row:has([name$=".Inbox"]) a.expand-vertical:visible').count()===1,'Notifications should start collapsed');
  mark('empty list, ordinary reviewer and submitter permissions');
  step('conditional draft');
  await a.click('New');
@@ -80,7 +82,7 @@ async function intake(x){
  await a.tab('Home');await a.seen(title);
  const chart=a.t.locator('.GenericChartContainer').first();
  await until(async()=>((await chart.textContent())||'').includes('Draft'),'Draft missing from status chart.');
- await a.select('Draft');await a.seen(title);await a.open();
+ await a.expand('Summary');await a.select('Draft');await a.seen(title);await a.open();
  check(await a.field('txtImpact').isVisible()&&await a.field('txtImpact').inputValue()===impact,'Stored priority did not hydrate the conditional field.');
  mark('personalized aggregate, status selection, parent selection and peer exclusion');
  step('deferred related records');
@@ -111,15 +113,14 @@ async function firstUse(x,a){
   await a.tab(tabName);await a.click('Reload');
   await until(async()=>await flag()==='','Refreshing the parent kept stale child state.');
   await wait(1200);const before=calls;
-  const link=a.field('btnShowFiles');
-  check(await link.isVisible(),'Missing related documents link.');
-  await a.click('ShowFiles');
+  await a.tab('Documents');
   await until(async()=>await flag()==='current','Could not reload children on focus.');
   await wait(340);check(calls-before===1,'Parent refresh did not schedule exactly one read.');
   check(await a.t.getByRole('application',{name:/TXT, PDF or PNG up to 1 MiB/i}).isVisible(),'Missing K2 attachment name.');
-  step('return after programmatic Documents navigation');
+  check(await a.field('filUpload').evaluate(n=>!!n.closest('.row')?.querySelector('[name$=".Files"]')),'Upload missing from Files toolbar');
+  step('return after Documents navigation');
   await a.tab(tabName);
-  mark('secondary list first visit, return and explicit reload',{first:1,repeat:0,afterReload:1,programmatic:await link.isVisible()});
+  mark('secondary list first visit, return and explicit reload',{first:1,repeat:0,afterReload:1,programmatic:false,tabNavigation:true});
  }finally{a.t.off('request',requests)}
 }
 async function evidence(x,a){

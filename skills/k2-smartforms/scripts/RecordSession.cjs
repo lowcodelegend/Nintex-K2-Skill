@@ -55,9 +55,13 @@ async function fixture(state){
      await wait(380);
    };
    const refresh=async()=>{await tab('Home');await click('Refresh');await wait(900)};
+   const expand=async suffix=>{
+     const plus=t.locator('.row:has([name$=".'+suffix+'"]) a.expand-vertical:visible').first();
+     if(await plus.isVisible()){await plus.click();await wait(400)}
+   };
    const open=async(record=title)=>{
-     await seen(record);await select(record);await field('txtSubject').waitFor({state:'visible'});
-     await until(async()=>await field('txtSubject').inputValue()===record,'Incorrect parent passed to editor.');
+     await seen(record);await select(record);
+     await until(async()=>await field('txtSubject').isVisible()?await field('txtSubject').inputValue()===record:await field('lblSubject').isVisible()&&await value('lblSubject')===record,'Incorrect parent passed to editor.');
      await wait(320);
    };
    const current=async expected=>{
@@ -78,7 +82,7 @@ async function fixture(state){
      if(id==='Attach')await input('txtFileType',type);
      const key=(await field('filUpload').getAttribute('id')).replace(/_FilePanel$/,'');
      await t.locator('[id="'+key+'_file-inputId"]').setInputFiles({name,mimeType:'text/plain',buffer:Buffer.from(bytes)});
-     await until(async()=> (await field('filUpload').innerText()).includes(name),'K2 did not stage the file.');
+     await until(async()=> (await field('filUpload').innerText()).includes(name)&&await field('filUpload').evaluate(e=>e.classList.contains('uploaded')),'K2 did not stage the file.');
      await wait(280);await click(id);
    };
    const download=async(k,bytes,name)=>{
@@ -86,7 +90,7 @@ async function fixture(state){
      await until(async()=>await control.isVisible() && (await control.innerText()).includes(name),'File control has no result.');
      return await require('./RecordDownload.cjs').verifyDownload(t,control,folder,name,bytes);
    };
-   return {t,txt,field,value,equals,has,seen,tab,input,select,click,error,reload,ready,refresh,open,current,stage,attach,download};
+   return {t,txt,field,expand,value,equals,has,seen,tab,input,select,click,error,reload,ready,refresh,open,current,stage,attach,download};
  }
  const home=async person=>{
    const p=panel(await person.open(name));

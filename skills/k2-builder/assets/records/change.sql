@@ -4,7 +4,7 @@ CREATE PROCEDURE __APP__.ChangeRecord
  @SubjectIn nvarchar(max)=NULL, @TeamIn nvarchar(max)=NULL, @DetailsIn nvarchar(max)=NULL,
  @PriorityIn nvarchar(40)=NULL, @ReasonIn nvarchar(max)=NULL, @ChildIn nvarchar(60)=NULL, @ValueIn nvarchar(max)=NULL,
  @DateIn nvarchar(80)=NULL,@TypeIn nvarchar(128)=NULL,@TextIn nvarchar(max)=NULL,@NoteIn nvarchar(max)=NULL,
- @FileIn nvarchar(max)=NULL,@FileVersionIn nvarchar(60)=NULL,@WorkIn nvarchar(60)=NULL,@DefinitionIn nvarchar(60)=NULL
+ @FileIn nvarchar(max)=NULL,@SecondFileIn nvarchar(max)=NULL,@ThirdFileIn nvarchar(max)=NULL,@FileVersionIn nvarchar(60)=NULL,@WorkIn nvarchar(60)=NULL,@DefinitionIn nvarchar(60)=NULL
 AS
 BEGIN
  SET NOCOUNT ON;
@@ -27,6 +27,8 @@ BEGIN
   @replayed bit=0,@digest binary(32),@seq int,@order int,@date date=TRY_CONVERT(date,@DateIn,23);
  -- The native K2 File mapping serializes an untouched FilePostBack as this exact envelope.
  IF @Verb IN ('Save','SendCase') AND @FileIn COLLATE Latin1_General_100_BIN2=N'<file><name>scnull</name><content>scnull</content></file>' SET @FileIn=NULL;
+ IF @Verb IN ('Save','SendCase') AND @SecondFileIn COLLATE Latin1_General_100_BIN2=N'<file><name>scnull</name><content>scnull</content></file>' SET @SecondFileIn=NULL;
+ IF @Verb IN ('Save','SendCase') AND @ThirdFileIn COLLATE Latin1_General_100_BIN2=N'<file><name>scnull</name><content>scnull</content></file>' SET @ThirdFileIn=NULL;
  IF @KeyIn IS NOT NULL AND (@id IS NULL OR @id<0) THROW 51001,'Invalid record number.',1;
  IF @ChildIn IS NOT NULL AND (@child IS NULL OR @child<0) THROW 51002,'Invalid related number.',1;
  IF @Verb IN ('New','Open','OpenWork','Fetch','Resume') SET @read=1;
@@ -47,7 +49,7 @@ BEGIN
  IF @read=0
  BEGIN
   DECLARE @request nvarchar(max)=(SELECT @Verb v,@id i,@expected r,@SubjectIn s,@TeamIn t,@DetailsIn d,@PriorityIn p,
-   @ReasonIn j,@child c,@ValueIn x,@DateIn dt,@TypeIn y,@TextIn txt,@NoteIn n,@FileIn f,@fileVersion fv,@work w,@DefinitionIn df
+   @ReasonIn j,@child c,@ValueIn x,@DateIn dt,@TypeIn y,@TextIn txt,@NoteIn n,@FileIn f,@SecondFileIn f2,@ThirdFileIn f3,@fileVersion fv,@work w,@DefinitionIn df
    FOR JSON PATH,INCLUDE_NULL_VALUES,WITHOUT_ARRAY_WRAPPER);
   SET @digest=HASHBYTES('SHA2_256',@request);
   DECLARE @lock int,@lockname nvarchar(100)=CONCAT('__APP__/Operation/',@nonce);
@@ -115,6 +117,8 @@ BEGIN
   SET @message=N'Draft saved.';
   SET @draft=1;
   SELECT @cycle=Cycle,@total=Amount,@owner=OwnerFqn FROM __APP__.Record WHERE RecordId=@id;
+  IF @FileIn IS NULL BEGIN SET @FileIn=@SecondFileIn; SET @SecondFileIn=NULL; END
+  IF @FileIn IS NULL BEGIN SET @FileIn=@ThirdFileIn; SET @ThirdFileIn=NULL; END
   IF NULLIF(TRIM(@FileIn),N'') IS NOT NULL
   BEGIN
    SET @TypeIn=COALESCE(@TypeIn,N'Supporting document');

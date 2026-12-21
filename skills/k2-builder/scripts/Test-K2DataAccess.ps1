@@ -172,11 +172,13 @@ switch($Stage){
    if($o.owner -and $o.owner -in $v.properties -and $v.type -notin 'list','content' -and $o.owner -notin $v.readOnlyProperties){throw "Owner must be server-owned on $($v.name)"}
    $selected=@($v.methods|Where-Object {$_})
    if($v.commandPanel){
-    if($v.commandPanel.method -cnotin 'Execute','List' -or @($v.properties|Where-Object {$_ -match '^(Access|Mask|Caller$)'}).Count){throw 'Command View cannot expose privileged fields.'}
+    if($v.commandPanel.method -cnotin 'Execute','List','Toolbar' -or @($v.properties|Where-Object {$_ -match '^(Access|Mask|Caller$)'}).Count){throw 'Command View cannot expose privileged fields.'}
     if($v.commandPanel.method -ceq 'List' -and ($v.defaultListMethod -cne 'List' -or @($v.commandPanel.rows.cells|Where-Object kind -cne Label).Count)){
      throw 'Read-only list information panels may only display labels.'
     }
-    $selected+=$v.commandPanel.method
+    if($v.commandPanel.method -ceq 'Toolbar'){
+     if($v.type -cne 'list' -or $v.defaultListMethod -cne 'List' -or @($v.commandPanel.rows.cells|Where-Object {$_.kind -cne 'FilePostBack' -or !$_.allowedTypes -or !$_.maxFileKiB}).Count){throw 'Expected restricted upload controls on a list.'}
+    }else{$selected+=$v.commandPanel.method}
    }
    foreach($component in $v.webComponents){
     if($component.dataBinding.method){$selected+=$component.dataBinding.method}

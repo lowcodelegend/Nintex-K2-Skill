@@ -68,7 +68,7 @@ async function review(x){
  await decide(finance,'Approve');
  await a.current('Approved');
  check(!await a.field('btnSubmit').isVisible()&&!await a.field('btnSave').isVisible(),'Final claim still editable.');
- await a.refresh();await a.seen('Approved · 1');
+ await a.refresh();await a.expand('Inbox');await a.seen('Approved · 1');
  await a.seen('Changes requested · 1');
  const other=await x.home(peer);
  check(!await other.has(x.title)&&!await other.has('Approved'),'Finished claim visible to former reviewer.');

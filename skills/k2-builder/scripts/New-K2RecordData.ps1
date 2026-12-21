@@ -68,7 +68,7 @@ function Add-Endpoint([string]$key,[string]$identifier,[string]$method,[switch]$
  $full=[ordered]@{}
  foreach($id in $map.Keys){$full[$id]="$code.$($map[$id])"}
  $item=[ordered]@{smartObject=$system;serviceObject=$procedure;method=$method;roles=$full}
- if($key -eq 'ChangeRecord'){$item.fileInputs=@('FileIn');$item.fileOutputs=@('DownloadFile')}
+ if($key -eq 'ChangeRecord'){$item.fileInputs=@('FileIn','SecondFileIn','ThirdFileIn');$item.fileOutputs=@('DownloadFile')}
  $script:operations+=$item
  $script:sources+=$procedure
  $script:settings+=@{smartObject=$system;method=$method;target='Caller';value='ConnectedUserFQN'}

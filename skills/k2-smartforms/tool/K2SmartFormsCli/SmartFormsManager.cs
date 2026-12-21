@@ -183,7 +183,7 @@ namespace K2SmartFormsCli
                         if (!properties.Contains(property)) throw new CliException("SmartObject '" + view.SmartObject + "' has no property '" + property + "' requested by view '" + view.Name + "'.");
 
                     var methods = new HashSet<string>(smartObject.AllMethods.Select(x => x.Name), StringComparer.OrdinalIgnoreCase);
-                    if(view.CommandPanel!=null && !methods.Contains(view.CommandPanel.Method))throw new CliException("Missing command method on "+view.SmartObject);
+                    if(view.CommandPanel!=null && view.CommandPanel.Method!="Toolbar" && !methods.Contains(view.CommandPanel.Method))throw new CliException("Missing command method on "+view.SmartObject);
                     foreach (var method in view.Methods)
                         if (!methods.Contains(method)) throw new CliException("SmartObject '" + view.SmartObject + "' has no method '" + method + "' requested by view '" + view.Name + "'.");
                     if (!string.IsNullOrWhiteSpace(view.DefaultListMethod) && !methods.Contains(view.DefaultListMethod))

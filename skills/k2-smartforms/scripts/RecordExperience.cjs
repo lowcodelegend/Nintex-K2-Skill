@@ -17,6 +17,8 @@ module.exports=async function experience(x,a){
  await a.field('lblRoute').waitFor();
  check(await a.field('lblTerms').isVisible(),'Missing terminology');
  await a.tab('Home');await a.open();
+ check(await a.field('lblSubject').isVisible()&&!await a.field('txtSubject').isVisible(),'Expected a read-only summary for the terminal record');
+ check(await a.value('lblSubject')===title&&!!await a.value('lblOwner'),'Missing subject or submitter');
  for(const [tab,field] of [['Documents','lblFileContext'],['Progress','lblPlanContext'],['History','lblHistoryContext'],expense?['Lines','lblClaimContext']:['People','lblPeopleContext']]){
   await a.tab(tab);await a.field(field).waitFor();
   const context=await a.value(field);

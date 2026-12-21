@@ -30,7 +30,7 @@ namespace K2SmartFormsCli
                     if(allowed==null||allowed.Count<2||allowed.Count>40||allowed.Any(x=>string.IsNullOrWhiteSpace(x)||
                         x.Length>90 || x.Trim()!=x || x.IndexOfAny(new[]{'<','>','\r','\n'})>=0) ||
                         allowed.Distinct(StringComparer.OrdinalIgnoreCase).Count()!=allowed.Count ||
-                        item.MaxLength!=0 || item.VisibleWhen!=null || item.HideWhen!=null)
+                        item.MaxLength!=0 || item.HideWhen!=null)
                         throw new CliException("A fixed DropDown needs unique visible text values on "+item.Name);
                 }
                 else if(allowed!=null)throw new CliException("Only DropDown controls accept choices.");

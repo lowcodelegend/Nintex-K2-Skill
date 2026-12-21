@@ -52,3 +52,20 @@ BEGIN
  RETURN @eligible;
 END
 GO
+
+-- Project action matrix. Match the current primary stage, never the selected UI row.
+CREATE FUNCTION __APP__.CaseActions(@id int,@isOwner bit,@isManager bit)
+RETURNS TABLE AS RETURN (
+ SELECT DISTINCT m.Verb FROM __APP__.Record r
+ CROSS APPLY (SELECT COALESCE((SELECT TOP(1) s.Routing FROM __APP__.Stage s
+  WHERE s.RecordId=r.RecordId AND s.Cycle=r.Cycle AND s.Status='Active' AND s.Independent=0 ORDER BY s.SortOrder),'None') AS Routing) a
+ JOIN (VALUES
+ ('Cancel','Draft','None','Owner'),('Cancel','Changes requested','None','Owner'),
+ ('Cancel','Submitted','None','Owner'),('Cancel','In progress','Review','Owner'),
+ ('Cancel','Draft','None','Manager'),('Cancel','Submitted','None','Manager'),
+ ('Cancel','In progress','Review','Manager'),('Cancel','In progress','Manage','Manager'),
+ ('Reopen','Closed','None','Manager'),('Reopen','Cancelled','None','Manager')
+ ) m(Verb,StateName,Routing,AccessRole) ON m.StateName=r.Status AND m.Routing=a.Routing
+ WHERE r.RecordId=@id AND ((@isOwner=1 AND m.AccessRole='Owner') OR (@isManager=1 AND m.AccessRole='Manager'))
+)
+GO

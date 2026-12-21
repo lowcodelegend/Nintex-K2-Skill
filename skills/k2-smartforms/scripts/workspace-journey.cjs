@@ -38,6 +38,17 @@ journey(async context=>{
  await p.t.emulateMedia({reducedMotion:'reduce'});
  await p.click('New');
  await p.field('txtSubject').waitFor();
+ if(style){
+  const launch=p.t.getByRole('button',{name:'Open in popup',exact:true});
+  await launch.click();
+  await until(()=>p.field('txtSubject').evaluate(e=>document.activeElement===e),'Editor focus missing');
+  await p.field('txtSubject').fill('Unsubmitted text');
+  await p.t.keyboard.press('Escape');
+  await launch.waitFor();
+  check(await p.field('txtSubject').inputValue()==='Unsubmitted text','Dismissal discarded edits');
+  await p.input('txtSubject','');
+  mark('popup focus, Escape and preserved native input');
+ }
  await appearance(x,p.t,true);
  await fit(p.t,375,style);
  const select=p.t.getByRole('combobox',{name:/^Priority.*Normal/i});
@@ -60,7 +71,7 @@ journey(async context=>{
  await p.seen(x.expense?x.stages.approval:x.stages.review);
  await appearance(x,p.t,true);
  await p.tab(tabName);
- await p.click('ShowFiles');
+ await p.tab('Documents');
  await p.seen(x.filename);
  await p.tab('History');
  await p.seen(x.expense?'Approve':'Cancel');

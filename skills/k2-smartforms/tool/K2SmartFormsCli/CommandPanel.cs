@@ -54,10 +54,13 @@ namespace K2SmartFormsCli
         public Dictionary<string,string> Transfers { get; set; }
         public Dictionary<string,string> Refresh { get; set; }
         public string ShowTab { get; set; }
+        public List<string> RevealTabs { get; set; }
+        public List<string> HideTabs { get; set; }
         public string Navigate { get; set; }
         public bool Start { get; set; }
         public bool Confirm { get; set; }
         public CommandRule(){
+            HideTabs=new List<string>();RevealTabs=new List<string>();
             Inputs=new Dictionary<string,string>();Transfers=new Dictionary<string,string>();
             Refresh=new Dictionary<string,string>();
         }
@@ -74,7 +77,11 @@ namespace K2SmartFormsCli
         {
             var panel=v.CommandPanel;
             if(panel==null)return;
-            if(v.Type!="capture" || (panel.Method!="Execute" && panel.Method!="List") || !v.Responsive || v.Methods.Count!=0 ||
+            var toolbar=v.Type=="list" && panel.Method=="Toolbar";
+            if(toolbar && (v.Options==null || !v.Options.Contains("toolbar") || panel.Rows==null || panel.Rows.Count!=1 ||
+               panel.Rows[0]==null || panel.Rows[0].Cells==null || panel.Rows[0].Cells.Any(x=>x==null || x.Kind!="FilePostBack" || x.ReadOnly || x.AllowedTypes==null)))
+                throw new CliException("The list toolbar requires a restricted upload.");
+            if(!toolbar && (v.Type!="capture" || (panel.Method!="Execute" && panel.Method!="List") || !v.Responsive || v.Methods.Count!=0) ||
                v.QuoteSummary || v.RecordEditorKey!=null || v.Charts.Count>0 || panel.Rows==null || panel.Rows.Count==0 ||
                panel.Rows.Any(r=>r==null || r.Cells==null || r.Cells.Count==0 || r.Cells.Count>3))
                 throw new CliException("Use a responsive command capture View with one to three controls per row.");
@@ -152,6 +159,17 @@ namespace K2SmartFormsCli
             var v=document.Descendants("View").Single();
             var body=v.Descendants("Section").Single(s=>(string)s.Attribute("Type")=="Body").Element("Control");
             var controls=v.Element("Controls");
+            if(panel.Method=="Toolbar"){
+                body=v.Descendants("Section").Single(s=>(string)s.Attribute("Type")=="ToolBar").Descendants("Cell").First();
+                if(!verify){
+                    foreach(var upload in PanelControls(spec)){
+                        var caption=Add(v,"Label",upload.Name+" caption",P("Text",upload.Label),P("IsVisible",upload.VisibleWhen==null?"true":"false"));
+                        ViewPresentationDefinition.SetBold(v.Element("Controls").Elements("Control").Single(labelNode=>(string)labelNode.Attribute("ID")==caption));
+                        body.Add(new XElement("Control",A("ID",caption)),PanelElement(v,upload));
+                    }
+                    return document.ToString(SaveOptions.DisableFormatting);
+                }
+            }
             if(verify)
             {
                 foreach(var cell in PanelControls(spec))

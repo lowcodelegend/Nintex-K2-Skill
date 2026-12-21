@@ -218,7 +218,7 @@
  END
  ELSE IF @Verb='Cancel'
  BEGIN
-  IF (@canPlan=0 AND @myRecord=0) OR @status NOT IN ('Draft','Submitted','In progress','Changes requested') OR @NoteIn IS NULL OR LEN(@NoteIn)>500
+  IF NOT EXISTS(SELECT 1 FROM __APP__.CaseActions(@id,@myRecord,@canPlan) WHERE Verb='Cancel') OR @NoteIn IS NULL OR LEN(@NoteIn)>500
    THROW 51080,'Owner or manager and a reason required to cancel an open record.',1;
   UPDATE __APP__.Record SET Status='Cancelled' WHERE RecordId=@id;
   UPDATE __APP__.DispatchRun SET State='Cancelled' WHERE RecordId=@id AND Cycle=@cycle AND State IN ('Running','Ready');
@@ -229,7 +229,7 @@
  END
  ELSE IF @Verb='Reopen'
  BEGIN
-  IF @canPlan=0 OR @status NOT IN ('Closed','Cancelled') OR @NoteIn IS NULL OR LEN(@NoteIn)>500
+  IF NOT EXISTS(SELECT 1 FROM __APP__.CaseActions(@id,@myRecord,@canPlan) WHERE Verb='Reopen') OR @NoteIn IS NULL OR LEN(@NoteIn)>500
    THROW 51081,'A manager must give a reason to reopen a closed case.',1;
   UPDATE __APP__.Record SET Status='Draft' WHERE RecordId=@id;
   SET @message=N'Reopened for revision. Existing history retained.'; SET @note=@NoteIn;

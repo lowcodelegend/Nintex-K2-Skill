@@ -33,6 +33,162 @@
         });
       }
     });
+    // A non-modal editor uses the real View in place. Keep K2 pickers and
+    // validation popups above it, and never duplicate input or file state.
+    // K2 exposes the filename before the upload is bound to the File property.
+    // Block only a premature native action. No file contents leave K2.
+    var pendingUploads = new Set();
+    function trackUpload(e) {
+      var input = e.target;
+      if (!input.matches || !input.matches('input[type=file]') || !input.id.endsWith("_file-inputId") || !input.files.length) return;
+      var host = document.getElementById(input.id.replace(/_file-inputId$/, "_FilePanel"));
+      if (!host || !form.contains(host) || !host.matches('[name="filEvidence"],[name="filSecond"],[name="filThird"],[name="filUpload"]')) return;
+      pendingUploads.add(host);
+      var watch = new MutationObserver(function () {
+        if (host.classList.contains("uploaded") || !host.isConnected) {
+          pendingUploads.delete(host);
+          watch.disconnect();
+        }
+      });
+      watch.observe(host,{attributes:true,attributeFilter:["class"]});
+    }
+    function guardUpload(e) {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      var action = e.target.closest('[name="btnSave"],[name="btnSubmit"],[name="btnAttach"],[name="btnReviseFile"]');
+      if (!action) return;
+      for (var host of pendingUploads) {
+        if (!host.isConnected || host.classList.contains("uploaded")) { pendingUploads.delete(host); continue; }
+        if (!host.offsetWidth) continue;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        var status = host.parentNode.querySelector(".k2-file-status");
+        if (!status) {
+          status = document.createElement("span");
+          status.className = "k2-file-status";
+          status.setAttribute("role","alert");
+          host.after(status);
+        }
+        status.textContent = "Wait for the upload to finish. If it failed, select the file again.";
+        host.scrollIntoView({block:"nearest"});
+        setTimeout(function () { status.remove(); },4000);
+        return;
+      }
+    }
+    document.addEventListener("change",trackUpload,true);
+    form.addEventListener("click",guardUpload,true);
+    form.addEventListener("keydown",guardUpload,true);
+    var editor, trigger, dismiss, revision, focusBefore;
+    function closeEditor(restore) {
+      if (!editor || !editor.hasAttribute("data-k2-editing")) return;
+      editor.removeAttribute("data-k2-editing");
+      editor.removeAttribute("role");
+      editor.removeAttribute("aria-label");
+      dismiss.hidden = true;
+      trigger.hidden = false;
+      if (restore && focusBefore && focusBefore.offsetWidth) focusBefore.focus();
+    }
+    function enhanceEditor() {
+      var subject = form.querySelector('[name="txtSubject"]');
+      var save = form.querySelector('[name="btnSave"]');
+      if (!subject || !save || !form.querySelector('[name="lblSubject"]')) return;
+      var row = subject.closest(".row");
+      if (!row || !row.contains(save)) return;
+      var key = form.querySelector('[name="dlbVersionKey"]');
+      if (editor !== row) {
+        editor = row;
+        trigger = document.createElement("button");
+        trigger.type = "button";
+        trigger.className = "k2-editor-toggle";
+        trigger.textContent = "Open in popup";
+        trigger.setAttribute("aria-haspopup", "dialog");
+        dismiss = document.createElement("button");
+        dismiss.type = "button";
+        dismiss.className = "k2-editor-toggle";
+        dismiss.textContent = "Return to page";
+        dismiss.hidden = true;
+        var panel = editor.querySelector(".innerpanel");
+        if (!panel) { editor = null; return; }
+        panel.prepend(trigger, dismiss);
+        trigger.addEventListener("click", function () {
+          if (!subject.offsetWidth || subject.disabled) return;
+          revision = key && key.textContent;
+          focusBefore = trigger;
+          editor.setAttribute("role","dialog");
+          editor.setAttribute("aria-label","Edit details");
+          editor.setAttribute("data-k2-editing",application);
+          trigger.hidden = true;
+          dismiss.hidden = false;
+          subject.focus();
+        });
+        dismiss.addEventListener("click", function () { closeEditor(true); });
+        editor.addEventListener("keydown", function (e) {
+          if (e.key === "Escape" && !e.defaultPrevented &&
+              !document.querySelector('.popup:not([style*="display: none"]), .input-control.active')) closeEditor(true);
+        });
+      }
+      if (editor.hasAttribute("data-k2-editing") && (!subject.offsetWidth || (key && revision !== key.textContent))) closeEditor(false);
+      trigger.hidden = !subject.offsetWidth || editor.hasAttribute("data-k2-editing");
+    }
+    // File bytes never enter the grid. Delegate to the authorized native
+    // selection and Fetch actions and match the exact result before download.
+    var inFlight = false;
+    function inlineFiles() {
+      var list = form.querySelector('[name="' + application + '.Files"]');
+      var fetchButton = form.querySelector('[name="btnFetch"]');
+      var selected = form.querySelector('[name="dlbDocumentKey"]');
+      var version = form.querySelector('[name="txtFileVersion"]');
+      var result = form.querySelector('[name="filDownload"]');
+      var message = form.querySelector('[name="lblFileMessage"]');
+      if (!list || !fetchButton || !selected || !version || !result || !message) return;
+      for (var row of list.querySelectorAll("tr")) {
+        var cells = row.querySelectorAll("span.runtime-list-item");
+        if (cells.length !== 6 || !cells[1].offsetWidth || cells[1].parentNode.querySelector(".k2-file-link")) continue;
+        var link = document.createElement("button");
+        link.type = "button";
+        link.className = "k2-file-link";
+        link.textContent = "Download";
+        link.setAttribute("aria-label","Download " + cells[1].textContent.trim());
+        link.addEventListener("click", download);
+        cells[1].parentNode.appendChild(link);
+      }
+      function download(event) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (inFlight) return;
+        var button = event.currentTarget, tr = button.closest("tr");
+        var fields = tr.querySelectorAll("span.runtime-list-item");
+        var id = fields[0].textContent.trim(), file = fields[1].textContent.trim(), number = fields[3].textContent.trim();
+        if (!/^\d+$/.test(id) || !/^\d+$/.test(number)) return;
+        var started = Date.now(), sent = false;
+        inFlight = true;
+        button.setAttribute("aria-busy","true");
+        function finish() { inFlight = false; button.removeAttribute("aria-busy"); }
+        function tick() {
+          if (!button.isConnected || !button.offsetWidth || Date.now()-started>12000 ||
+              document.querySelector('.popup:not([style*="display: none"])')) return finish();
+          var match = tr.classList.contains("selected") && selected.textContent.trim() === id && version.value === number;
+          if (sent && !match) return finish();
+          if (!sent && match && fetchButton.offsetWidth && !result.offsetWidth) {
+            sent = true;
+            fetchButton.click();
+          } else if (sent && match && result.offsetWidth &&
+                     message.textContent.trim() === file + " · version " + number + " is ready.") {
+            var target = result.querySelector(".file-label");
+            finish();
+            if (target) target.click();
+            return;
+          }
+          setTimeout(tick,100);
+        }
+        var reset = form.querySelector('[name="btnClearFile"]');
+        if (reset && reset.offsetWidth) reset.click();
+        setTimeout(function () {
+          if (!button.isConnected || !button.offsetWidth) return finish();
+          fields[1].click();
+          setTimeout(tick,150);
+        },180);
+      }
+    }
     function apply() {
       queued = false;
       if (!form.isConnected || html.matches(".designer,[data-designer=true]")) {
@@ -122,12 +278,17 @@
         if (!output.hasAttribute("aria-live")) output.setAttribute("aria-live", "polite");
       }
       form.setAttribute("data-k2-workspace", application);
+      if (match[1].toLowerCase() === "home") {
+        enhanceEditor();
+        inlineFiles();
+      }
     }
     function queue() { if (!queued) { queued = true; requestAnimationFrame(apply); } }
+    form.addEventListener("click", function () { setTimeout(queue,300); });
     window.addEventListener("resize", queue);
     observer = new MutationObserver(queue);
     observer.observe(form, { childList: true, subtree: true });
-    window.addEventListener("pagehide", function () { window.removeEventListener("resize", queue); observer.disconnect(); if (chartObserver) chartObserver.disconnect(); cancelAnimationFrame(repaint); }, { once: true });
+    window.addEventListener("pagehide", function () { document.removeEventListener("change",trackUpload,true); window.removeEventListener("resize", queue); observer.disconnect(); if (chartObserver) chartObserver.disconnect(); cancelAnimationFrame(repaint); }, { once: true });
     queue();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });

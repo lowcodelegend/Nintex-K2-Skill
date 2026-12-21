@@ -264,6 +264,8 @@ try{
   $null=Change Complete @{WorkIn=$other.WorkId} Bob
   $finish=Route 31 $extra.LaunchTicket $other.WorkId
   Check ($finish.Finished -and (Change Open).RecordState -eq 'In progress') 'ad hoc completion'
+  Check ((Run-Sql "SELECT COUNT(*) FROM [$code].CaseActions($script:key,1,0) WHERE Verb='Cancel'") -eq 0) 'owner cannot cancel during manager closure'
+  Check ((Run-Sql "SELECT COUNT(*) FROM [$code].CaseActions($script:key,0,1) WHERE Verb='Cancel'") -eq 1) 'manager can cancel during closure'
   $null=Change Complete @{WorkIn=$close.WorkId} Alice
   $end=Route 10 $launch $close.WorkId
   Check ($end.Finished -and (Change Open).RecordState -eq 'Closed') 'close'
@@ -303,13 +305,17 @@ try{
   Reject {Change SendCase ($fresh+@{FileIn=$file.Replace('.txt','.exe')})} 'safe TXT'
   Check ((Count-Items Record) -eq $before) 'atomic rollback of incomplete intake'
   $fresh.FileIn=$file
+  $fresh.SecondFileIn=$file.Replace('report.txt','invoice.txt')
+  Reject {Change SendCase ($fresh+@{ThirdFileIn=$file.Replace('report.txt','bad.exe')})} 'safe TXT'
+  Check ((Count-Items Record) -eq $before) 'failed third document rolled back the whole intake'
+  $fresh.ThirdFileIn=$file.Replace('report.txt','notes.txt')
   $token=[guid]::NewGuid().ToString()
   $sent=Change SendCase $fresh Alice $token
   $again=Change SendCase $fresh Alice $token
   Check ($sent.RecordState -eq 'Submitted' -and $sent.LaunchTicket -and $sent.LaunchTicket -eq $again.LaunchTicket -and (Count-Items Record) -eq ($before+1)) 'one direct submission'
   Check ($sent.SessionLabel -like '*Submitter*Manager*' -and $sent.RecordSummary -like "$code-*Journey*") 'identity and case summary'
   Check ((Invoke-Method People @{Parent=$sent.RecordKey}).Rows.Count -eq 1 -and (Invoke-Method People @{Parent=$sent.RecordKey} Bob).Rows.Count -eq 0) 'scoped people lookup'
-  Check ((Invoke-Method Files @{Parent=$sent.RecordKey}).Rows.Count -eq 1) 'initial evidence persisted'
+  Check ((Invoke-Method Files @{Parent=$sent.RecordKey}).Rows.Count -eq 3) 'all intake files persisted once'
   'PASS direct intake rollback, replay, file, caller context and manager lookup'
  }
  'PASS local database checks complete'

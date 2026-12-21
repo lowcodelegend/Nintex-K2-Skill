@@ -46,7 +46,7 @@ async function participation(x,a,b){
  check(!await a.field('btnRevoke').isVisible(),'Candidate offered removal');
  await a.click('Invite');
  await a.equals('lblAccessMessage','Participant added.');await a.seen(peer.principal);
- await b.refresh();await b.seen('Access');await b.open();
+ await b.refresh();await b.expand('Inbox');await b.seen('Access');await b.open();
  check(!await b.field('btnSave').isVisible(),'Participant saw an owner action.');
  await require('./RecordMembership.cjs').challenge(x,b,process.argv[7],process.argv[8]);
  await b.reload();await b.open();
@@ -160,7 +160,7 @@ async function finishRedirect(x,a,cfg){
  await cfg.equals('lblPolicyMessage','Test calendar advanced within this workspace.');
  await a.click('Reminder');
  await a.equals('lblPlanMessage','Reminder recorded in the assigned user inbox.');
- const notified=await home(peer);await notified.seen('Reminder');await notified.t.close();
+ const notified=await home(peer);await notified.expand('Inbox');await notified.seen('Reminder');await notified.t.close();
  await a.select(x.sample.template);await a.error('Reminder',/already been sent/);await a.click('Escalate');
  await a.equals('lblPlanMessage','Overdue work escalated to the manager.');
  await cfg.t.close();

@@ -5,7 +5,7 @@ const {check,until}=require('./RuntimeChecks.cjs');
 // Attaching to a persistent Edge profile can leave downloads under the interactive
 // browser's Downloads folder. Scope one download to a new directory, tie it to
 // this Form and the exact synthetic filename, then restore browser defaults.
-async function verifyDownload(page,control,folder,name,bytes){
+async function verifyDownload(page,control,folder,name,bytes,inline=false){
  const cdp=await page.context().browser().newBrowserCDPSession();
  const dir=fs.mkdtempSync(path.join(path.resolve(folder),'transfer-'));
  const origin=new URL(page.url()).origin;
@@ -24,7 +24,7 @@ async function verifyDownload(page,control,folder,name,bytes){
    });
    await cdp.send('Browser.setDownloadBehavior',{behavior:'allowAndName',downloadPath:dir,eventsEnabled:true});
    const event=page.waitForEvent('download',{timeout:12500}).catch(()=>null);
-   await control.locator('.file-label').click();
+   await (inline?control:control.locator('.file-label')).click();
    const download=await event;
    check(download && download.suggestedFilename()===name,'Unexpected file download.');
    await until(()=>failed||done && owned && fs.existsSync(owned),'Edge did not complete the expected file.',13000);

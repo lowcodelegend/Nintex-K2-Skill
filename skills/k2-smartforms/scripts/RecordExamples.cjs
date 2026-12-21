@@ -44,6 +44,13 @@ async function switchCases(x,p){
  };
  await p.open();
  await openFiles(1);
+ if(x.spec.application.styleProfile){
+  const link=p.t.getByRole('button',{name:'Download '+filename,exact:true});
+  await link.waitFor();
+  await require('./RecordDownload.cjs').verifyDownload(p.t,link,x.folder,filename,x.revised,true);
+  await p.click('ClearFile');
+  mark('inline authorized file download matched latest bytes');
+ }
  await p.select(filename);
  await until(async()=>await p.field('btnFetch').isVisible(),'Document key not selected.');
  await p.click('Fetch');

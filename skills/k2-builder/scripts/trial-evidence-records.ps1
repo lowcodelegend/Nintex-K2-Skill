@@ -63,7 +63,7 @@ if($brief.revisedSubjectHint){
  Add-Finding 4 'Revised entry View with stable control IDs and parent consumers' $kind @($proposed.event,'required and conditional rejection then saved draft') 'entry-before.json, entry-original.json, entry-revision.json, entry-current.json'
 }
 $tab=Find-Check $initial 'secondary list first visit, return and explicit reload'
-Require-Result ($tab.first -eq 1 -and $tab.repeat -eq 0 -and $tab.afterReload -eq 1 -and $tab.programmatic) 'Deferred tab reads'
+Require-Result ($tab.first -eq 1 -and $tab.repeat -eq 0 -and $tab.afterReload -eq 1 -and ($tab.programmatic -or $tab.tabNavigation)) 'Deferred tab reads'
 Add-Finding 3 'Protected record writes, caller restrictions and SQL concurrency checks' $kind @('empty list, ordinary reviewer and submitter permissions','required and conditional rejection then saved draft') 'state.json, deny-before.json, deny-after.json, transactions.log'
 Add-Finding 4 'Keyboard validation, focus return and deferred document reads' $kind @('native accessible names, keyboard order, validation, dialog focus and return',$tab.event) 'state.json'
 Add-Finding 5 'Visible aggregates, status selection and drill-through' $kind @('personalized aggregate, status selection, parent selection and peer exclusion') 'deny-after.json'

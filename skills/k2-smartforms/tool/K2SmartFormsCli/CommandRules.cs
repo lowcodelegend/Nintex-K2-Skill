@@ -24,6 +24,7 @@ namespace K2SmartFormsCli
                flow.Rules.Count(x=>x.Source=="Init")!=1 || flow.Rules.GroupBy(x=>x.Source).Any(g=>g.Count()!=1) ||
                flow.Outputs.Keys.Any(x=>x=="Caller"||x.StartsWith("Mask")||x.StartsWith("Access")))
                 throw new CliException("Check command panels, data boundaries, outputs and unique triggers on "+f.Name);
+            panels.AddRange(views.Where(v=>names.Contains(v.Name) && v.CommandPanel!=null && v.CommandPanel.Method=="Toolbar"));
             var buttons=panels.SelectMany(v=>PanelControls(v)).Where(c=>c.Kind=="Button").Select(c=>c.Name).ToList();
             if(buttons.Any(n=>!flow.Rules.Any(r=>r.Source==n)))
                 throw new CliException("Every panel button requires a declared command.");
@@ -41,6 +42,9 @@ namespace K2SmartFormsCli
                 var list=views.FirstOrDefault(v=>v.Name==rule.Source && names.Contains(v.Name) && v.Type=="list");
                 Func<string,bool> valid=value=>!string.IsNullOrEmpty(value) && (targets.Contains(value) || value.StartsWith("#") ||
                     (list!=null && value.StartsWith("@") && list.Properties.Contains(value.Substring(1))));
+                if(rule.HideTabs==null || rule.RevealTabs==null || rule.HideTabs.Intersect(rule.RevealTabs).Any() ||
+                    rule.HideTabs.Concat(rule.RevealTabs).Any(n=>!f.Tabs.Any(t=>t.Name==n)) || rule.HideTabs.Contains(rule.ShowTab))
+                    throw new CliException("Check tab visibility on "+rule.Source);
                 if(rule.Inputs==null || rule.Transfers==null || rule.Refresh==null ||
                    rule.Transfers.Keys.Any(k=>!targets.Contains(k)) ||
                    rule.Transfers.Values.Concat(rule.Inputs.Values).Any(v=>!valid(v)) ||
@@ -61,6 +65,9 @@ namespace K2SmartFormsCli
                    rule.Start || rule.Confirm || rule.ShowTab!=null || rule.Navigate==f.Name ||
                    !rule.Navigate.StartsWith(f.Name.Split('.')[0]+".",StringComparison.Ordinal) ||
                    !forms.Any(g=>g.Name==rule.Navigate)))throw new CliException("Link only to a declared local Form.");
+                if(rule.HideTabs==null || rule.RevealTabs==null || rule.HideTabs.Intersect(rule.RevealTabs).Any() ||
+                    rule.HideTabs.Concat(rule.RevealTabs).Any(n=>!f.Tabs.Any(t=>t.Name==n)) || rule.HideTabs.Contains(rule.ShowTab))
+                    throw new CliException("Check tab visibility on "+rule.Source);
                 if(rule.Inputs==null || rule.Transfers==null||rule.Refresh==null ||
                    rule.Inputs.Keys.Any(k=>k=="Verb"||k=="Caller"||k.StartsWith("Access")||k.StartsWith("Mask")) ||
                    (rule.Source=="Init" && rule.Verb!=(flow.Task?"OpenWork":"New")) ||
@@ -376,6 +383,15 @@ namespace K2SmartFormsCli
                             throw new CliException("Invalid list parameter for "+r.Name);
                         var p=input(parts[1]);parameter(p,parts[0]);action.Add(new XElement("Parameters",p));
                     }
+                    plan.Add(action);
+                }
+                foreach(var name in entry.HideTabs.Concat(entry.RevealTabs)){
+                    var tab=form.Element("Panels").Elements("Panel").Single(p=>(string)p.Element("Name")==name);
+                    var action=FormLayoutDefinition.BuildTabFocusAction(XNamespace.None,(string)tab.Attribute("ID"),name);
+                    action.SetAttributeValue("Type","Transfer");
+                    action.Add(new XElement("Parameters",new XElement("Parameter",A("SourceType","Value"),A("TargetID","display"),
+                        A("TargetName",name),A("TargetDisplayName",name),A("TargetType","PanelProperty"),
+                        new XElement("SourceValue",new XAttribute(XNamespace.Xml+"space","preserve"),entry.HideTabs.Contains(name)?"Hide":"Show"))));
                     plan.Add(action);
                 }
                 if(!string.IsNullOrWhiteSpace(entry.ShowTab))
