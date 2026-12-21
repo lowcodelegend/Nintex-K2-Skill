@@ -4,13 +4,13 @@ description: Build, verify, repair or retire self-hosted K2 Five apps across Sma
 ---
 
 # K2 application builder
-Choose [examples and layouts](references/gallery.md) at discovery. Apply [workspace defaults](references/record-experience.md). Plan [each breakdown and its filtered records](references/native-reporting.md) together. Test native roles, mobile and denials before styling.
+Choose [layouts](references/gallery.md) and [workspace defaults](references/record-experience.md). Pair [charts with filtered lists](references/native-reporting.md). Test roles, mobile and denials before styling.
 
-Use [discovery](references/composition.md) for new projects. Ask consequential gaps only. For data first, ask if a wider app is planned. Separate [record access](references/data-first.md), [documents and hosting](references/documents-and-hosts.md) and [presentation waves](references/view-waves.md). Verify native Forms first. For approved CSS or JS use [packaged assets](../k2-style-profiles/references/packaged-assets.md) by default. Leave IIS unchanged. Add the requested Gantt separately.
+Use [discovery](references/composition.md) for material gaps. For data first, ask about app plans. Separate [record access](references/data-first.md), [documents and hosting](references/documents-and-hosts.md) and [presentation waves](references/view-waves.md). Verify native Forms first. Use [packaged assets](../k2-style-profiles/references/packaged-assets.md) for approved CSS/JS. Preserve IIS. Add Gantt separately.
 
 ## Choose by need
 
-- For two-account expense approvals with SmartBox storage use [native expense claims](references/smartbox-expenses.md). For synthetic registers, SQL expense approvals or investigations use [application trials](references/benchmarks.md). Adapt the relevant brief. Use the installed release for independent runs. For Meridian operations use [Meridian](references/meridian.md).
+- Choose [two-account SmartBox expenses](references/smartbox-expenses.md), [register, SQL expenses or investigation trials](references/benchmarks.md), or [Meridian](references/meridian.md). Adapt the brief. Run independent builds from installed releases.
 - For a fresh SQL service desk with intake, contacts, targets, activities, worklist, Gantt and two-outcome workflow use [service case](references/service-case.md). `scripts/new-service-case.ps1` supports Deploy or Generate, edit and Apply. Exercise creates real records and finishes two tasks. See [adaptation and cleanup](references/case-operations.md).
 - For [quotations](references/quotation.md) use native lookups, conditional sections and calculated totals. For multi-line pricing, cross-View rules, transactional writes and replay use [quote baskets](references/quote-basket.md). For quarantine and dispatch recovery see [transactional claims](references/claims.md).
 - For handoffs, sequential reviews or returns see [review cycles](references/review-cycle.md). For a shared Form, role changes and pending assignments see [adaptive access](references/adaptive-access.md).

@@ -93,4 +93,4 @@ For a lifecycle parent use `startOnly=true`, an explicit primarySmartObject and 
 
 ### Native SmartBox review
 
-Use the [expense pattern](../../k2-builder/references/smartbox-expenses.md) to generate `kind: smartbox-review` and `smartBoxReview` with code, categories, ceiling, manager, finance and correction. It is a bounded graph for one claimant, a separate reviewer and a workflow execution identity. The workflow copies each submitted round, applies the frozen grouped policy and routes queries to the originator before a fresh Manager review. Share one method collection per SmartObject across Create, Load and Save references. Check publication, due dates, actual recipients and the same process ID on resubmission.
+The [expense pattern](../../k2-builder/references/smartbox-expenses.md) generates `smartbox-review` for one claimant, a separate reviewer and an engine identity. Freeze grouped limits per round. Return questions to the originator, then restart Manager review. Keep Create, Load and Save in one method collection per SmartObject. Check publication, due dates, recipients and process continuity.
