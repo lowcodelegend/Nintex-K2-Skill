@@ -176,6 +176,33 @@ try{
  Assert-Design ((Plan '{"storage":"sql","portability":"definitions-only"}').pending.Count -gt 0) 'Contradictory packaging'
  Assert-Design ((Plan '{"storage":"smartbox","concurrency":"revision"}').pending.Count -gt 0) 'Contradictory concurrency'
  Expect-Failure {Plan '{"capabilities":["browse","browse"]}'} 'distinct'
+ # Reused control names must still require separate proof. Deliberately
+ # avoid the names shipped by either dashboard template.
+ & {
+  $app=@{views=@()}
+  $page=@{views=@();connections=@()}
+  $proof=@{passed=@()}
+  foreach($field in 'Channel','Region'){
+   $source="APP.$field overview"
+   $app.views+=@{name=$source;charts=@(@{name='chtTotals';categoryProperty=$field})}
+   $page.views+=$source
+   $page.connections+=@{source=$source;event='ChartClick';chart='chtTotals'}
+   foreach($way in 'native chart','keyboard'){
+    $key="$source/chtTotals"
+    $proof.passed+=@{event="$way filtered authorized records for $key";field=$field;chart=$key;count=2}
+   }
+  }
+  $test="$PSScriptRoot/Test-K2DashboardEvidence.ps1"
+  Assert-Design (@(& $test $app $page $proof).Count -eq 4) 'Pointer and keyboard proof for both breakdowns'
+  $proof.passed[3].count=1
+  Expect-Failure {& $test $app $page $proof} 'Region'
+  $proof.passed=$proof.passed[0..1]
+  Expect-Failure {& $test $app $page $proof} 'Region'
+  $page.connections=$page.connections[0..0]
+  Expect-Failure {& $test $app $page $proof} 'route.*Region'
+  $app.views[1].charts[0].informationOnlyReason='Regional trends are published as quarterly snapshots.'
+  Assert-Design (@(& $test $app $page $proof).Count -eq 2) 'Informational chart exception'
+ }
  $p="$dir/equipment"
  & "$PSScriptRoot/New-K2Pattern.ps1" -Brief "$base/equipment.json" -Directory $p
  $u=(Read-Design "$p/forms.json").application
@@ -204,7 +231,15 @@ try{
   $build=& "$PSScriptRoot/k2build.ps1" plan -Manifest "$path/solution.json" -Output json -WarningAction SilentlyContinue|ConvertFrom-Json
   Assert-Design ($build.valid -and $build.applicationDesign.wave -eq 'native') 'Plan failed'
   if($name -eq 'register'){
-   Assert-Design ($solution.components.reports.Count -eq 1 -and $ui.application.views[-1].charts[0].categoryProperty -eq 'Category') 'Missing query binding'
+   $plot=$ui.application.views|Where-Object charts
+   Assert-Design ($solution.components.reports.Count -eq 1 -and $plot.charts[0].categoryProperty -ceq 'Category') 'Missing query binding'
+   $landing=$ui.application.forms[0]
+   $categoryLink=$landing.connections|Where-Object event -ceq ChartClick
+   $categoryTable=$landing.connections|Where-Object event -ceq ListClick
+   $list=$ui.application.views|Where-Object name -ceq $categoryLink.actions[0].view
+   Assert-Design ($categoryLink.chart -ceq $plot.charts[0].name -and $categoryLink.actions[0].fields.Category -ceq 'Category' -and
+      $categoryTable.actions[0].fields.Category -ceq 'Category' -and $list.listSearch.presets[0].text -ceq 'All records' -and
+      !$list.listSearch.inputs.Count -and !$list.methods.Count -and $categoryLink.actions.Count -eq 1) 'Read-only chart, keyboard and reset'
    $access=Read-Design "$path/k2-data-access.json"
    $access.reports[0].sourceMethod='Delete'
    Save-Design "$dir/replacement.json" $access
@@ -218,7 +253,7 @@ try{
    Save-Design "$dir/replacement.json" $v
    Expect-Failure {& "$PSScriptRoot/Update-K2ViewDraft.ps1" "$path/forms.json" "$dir/replacement.json" "$path/bad.json"} 'Missing required'
    foreach($change in 'binding','method','additional','validation'){
-    $copy=(Read-Design "$path/forms.json").application.views[-1]
+    $copy=(Read-Design "$path/forms.json").application.views|Where-Object name -ceq $plot.name
     switch($change){
      binding {$copy.charts[0].categoryProperty='Title'}
      method {$copy.methods=@('Delete')}
@@ -256,7 +291,7 @@ try{
  Assert-Design ($s.instances[1].status -eq 'Active' -and $s.instances[1].workflow -eq 'Advise') 'Stage routing'
  $s.mode='configured';$insert.revision=3;$insert.id='more'
  Expect-Failure {& $stage $s $insert} 'Invalid stage insertion'
- 'PASS shared editors, search, list defaults, discovery, deployment gates, nine document and host combinations, native scaffolds, view contracts, charts, stage insertion, private Settings and feature-specific About'
+ 'PASS shared editors, search, list defaults, discovery, deployment gates, nine document and host combinations, native scaffolds, view contracts, chart actions and evidence by field, stage insertion, private Settings and feature-specific About'
 }finally{
  $full=(Resolve-Path -LiteralPath $dir).Path
  if((Split-Path $full -Leaf) -notmatch '^k2-design-[a-f0-9-]{36}$' -or (Split-Path $full) -ne [IO.Path]::GetTempPath().TrimEnd('\','/')){throw 'Unexpected test directory'}

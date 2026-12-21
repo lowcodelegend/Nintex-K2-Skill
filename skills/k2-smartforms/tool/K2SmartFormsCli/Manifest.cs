@@ -1211,6 +1211,7 @@ namespace K2SmartFormsCli
 
     public sealed class ViewChartDefinition
     {
+        public string InformationOnlyReason { get; set; }
         public int? ValueDecimals { get; set; }
         public string ControlType { get; set; }
         public string Name { get; set; }

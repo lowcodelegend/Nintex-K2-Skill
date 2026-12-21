@@ -23,6 +23,7 @@ namespace K2SmartFormsCli
         public string Panel { get; set; }
         public string FilterParameter { get; set; }
         public string ClearSearch { get; set; }
+        public bool TrackSelection { get; set; }
         public Dictionary<string,string> Fields { get; set; }
     }
 
@@ -53,6 +54,11 @@ namespace K2SmartFormsCli
                     var target=embedded[call.View];
                     if(call.FilterParameter!=null && (rule.Chart==null || call.Panel!=null))
                         throw new CliException("Filter parameters are reserved for chart drill-through.");
+                    if(call.TrackSelection && (rule.Chart==null || call.ClearSearch==null ||
+                       !rule.Actions.TakeWhile(a=>a!=call).Any(a=>a.Method!=null) ||
+                       rule.Actions.Count(a=>a!=null && a.TrackSelection)!=1 ||
+                       !new[]{"dlbFilterSource","dlbFilterValue"}.All(n=>target.HiddenVariables.Any(h=>h.Name==n && h.DataType=="Text"))))
+                        throw new CliException("Track a chart once after its List read, on a search reset with the two text filter variables.");
                     if(call.ClearSearch!=null)
                     {
                         if(call.Chart!=null || call.Method!=null || call.Fields!=null || call.Panel!=null || call.FilterParameter!=null ||
@@ -133,7 +139,7 @@ namespace K2SmartFormsCli
                     var id=inst[name];
                     if(call.ClearSearch!=null)
                     {
-                        last=ClearSearchInput(actions,view(name),id,call.ClearSearch,verify,last);
+                        last=ClearSearchInput(actions,view(name),id,call,rule,origin,inst[source],verify,last);
                         continue;
                     }
                     var props=new XElement("Properties",Property("","Location",call.Chart==null?"View":"Control",null,null),

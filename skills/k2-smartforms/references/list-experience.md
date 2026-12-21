@@ -10,12 +10,13 @@ For comparison, keep reference and title first, due date and status last. Rank a
 - Plan four useful fields at phone width. Substitute equivalent decision fields for another domain. Shorten headings, use unambiguous dates, preserve full identifiers and wrap text. Provide access to every field and record.
 - Use [progressive columns](../../k2-style-profiles/references/list-controls.md) for a verified read-only grid. Plain Modern and unknown, editable or dense grids retain their native table. Allow local horizontal scrolling where essential.
 - Prefer a compact updates feed for a title, event, reference and date with one Open action. Use cards for an individual decision or a narrative with a clear action. Stack only a handful of fields that read naturally together.
-- Place a single status control by search when a chart already shows totals. Keep the native keyboard path and Reset. Explain whether filters combine or replace one another. Avoid decorative tiles.
+- For every [operational breakdown](dashboard-design.md), keep an equivalent native keyboard filter and Reset. Group short, complete choices by field near search. An optional profile can consolidate these without losing the native fallback. Say whether criteria combine or replace one another.
 
 ## Show only useful tools
 
 - Small bounded summary or child list — `"listSettings":{"filtering":false,"paging":false,"multiSelect":false}`. Keep paging on when size is unknown or queries are expensive. Use a required parent key at the service boundary. Never auto-load an unconstrained child collection.
 - Everyday work — search a purpose-built method by text or supply preset buttons. Include a clear route back to all permitted results. Native SmartBox properties support equality in the register. Substrings, date ranges, nulls, ordered pagination and caller filtering need an appropriate method. Choose a dedicated projection only after measuring this app.
+- A browse-only chart target with no manual search can use `"listSearch":{"autoLoad":true,"inputs":[],"presets":[{"text":"All records","values":{}}]}`. Use only when an initial authorized read without inputs is safe. Required inputs still apply.
 - Administration or personal saved searches — `"listSettings":{"filtering":true,"paging":true,"pageSize":10,"multiSelect":false}`. Test with two users. In this CLI the native filter strip includes Quick Search. Worklist search uses its own settings.
 - Omit `pageSize` if paging is off. The CLI removes PageSize and FilterDisplay for unchecked settings. Avoid CSS clipping and a fake huge page size. A native page limit can strand records behind a hidden pager. Check beyond one page and cover the tail after a new filter or sort. Temporary simplification still needs a way to every authorized row.
 

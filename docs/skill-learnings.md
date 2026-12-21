@@ -4,7 +4,7 @@ This project-local log captures reusable evidence for improving the K2 skills th
 
 - Initialized: 2026-10-28
 - Last reviewed: 2026-12-21
-- Next learning ID: `K2L-0108`
+- Next learning ID: `K2L-0109`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -1288,3 +1288,15 @@ Recommend K2L-0102, K2L-0104 and K2L-0105 together on the builder, SmartForms an
 ## Review history - 2026-12-21 Settings and About
 
 Recommend K2L-0106 on the application branch across builder, SmartForms and Style Profiles and K2L-0107 in the SmartForms CLI on the same branch. Desktop and phone checks covered both languages, the real manager and reviewer, and direct access denial. Local expense and investigation builds covered different guide content. Changes to live settings and workflow handoffs were outside this check. K2L-0005, K2L-0008, K2L-0011 and K2L-0013 remain open for their owners.
+
+### K2L-0108 - Check every dashboard action from the declared charts
+
+- Owner: $k2-builder, $k2-smartforms, $k2-style-profiles
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: A second native column chart rendered and showed tooltips but clicking issued no List request. The existing check for K2L-0065 only exercised the first chart. The new validator identified the missing control on the old Form. On the revised Form pointer and keyboard both filtered by each field in Modern and with the profile. The manager saw four records and the reviewer saw one. A separate browse-only SmartBox Location example passed local validation. Offline checks with repeated control names rejected absent and mismatched proof.
+- Acceptance: Enumerate source View and control per Form. Pair each operational grouping with a caller-scoped detail read, equivalent keyboard route, visible selection and reset, even for browse-only apps. Require a reason for an informational graphic on a Form with a List. Test each declared interaction separately. Compare authorized keys, replacement after a search, different accounts, the unstyled fallback and long choices at multiple widths.
+
+## Review history - 2026-12-21 Dashboard filters
+
+Recommend K2L-0108 as an upstream code change on the application branch across Builder, SmartForms and Style Profiles. This extends K2L-0065 to cover missing connections. English and Arabic Profile checks covered the grouped picker and About. Keep K2L-0005, K2L-0008, K2L-0011 and K2L-0013 with their existing owners. The additional SmartBox grouping was validated offline. The live two-account exercise used the protected SQL app.

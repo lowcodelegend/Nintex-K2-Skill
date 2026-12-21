@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 from agent import create_packet, validate_packet, extract, command, parse_answer, save
 from evidence import Broken, Evidence, bytes_of, digest, read, safe_name, strict_json
-from rubric import assess, CHECKS, GROUPS, VERSION, packages, simulations
+from rubric import assess, chart_evidence, CHECKS, GROUPS, VERSION, packages, simulations
 from bridge import card, inventory
 from scoring import Baselines, compare, review, read_card, summarize, source_id, validate
 from report import write_report
@@ -33,6 +33,48 @@ class Public(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory(prefix="k2bench-test-")
         self.addCleanup(tmp.cleanup)
         self.home = Path(tmp.name)
+
+    def test_chart_routes_by_view_and_control(self):
+        class Proof:
+            code = "TST"
+
+            def manifest(self, wave):
+                return app
+
+            def event(self, wave, label):
+                if label not in events:
+                    raise Broken(label)
+                return events[label]
+
+        home = dict(name="TST.Home", views=["Records"], connections=[])
+        app = dict(forms=[home], views=[dict(name="Records", type="list", defaultListMethod="Read",
+                                              properties=["Region", "Channel"])])
+        events = {}
+        for field in ("Region", "Channel"):
+            chart = dict(name="chart", categoryProperty=field)
+            app["views"].append(dict(name=field, charts=[chart]))
+            home["views"].append(field)
+            home["connections"].append(dict(event="ChartClick", source=field, chart="chart",
+                                             actions=[dict(view="Records", method="Read", filterParameter=field + "In")]))
+            key = field + "/chart"
+            for method in ("native chart", "keyboard"):
+                label = method + " filtered authorized records for " + key
+                events[label] = dict(chart=key, field=field, count=2)
+        proof = Proof()
+        chart_evidence(proof, "native", {"Region", "Channel"})
+        events[label]["count"] = 1
+        with self.assertRaisesRegex(Broken, "Channel"):
+            chart_evidence(proof, "native", {"Region"})
+        del events[label]
+        with self.assertRaisesRegex(Broken, "Channel"):
+            chart_evidence(proof, "native", {"Region"})
+        home["connections"].pop()
+        with self.assertRaisesRegex(Broken, "Channel"):
+            chart_evidence(proof, "native", {"Region"})
+        chart["informationOnlyReason"] = "Historical trend only"
+        chart_evidence(proof, "native", {"Region"})
+        with self.assertRaisesRegex(Broken, "Channel"):
+            chart_evidence(proof, "native", {"Region", "Channel"})
 
     def test_unique_and_equal(self):
         c = fake()

@@ -2,6 +2,8 @@
 
 Start during modelling, including data-only projects. Ask about uncertain security decisions that change the schema. Keep ordinary reference data simple. For a shared authenticated lookup use roles [], scope all and boundary Shared with read methods only. No owner column or K2 role is required. Review maintenance rights separately. For a personal app use roles [], scope owner and allow ["Owner"]. 
 
+For a [dashboard](native-reporting.md), plan a caller-scoped aggregate and a filtered detail read for each useful grouping. Keep the category available as a typed field even if the visible list omits it. Check that each count matches the authorized record keys before styling.
+
 Create k2-data-access.json beside the component manifests. With separate folders put a relative dataAccessManifest path in each component and the later native policy, all pointing to the same file. Prefer explicit references so a missing file fails validation. Adapt [the example](../assets/data-access.example.json) to actual system names and methods. It illustrates independent SQL and SmartBox checks. A Builder solution currently selects one backend. Keep only applicable objects.
 
 ## Decide before publishing

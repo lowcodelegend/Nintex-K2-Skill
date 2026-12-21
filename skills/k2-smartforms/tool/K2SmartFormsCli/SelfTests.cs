@@ -583,6 +583,19 @@ namespace K2SmartFormsCli
             var fixedOnly=ListSearchRules.Apply(native,view);
             ListSearchRules.Verify(fixedOnly,view);
             Assert(!fixedOnly.Contains("TextBox") && fixedOnly.Contains("Daily"),"button-only search");
+            search.Inputs.Clear();
+            search.Presets[0].Values.Clear();
+            search.Presets[0].Text="All records";
+            AssertThrows(()=>ListSearchRules.ValidateManifest(view),"single reset");
+            search.AutoLoad=true;
+            ListSearchRules.ValidateManifest(view);
+            AssertThrows(()=>ListSearchRules.Bind(view,properties,properties.Keys,new Dictionary<string,string>(),new string[0]),"Required List");
+            ListSearchRules.Bind(view,properties,new string[0],new Dictionary<string,string>(),new string[0]);
+            var resetOnly=ListSearchRules.Apply(native,view);
+            ListSearchRules.Verify(resetOnly,view);
+            Assert(!resetOnly.Contains("TextBox") && resetOnly.Contains("All records"),"reset after chart selection");
+            search.Presets[0].Values["Unknown"]="x";
+            AssertThrows(()=>ListSearchRules.ValidateManifest(view),"Preset");
             Console.WriteLine("JSSP grid results: system names, display labels, echoed inputs and invalid targets passed.");
             Console.WriteLine("List search: required properties, method parameters, manual execution and grid mappings passed.");
         }
@@ -1370,6 +1383,44 @@ namespace K2SmartFormsCli
             AssertThrows(()=>FormPreFillRules.CheckConnections(dashboard,embedded),"ListClick route");
             summary.Properties.Add("Count");
             FormPreFillRules.CheckConnections(dashboard,embedded);
+            FormPreFillRules.CheckChartCoverage(dashboard,embedded,true);
+            var tracked=new ViewCall { View=list.Name,ClearSearch="Search property Subject",TrackSelection=true };
+            list.ListSearch=new ListSearchDefinition{Inputs=new List<ListSearchInput>{
+                new ListSearchInput{Target="Subject",TargetType="property",Label="Subject"}}};
+            chartLink.Actions.Add(tracked);
+            AssertThrows(()=>FormPreFillRules.CheckConnections(dashboard,embedded),"text filter variables");
+            list.HiddenVariables.Add(new HiddenVariableDefinition{Name="dlbFilterSource"});
+            list.HiddenVariables.Add(new HiddenVariableDefinition{Name="dlbFilterValue"});
+            FormPreFillRules.CheckConnections(dashboard,embedded);
+            chartLink.Actions.Reverse();
+            AssertThrows(()=>FormPreFillRules.CheckConnections(dashboard,embedded),"after its List read");
+            chartLink.Actions.Remove(tracked);
+            list.ListSearch=null;
+            list.HiddenVariables.Clear();
+            // A second breakdown may use any names and even reuse a control name in a different View.
+            var regions=NewView("Geography","SalesAreas","capture","Region","Orders");
+            regions.DefaultListMethod="List";
+            var plot=new ViewChartDefinition {Name=chartLink.Chart,Title="Orders by region",CategoryProperty="Region",ValueProperty="Orders"};
+            regions.Charts.Add(plot);
+            var areaTotals=NewView("Areas","SalesAreas","list","Region","Orders");
+            areaTotals.DefaultListMethod="List";
+            list.Properties.Add("Region");
+            var extra=embedded.Concat(new[]{regions,areaTotals}).ToArray();
+            var combined=new FormDefinition {Name="Operations",Views=extra.Select(v=>v.Name).ToList(),Connections=dashboard.Connections.ToList()};
+            AssertThrows(()=>FormPreFillRules.CheckChartCoverage(combined,extra,true),"Region");
+            plot.InformationOnlyReason=" ";
+            AssertThrows(()=>FormPreFillRules.CheckChartCoverage(combined,extra,true),"informationOnlyReason");
+            plot.InformationOnlyReason="Benchmark across service regions. The list contains shipments only.";
+            FormPreFillRules.CheckChartCoverage(combined,extra,true);
+            var areaRead=new ViewCall{View=list.Name,Method="GetList",Fields=new Dictionary<string,string>{{"Region","Region"}}};
+            combined.Connections.Add(new ViewConnection{Source=regions.Name,Chart=plot.Name,Event="ChartClick",Actions=new List<ViewCall>{areaRead}});
+            AssertThrows(()=>FormPreFillRules.CheckChartCoverage(combined,extra,true),"interactive chart");
+            plot.InformationOnlyReason=null;
+            AssertThrows(()=>FormPreFillRules.CheckConnections(combined,extra),"ListClick route");
+            combined.Connections.Add(new ViewConnection{Source=areaTotals.Name,Event="ListClick",Actions=new List<ViewCall>{areaRead}});
+            FormPreFillRules.CheckConnections(combined,extra);
+            FormPreFillRules.CheckChartCoverage(combined,extra,true);
+            list.Properties.Remove("Region");
             var category=FormPreFillRules.ChartParameter(chartLink.Chart,"chart-control","chart-instance","list-instance",call);
             Assert((string)category.Attribute("SourceID")=="CategoryValue"&&(string)category.Attribute("TargetType")=="ObjectProperty"&&
                 (string)category.Attribute("SourcePath")=="chart-control","category, never metric, is the drill key");

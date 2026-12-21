@@ -4,12 +4,18 @@
 
 For `charts`, use a dedicated capture View. Its parameterless List method returns one authorized row per category with a numeric value. Use a single-source SmartObject Query or a protected projection. Give the chart a short business title, empty state and readable labels. Keep the fields outside the chart as an accessible table of equivalent values. Use columns for comparisons and lines for ordered trends. Test composition charts with few categories, zeros and missing values. Check width, contrast, long titles, localization and refresh on the deployed build.
 
+### Decide the action for each chart
+
+For each breakdown, including browse-only pages, map **source View and control** to category property, target List, read method, input and keyboard action. Views can reuse control names. Never infer an action from captions, field names or position.
+
+On Forms with Lists, authoring checks require each chart to have a `ChartClick` or a specific `informationOnlyReason`. Reserve the latter for graphics such as historical trends without a record target. Provide equivalent values and explain their purpose. Older publications remain inspectable.
+
 ### Native Dynamic Chart
 
 Use `controlType` on a chart entry. Omit it for `GenericChart`. For one text category and one numeric metric, the CLI also supports the [Dynamic Chart](https://help.nintex.com/en-US/nintexautomation/userguide/current/Content/Create/K2Designer/Controls/DynamicChart/DynamicChart.htm) as a column, bar or line chart. Select it on a capture View. Initialize the data via its View rule. Validate the registered server control, property mappings and real plotted labels.
 
 ```json
-{"name":"chtTotals","controlType":"DynamicChart","title":"Claim amounts by status (EUR)","type":"column","categoryProperty":"Status","valueProperty":"Amount","height":280,"showLabels":true,"valueDecimals":2,"emptyState":"No amounts available."}
+{"name":"chtTotals","controlType":"DynamicChart","informationOnlyReason":"Currency totals are reconciled in the adjacent table. This page has no claim detail list.","title":"Claim amounts by status (EUR)","type":"column","categoryProperty":"Status","valueProperty":"Amount","height":280,"showLabels":true,"valueDecimals":2,"emptyState":"No amounts available."}
 ```
 
 `valueDecimals` is optional, 0–4 with visible labels. Test translation, long labels, grouped amounts and empty data. Do not infer a selected category from a click event alone. This builder uses the chart below for interactive filtering. The [spending example](../../k2-builder/assets/records/spending.ps1) supplies four metrics and an equivalent table with no pager because the status vocabulary is bounded.
@@ -20,7 +26,7 @@ For both chart controls, retain the primary source. Add one matching Association
 
 ### From a category to records
 
-Use native `GenericChart` for the selected category on this K2 build. Bind `ChartClick` to a List read. The generator passes the clicked Category property through K2 rules. Provide the same filter from a keyboard-operable summary List with the same reporting SmartObject, method, category and numeric value. Name the summary toolbar clearly, such as “Filter by department”. Keep the chart read-only. Never send a role or identity as a chart input.
+Use `GenericChart` for drill-through. Pair the chart with a keyboard summary List using the same reporting SmartObject, method, category and metric. Label its toolbar by field, such as “Filter by department”. Use read-only calls. Never supply identity or roles from a chart.
 
 ```json
 {
@@ -37,9 +43,11 @@ Use native `GenericChart` for the selected category on this K2 build. Bind `Char
 }
 ```
 
-Use `clearSearch` only for an existing textbox on this search path. A protected list can instead use `"filterParameter":"StateIn"` and a matching summary command refresh `"StateIn=@Status"` on a List method. Always apply caller scope before the filter. Replace a stale search when the chart narrows results. Provide Show all. Confirm all records remain reachable after a selection and on the last page.
+Use `clearSearch` only for an existing textbox on this search path. For protected reads, map `CategoryValue` via `"filterParameter":"RegionIn"` with matching summary command refresh `"RegionIn=@Region"`. Apply caller scope independently to totals and detail before filtering or paging. Do not substitute the number, localized label or chart position for the key. Disambiguate blank and duplicate keys upstream. Keep a visible reset back to all permitted records.
 
-For [keyboard access](https://help.nintex.com/en-us/k2five/userguide/Current/Content/Create/K2Designer/Controls/RuntimeKeyboardAccessibility.htm), tab through the summary header to its rows, navigate with arrows, then press Space. On the tested build Enter could select without invoking the ListClick filter. Test the rendered column and keyboard action independently, including after a View replacement. Repeat without profile JS. Never infer keyboard support from a clickable SVG.
+For a generated record workspace, a chart read followed by `{"view":"APP.Start","clearSearch":"txtFind","trackSelection":true}` records the source View/control and value in `dlbFilterSource` and `dlbFilterValue`. Mirror these in the summary rule and clear on Search and Reset. Treat them as UI state only. The [optional picker](../../k2-style-profiles/references/list-controls.md) delegates back to the native rule.
+
+For [keyboard access](https://help.nintex.com/en-us/k2five/userguide/Current/Content/Create/K2Designer/Controls/RuntimeKeyboardAccessibility.htm), tab through the summary header to its rows, navigate with arrows, then press Space. On the tested build Enter could select without invoking the ListClick filter. For each chart, test clicks and keyboard separately after a conflicting search. Compare authorized keys, switch fields, reset and try the last page as two users. Repeat without profile JS and after View replacement. Adapt the native column and count tests for other shapes or sums.
 
 ## Operational metric cards
 

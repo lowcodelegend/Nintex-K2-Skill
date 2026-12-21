@@ -47,15 +47,18 @@ html:not(.designer) [data-k2-workspace="__CODE__"] [data-workspace-tools] select
 html:not(.designer) [data-k2-workspace="__CODE__"] [data-workspace-tools] select[aria-invalid="true"] {
   background:#fff0ef;color:#7b2018;border:2px solid #af2619;outline:1px solid #fff;
 }
-/* One status action by Search. The native list is the fallback. */
-html:not(.designer) [data-k2-workspace="__CODE__"] [data-status-source] {display:none!important}
-html:not(.designer) [data-k2-workspace="__CODE__"] select[data-status-filter] {
+/* Group native chart alternatives beside search. Keep all source lists on any mismatch. */
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-chart-source] {display:none!important}
+html:not(.designer) [data-k2-workspace="__CODE__"] select[data-chart-filter] {
   background:white; color:var(--k2sp-text); font:500 14px "Segoe UI",sans-serif;
   min-height:40px; padding:7px 9px; border:var(--desk-line);border-radius:7px;
-  min-width:0; max-width:100%; align-self:flex-end;
+  min-width:0; width:14em; max-width:100%; align-self:flex-end;
 }
-html:not(.designer) [data-k2-workspace="__CODE__"] select[data-status-filter].invalid,
-html:not(.designer) [data-k2-workspace="__CODE__"] select[data-status-filter][aria-invalid="true"] {
+html:not(.designer) [data-k2-workspace="__CODE__"] select[data-chart-filter][data-active] {
+  color:var(--k2sp-text); border-color:currentColor; font-weight:600;
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] select[data-chart-filter].invalid,
+html:not(.designer) [data-k2-workspace="__CODE__"] select[data-chart-filter][aria-invalid="true"] {
   background:#fff0ef;color:#7b2018;border:2px solid #af2619;
 }
 html:not(.designer) [data-k2-workspace="__CODE__"] [data-landing] > .row:has([name="btnNew"]) {order:-3}
@@ -106,7 +109,7 @@ html:not(.designer) [data-k2-workspace="__CODE__"] [data-updates] .runtime-list-
   html:not(.designer) [data-k2-workspace="__CODE__"] [data-landing] > [data-k2-summary="chart"] {order:1}
 }
 @media(max-width:759px){
-  html:not(.designer) [data-k2-workspace="__CODE__"] select[data-status-filter] {flex:1 0 100%;min-height:44px}
+  html:not(.designer) [data-k2-workspace="__CODE__"] select[data-chart-filter] {flex:1 0 100%;min-height:44px}
   html:not(.designer) [data-k2-workspace="__CODE__"] [data-landing] .root-table:has([name="btnNew"]) > .editor-cell > a[name^="btn"] {min-height:44px}
   html:not(.designer) [data-k2-workspace="__CODE__"] [data-landing] .root-table:has([name="btnNew"]) > .editor-cell > :is([name="btnSetup"],[name="btnSchedule"]) {padding:4px 6px;font-size:13px}
 }

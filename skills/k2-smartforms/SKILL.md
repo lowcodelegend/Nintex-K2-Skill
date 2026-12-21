@@ -5,7 +5,7 @@ description: Create and repair self-hosted K2 Five SmartForms Views, native rule
 
 # SmartForms
 Choose [layouts](../k2-builder/references/gallery.md) and use [workspace defaults](../k2-builder/references/record-experience.md) for native tabs, labels, responsive layouts and toolbar uploads. Verify selection, permissions and Designer mappings separately.
-Before provisioning run `scripts/k2forms.ps1 validate --manifest FILE` for local checks. See [chart selections](references/dashboard-design.md) and [native translations](references/localization.md).
+Before provisioning run `scripts/k2forms.ps1 validate --manifest FILE` for local checks. For [each chart](references/dashboard-design.md) provide matching pointer and keyboard filters or explain why it is informational. See [native translations](references/localization.md).
 
 For new applications use [replaceable Views and native waves](../k2-builder/references/view-waves.md), [native reporting](../k2-builder/references/native-reporting.md) and [host-aware documents](../k2-builder/references/documents-and-hosts.md). Verify the native shell before requested enhancements.
 

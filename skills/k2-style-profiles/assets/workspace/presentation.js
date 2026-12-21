@@ -257,7 +257,7 @@
         home.dataset.landing = view;
         home.dataset.preview = role;
         applicationPages(header,start);
-        statusPicker(home,start);
+        categoryPicker(home,start);
         arrangeLists(home);
       }
       if (header.querySelector("[data-k2-identity]") && form.querySelector('[name$="Session"]')?.textContent.includes("\u00b7")) legacyCaptions();
@@ -266,61 +266,102 @@
       localize();
     }
 
-    // Delegate to the native ListClick rule. The authorized summary has no paging.
-    // Search and status are separate actions on this form. Each clears the other.
-    function statusPicker(home,start) {
-      var source = home.querySelector('.grid[name="' + application + '.Summary"]');
-      var row = source && source.closest(".row");
-      var search = start.querySelector('[name="txtFind"]')?.closest(".editor-cell");
-      var reset = start.querySelector('[name="btnRefresh"]');
-      var menu = start.querySelector("select[data-status-filter]");
-      function categories() {
-        if (!source || !fieldsMatch(source,["Status","Total"])) return [];
-        return Array.from(source.querySelectorAll(".grid-body tr[aria-rowindex]")).map(function (tr) {
-          var label = tr.querySelector('td[aria-colindex="1"] .runtime-list-item');
-          var total = tr.querySelector('td[aria-colindex="2"] .runtime-list-item');
-          if (!label || !label.textContent.trim() || !total || !total.textContent.trim()) return null;
-          return label;
+    // One picker for the native, caller-scoped category lists. A new
+    // choice replaces the previous filter. K2 still executes every read.
+    function categoryPicker(home,start) {
+      var filters=options.filters||[];
+      if (!filters.length) return;
+      var search=start.querySelector('[name="txtFind"]')?.closest(".editor-cell");
+      var reset=start.querySelector('[name="btnRefresh"]');
+      var menu=start.querySelector("select[data-chart-filter]");
+      var selected=start.querySelector('[name="dlbFilterSource"]');
+      var value=start.querySelector('[name="dlbFilterValue"]');
+      function lookup(filter) {
+        var grid=Array.from(home.querySelectorAll(".grid[name]")).find(function (el) {
+          return el.getAttribute("name")===filter.summary;
         });
+        var row=grid?.closest(".row");
+        if (!row || !fieldsMatch(grid,filter.fields)) return {row:row};
+        var entries=Array.from(grid.querySelectorAll(".grid-body tr[aria-rowindex]")).map(function (tr) {
+          var cell=tr.querySelector('td[aria-colindex="1"] .runtime-list-item');
+          var total=tr.querySelector('td[aria-colindex="2"] .runtime-list-item');
+          if (!cell || !cell.textContent.trim() || !total || !total.textContent.trim()) return null;
+          return {text:cell.textContent.trim(),cell:cell};
+        });
+        if (!entries.length || entries.includes(null) || new Set(entries.map(function (e) {return e.text;})).size!==entries.length)
+          return {row:row};
+        return {row:row,entries:entries};
       }
-      var cells = categories();
-      if (!row || !search || !reset || !cells.length || cells.includes(null)) {
-        if (row) delete row.dataset.statusSource;
+      var sources=filters.map(lookup);
+      function fallback(){
+        sources.forEach(function (src) {if (src.row) delete src.row.dataset.chartSource;});
         if (menu) menu.remove();
-        return;
       }
+      if (!search || !reset || sources.some(function (s) {return !s.entries;}) ||
+          (filters.some(function (f){return f.tracked;}) && (!selected || !value))) { fallback(); return; }
       if (!menu) {
-        menu = document.createElement("select");
-        menu.dataset.statusFilter = "";
+        menu=document.createElement("select");
+        menu.dataset.chartFilter="";
         search.before(menu);
         menu.addEventListener("change",function () {
-          var value=menu.value;
-          if (!value) { reset.click(); return; }
-          var choice = categories().find(function (cell) {return cell && cell.textContent.trim() === value;});
-          if (choice) choice.click();
-          else { menu.value=""; delete row.dataset.statusSource; }
+          var choice=menu.selectedOptions[0];
+          if (!choice || !choice.value) { reset.click(); return; }
+          var src=filters.find(function (f){return f.key===choice.dataset.group;});
+          var entry=src && lookup(src).entries?.find(function (e){return e.text===choice.dataset.raw;});
+          if (entry) entry.cell.click();
+          else fallback();
         });
+        // Older forms expose no selected value. Clear the picker on a new action.
+        if (!selected && !home.dataset.filterListener) {
+          home.dataset.filterListener="true";
+          home.addEventListener("click",function(e) {
+            if (e.target.closest('[name="btnFind"],[name="btnRefresh"],.GenericChartContainer')) {
+              var current=start.querySelector("select[data-chart-filter]");
+              if (current) current.value="";
+            }
+          },true);
+        }
       }
-      if (!home.hasAttribute("data-filter-events")) {
-        home.dataset.filterEvents = "";
-        home.addEventListener("click",function (e) {
-          var picker=home.querySelector("select[data-status-filter]");
-          if (!picker) return;
-          if (e.target.closest('[name="btnFind"],[name="btnRefresh"],.GenericChartContainer')) picker.value="";
-        },true);
-      }
-      var states = cells.map(function (cell) {return cell.textContent.trim();});
-      var stamp = JSON.stringify([arabic,states]);
-      if (menu.dataset.stamp !== stamp) {
+      var lists=sources.map(function (s) {return s.entries.map(function (e) {return e.text;});});
+      var stamp=JSON.stringify([arabic,lists]);
+      if (menu.dataset.stamp!==stamp) {
         var previous=menu.value;
         menu.replaceChildren();
-        menu.setAttribute("aria-label",phrase("Filter by status"));
-        node("option",menu,"Filter by status").value="";
-        states.forEach(function (value) {node("option",menu,value).value=value;});
-        menu.value=states.includes(previous) ? previous : "";
+        node("option",menu,"All records").value="";
+        filters.forEach(function (f,i) {
+          var group=node("optgroup",menu);
+          group.label=phrase(f.fields[0]);
+          lists[i].forEach(function (text,j) {
+            var option=node("option",group);
+            option.textContent=text;
+            option.dataset.group=f.key;
+            option.dataset.raw=text;
+            option.value=filters.length===1 ? text : JSON.stringify([f.key,text]);
+          });
+        });
+        menu.value=previous;
+        if (menu.selectedIndex<0) menu.selectedIndex=0;
         menu.dataset.stamp=stamp;
       }
-      row.dataset.statusSource = "";
+      if (selected && value) {
+        var active=Array.from(menu.options).find(function (o) {
+          return o.dataset.group===selected.textContent.trim() && o.dataset.raw===value.textContent.trim();
+        });
+        var expected=active ? active.value : "";
+        if(menu.value!==expected) menu.value=expected;
+      }
+      var option=menu.selectedOptions[0];
+      // The closed select loses its optgroup label. Keep equal category
+      // values distinguishable without parsing or translating business data.
+      Array.from(menu.options).forEach(function (item) {
+        if (!item.dataset.group) return;
+        var raw=item.dataset.raw;
+        updateText(item,item===option ? item.parentElement.label+" ("+raw+")" : raw);
+      });
+      menu.toggleAttribute("data-active",!!option?.dataset.group);
+      menu.setAttribute("aria-label",phrase("Filter records"));
+      menu.title=option?.dataset.group ? option.textContent : phrase("Filter records");
+      sources.forEach(function (src) {src.row.dataset.chartSource="";});
     }
     function fieldsMatch(grid, expected) {
       var headings = grid.querySelectorAll(".grid-column-header-table td[role=columnheader] .grid-column-header-text");

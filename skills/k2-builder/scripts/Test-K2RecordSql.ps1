@@ -206,7 +206,7 @@ try{
   $job=Route 20 $launch
   $null=Change Approve @{WorkIn=$job.WorkId} Bob
   $next=Route 20 $launch $job.WorkId
-  Check ((Run-Sql "SELECT TOP (1) Note FROM [$code].History WHERE ActionName='Approve' ORDER BY EventId DESC") -like ($slots[0].caption+' *')) 'correct approval history'
+  Check ((Run-Sql "SELECT TOP (1) Note FROM [$code].History WHERE ActionName='Approve' ORDER BY EventId DESC") -ceq $slots[0].caption) 'correct approval history'
   if(!$next.Finished){
    Check ((Change OpenWork @{WorkIn=$next.WorkId} Bob).CurrentTask -ceq $slots[1].caption) 'second approval'
    $null=Change Approve @{WorkIn=$next.WorkId} Bob
@@ -249,7 +249,7 @@ try{
   Reject {Change ResetDay @{DefinitionIn=$script:defVersion}} 'Complete the escalated work'
   $null=Change Complete @{WorkIn=$current.WorkId} Alice
   $next=Route 10 $launch $current.WorkId
-  Check ((Run-Sql "SELECT TOP (1) Note FROM [$code].History WHERE ActionName='Complete' ORDER BY EventId DESC") -like ($slots[0].caption+' *')) 'completed stage before transition'
+  Check ((Run-Sql "SELECT TOP (1) Note FROM [$code].History WHERE ActionName='Complete' ORDER BY EventId DESC") -ceq $slots[0].caption) 'completed stage before transition'
   $null=Change ResetDay @{DefinitionIn=$script:defVersion}
   Check ((Run-Sql "SELECT DayShift FROM [$code].Policy") -eq 0) 'restored real date'
   Check ((Run-Sql "SELECT COUNT(*) FROM [$code].Record WHERE UpdatedAt>DATEADD(second,2,SYSUTCDATETIME())") -eq 0) 'no synthetic modification times'
@@ -295,6 +295,29 @@ try{
  Check ((Invoke-Method Board @{SearchIn='Window 103'} Bob).Rows.Count -eq 0 -and
     (Invoke-Method Board @{SearchIn="$early"} Bob).Rows.Count -eq 0) 'unauthorized search'
  Check ((Invoke-Method Board @{SearchIn='%[_]'}).Rows.Count -eq 0) 'literal wildcard input'
+ # Compare every displayed bucket with its caller-scoped detail read. Include
+ # old records outside the first page and a second, restricted caller.
+ foreach($dim in (& "$PSScriptRoot/../assets/records/dashboard.ps1")){
+  foreach($who in 'Alice','Bob'){
+   $rows=(Invoke-Method Board @{} $who).Rows
+   $totals=(Invoke-Method $dim.report @{} $who).Rows
+   $seen=0
+   foreach($bucket in $totals){
+    $choice=$bucket.($dim.field)
+    $wanted=@($rows|Where-Object { $_.($dim.field) -ceq $choice }|ForEach-Object RecordId)
+    $actual=(Invoke-Method Board @{($dim.input)=$choice} $who).Rows
+    Check ($actual.Count -eq $bucket.Total -and $wanted.Count -gt 0 -and
+      ($actual.RecordId -join ',') -ceq ($wanted -join ',')) "Drill mismatch on $($dim.field) for $who"
+    $seen+=$actual.Count
+   }
+   Check ($seen -eq $rows.Count) "Unreachable $($dim.field) bucket"
+  }
+  Check ((Invoke-Method Board @{($dim.input)='__NoBucket__'}).Rows.Count -eq 0) "Unrecognized $($dim.input) expanded results"
+ }
+ Check ((Invoke-Method Board @{PriorityIn='Normal';SearchIn='Window 001'}).Rows.Count -eq 1 -and
+        (Invoke-Method Board @{PriorityIn='Critical';SearchIn='Window 001'}).Rows.Count -eq 0 -and
+        (Invoke-Method Board @{PriorityIn='Normal';SearchIn='Window 001'} Bob).Rows.Count -eq 0) 'priority, search and caller scope'
+ 'PASS every chart bucket matched visible record keys for two callers'
  'PASS 105 visible rows, oldest item by ID, subject, department, literal input, status and denial'
  if(!$expense){
   $fresh=$record+@{KeyIn=$null;VersionIn=$null}

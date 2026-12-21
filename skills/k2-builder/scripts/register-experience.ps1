@@ -42,7 +42,10 @@ function Set-RegisterExperience($spec,$app,$index,$landing,$editor,$summary,$pro
  }
  if($summary){
   if($null -ne $option.summaryPaging -and $option.summaryPaging -isnot [bool]){throw 'Use a boolean for summaryPaging.'}
-  if(!$option.summaryPaging){
+  if($mode -eq 'none'){
+   $index.listSearch=@{autoLoad=$true;inputs=@();presets=@(@{text='All records';values=@{}})}
+  }
+  if($option.summaryPaging -eq $false -or ($null -eq $option.summaryPaging -and $editor)){
    $summary.listSettings.paging=$false
    $summary.listSettings.Remove('pageSize')
   }
@@ -62,14 +65,14 @@ function Set-RegisterExperience($spec,$app,$index,$landing,$editor,$summary,$pro
    $binding.actions+=@(@{view=$index.name;panel='expand'})
   }
  }
- if($editor -and $summary){
+ if($summary){
   $graph=$app.views|Where-Object {$_.charts -and $_.charts[0].categoryProperty -ceq $spec.reportGroup}
   $groupLink=$landing.connections|Where-Object {$_.source -ceq $summary.name -and $_.event -ceq 'ListClick'}
   if(!$groupLink -or @($graph).Count -ne 1){throw 'Group totals and chart must use the same grouping field.'}
   if($mode -eq 'purpose'){
    $groupLink.actions+=@(@{view=$index.name;clearSearch="Search property $target"})
   }
-  if($option.focus -ne $false){$groupLink.actions+=@(@{view=$index.name;panel='expand'})}
+  if($editor -and $option.focus -ne $false){$groupLink.actions+=@(@{view=$index.name;panel='expand'})}
   $landing.connections+=@(@{source=$graph.name;event='ChartClick';chart=$graph.charts[0].name;actions=$groupLink.actions})
  }
  if(!$tasks){return}

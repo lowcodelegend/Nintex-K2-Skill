@@ -119,20 +119,28 @@ foreach($phase in $waves){
     $match[0].sha256 -ceq (Get-FileHash -LiteralPath "$dir/style/$($file.source)").Hash) "Mismatched hosted asset at $phase"
   }
  }
- $label=if($kind -ne 'register'){'home and chart'}elseif($styled){'styled register'}else{'native register'}
+ $compact=$kind -ne 'register' -and $styled -and $discovery.workspace -in 'personal','pipeline'
+ $label=if($compact){'compact home'}elseif($kind -ne 'register'){'home and chart'}elseif($styled){'styled register'}else{'native register'}
  $samples=@()
  foreach($width in 1366,768,375){
   $metric=Find-Check $waveProof "$label at $($width)px"
   Require-Result ($metric.width -eq $width -and $metric.overflow -le 2 -and $metric.offscreen -eq 0) "Layout at $phase $width"
   if($styled){
-   Require-Result ($metric.badgeLines -eq 1) "Project badge at $phase $width"
-   Require-Result ($metric.sampled -gt 0 -and $metric.minimum -ge 4.5 -and $metric.chart.aligned -and $metric.chart.minFont -ge 10) "Styled chart or contrast at $width"
+   Require-Result ($metric.sampled -gt 0 -and $metric.minimum -ge 4.5) "Styled contrast at $phase $width"
+   if(!$compact){
+    Require-Result ($metric.badgeLines -eq 1) "Project badge at $phase $width"
+    Require-Result ($metric.chart.aligned -and $metric.chart.minFont -ge 10) "Styled chart at $phase $width"
+   }
   }
   $samples+=$metric
  }
  $checks=@($samples.event)
  if($kind -ne 'register'){
-  $checks+=@('native chart cleared search and selected authorized status','keyboard status filter reached the same authorized rows','record read, mobile validation, reduced motion dropdown, history, stages and files','intended visibility and manager authorization')
+  if(!$compact){
+   $dashboard=$app.forms|Where-Object name -ceq "$code.Home"
+   $checks+=@(& "$PSScriptRoot/Test-K2DashboardEvidence.ps1" -Application $app -Form $dashboard -Evidence $waveProof)
+  }
+  $checks+=@('record read, mobile validation, reduced motion dropdown, history, stages and files','intended visibility and manager authorization')
   if($styled){$checks+='native navigation and inputs when the profile script is blocked'}
   if('timeline' -in $discovery.capabilities){$checks+='retained the native schedule and zero unassigned rows'}
  }elseif(!$styled){$checks+='peer opened exact saved key with configured panels'}

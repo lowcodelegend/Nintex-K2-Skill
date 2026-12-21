@@ -1,8 +1,8 @@
-"""Harbour v1. Give each observable requirement an equal share of the score."""
+"""Harbour v2. Give each observable requirement an equal share of the score."""
 import re
 from evidence import Broken, Missing, WAVES, expect, unique, stamp
 
-VERSION = "harbour-1"
+VERSION = "harbour-2"
 GROUPS = ("Project and data", "Access", "Intake and edits", "Documents", "Dashboard and schedule",
           "Case planning", "Task routing", "Lifecycle and recovery", "Usability", "Delivery")
 CHECKS = []
@@ -188,11 +188,41 @@ def personal(p):
     p.event("investigation", "personalized aggregate, status selection, parent selection and peer exclusion")
 
 
-@check("E2", "Native chart and keyboard reach the same authorized rows after clearing search")
+def chart_evidence(p, wave, required):
+    app = p.manifest(wave)
+    home = unique((f for f in app["forms"] if f["name"] == p.code + ".Home"), "Expected one Home Form.")
+    active = set()
+    for view in app["views"]:
+        if view["name"] not in home["views"]:
+            continue
+        for plot in view.get("charts") or []:
+            key = view["name"] + "/" + plot["name"]
+            field = plot["categoryProperty"]
+            links = [r for r in home.get("connections", []) if r.get("event") == "ChartClick"
+                     and r.get("source") == view["name"] and r.get("chart") == plot["name"]]
+            if (plot.get("informationOnlyReason") or "").strip():
+                expect(not links, f"Conflicting chart intent for {key}.")
+                continue
+            link = unique(links, f"Expected one chart action for {key} in {wave}.")
+            read = unique((a for a in link["actions"] if a.get("method") and (a.get("fields") or a.get("filterParameter"))),
+                          f"Missing or ambiguous chart read for {key}.")
+            expect(any(v["name"] == read["view"] and v["name"] in home["views"] and v["type"] == "list"
+                       and v.get("defaultListMethod") == read["method"] and field in v["properties"]
+                       for v in app["views"]), f"Missing matching detail list for {key}.")
+            active.add(field)
+            records = [p.event(wave, f"{action} filtered authorized records for {key}")
+                       for action in ("native chart", "keyboard")]
+            expect(all(r["chart"] == key and r["field"] == field and type(r["count"]) is int and r["count"] > 0
+                       for r in records) and records[0]["count"] == records[1]["count"],
+                   f"Chart and keyboard evidence differ for {key} in {wave}.")
+    expect(required <= active, f"Missing required chart filters in {wave}: " + ", ".join(sorted(required - active)))
+
+
+@check("E2", "Every Home chart filters the authorized list by pointer and keyboard and resets")
 def chart(p):
     for wave in WAVES:
-        p.event(wave, "native chart cleared search and selected authorized status")
-        p.event(wave, "keyboard status filter reached the same authorized rows")
+        # Only the benchmark prompt specifies these fields. Additional charts count too.
+        chart_evidence(p, wave, {"Status", "Priority"})
 
 
 @check("E3", "SQL search covers 105 records, oldest key, literal values and denied rows")

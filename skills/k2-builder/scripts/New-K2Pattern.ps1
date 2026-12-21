@@ -160,25 +160,33 @@ if($standalone){
    methods=@($ops.Keys);options=@('editable','toolbar');semanticButtons=$true;recordEditorKey='RecordId';layoutColumns=4;responsive=$true}
   $ui.application.views+=@($edit)
   $landingForm.views=@($header,"$code.Record List",$edit.name)
-  if($report -and $report.group){
-   $summary=@{name="$code.Group totals";type='list';smartObject=$report.reportingObject;properties=$recipe.view.properties;methods=@();defaultListMethod=$report.method;options=@()}
-   $summary.listSettings=@{filtering=$false;paging=$true;pageSize=10;multiSelect=$false}
-   $landingForm.viewSettings[$summary.name]=@{collapsible=$false}
-   $ui.application.views+=@($summary)
-   $contracts+=@{name=$summary.name;source=$summary.smartObject;method=$report.method;properties=$summary.properties}
-   $landingForm.views=@($header,$report.view,$summary.name,"$code.Record List",$edit.name)
-   $landingForm.viewTitles[$summary.name]="Filter by $(Get-RegisterCaption $report.group)"
-   $landingForm.connections=@(foreach($method in 'Create','Save','Delete'){
-    @{source=$edit.name;event=$method;actions=@(@{view=$report.view;method=$report.method;chart=$recipe.view.charts[0].name},@{view=$summary.name;method=$report.method})}
-   })
-   $landingForm.connections+=@{source=$summary.name;event='ListClick';actions=@(@{view="$code.Record List";method='GetList';fields=@{($report.group)=$report.group}})}
-  }elseif($report){$landingForm.views+=@($report.view)}
+  if($report -and !$report.group){$landingForm.views+=@($report.view)}
   $landingForm.viewTitles[$edit.name]='Record details'
   $landingForm.viewSettings[$edit.name]=@{collapsible=$false}
   $landingForm.behaviors=@('load-form-list-click','refresh-list-form-submit','refresh-list-form-load')
   $landingForm.preFill.disabledReason='Maintain one record at a time'
   $contracts+=@{name=$edit.name;key='RecordId';source=$edit.smartObject;methods=$edit.methods;properties=$fields}
   Save-Artifact 'view-contracts.json' @{views=$contracts}
+ }
+ # A read-only dashboard needs the same drill-through as an editable one.
+ if($report -and $report.group){
+  if($report.group -cnotin $indexView.properties -or $report.group -cnotin @($objects[0].properties|Where-Object type -ceq Text).name){
+   throw 'Use a visible text field as the report group.'
+  }
+  $summary=@{name="$code.Group totals";type='list';smartObject=$report.reportingObject;properties=$recipe.view.properties;methods=@();defaultListMethod=$report.method;options=@()
+   listSettings=@{filtering=$false;paging=$true;pageSize=10;multiSelect=$false}}
+  $landingForm.viewSettings[$summary.name]=@{collapsible=$false}
+  $ui.application.views+=@($summary)
+  $contracts+=@{name=$summary.name;source=$summary.smartObject;method=$report.method;properties=$summary.properties}
+  $landingForm.views=@($header,$report.view,$summary.name,$indexView.name)
+  if($edit){$landingForm.views+=@($edit.name)}
+  $landingForm.viewTitles[$summary.name]="Filter by $(Get-RegisterCaption $report.group)"
+  $landingForm.connections=@(if($edit){
+   foreach($method in 'Create','Save','Delete'){
+    @{source=$edit.name;event=$method;actions=@(@{view=$report.view;method=$report.method;chart=$recipe.view.charts[0].name},@{view=$summary.name;method=$report.method})}
+   }
+  })
+  $landingForm.connections+=@{source=$summary.name;event='ListClick';actions=@(@{view=$indexView.name;method='GetList';fields=@{($report.group)=$report.group}})}
  }
  if($ui){
   . "$PSScriptRoot/register-experience.ps1"

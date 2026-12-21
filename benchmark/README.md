@@ -2,6 +2,8 @@
 
 Use [one four-paragraph business request](Harbour.md) to compare coding agents or two releases of the K2 skills. Each run produces an offline **Scorecard.html**, three CSV exports and a machine-readable score. Choose a named baseline when you have a reference you like. No model scores or baseline ship with the project.
 
+The `harbour-2` rubric keeps 50 checks. E2 requires both requested breakdowns and tests every interactive Home chart in the native, styled and control versions. Each needs matching pointer and keyboard results after a conflicting search and a working reset. Use a fresh reference run for comparisons with this rubric. Existing baselines stay unchanged.
+
 ## What is measured
 
 The standard run gives a fresh agent one read-only turn with the same business request, selected skill documents and examples. It supplies one K2 Builder brief as JSON. The installed skills build the application, drive two real browser sessions and inspect SQL, K2 tasks and Designer. The grader scores the application. It never reads an agent’s claim that a feature works.
@@ -14,7 +16,7 @@ This measures the **model and the installed generator together**. Many features 
 | B1–B5 | Nonmember calls, Setup URL, role changes and revocation on an open page |
 | C1–C5 | Validation, focus, delayed reads, drafts and master-to-child isolation |
 | D1–D5 | Required evidence, two file versions, stored bytes, withdrawal and denied reads |
-| E1–E5 | Scoped metrics, chart drill-through, search, native schedule and inbox |
+| E1–E5 | Scoped metrics, all chart filters by click and keyboard, search, native schedule and inbox |
 | F1–F5 | Three stages, template changes, holiday, snapshot, insertion, ordering and skip |
 | G1–G5 | Delegation, redirect, reminders, escalation, independent work and early closure |
 | H1–H5 | Rollback, reopen, cancel, process history, reconciliation and actor checks |

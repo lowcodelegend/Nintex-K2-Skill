@@ -286,8 +286,14 @@
         }
         var chart = plot.closest(".row");
         if (chart && chart.parentElement === home && chart.nextElementSibling?.querySelector(".grid,.GenericChartContainer")) {
-          chart.setAttribute("data-k2-summary", "chart");
-          chart.nextElementSibling.setAttribute("data-k2-summary", chart.nextElementSibling.querySelector(".GenericChartContainer") ? "chart" : "filters");
+          // An adjacent group may contain one chart or several.
+          var row = chart;
+          while (row && row.querySelector(".GenericChartContainer")) {
+            row.setAttribute("data-k2-summary", "chart");
+            row = row.nextElementSibling;
+          }
+          if (row === chart.nextElementSibling && row?.querySelector(".grid"))
+            row.setAttribute("data-k2-summary", "filters");
           home.setAttribute("data-k2-home", application);
         }
       }

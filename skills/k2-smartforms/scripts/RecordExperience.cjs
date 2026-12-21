@@ -10,7 +10,14 @@ module.exports=async function experience(x,a,charts=true){
   await until(async()=>await header.count()===1&&(await header.textContent()).trim()===label.replace(/^(.+?)\s+\u00b7\s+(.+)$/,'$1 ($2)'),'Header identity missing or stale');
  }
  if(!charts)check(await p.locator('[data-landing]:visible').count()===1&&!await p.locator('.GenericChartContainer:visible').count(),'Compact workspace layout missing');
- else await until(async()=>await p.locator('.GenericChartContainer:visible svg:visible').count()>=2,'Expected status and priority plots');
+ else {
+  const {chartRoutes,plot}=require('./ChartSelection.cjs');
+  const routes=chartRoutes(spec,x.name);
+  check(routes.length>0,'Expected an interactive dashboard');
+  for(const route of routes){
+   await until(async()=>await plot(p,route).locator('svg:visible').count()>0,'Missing plot for '+route.key);
+  }
+ }
  const row=p.locator('.grid[name$=".Register"] tr:visible').filter({has:a.txt(title)}).last();
  const ref=(await row.innerText()).match(new RegExp(code+'-[0-9]{6,}'))?.[0];
  check(ref,'No record reference');
@@ -46,5 +53,5 @@ module.exports=async function experience(x,a,charts=true){
   if(tab==='Documents')check(!await a.field('btnFetch').isVisible()&&!await a.field('btnWithdraw').isVisible(),'Actions without a file');
  }
  await a.tab('Home');
- mark(charts?'role display, two charts, reference, About, record context and unselected file actions':'compact landing, role display, reference, About, record context and unselected file actions');
+ mark(charts?'role display, all linked charts, reference, About, record context and unselected file actions':'compact landing, role display, reference, About, record context and unselected file actions');
 };

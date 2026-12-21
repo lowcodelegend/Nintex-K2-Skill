@@ -20,7 +20,7 @@ The agent clarifies storage and permissions, verifies native K2 first, then adds
 | Data | [SmartBox and native Queries](skills/k2-builder/references/native-reporting.md), [SQL transactions](skills/k2-sql-smartobjects/references/sql-design.md), parent and child records, lookups and conflict checks |
 | [Design gallery](skills/k2-builder/references/gallery.md) | Six desktop and phone layouts, [About guides](skills/k2-builder/references/about.md), [role-controlled Settings](skills/k2-builder/references/application-pages.md), Superuser previews and English/Arabic demo captions with right-to-left layout |
 | SmartForms | [Master-detail](skills/k2-smartforms/references/master-detail.md), conditional rules, shared headers, responsive lists, [native translation guidance](skills/k2-smartforms/references/localization.md), deferred tabs, [inline, expanding and dialog editors](skills/k2-smartforms/references/list-experience.md) |
-| Dashboards | Native charts, KPIs, drill-through, worklists, preset searches, saved filters and paging |
+| Dashboards | Native charts with [click and keyboard filters](skills/k2-smartforms/references/dashboard-design.md), KPIs, worklists, saved searches and paging |
 | Security | [K2 roles](skills/k2-builder/references/native-access.md), Form and navigation access, trusted caller identity and separate record permissions |
 | Workflows | Start and task Forms, [approval matrices](skills/k2-workflows/references/approval-matrices.md), corrections, parallel case work, delegation, deadlines, escalation and reopening |
 | Documents and integration | Versioned files, comments, [hybrid document storage](skills/k2-builder/references/documents-and-hosts.md), REST, JavaScript and .NET brokers |

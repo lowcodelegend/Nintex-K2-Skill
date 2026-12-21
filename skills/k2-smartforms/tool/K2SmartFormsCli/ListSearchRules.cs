@@ -43,8 +43,11 @@ namespace K2SmartFormsCli
             if (view.Type != "list" || view.Options.Contains("editable", Same) ||
                 view.WebComponents.Count != 0 || view.Charts.Count != 0 || view.MetricCards.Count != 0 || view.LifecycleTrackers.Count != 0)
                 throw Error(view, "listSearch requires an ordinary read-only list view.");
-            if (search.Inputs == null || search.Inputs.Count == 0)
-                throw Error(view, "listSearch needs buttonText and one or more inputs.");
+            // A chart can narrow a browse-only List. Offer a single native
+            // reset without introducing a redundant textbox or a fake field.
+            if (search.Inputs == null || (search.Inputs.Count == 0 &&
+                (!search.AutoLoad || search.Presets == null || search.Presets.Count != 1)))
+                throw Error(view, "Supply List inputs, or use autoLoad with a single reset preset and inputs: [].");
             var seen = new HashSet<string>(Same);
             foreach (var input in search.Inputs)
             {

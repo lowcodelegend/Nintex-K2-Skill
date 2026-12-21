@@ -30,7 +30,7 @@ $labels=@{}
 $main=if($expense){'Claim'}else{'Case'}
 $nav=if($expense){'Expense claims'}else{'Cases'}
 $header="$code.Application Header"
-$chart="$code.Status overview"
+$dimensions=@(& "$PSScriptRoot/../assets/records/dashboard.ps1")
 $homeName="$code.Home"
 $task="$code.Task"
 $recordView="$code.$main details"
@@ -100,22 +100,36 @@ function Debug-Fields([array]$keys){
 }
 $views+=@(@{name=$header;type='capture';smartObject=$primary;properties=@('FormTitle');projectTitle=$spec.title;methods=@();options=@()})
 $titles[$header]='Workspace'
-$views+=@(@{name=$chart;type='capture';smartObject=($stem+'ByState');properties=@('Status','Total');defaultListMethod='List';methods=@();options=@()
- charts=@(@{name='chtStates';title='Records by status';type='column';categoryProperty='Status';valueProperty='Total';height=245;showLabels=$true;emptyState='No records are available.'})})
-$titles[$chart]='Current status'
-$priorityChart="$code.Priority overview"
-$views+=@(@{name=$priorityChart;type='capture';smartObject=($stem+'ByPriority');properties=@('Priority','Total');defaultListMethod='List';methods=@();options=@()
- charts=@(@{name='chtPriority';title='Records by priority';type='column';categoryProperty='Priority';valueProperty='Total';height=245;showLabels=$true;emptyState='No records are available.'})})
-$titles[$priorityChart]='Priority'
-Add-List 'Summary' 'Filter by status' ByState @('Status','Total')
+$charts=@()
+$filters=@()
+$chartLinks=@()
+$summaryReads=[ordered]@{"$code.Register"=($dimensions[0].input+'=#')}
+foreach($dim in $dimensions){
+ $chart="$code.$($dim.field) overview"
+ $charts+=$chart
+ $filters+="$code.$($dim.summary)"
+ $views+=@(@{name=$chart;type='capture';smartObject=($stem+$dim.report);properties=@($dim.field,'Total');defaultListMethod='List';methods=@();options=@()
+  charts=@(@{name=$dim.control;title="Records by $($dim.caption)";type='column';categoryProperty=$dim.field;valueProperty='Total';height=245;showLabels=$true;emptyState='No records are available.'})})
+ $titles[$chart]=$dim.field
+ Add-List $dim.summary "Filter by $($dim.caption)" $dim.report @($dim.field,'Total')
+ $summaryReads["$code.$($dim.summary)"]=''
+ $summaryReads[$chart]='chart:'+$dim.control
+ $chartLinks+=@{source=$chart;chart=$dim.control;event='ChartClick';actions=@(
+   @{view="$code.Register";method='List';filterParameter=$dim.input},
+   @{view="$code.Start";clearSearch='txtFind';trackSelection=$true}
+ )}
+}
+$summaryReads["$code.Inbox"]=''
 $board=@('RecordId','Reference','Subject','SubmittedBy','Department')+$(if($expense){'Amount'}else{'Priority'})+@('CurrentStage','DueDate','Status')
+# Preserve the data contract for less prominent fields, including Priority on a claim.
+$filterOnly=@($dimensions.field|Where-Object {$_ -cnotin $board})
+$board+=$filterOnly
 Add-List 'Register' "Open a record" Board $board
 Add-List 'Inbox' 'Recent updates' Inbox @('RecordId','Reference','Subject','EventType','Message','CreatedAt')
 Add-List 'Events' 'Recent changes and comments' Audit @('ActionName','Note','ActorFqn','OccurredAt','RoundNumber')
 Add-List 'Files' 'Select a file for version history or download' Files @('DocumentId','FileName','Label','VersionNo','ByteCount','UploadedAt')
 Add-List 'Route' 'Stage order and current progress' Progress @('StageId','Sequence','Caption','Status','DueDate','Assignee','WorkId','Skippable','Escalated','ActiveSelection','OptionalSelection','PendingSelection')
 $related=[ordered]@{"$code.Files"='Parent=dlbRecordKey';"$code.Events"='Parent=dlbRecordKey';"$code.Route"='Parent=dlbRecordKey'}
-$summaryReads=[ordered]@{"$code.Register"='StateIn=#';"$code.Summary"='';$chart='chart:chtStates';$priorityChart='chart:chtPriority';"$code.Inbox"=''}
 if($expense){
  Add-List 'Entries' 'Select a line to edit it' Lines @('LineId','SpentOn','Category','Description','Amount')
  $related["$code.Entries"]='Parent=dlbRecordKey'
@@ -140,7 +154,7 @@ Add-Panel "$code.Start" $nav @(
 
  Row-Of (Input-Cell txtFind  'Subject, department or reference' 125 'Search term' $null) (Btn Find 'Search' $null quietaction) (Btn Refresh 'Reset' $null quietaction)
  Row-Of (Btn New "New $($main.ToLowerInvariant())" CanOwn mainaction)
-)
+) @(Debug-Fields @('FilterSource','FilterValue'))
 $deferred=[ordered]@{}
 foreach($child in $related.Keys){
  ($views|Where-Object name -ceq $child).formDrivenList=$true
@@ -187,7 +201,11 @@ Add-Rule btnNew New -refresh $related -sets $clear -tab $main
 Add-Rule btnRefresh -refresh $summaryReads -sets @{txtFind='#'}
 Add-Rule btnFind -refresh @{"$code.Register"='SearchIn=txtFind'}
 foreach($key in $pagesByKey.Keys){Add-Rule "btn$key" -navigate "$code.$key"}
-Add-Rule "$code.Summary" -refresh @{"$code.Register"='StateIn=@Status'} -sets @{txtFind='#'}
+foreach($dim in $dimensions){
+ Add-Rule "$code.$($dim.summary)" -refresh @{"$code.Register"=($dim.input+'=@'+$dim.field)} -sets @{
+  txtFind='#';dlbFilterSource="#$code.$($dim.field) overview/$($dim.control)";dlbFilterValue='@'+$dim.field
+ }
+}
 foreach($n in 'Register','Inbox'){Add-Rule "$code.$n" Open @{KeyIn='@RecordId'} $related $clear $main}
 Add-Rule btnReload Open @{KeyIn='dlbRecordKey'} $all $clear
 $intake=@{SubjectIn='txtSubject';TeamIn='txtDepartment';DetailsIn='txtDetails';PriorityIn='txtPriority';ReasonIn='txtImpact';FileIn='filEvidence';SecondFileIn='filSecond';ThirdFileIn='filThird'}
@@ -201,7 +219,7 @@ Add-Rule btnDismiss -sets $reasonClear
 Add-Rule btnResume Resume -refresh $all -sets $clear -start
 Add-Rule btnCancel Cancel @{NoteIn='txtExplanation'} $all $clear
 if(!$expense){Add-Rule btnReopen Reopen @{NoteIn='txtExplanation'} $all $clear}
-Add-Tab Home @($header,"$code.Start",$chart,$priorityChart,"$code.Inbox","$code.Summary","$code.Register")
+Add-Tab Home (@($header,"$code.Start")+$charts+@("$code.Inbox")+$filters+@("$code.Register"))
 Add-Tab $main @("$code.Overview",$recordView,"$code.Actions")
 if($expense){
  Add-Panel "$code.Amounts" 'Expense lines' @(
@@ -263,6 +281,9 @@ $pages+=@(@{name='Tasks';views=@();worklist=@{processFolder=$trial.process.Split
 $mainFlow=New-Flow $recordView $false
 $dependent=@($pages|Where-Object {$_.name -notin 'Home',$main,'Tasks','About'}|ForEach-Object {$_.name})
 foreach($r in $mainFlow.rules){
+ if($r.refresh.Contains("$code.Register") -and $r.source -notin $filters){
+  $r.transfers=$r.transfers+@{dlbFilterSource='#';dlbFilterValue='#'}
+ }
  if($r.verb -eq 'New'){$r.hideTabs=$dependent}
  if($r.verb -in 'Open','Save','SendCase'){$r.revealTabs=$dependent}
 }
@@ -271,10 +292,7 @@ $homeTitles=@{}
 foreach($name in $formViews){$homeTitles[$name]=$titles[$name]}
 $homeForm=[ordered]@{name=$homeName;views=$formViews;tabs=$pages;options=@();behaviors=@();viewTitles=$homeTitles
  preFill=@{enabled=$false;disabledReason='New, open and submit have separate commands.'};commandFlow=$mainFlow}
-$homeForm.connections=@(@{source=$chart;chart='chtStates';event='ChartClick';actions=@(
- @{view="$code.Register";method='List';filterParameter='StateIn'},
- @{view="$code.Start";clearSearch='txtFind'}
-)})
+$homeForm.connections=$chartLinks
 $forms=@($homeForm)
 if($pagesByKey.Insights){. "$PSScriptRoot/../assets/records/spending.ps1"}
 if($pagesByKey.Setup){. "$PSScriptRoot/../assets/records/setup.ps1"}
@@ -341,21 +359,22 @@ foreach($ui in $document.application.forms){
   $ui.untitledViews[$item.name]='The native chart has its own heading.'
  }
  foreach($name in $ui.views){
-  if($name -in "$code.Inbox","$code.Summary"){$ui.viewSettings[$name]=@{collapsible=$true;collapsed=$true}}
+  if($name -eq "$code.Inbox" -or $name -in $filters){$ui.viewSettings[$name]=@{collapsible=$true;collapsed=$true}}
   elseif($name -eq "$code.Work calendar"){$ui.viewSettings[$name]=@{collapsible=$true}}
   else{$ui.viewSettings[$name]=@{collapsible=$false}}
  }
 }
 foreach($v in $views|Where-Object type -ceq 'list'){
  $technical=@($v.properties|Where-Object {$_ -in 'RecordId','StageId','DocumentId','WorkId','DefinitionId','DefinitionRevision','LineId','CaseId','ActiveSelection','OptionalSelection','PendingSelection','Retirable','InviteSelection','RevokeSelection'})
+ if($v.name -eq "$code.Register"){$technical+=$filterOnly}
  if($technical){$v.selectionOnly=$technical}
  $v.listSettings=@{multiSelect=$false;filtering=$false;paging=$true;pageSize=10}
  if($v.name -eq "$code.Inbox"){$v.listSettings.pageSize=4}
  if($v.name -eq "$code.Definition"){$v.propertyLabels=@{Caption='Stage';Routing='Role';DurationDays='Days';StageType='Type'}}
  if($v.name -eq "$code.Work calendar"){$v.propertyLabels=@{TaskName='Stage';StartDate='Assigned';EndDate='Due';Progress='Done %'}}
- if($v.name -in "$code.Summary","$code.Claim breakdown"){$v.listSettings=@{filtering=$false;paging=$false;multiSelect=$false}}
+ if($v.name -in $filters -or $v.name -eq "$code.Claim breakdown"){$v.listSettings=@{filtering=$false;paging=$false;multiSelect=$false}}
  # Use the mandatory toolbar for a single semantic label on static sections.
- if($v.name -notin "$code.Work calendar","$code.Inbox","$code.Summary"){
+ if($v.name -notin "$code.Work calendar","$code.Inbox" -and $v.name -notin $filters){
   $v.listSettings.toolbarLabel=$titles[$v.name]
   foreach($ui in $document.application.forms|Where-Object {$v.name -in $_.views}){
    $ui.viewTitles.Remove($v.name)

@@ -13,7 +13,7 @@ $views+=@([ordered]@{name=$metricName;type='capture';smartObject=($stem+'Indicat
 $titles[$metricName]='At a glance'
 $views+=@([ordered]@{name=$amountName;type='capture';smartObject=($stem+'ByState');properties=@('Status','Amount')
  methods=@();defaultListMethod='List';options=@();responsive=$true
- charts=@(@{controlType='DynamicChart';name='chtTotals';title="Claim amounts by status ($currency)";type='column'
+ charts=@(@{controlType='DynamicChart';informationOnlyReason='Read-only totals by claim status. The adjacent table shows the same amounts.';name='chtTotals';title="Claim amounts by status ($currency)";type='column'
  categoryProperty='Status';valueProperty='Amount';height=280;showLabels=$true;valueDecimals=2;emptyState='No claim amounts available.'})})
 $titles[$amountName]='Claim amounts'
 Add-List 'Claim breakdown' "Amounts by status ($currency)" ByState @('Status','Total','Amount')

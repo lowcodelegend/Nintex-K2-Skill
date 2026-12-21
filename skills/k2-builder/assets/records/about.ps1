@@ -33,9 +33,9 @@ Add-Panel "$code.Help" "About $($spec.title)" @(
   Row-Of (Cell lblPolicyTour Label 'Managers use Settings to change reviews for future submissions. Each submission copies the current plan. To add a review to one running case, use Progress instead.')
  }
  if($pagesByKey.Schedule){
-  Row-Of (Cell lblTour Label 'To see what is due, open Stage deadlines from Home. Compare up to 60 assignments you can see. Return Home and open a record. Progress includes pending stages. History shows earlier decisions.')
+  Row-Of (Cell lblTour Label 'On Home, pick a bar or filter to replace a search. Reset shows all records you can see. Open Stage deadlines to compare up to 60 assignments. Open a record to see pending stages in Progress and past decisions in History.')
  }else{
-  Row-Of (Cell lblTour Label 'To explore without saving, open a record on Home. Progress shows its actual stages, owners and deadlines. History shows what happened. A draft has no active review.')
+  Row-Of (Cell lblTour Label 'On Home, pick a bar or filter to replace a search. Reset shows all records you can see. Open a record to see stages, owners and deadlines in Progress and decisions in History. A draft has no active review.')
  }
  Row-Of (Cell lblInstructions Label 'Try it on your own')
  if($demoPreview){

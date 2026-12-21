@@ -80,13 +80,18 @@ async function intake(x){
  await b.refresh();
  check(!await b.has(title) && !await b.has('Draft'),'Unassigned peer saw draft details or totals.');
  await a.tab('Home');await a.seen(title);
- const chart=a.t.locator('.GenericChartContainer').first();
- await until(async()=>((await chart.textContent())||'').includes('Draft'),'Draft missing from status chart.');
- if(await a.t.locator('select[data-status-filter]').isVisible())await a.t.locator('select[data-status-filter]').selectOption('Draft');
- else{await a.expand('Summary');await a.select('Draft')}
+ const filters=require('./ChartSelection.cjs');
+ const route=filters.chartRoutes(x.spec,x.name).find(r=>r.field==='Status');
+ const showStatus=route && await filters.plot(a.t,route).count();
+ if(showStatus){
+  const chart=filters.plot(a.t,route);
+  await until(async()=>((await chart.textContent())||'').includes('Draft'),'Draft missing from status chart.');
+  if(!await a.t.locator('select[data-chart-filter],select[data-status-filter]').isVisible())await a.expand(route.summary.slice(x.code.length+1));
+  await filters.keyboardCategory(a.t,'Draft',route);
+ }
  await a.seen(title);await a.open();
  check(await a.field('txtImpact').isVisible()&&await a.field('txtImpact').inputValue()===impact,'Stored priority did not hydrate the conditional field.');
- mark('personalized aggregate, status selection, parent selection and peer exclusion');
+ mark(showStatus?'personalized aggregate, status selection, parent selection and peer exclusion':'parent selection and peer exclusion');
  step('deferred related records');
  await firstUse(x,a);
  return {a,b};

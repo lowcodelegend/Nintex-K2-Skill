@@ -1,14 +1,26 @@
 # The service account can see the database. Each report starts from the same authorized rows.
-Add-Projection Board RecordId @'
+$dimensions=@(& "$PSScriptRoot/dashboard.ps1")
+$inputs=@()
+$matchesByField=@()
+foreach($dim in $dimensions){
+ if($dim.field -cnotmatch '^[A-Za-z][A-Za-z0-9_]{0,62}$' -or $dim.input -cnotmatch '^[A-Za-z][A-Za-z0-9_]{0,62}$' -or
+    $dim.input -match '^(Caller|Access|Mask|Owner|Actor|User|Role|SearchIn$)'){throw 'Expected an ordinary record filter.'}
+ $inputs+="@$($dim.input) nvarchar(60)=NULL"
+ $matchesByField+="(NULLIF(@$($dim.input),N'') IS NULL OR r.$($dim.field)=@$($dim.input))"
+}
+# Keep the existing optional inputs at their original positions.
+$boardArgs=@($inputs[0],'@SearchIn nvarchar(125)=NULL')+@($inputs|Select-Object -Skip 1)
+$boardQuery=@'
 SELECT __MASKS__,r.RecordId,CONVERT(nvarchar(20),CONCAT('__APP__-',RIGHT('000000'+CONVERT(varchar(10),r.RecordId),IIF(r.RecordId<1000000,6,LEN(r.RecordId))))) AS Reference,r.Subject,r.OwnerFqn AS SubmittedBy,r.Department,r.Priority,r.Amount,active.Caption AS CurrentStage,
  CONVERT(nvarchar(10),active.DueDate,23) AS DueDate,r.Status,r.UpdatedAt
 FROM __VISIBLE__ r
 OUTER APPLY(SELECT TOP(1) s.Caption,s.DueDate FROM __APP__.Stage s WHERE s.RecordId=r.RecordId AND s.Cycle=r.Cycle AND s.Status='Active' AND s.Independent=0 ORDER BY s.SortOrder) active
-WHERE (NULLIF(@StateIn,N'') IS NULL OR r.Status=@StateIn)
+WHERE __BREAKDOWNS__
  AND (NULLIF(TRIM(@SearchIn),N'') IS NULL OR CHARINDEX(TRIM(@SearchIn),r.Subject)>0
    OR CHARINDEX(TRIM(@SearchIn),r.Department)>0 OR CONVERT(nvarchar(20),CONCAT('__APP__-',RIGHT('000000'+CONVERT(varchar(10),r.RecordId),IIF(r.RecordId<1000000,6,LEN(r.RecordId)))))=TRIM(@SearchIn) OR r.RecordId=TRY_CONVERT(int,TRIM(@SearchIn)))
 ORDER BY r.UpdatedAt DESC,r.RecordId DESC;
-'@ -Argument '@StateIn nvarchar(60)=NULL, @SearchIn nvarchar(125)=NULL'
+'@
+Add-Projection Board RecordId ($boardQuery.Replace('__BREAKDOWNS__',($matchesByField -join " AND "))) -Argument ($boardArgs -join ', ')
 if($expense -and $spec.spendingReport){
  Add-Projection ByState Status @'
 SELECT __MASKS__,r.Status,COUNT(*) AS Total,SUM(r.Amount) AS Amount
@@ -21,14 +33,12 @@ SELECT __MASKS__,1 AS MetricId,COUNT(*) AS ClaimCount,COUNT(CASE WHEN r.Status='
  FROM __VISIBLE__ r
  HAVING @own=1 OR @review=1 OR @finance=1 OR @manage=1;
 '@
-}else{
- Add-Projection ByState Status @'
-SELECT __MASKS__,r.Status,COUNT(*) AS Total FROM __VISIBLE__ r GROUP BY r.Status ORDER BY r.Status;
-'@
 }
-Add-Projection ByPriority Priority @'
-SELECT __MASKS__,r.Priority,COUNT(*) AS Total FROM __VISIBLE__ r GROUP BY r.Priority ORDER BY r.Priority;
-'@
+foreach($dim in $dimensions){
+ if($dim.report -ceq 'ByState' -and $expense -and $spec.spendingReport){continue}
+ $group=$dim.field
+ Add-Projection $dim.report $group "SELECT __MASKS__,r.$group,COUNT(*) AS Total FROM __VISIBLE__ r GROUP BY r.$group ORDER BY r.$group;"
+}
 Add-Projection Inbox NoticeId @'
 SELECT __MASKS__,n.NoticeId,n.RecordId,CONVERT(nvarchar(20),CONCAT('__APP__-',RIGHT('000000'+CONVERT(varchar(10),r.RecordId),IIF(r.RecordId<1000000,6,LEN(r.RecordId))))) AS Reference,r.Subject,n.EventType,n.Message,n.CreatedAt FROM __VISIBLE__ r
  JOIN __APP__.Notice n ON r.RecordId=n.RecordId WHERE n.Recipient=@Caller ORDER BY n.NoticeId DESC;

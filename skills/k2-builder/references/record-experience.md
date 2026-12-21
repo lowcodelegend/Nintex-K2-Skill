@@ -17,7 +17,7 @@ Sketch the phone layout first. Identify the main object, action and empty state.
 
 | Screen | Default | Check |
 |---|---|---|
-| Home | Put status next to search. Pair useful charts with Recent updates. Keep [essential columns](../../k2-smartforms/references/list-experience.md) visible on phones. | Can keyboard and chart users reach and reset the same records? |
+| Home | Put a grouped filter near search. Pair relevant [breakdowns](native-reporting.md) with Recent updates. Keep [essential columns](../../k2-smartforms/references/list-experience.md) visible on phones. | Can keyboard and chart users reach and reset the same records? |
 | Detail | Show the reference and state once. Show inputs only when editable or when the values explain the record. | Does switching records clear pending reasons, decisions, file content and selection? |
 | Files | One file list. Place a native upload in the header when the form designer, binding and transport support it. Prefer a row download when the server can authorize it at click time. | Does the chosen item, version and allowed action remain obvious after refresh? |
 | People | One scoped directory with participant status and project roles. Select to add **or** remove. For large directories use bounded server search. | Can a participant enumerate anyone else? Can a revoked user still act? |
@@ -28,7 +28,7 @@ Sketch the phone layout first. Identify the main object, action and empty state.
 
 ## Native acceptance before styling
 
-Walk the app in default Modern with both roles before adding a profile. Check narrow screens, keyboard access, empty results, a closed case and a switch between two records. Use one business noun throughout. Reserve round for a resubmission. Show the submitter in results and the signed-in identity only in the header. Match chart heights declaratively and check rendered plot and legend alignment separately. Collapse optional notifications and the keyboard alternative to chart filtering.
+Walk the app in default Modern with both roles before adding a profile. Check narrow screens, keyboard access, empty results, a closed case and a switch between two records. Use one business noun throughout. Reserve round for a resubmission. Show the submitter in results and the signed-in identity only in the header. Match chart heights declaratively and check rendered plot and legend alignment separately. Collapse optional notifications. Label each keyboard filter by its business field. Explain replacement and Reset in About.
 
 Disable dependent tabs until Open, Save or Submit succeeds. Relock on New. Native IsEnabled allowed clicks here. Keep native hide as fallback. Guard pointer and keyboard via HasRecord in the profile. Exclude role-hidden tabs. Use native labels for read-only details. Group exceptional case actions separately and derive availability from role, stage and state. Recheck each write on the server. Require reasons only during the relevant action. Avoid redundant navigation buttons. Group Save and Submit at the bottom, primary last. Test responsive tables below 450 px where cells can stack. Check reading order, wrapping and remaining vertical padding.
 

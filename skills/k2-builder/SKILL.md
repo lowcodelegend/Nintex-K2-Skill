@@ -4,7 +4,7 @@ description: Build, verify, repair or retire self-hosted K2 Five apps across Sma
 ---
 
 # K2 application builder
-Choose [examples and layouts](references/gallery.md) at discovery. Apply [workspace defaults](references/record-experience.md). Test native roles, mobile and denials before styling.
+Choose [examples and layouts](references/gallery.md) at discovery. Apply [workspace defaults](references/record-experience.md). Plan [each breakdown and its filtered records](references/native-reporting.md) together. Test native roles, mobile and denials before styling.
 
 Use [discovery](references/composition.md) for new projects. Ask consequential gaps only. For data first, ask if a wider app is planned. Separate [record access](references/data-first.md), [documents and hosting](references/documents-and-hosts.md) and [presentation waves](references/view-waves.md). Verify native Forms first. For approved CSS or JS use [packaged assets](../k2-style-profiles/references/packaged-assets.md) by default. Leave IIS unchanged. Add the requested Gantt separately.
 

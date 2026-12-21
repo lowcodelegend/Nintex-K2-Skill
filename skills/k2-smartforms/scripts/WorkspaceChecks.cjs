@@ -20,7 +20,7 @@ async function projectBadge(page){
 async function fit(page,width,profile,checkChart=false){
  await page.setViewportSize({width,height:870});
  await wait(750);
- // Wait for both K2 plots to finish resizing before measuring page overflow.
+ // Wait for all visible K2 plots to finish resizing before measuring page overflow.
  if(checkChart&&profile)await until(()=>page.evaluate(()=>Array.from(document.querySelectorAll('.GenericChartContainer')).filter(e=>e.offsetWidth).every(e=>{
    const svg=e.querySelector('svg');
    return svg&&Math.abs(svg.getBoundingClientRect().width-e.getBoundingClientRect().width)<3;
@@ -30,8 +30,8 @@ async function fit(page,width,profile,checkChart=false){
   const form=document.querySelector('.runtime-form'),html=document.documentElement;
   const clip=e=>Math.round(e.scrollWidth-e.clientWidth);
   const tiles=[...document.querySelectorAll('.tab-box-tabs > li a')].filter(visible);
-  const chart=document.querySelector('.GenericChartContainer');
-  const plot=chart?.querySelector('svg');
+  const charts=Array.from(document.querySelectorAll('.GenericChartContainer')).filter(visible);
+  const plots=charts.map(c=>c.querySelector('svg'));
   const bounds=tiles.map(e=>e.getBoundingClientRect());
   function luminance(rgb){
    const [r,g,b]=(rgb.match(/\d+/g)||[]).slice(0,3).map(v=>+v/255).map(n=>n<=.04045?n/12.92:Math.pow((n+.055)/1.055,2.4));
@@ -53,8 +53,9 @@ async function fit(page,width,profile,checkChart=false){
   return {width:innerWidth,overflow:Math.max(clip(form),clip(html)),tabs:tiles.length,
    offscreen:bounds.filter(r=>r.left< -1||r.right>innerWidth+1).length,
    minimum:ratios.length?Math.min(...ratios):null,sampled:ratios.length,
-   chart:inspectChart&&plot?{minFont:Math.min(...[...plot.querySelectorAll('text')].map(e=>parseFloat(getComputedStyle(e).fontSize))),
-     aligned:Math.abs(plot.getBoundingClientRect().width-chart.getBoundingClientRect().width)<3}:null};
+   chart:inspectChart&&charts.length&&plots.every(Boolean)?{count:charts.length,
+     minFont:Math.min(...plots.flatMap(plot=>Array.from(plot.querySelectorAll('text'),e=>parseFloat(getComputedStyle(e).fontSize)))),
+     aligned:plots.every((plot,i)=>Math.abs(plot.getBoundingClientRect().width-charts[i].getBoundingClientRect().width)<3)}:null};
  },checkChart);
  check(audit.overflow<=2&&audit.offscreen===0,'Clipped page or tab at '+width+'px.');
  if(profile){

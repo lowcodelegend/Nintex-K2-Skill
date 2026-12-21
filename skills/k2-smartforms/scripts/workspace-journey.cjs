@@ -24,7 +24,9 @@ journey(async context=>{
   check(await filter.count()===1&&await filter.isVisible(),'Search needs a visible and accessible label.');
   if(charts&&style&&width===1366){
    const summary=await p.t.evaluate(()=>Array.from(document.querySelectorAll('[data-k2-home] > .row')).filter(r=>r.matches('[data-k2-summary="chart"]')||r.hasAttribute('data-updates')).map(r=>r.offsetTop));
-   check(summary.length===3&&Math.max(...summary)-Math.min(...summary)<3,'Recent updates must align with both charts');
+   check(summary.length===audit.chart.count+1,'Expected every chart and the updates list');
+   const first=summary.slice(0,3);
+   check(Math.max(...first)-Math.min(...first)<3,'Misaligned dashboard row');
   }
   const hint=await filter.evaluate(e=>{
     const s=getComputedStyle(e),canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');

@@ -45,7 +45,31 @@ foreach($file in 'colours.min.css','workspace.css','workspace.js'){
     if($options.landing -cnotin 'operations','personal','pipeline'){throw 'Invalid landing page.'}
     if($options.preview -and ($Presentation.purpose -ne 'demo' -or $Presentation.access -ne 'roles' -or 'dlbCanSwitch' -notin $formsSpec.application.forms.commandFlow.outputs.CanSwitch)){throw 'Missing trusted preview binding.'}
     if($file -eq 'workspace.js'){
-     $extra=[IO.File]::ReadAllText("$templates/presentation.js").Replace('__OPTIONS__',($options|ConvertTo-Json -Compress))
+     # Read the same chart and keyboard routes as the native Form. Never
+     # guess a field from a caption or collapse a paged or unrelated list.
+     $landing=$formsSpec.application.forms|Where-Object name -ceq "$code.Home"
+     $options.filters=@(foreach($link in $landing.connections|Where-Object event -ceq 'ChartClick'){
+      $read=@($link.actions|Where-Object {$_.filterParameter -and $_.method})
+      $reset=@($link.actions|Where-Object {$_.clearSearch -ceq 'txtFind' -and $_.view -ceq "$code.Start"})
+      if($read.Count -ne 1 -or $reset.Count -ne 1){continue}
+      $source=$formsSpec.application.views|Where-Object name -ceq $link.source
+      $chart=$source.charts|Where-Object name -ceq $link.chart
+      $field=$chart.categoryProperty
+      $binding=$read[0].filterParameter+'=@'+$field
+      $routes=@($landing.commandFlow.rules|Where-Object {$_.refresh.($read[0].view) -ceq $binding})
+      $fallback=@($formsSpec.application.views|Where-Object {
+       $_.name -cin $routes.source -and $_.name -cin $landing.tabs[0].views -and $_.type -ceq 'list' -and
+       $_.smartObject -ceq $source.smartObject -and $_.defaultListMethod -ceq $source.defaultListMethod -and
+       $_.listSettings.paging -eq $false -and $_.listSettings.filtering -eq $false -and $_.properties.Count -eq 2 -and
+       $_.properties[0] -ceq $field -and $_.properties[1] -ceq $chart.valueProperty
+      })
+      if($fallback.Count -ne 1){continue}
+      $labels=@(foreach($key in $fallback[0].properties){
+       if($fallback[0].propertyLabels.$key){$fallback[0].propertyLabels.$key}else{$key}
+      })
+      [ordered]@{key=$link.source+'/'+$link.chart;summary=$fallback[0].name;fields=$labels;tracked=[bool]$reset[0].trackSelection}
+     })
+     $extra=[IO.File]::ReadAllText("$templates/presentation.js").Replace('__OPTIONS__',($options|ConvertTo-Json -Depth 6 -Compress -EscapeHandling EscapeHtml))
      $words=if($options.arabic){Get-Content "$templates/ar.json" -Raw|ConvertFrom-Json -AsHashtable|ConvertTo-Json -Compress}else{'{}'}
      $extra=$extra.Replace('__LEXICON__',$words)
      $template=$template.Replace('/* presentation module */',$extra)

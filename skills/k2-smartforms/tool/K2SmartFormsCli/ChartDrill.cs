@@ -8,6 +8,33 @@ namespace K2SmartFormsCli
 {
     internal static partial class FormPreFillRules
     {
+        // A chart with no connection used to escape all connection checks.
+        // Walk the charts themselves, by View and control, not by caption or ordinal.
+        internal static void CheckChartCoverage(FormDefinition form, IEnumerable<ViewDefinition> views, bool authoring)
+        {
+            var embedded = views.Where(v => form.Views.Contains(v.Name)).ToArray();
+            if (!embedded.Any(v => v.Type == "list")) return;
+            var links = (form.Connections ?? new List<ViewConnection>()).Where(r => r.Event == "ChartClick").ToList();
+            foreach (var view in embedded)
+            foreach (var chart in view.Charts)
+            {
+                var linked = links.Any(r => r.Source == view.Name && r.Chart == chart.Name);
+                var reason = chart.InformationOnlyReason;
+                var key = form.Name + " / " + view.Name + " / " + chart.Name + " (" + chart.CategoryProperty + ")";
+                if (!string.IsNullOrWhiteSpace(reason))
+                {
+                    if (linked) throw new CliException("Remove informationOnlyReason from the interactive chart " + key);
+                    continue;
+                }
+                if (linked) continue;
+                string message = "Missing chart decision on " + key +
+                    ". Bind ChartClick and an equivalent keyboard filter, or document informationOnlyReason on this chart.";
+                if (authoring) throw new CliException(message);
+                // Leave inventory, verification and rollback usable for older publications.
+                Console.WriteLine("CHART REVIEW: " + message);
+            }
+        }
+
         // Bind a chart to the same read path as the keyboard-accessible summary List.
         private static void CheckChartFilter(FormDefinition form, ViewConnection rule, ViewCall call,
             ViewDefinition source, ViewDefinition target, IDictionary<string,ViewDefinition> embedded)
@@ -65,27 +92,51 @@ namespace K2SmartFormsCli
                       @"\A[A-Za-z][A-Za-z0-9_]*=" + Regex.Escape(control) + @"\z"));
         }
 
-        private static int ClearSearchInput(XElement actions,XDocument target,string instance,string control,bool verify,int last)
+        // Capture the category alongside the completed read. This state only
+        // drives presentation, never the scope or identity of a service call.
+        internal static XElement SearchResetParameters(XDocument target, string instance, ViewCall call,
+            ViewConnection rule, string origin, string source)
         {
-            var box = target.Descendants("Controls").Elements("Control").SingleOrDefault(c => (string)c.Element("Name") == control);
-            if (box == null) throw new CliException("Missing search box " + control);
-            var key = (string)box.Attribute("ID");
+            var args = new XElement("Parameters");
+            Action<string,XElement> transfer = (name,param) => {
+                var control=target.Descendants("Controls").Elements("Control").SingleOrDefault(c => (string)c.Element("Name")==name);
+                if(control==null)throw new CliException("Missing filter control "+name);
+                param.Add(new XAttribute("TargetInstanceID",instance),new XAttribute("TargetID",control.Attribute("ID").Value),
+                    new XAttribute("TargetType","Control"));
+                args.Add(param);
+            };
+            transfer(call.ClearSearch,RuntimeState.Literal(""));
+            if(call.TrackSelection)
+            {
+                var category=new XElement("Parameter",new XAttribute("SourceType","ControlProperty"),
+                    new XAttribute("SourceInstanceID",source),new XAttribute("SourceID","CategoryValue"),
+                    new XAttribute("SourceName","CategoryValue"),new XAttribute("SourceDisplayName","Category"),
+                    new XAttribute("SourcePath",origin),new XAttribute("SourcePathName",rule.Chart));
+                transfer("dlbFilterSource",RuntimeState.Literal(rule.Source+"/"+rule.Chart));
+                transfer("dlbFilterValue",category);
+            }
+            return args;
+        }
+
+        private static int ClearSearchInput(XElement actions,XDocument target,string instance,ViewCall call,
+            ViewConnection rule,string origin,string source,bool verify,int last)
+        {
+            var parameters=SearchResetParameters(target,instance,call,rule,origin,source);
             if (!verify)
             {
-                var clear = RuntimeState.Literal("");
-                clear.Add(new XAttribute("TargetInstanceID",instance),new XAttribute("TargetID",key),new XAttribute("TargetType","Control"));
                 actions.Add(new XElement("Action",new XAttribute("ID",NewId()),new XAttribute("DefinitionID",NewId()),
                     new XAttribute("Type","Transfer"),new XAttribute("ExecutionType","Synchronous"),
-                    new XElement("Properties",Property("","Location","State",null,null)),new XElement("Parameters",clear)));
+                    new XElement("Properties",Property("","Location","State",null,null)),parameters));
                 return last;
             }
             var ordered=actions.Elements("Action").ToList();
             var index=ordered.FindIndex(a => (string)a.Attribute("Type") == "Transfer" &&
-                (string)a.Attribute("ExecutionType") == "Synchronous" && a.Descendants("Parameter").Count() == 1 &&
-                a.Descendants("Parameter").Any(p => (string)p.Attribute("TargetInstanceID") == instance &&
-                  (string)p.Attribute("TargetID") == key && (string)p.Attribute("TargetType") == "Control" &&
-                  (string)p.Attribute("SourceType") == "Value" && string.IsNullOrEmpty((string)p.Element("SourceValue"))));
-            if (index <= last) throw new CliException("Search reset missing or out of order on "+control);
+                (string)a.Attribute("ExecutionType") == "Synchronous" &&
+                a.Descendants("Parameter").Count() == parameters.Elements().Count() &&
+                parameters.Elements().All(p => a.Descendants("Parameter").Any(x =>
+                    p.Attributes().All(attr=>(string)x.Attribute(attr.Name)==attr.Value) &&
+                    ((string)x.Element("SourceValue")??"")==((string)p.Element("SourceValue")??""))));
+            if (index <= last) throw new CliException("Search reset missing or out of order on "+call.ClearSearch);
             return index;
         }
     }
