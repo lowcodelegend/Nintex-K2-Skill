@@ -4,7 +4,7 @@ This project-local log captures reusable evidence for improving the K2 skills th
 
 - Initialized: 2026-10-28
 - Last reviewed: 2026-12-21
-- Next learning ID: `K2L-0100`
+- Next learning ID: `K2L-0101`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -1209,3 +1209,14 @@ Pair K2L-0096 with the density checks in K2L-0093. Preserve the initial failure 
 ## Review history - 2026-12-21 native-first application layouts
 
 Recommend K2L-0097 through K2L-0099 together on the feature branch. Recheck file readiness and keyboard handling on K2 upgrades.
+
+### K2L-0100 - Disabled case tabs
+- Owner: $k2-smartforms, $k2-style-profiles
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: Native IsEnabled produced a disabled class but Documents still opened. In a browser-only profile preview, click, Enter and Space stayed on Home. Opening an existing case enabled Documents and New locked it again.
+- Acceptance: Keep scoped tabs visible and disabled until selection. Preserve native hide without scripts and independent server checks. Recheck after Runtime upgrades.
+
+## Review history - 2026-12-21 tab interactions
+
+Recommend K2L-0100 upstream with the record inspection checks. Keep the native fallback until functional disabling is verified.

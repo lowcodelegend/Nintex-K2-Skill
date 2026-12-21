@@ -13,10 +13,27 @@ module.exports=async function experience(x,a){
  const row=p.locator('tr:visible').filter({has:a.txt(title)}).last();
  const ref=(await row.innerText()).match(new RegExp(code+'-[0-9]{6,}'))?.[0];
  check(ref,'No record reference');
+ const dependent=['Documents','History','Progress',expense?'Lines':'People'];
+ const tabFor=name=>p.locator('.form-tabs > .tab-box-tabs a.tab').filter({hasText:new RegExp('^'+name+'$')});
+ if(spec.application.styleProfile){
+  for(const name of dependent){
+   const link=tabFor(name);
+   await until(async()=>await link.isVisible()&&await link.getAttribute('aria-disabled')==='true'&&await link.getAttribute('tabindex')==='-1','Expected disabled '+name);
+  }
+  const docs=tabFor('Documents');
+  await docs.evaluate(el=>el.click());
+  await docs.focus();
+  await p.keyboard.press('Enter');
+  await p.keyboard.press('Space');
+  check(await tabFor('Home').evaluate(el=>el.classList.contains('selected')),'Inactive tab opened');
+ }
  await a.tab('About');
  await a.field('lblRoute').waitFor();
  check(await a.field('lblTerms').isVisible(),'Missing terminology');
  await a.tab('Home');await a.open();
+ if(spec.application.styleProfile)for(const name of dependent){
+  await until(async()=>await tabFor(name).isVisible()&&await tabFor(name).getAttribute('aria-disabled')!=='true','Tab stayed disabled after Open '+name);
+ }
  check(await a.field('lblSubject').isVisible()&&!await a.field('txtSubject').isVisible(),'Expected a read-only summary for the terminal record');
  check(await a.value('lblSubject')===title&&!!await a.value('lblOwner'),'Missing subject or submitter');
  for(const [tab,field] of [['Documents','lblFileContext'],['Progress','lblPlanContext'],['History','lblHistoryContext'],expense?['Lines','lblClaimContext']:['People','lblPeopleContext']]){

@@ -17,6 +17,42 @@
       return;
     }
     var form = forms[0], queued = false, observer;
+    // K2 can still activate a tab carrying its own disabled class.
+    // Limit this enhancement to the generated record workspace.
+    function syncCaseTabs() {
+      var state = form.querySelector('[name="dlbHasRecord"]');
+      if (!state) return;
+      var locked = !/^(true|1)$/i.test(state.textContent.trim());
+      form.querySelectorAll(".tab-box.form-tabs > .tab-box-tabs a.tab").forEach(function (tab) {
+        var label = tab.querySelector(".tab-text");
+        if (!label || !/^(Documents|Lines|History|Progress|People)$/.test(label.textContent.trim())) return;
+        if (locked && !tab.hasAttribute("data-case-locked")) {
+          tab.dataset.caseLocked = JSON.stringify(["tabindex","aria-disabled","title"].map(function (k) { return tab.getAttribute(k); }));
+          tab.setAttribute("aria-disabled","true");
+          tab.setAttribute("tabindex","-1");
+          tab.title = "Open or save a record first";
+        } else if (!locked && tab.hasAttribute("data-case-locked")) {
+          var previous = JSON.parse(tab.dataset.caseLocked);
+          ["tabindex","aria-disabled","title"].forEach(function (k,i) {
+            if (previous[i] === null) tab.removeAttribute(k);
+            else tab.setAttribute(k,previous[i]);
+          });
+          delete tab.dataset.caseLocked;
+        }
+      });
+    }
+    function guardCaseTab(event) {
+      var tab = event.target.closest && event.target.closest("a.tab[data-case-locked]");
+      if (!tab || (event.type === "keydown" && !["Enter"," "].includes(event.key))) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+    if (match[1].toLowerCase() === "home") {
+      ["click","keydown","pointerdown","mousedown","touchstart"].forEach(function (type) {
+        form.addEventListener(type,guardCaseTab,{capture:true,passive:false});
+      });
+      syncCaseTabs();
+    }
     // K2 can measure hidden SVG bars against the previous viewport. Redraw once
     // after the Home chart becomes visible again, never on every DOM mutation.
     var watched, hidden = false, repaint;
@@ -279,6 +315,7 @@
       }
       form.setAttribute("data-k2-workspace", application);
       if (match[1].toLowerCase() === "home") {
+        syncCaseTabs();
         enhanceEditor();
         inlineFiles();
       }
@@ -287,7 +324,7 @@
     form.addEventListener("click", function () { setTimeout(queue,300); });
     window.addEventListener("resize", queue);
     observer = new MutationObserver(queue);
-    observer.observe(form, { childList: true, subtree: true });
+    observer.observe(form, { childList: true, characterData: true, subtree: true });
     window.addEventListener("pagehide", function () { document.removeEventListener("change",trackUpload,true); window.removeEventListener("resize", queue); observer.disconnect(); if (chartObserver) chartObserver.disconnect(); cancelAnimationFrame(repaint); }, { once: true });
     queue();
   }

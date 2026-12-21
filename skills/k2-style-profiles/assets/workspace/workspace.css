@@ -568,3 +568,12 @@ html:not(.designer) [data-k2-workspace="__CODE__"] .editor-cell:has(> :is([name=
   html:not(.designer) [data-k2-workspace="__CODE__"] .root-table:has([name="btnNew"]) > .editor-cell:has(a) { flex: 1 1 42%; }
   html:not(.designer) [data-k2-workspace="__CODE__"] .k2-file-link { min-height: 44px; }
 }
+
+/* Leave the native hide rule intact when the interaction guard is unavailable. */
+html:not(.designer) [data-k2-workspace="__CODE__"] .tab-box.form-tabs a.tab[data-case-locked] {
+  display: block !important;
+  cursor: not-allowed;
+  opacity: .62;
+  filter: grayscale(1);
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] a.tab[data-case-locked] * { cursor: inherit; }
