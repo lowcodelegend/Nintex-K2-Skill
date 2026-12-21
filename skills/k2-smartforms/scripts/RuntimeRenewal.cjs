@@ -8,7 +8,7 @@ const {bind}=require('./K2EdgeAutofill.cjs');
 function isRead(url,root,code){
  if(!/^[A-Z]{3,4}$/.test(code)||root.protocol!=='https:'||url.origin!==root.origin||
    url.username||url.password||url.search||url.hash)return false;
- return ['Home','Schedule','Setup','Corrections','Filters','Details'].some(name=>
+ return ['Home','Desk','Schedule','Setup','Corrections','Filters','Details'].some(name=>
     url.href===new URL('Form/'+code+'.'+name+'/',root).href);
 }
 function trustedShell(shell,base){

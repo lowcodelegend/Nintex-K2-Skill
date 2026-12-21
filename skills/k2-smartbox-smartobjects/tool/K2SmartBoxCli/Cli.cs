@@ -11,7 +11,7 @@ namespace K2SmartBoxCli
         {
             if (args == null || args.Length == 0 || IsHelp(args[0])) { PrintHelp(); return 0; }
             var command = args[0].ToLowerInvariant();
-            if (command == "version") { Console.WriteLine("k2smartbox 0.3.2"); return 0; }
+            if (command == "version") { Console.WriteLine("k2smartbox 0.4.0"); return 0; }
             if (command == "selftest") { SelfTest(); return 0; }
             var options = ParseOptions(args.Skip(1).ToArray());
             var manifest = DeploymentManifest.Load(GetOption(options, "manifest", true));
@@ -66,6 +66,18 @@ namespace K2SmartBoxCli
                     (string)x.Attribute("name") == "Amount" && (string)x.Attribute("sotype") == "decimal" &&
                     (string)x.Attribute("type") == "System.Decimal"))
                 throw new CliException("Self-test native Decimal generation failed.");
+            foreach (var keyType in new[] { "number", "text", "guid" })
+            {
+                definition.Properties[0].Type = keyType;
+                definition.Properties[0].MaxLength = 60;
+                var supplied = XDocument.Parse(SmartBoxDefinitionBuilder.Build(definition, Guid.NewGuid(), Guid.NewGuid(),
+                    "SmartBoxService", "ABC_Request_12345678", Guid.NewGuid()));
+                var key = supplied.Descendants("propertydata").Single(x => (string)x.Attribute("name") == "Id");
+                if ((string)key.Attribute("extendtype") != "UniqueId" ||
+                    !key.Descendants("key").Any(k => (string)k.Attribute("name")=="unique" && k.Value=="true"))
+                    throw new CliException("Caller-supplied keys must use the native UniqueId extender.");
+            }
+            definition.Properties[0].Type = "autonumber";
             var actual = new LiveObject();
             actual.Properties.Add("Id", new LiveProperty { Type = "autonumber", Key = true });
             actual.Properties.Add("Title", new LiveProperty { Type = "text" });

@@ -63,8 +63,8 @@ def run_tool(step, skills, *, log=None, directory=None, inputs=None, live=None, 
 
 def release_info(skills):
     build = run_tool("Release", skills)
-    if build["mode"] != "release" or tuple(map(int, build["suite"].split("."))) < (1, 4, 0):
-        raise ValueError("Use installed K2 suite 1.4.0 or newer for a new application.")
+    if build["mode"] != "release" or tuple(map(int, build["suite"].split("."))) < (1, 12, 0):
+        raise ValueError("Use installed K2 suite 1.12.0 or newer for a new application.")
     return build
 
 
@@ -76,7 +76,7 @@ def inventory(root):
         for child in dirs:
             plain(Path(folder) / child)
         for name in names:
-            if not name.endswith((".json", ".sql", ".zip", ".css", ".js", ".log", ".png")):
+            if not name.endswith((".json", ".csv", ".zip", ".css", ".js", ".log", ".png")):
                 continue
             path = plain(Path(folder) / name)
             manifest[path.relative_to(base).as_posix()] = digest(bytes_of(path, 64*1024**2))
@@ -96,9 +96,10 @@ def optional_review(evidence, skills):
 
 
 def card(metadata, evidence, gate, issues=(), *, unscored=False, blocked=False):
+    evidence.gate = gate
     rows = assess(evidence)
     issues = list(issues) + evidence.issues
-    if evidence.root_error:
+    if evidence.root_error and not (blocked or unscored):
         issues.append(str(evidence.root_error))
     if gate["status"] == "rejected":
         issues.append("Independent receipt validation failed. Check the installed release and saved evidence.")
@@ -108,7 +109,7 @@ def card(metadata, evidence, gate, issues=(), *, unscored=False, blocked=False):
         issues.append("No deployment took place. A valid synthetic submission is required.")
     if evidence.opened == ("native", "Test"):
         try:
-            browser = evidence.obj("evidence/investigation.json")
+            browser = evidence.obj("evidence/journey.json")
             if browser.get("complete") is False and browser.get("stoppedAt"):
                 issues.append("First browser interruption at " + str(browser["stoppedAt"])[:140] + ".")
         except (Missing, Broken, AttributeError):

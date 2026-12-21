@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
-<title>Harbour quality · K2 benchmark</title>
+<title>SmartBox expense claims · K2 benchmark</title>
 <style>
 :root{font:16px/1.5 "Segoe UI",system-ui,sans-serif;color:#142f3c;background:#f1f5f5;--blue:#153b4d;--ink:#102e39;--faint:#526772;--line:#d7e1e3;--pass:#086655;--broken:#a32832;--missing:#825114;--aqua:#54dbc5}
 *{box-sizing:border-box}body,h1,h2,h3,p{margin:0}main,header>div,footer{width:min(1280px,94%);margin:auto}header{color:white;background:#0c2c3a;padding:1.3rem 0 2.5rem;border-top:5px solid var(--aqua)}.row{display:flex;align-items:center;gap:.85rem;flex-wrap:wrap;justify-content:space-between}.eyebrow,.tag{font-size:.73rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase}.eyebrow{color:#94eadb}.tag{color:var(--faint)}
@@ -32,7 +32,7 @@ main{margin-top:-1.3rem;padding-bottom:1.8rem}section,aside,article{border:1px s
 </style></head>
 <body>
 <header><div><div class="row"><div class="eyebrow">K2 &nbsp; / &nbsp; Application benchmark</div><span class="eyebrow" id="version"></span></div>
-<h1>Harbour quality</h1><p>One investigation desk. Two users. <span id="total"></span> checks against the delivered application.</p>
+<h1>SmartBox expense claims</h1><p>Two accounts. One approval workflow. <span id="total"></span> checks across the design and the running app.</p>
 <div id="tools"><label>Attempt<select id="attempt"></select></label>
 <button class="secondary" id="toggle" aria-controls="compare" aria-expanded="false">Compare attempts</button></div>
 </div></header>
@@ -65,11 +65,11 @@ main{margin-top:-1.3rem;padding-bottom:1.8rem}section,aside,article{border:1px s
 </article>
 </div>
 <section id="rules"><details><summary>Scoring, evidence and comparability</summary>
-<p>The percentage is the share of all checks with evidence supporting every required condition. A contradictory result is broken. A missing observation is unverified. Both earn zero. A named baseline preserves its actual score. Changes are shown in percentage points. Reviewer findings can mark an automatic pass as broken. Critical checks cover access, integrity, workflow state and Designer isolation.</p>
+<p>Each check earns two points. Ten checks cover the submitted design and forty require observations from the generated app and the test runner. A contradictory result is broken. A missing observation is unverified. Both earn zero. A named baseline preserves its actual score. Changes are shown in percentage points. Reviewer findings can mark an automatic pass as broken. Critical checks cover access, integrity, workflow state and reconciliation.</p>
 <p>K2 runs the business tests. The installed evidence validator is a separate consistency check. A complete, valid runner record can still miss a business requirement. Host problems, intervention and changes of release must be reviewed before attributing failures to a model.</p>
-<p>One check uses simulated external repositories and embedded hosts. All package analysis is local. The visual checks cover sampled contrast and layout. They cannot certify accessibility or judge visual taste. A score describes an instrumented app and its recorded checks. Publish a model comparison only after recording each model ID and the stable release.</p>
+<p>This pilot covers one claimant and one reviewer who also acts as Finance. Posting files use synthetic data. No money moves. Phone checks sample layout and basic keyboard navigation. They cannot certify accessibility. The model writes the design and the installed skills generate the app. Publish a model comparison only after recording each model ID and the stable release.</p>
 <p id="ids" class="small mono"></p></details></section></main>
-<footer>Harbour quality · Offline scorecard · No external requests</footer>
+<footer>SmartBox expense claims | Offline scorecard | No external requests</footer>
 <script type="application/json" id="dataset">__K2_RESULTS__</script>
 <script>
 'use strict';
@@ -121,7 +121,7 @@ function costs(m){
  const t=m.metrics;
  $('cost').hidden=!t;
  if(!t)return;
- $('meter').textContent={codex:'Codex CLI',operator:'Operator supplied',unavailable:'No model counters'}[t.origin]||'';
+ $('meter').textContent={codex:'Codex CLI',opencode:'OpenCode CLI',operator:'Operator supplied',unavailable:'No model counters'}[t.origin]||'';
  const stats=$('costStats');
  stats.replaceChildren();
  for(const [label,value] of [['Elapsed',seconds(t.wallSeconds)],['Active',seconds(t.activeSeconds)],['Total tokens',usage(t,'total_tokens')],

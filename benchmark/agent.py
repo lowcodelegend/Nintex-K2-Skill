@@ -15,13 +15,15 @@ from measure import REPORTED, since, task, tokens
 HERE = Path(__file__).resolve().parent
 CONTEXT = (
     "k2-builder/SKILL.md",
-    "k2-builder/references/benchmarks.md",
-    "k2-builder/references/composition.md",
-    "k2-builder/references/stage-composition.md",
-    "k2-builder/references/view-waves.md",
-    "k2-builder/assets/patterns/equipment.json",
-    "k2-builder/assets/patterns/expense-desk.json",
-    "k2-builder/assets/patterns/investigation-desk.json",
+    "k2-builder/references/smartbox-expenses.md",
+    "k2-builder/references/native-reporting.md",
+    "k2-builder/references/native-access.md",
+    "k2-smartbox-smartobjects/SKILL.md",
+    "k2-smartbox-smartobjects/references/manifest.md",
+    "k2-smartbox-smartobjects/assets/smartbox-manifest.template.json",
+    "k2-smartforms/SKILL.md",
+    "k2-smartforms/references/master-detail.md",
+    "k2-workflows/SKILL.md",
 )
 
 
@@ -37,15 +39,15 @@ def save(path, obj):
 
 # Split mode measures three independent model calls on the same request. No previous answers are fed back.
 PARTS = {
-    "design": (("shortCode", "title", "pattern", "synthetic", "applicationDesign"), ()),
-    "workflow": (("stagePlan", "requireDocument"), ("revisedSubjectHint",)),
-    "examples": (("exampleCase",), ()),
+    "design": (("shortCode", "title", "pattern", "synthetic", "applicationDesign", "model", "methods"), ()),
+    "workflow": (("workflow", "report"), ()),
+    "policy": (("currency", "financeFrom", "requireDocument", "approvalMatrix", "accounting"), ()),
 }
 
 
 def create_packet(work, skills, code, split=False):
     work.mkdir()
-    problem = bytes_of(HERE / "Harbour.md").decode("utf-8-sig").replace("\r\n", "\n").strip()
+    problem = bytes_of(HERE / "Expenses.md").decode("utf-8-sig").replace("\r\n", "\n").strip()
     context = {}
     for name in CONTEXT:
         raw = bytes_of(skills / name)
@@ -57,7 +59,7 @@ def create_packet(work, skills, code, split=False):
         "You are designing a K2 application for a controlled benchmark. Read the supplied skills/k2-builder/SKILL.md, "
         "relevant references and patterns under this working directory. Use only read operations on these supplied files. "
         "Do not access parent directories, other workspaces, infrastructure, credentials or services. "
-        "Your one submission is the complete JSON brief accepted by the installed Invoke-K2Qualification.ps1 -Brief "
+        "Your one submission is the complete JSON brief accepted by the installed Invoke-K2SmartBoxClaims.ps1 -Brief "
         "for the business request below. Return the bare JSON object, without Markdown, commentary, wrapper or commands. "
         "The evaluator will perform actual generation, deployment, browser testing and grading. Do not run them yourself. "
         f"Use shortCode {code}. Only change business choices supported by the supplied skills. "
@@ -188,6 +190,9 @@ def extract(stream):
 
 
 def ask(work, provider, model, effort=None, timeout=480, request='request.md'):
+    if provider == "k2-lmstudio":
+        from opencode_client import ask as local_ask
+        return local_ask(work, model, effort, timeout, request)
     arguments = command(work, provider, model, effort)
     version = subprocess.run(client() + ["--version"], capture_output=True, timeout=20, check=True)
     label = version.stdout.decode("utf-8", errors="replace").strip()
@@ -234,8 +239,8 @@ def parse_answer(raw, code, part='brief'):
     if part in ("brief", "design"):
         if result.get("shortCode") != code:
             raise ValueError("The assigned project code was missing or changed.")
-        if result.get("pattern") != "investigation" or result.get("synthetic") is not True:
-            raise ValueError("The application must be a synthetic investigation.")
+        if result.get("pattern") != "smartbox-expenses" or result.get("synthetic") is not True:
+            raise ValueError("The application must be a synthetic SmartBox expense application.")
     # Bound all strings, reject binary data and credentials. No shell, SQL or script field is accepted.
     def inspect(item, depth=0):
         if depth > 7:

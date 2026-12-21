@@ -182,10 +182,10 @@ namespace K2WorkflowCli
                 "title", "Call Subworkflow", "internalId", 1, "componentId", 30021);
         }
 
-        private static JObject LifecycleResolverEvent(CaseLifecycleSettings settings, SmartObjectMethodDescriptor resolver, string caseIdInput, int externalId, bool mapOutputs)
+        private static JObject LifecycleResolverEvent(CaseLifecycleSettings settings, SmartObjectMethodDescriptor resolver, string caseIdInput, int externalId, bool mapOutputs, int methodId=1)
         {
             var objectReference = "root.externalReferenceDefinitions[{\"internalId\":" + externalId + "}]";
-            var methodReference = objectReference + ".methods[{\"internalId\":1}]";
+            var methodReference = objectReference + ".methods[{\"internalId\":" + methodId + "}]";
             var inputs = new JObject(); AddInput(inputs, resolver, caseIdInput, DataFieldExpression(1), methodReference);
             var outputs = new JObject();
             if (mapOutputs)

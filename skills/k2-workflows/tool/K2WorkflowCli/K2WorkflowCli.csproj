@@ -68,6 +68,7 @@
     <Compile Include="SmartFormsIntegration.cs" />
     <Compile Include="WorkflowJsonBuilder.cs" />
     <Compile Include="WorkDispatch.cs" />
+    <Compile Include="SmartBoxReview.cs" />
     <Compile Include="StageWorkflowManifest.cs" />
     <Compile Include="StageWorkflowBuilder.cs" />
     <Compile Include="ReviewCycle.cs" />

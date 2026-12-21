@@ -49,7 +49,7 @@ The installer checks the ZIP checksum. Use `-Force` to back up and replace insta
 
 ## Model compatibility
 
-The [Harbour benchmark](benchmark/README.md) accepts Codex CLI providers, including local models, and JSON submissions from other coding agents. It scores 50 application checks and tracks time, retries and tokens by task. Choose a baseline to compare runs. Model results will follow a stable release.
+The [expense claims benchmark](benchmark/README.md) tests SmartBox modelling, SmartForms, permissions, approval routing and reconciliation. Compare Codex, OpenCode with LM Studio, or JSON submissions. Each scorecard lists the results, evidence, time, retries and reported tokens by task. Model results will follow a stable release.
 
 ## Supportability
 

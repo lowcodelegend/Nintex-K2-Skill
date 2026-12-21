@@ -1,6 +1,6 @@
 # Deliver workspace styling through K2
 
-The [independent builds](l5-results.md) ran on 1.3.1. This follow-up changes delivery of optional custom CSS and JavaScript in 1.4.0. The retained Harbour quality application exercised the new route after acceptance. The change has L4 evidence. It did not trigger three additional application builds.
+The [independent builds](l5-results.md) ran on 1.3.1. This follow-up changes delivery of optional custom CSS and JavaScript in 1.4.0. The investigation application exercised the new route after acceptance. The change has L4 evidence. It did not trigger three additional application builds.
 
 ## What changed
 
@@ -17,7 +17,7 @@ The migration checked the saved profile, consumers, checkout and actual file has
 
 Both signed-in users loaded the new files without requests to the previous location. Owner and reviewer schedules showed six and zero rows respectively. At 1366 and 375 pixels all seven tabs were within bounds. The lowest measured solid-background contrast was 6.67:1 in both samples. With the profile script blocked, native creation remained visible. Both the schedule and resource control passed a simultaneous Designer check with zero differences over 695 sampled elements. The 38 Form, View and SmartObject identities and versions were unchanged.
 
-The Control CLI observed zero direct placement dependencies and three profile links. A read-only removal check refused the linked control. The new local plan listed 43 definitions including the two controls and no data. The earlier 41-definition result counted the Gantt ZIP separately. No Harbour archive or target deployment was requested. The K2 filename handler is internal. Check compatibility after upgrades and on each target.
+The Control CLI observed zero direct placement dependencies and three profile links. A read-only removal check refused the linked control. The new local plan listed 43 definitions including the two controls and no data. The earlier 41-definition result counted the Gantt ZIP separately. No application archive or target deployment was requested. The K2 filename handler is internal. Check compatibility after upgrades and on each target.
 
 The migration then verified no remaining links across 19 visible Style Profiles and removed the old project-specific mapping and its three hash-checked files. Designer and Runtime worked after the change. The first short Designer check timed out during warm-up. No shared mapping was created. Default Web Site was unchanged.
 

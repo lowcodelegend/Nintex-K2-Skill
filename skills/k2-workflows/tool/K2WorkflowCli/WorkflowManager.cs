@@ -401,6 +401,11 @@ namespace K2WorkflowCli
             if (!id.HasValue) throw new CliException("Saved HTML5 workflow JSON was not found.");
             var info = GetProcessInfo(id.Value);
             var root = WorkflowJsonBuilder.ParseAndValidate(GetStringProperty(info, "Json"), _manifest.Workflow.Name);
+            if(_manifest.Workflow.Kind=="smartbox-review")
+            {
+                WorkflowJsonBuilder.CheckSmartBoxGraph(root,_manifest.Workflow);
+                Console.WriteLine("Verified native SmartBox claim routing, three task destinations and correction loop.");
+            }
             if (string.Equals(_manifest.Workflow.Kind,"dispatch",StringComparison.OrdinalIgnoreCase))
             {
                 WorkflowJsonBuilder.VerifyDispatch(root,_manifest.Workflow);

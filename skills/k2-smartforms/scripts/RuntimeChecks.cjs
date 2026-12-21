@@ -64,7 +64,9 @@ async function journey(run){
      await t.waitForTimeout(450);
      return t;
    };
-   const task=async(source,launch)=>{
+   const task=async(source,launch,screen='Task')=>{
+     check(screen==='Task'||(contract.kind==='smartbox-expenses'&&['Manager','Finance','Correction'].includes(screen)
+       &&spec.application.forms.some(f=>f.name===code+'.'+screen)),'Unknown task page.');
      check(opened.includes(source),'Unowned launch source.');
      const previous=new Set(context.pages());
      const popup=source.waitForEvent('popup',{timeout:12500}).catch(()=>null);
@@ -73,7 +75,7 @@ async function journey(run){
      check(t && !previous.has(t),'Expected a new task window.');
      opened.push(t);
      t.setDefaultTimeout(8000);
-     const pathName=new URL('Form/'+code+'.Task/',root).pathname;
+     const pathName=new URL('Form/'+code+'.'+screen+'/',root).pathname;
      await t.waitForURL(u=>u.origin===root.origin&&u.pathname===pathName,{timeout:18000,waitUntil:'domcontentloaded'})
        .catch(()=>{throw Error('Task window changed. Check authentication and current allocation before continuing.')});
      check(await t.opener()===source,'Unexpected task opener.');
@@ -84,7 +86,7 @@ async function journey(run){
    const client={bridge,open,verify,task,principal};sessions.set(key,client);
    // An unrelated, discarded tab can block CDP evaluation indefinitely and can show
    // stale identity state. Only inspect new pages opened for this project.
-   const probe=await open(code+'.Home');
+   const probe=await open(code+(key==='peer'&&contract.kind==='smartbox-expenses'?'.Desk':'.Home'));
    await probe.close();
    mark(key+' identity');
    return client;
@@ -96,7 +98,7 @@ async function journey(run){
  }catch(e){
    evidence.stoppedAt=stage;save();
    // Avoid serializing arbitrary page contents or login redirects into test logs.
-   const reason=e.name==='TimeoutError'?'UI timeout '+(e.stack.match(/(?:register-journey|register-editors|register-style|RegisterList|register-pages|record-pages|record-journey|record-escalation|record-intake|RecordSession|RuntimeChecks|RecordInvestigation|RecordExpense).cjs:[0-9:]+/)||[''])[0]:(e.message||'unknown').split('\n')[0].replace(/https?:\/\/\S+/g,'[url]').slice(0,158);
+   const reason=e.name==='TimeoutError'?'UI timeout '+(e.stack.match(/(?:register-journey|register-editors|register-style|RegisterList|register-pages|record-pages|record-journey|record-escalation|record-intake|RecordSession|RuntimeChecks|RecordInvestigation|RecordExpense|expense-journey|ExpensePanel).cjs:[0-9:]+/)||[''])[0]:(e.message||'unknown').split('\n')[0].replace(/https?:\/\/\S+/g,'[url]').slice(0,158);
    console.error('STOP '+stage+' — '+reason);process.exitCode=1;
  }finally{
    for(const t of opened.reverse())if(!t.isClosed())await t.close().catch(()=>{});

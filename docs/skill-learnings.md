@@ -4,7 +4,7 @@ This project-local log captures reusable evidence for improving the K2 skills th
 
 - Initialized: 2026-10-28
 - Last reviewed: 2026-12-21
-- Next learning ID: `K2L-0109`
+- Next learning ID: `K2L-0112`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -1300,3 +1300,31 @@ Recommend K2L-0106 on the application branch across builder, SmartForms and Styl
 ## Review history - 2026-12-21 Dashboard filters
 
 Recommend K2L-0108 as an upstream code change on the application branch across Builder, SmartForms and Style Profiles. This extends K2L-0065 to cover missing connections. English and Arabic Profile checks covered the grouped picker and About. Keep K2L-0005, K2L-0008, K2L-0011 and K2L-0013 with their existing owners. The additional SmartBox grouping was validated offline. The live two-account exercise used the protected SQL app.
+
+### K2L-0109 - Check SmartBox method grants through an actual caller
+
+- Owner: $k2-smartbox-smartobjects, $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: A grant list saved under the public SmartObject alias read back successfully but a read-only operator could still save. Using the service object name from live service metadata produced SecurityException on the same-value policy Save. Two separate browser accounts exercised the allowed paths and direct URL denials. Whole-object permissions apply to the store, with no per-claimant row isolation implied.
+- Acceptance: Bind the public GUID and underlying name, compare grants before and after, test an allowed read followed by a prohibited same-value operation on synthetic data, and remove only captured grants on retirement. Reconcile membership changes or reassess the pattern before adding another claimant.
+
+### K2L-0110 - Exercise Query parameters, manual keys and property mappings
+
+- Owner: $k2-smartbox-smartobjects, $k2-smartforms, $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: K2 accepted Query metadata with @Ref but rejected it when executing the Query. A supplied Review key also needed the UniqueId extender. A Form sent no SmartBox value when a standard property was bound like a command parameter. The native pilot passed after using ClaimKey, executing each Query, matching system field names and passing keys from its parent Form.
+- Acceptance: Keep generated and supplied key metadata separate. Plan and read back each binding, test with a real parent key, and run a typed Query with representative safe arguments before publication. A replacement View or Form needs fresh identity and permission checks.
+
+### K2L-0111 - Keep one method collection for each workflow SmartObject
+
+- Owner: $k2-workflows, $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: Referencing Create and Save through separate method collections for the same SmartObject failed to publish. A shared collection let a single native workflow route through both reviewers and correction. The calibration ran five claims in several focused checks, seven rounds, eleven line snapshots, fifteen decisions and two local exports. The workflow changed between checks. This is calibration evidence only.
+- Acceptance: Merge references by system name and method, check the deployed workflow and actual task outcomes, and require a clean independent run for a score. Reconcile process IDs, frozen policy, receipts and terminal statuses before export. Keep the accounting file local.
+
+## Review history - 2026-12-21 SmartBox expense claims
+
+Recommend K2L-0109 through K2L-0111 together for the native builder and affected CLIs. The disposable calibration project and its scoped permissions were retired. Preserve K2L-0005, K2L-0008, K2L-0011 and K2L-0013 for their existing owners. Multi-claimant isolation, a third reviewer and real ledger delivery are outside this pilot.

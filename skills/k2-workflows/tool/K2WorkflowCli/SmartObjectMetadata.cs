@@ -159,6 +159,8 @@ namespace K2WorkflowCli
             {
                 case "autonumber": return "autoNumber";
                 case "datetime": return "dateTime";
+                case "date": return "date";
+                case "file": return "file";
                 case "decimal": return "decimal";
                 case "number": return "number";
                 case "yesno": return "yesNo";

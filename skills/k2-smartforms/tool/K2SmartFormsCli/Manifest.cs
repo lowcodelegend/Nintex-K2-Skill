@@ -1066,6 +1066,7 @@ namespace K2SmartFormsCli
         public List<string> Methods { get; set; }
         public string DefaultListMethod { get; set; }
         public bool FormDrivenList { get; set; }
+        public string FormListParameter { get; set; }
         public ListSearchDefinition ListSearch { get; set; }
         public ListSettings ListSettings { get; set; }
         public List<string> Options { get; set; }

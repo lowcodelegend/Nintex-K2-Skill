@@ -75,3 +75,7 @@ Ordinary updates remain additive and reject property type/key changes. An explic
 Every entry must name a declared non-key Decimal property. The plan prints the exact widening; no other type transition, key change or property removal is authorized. Save a native data snapshot and prove the change against a disposable object before correcting a populated solution. Verification requires the resulting live type to be Decimal; the allowlist does not waive drift. Re-running after success is idempotent. The CLIs use invariant numeric parsing for K2 wire values regardless of the Windows decimal separator.
 
 The CLI publishes the native SmartBox methods `Create`, `Save`, `Delete`, `Load`, and `GetList`.
+
+### Supplied keys
+
+A key supplied by the caller uses the native `UniqueId` extender. Generated keys use `UniqueIdAuto`. The CLI derives this from the declared type and key. For a review keyed by an existing numeric claim, keep that key as Number and check Create, Load and Save using a non-sequential value. Verify the parent independently. See [SmartBox method access](../../k2-builder/references/native-access.md) for the limited pilot.

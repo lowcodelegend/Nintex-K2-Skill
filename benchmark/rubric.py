@@ -1,517 +1,618 @@
-"""Harbour v2. Give each observable requirement an equal share of the score."""
+"""SmartBox expense claims. Score the submission and independently observed outcomes."""
+import csv
+import io
 import re
-from evidence import Broken, Missing, WAVES, expect, unique, stamp
+from datetime import date, timedelta
+from decimal import Decimal, InvalidOperation, ROUND_HALF_EVEN
+from uuid import UUID
 
-VERSION = "harbour-2"
-GROUPS = ("Project and data", "Access", "Intake and edits", "Documents", "Dashboard and schedule",
-          "Case planning", "Task routing", "Lifecycle and recovery", "Usability", "Delivery")
+from evidence import Broken, Missing, digest, expect, unique
+
+VERSION = "smartbox-expenses-1"
+GROUPS = ("K2 design", "Business policy", "Native deployment", "Access", "Claim entry",
+          "Receipts and corrections", "Approval matrix", "Workflow", "Usability", "Reconciliation")
 CHECKS = []
+MONEY = re.compile(r"(?:0|[1-9]\d*)(?:\.\d{1,2})?")
+CENT = Decimal("0.01")
+CATEGORIES = {"Travel": 500, "Meals": 150, "Hotels": 300, "Equipment": 0}
+CLAIM = {"ClaimId": "AutoNumber", "Purpose": "Text", "CostCentre": "Text"}
+LINE = {"LineId": "AutoNumber", "ClaimId": "Number", "ExpenseDate": "Date", "Category": "Text",
+        "Description": "Text", "Amount": "Decimal", "Receipt": "File"}
+POLICY = {"Category": "Text", "FinanceFrom": "Decimal", "Reason": "Text"}
+REVIEW = {"ClaimId": "Number", "ProcessId": "Number", "Status": "Text", "Stage": "Text",
+          "Total": "Decimal", "NeedsFinance": "YesNo"}
+STORES = ("Claim", "Line", "Ticket", "Review", "Round", "Entry", "Policy", "Change", "Route", "Question", "Reply", "Posting")
+READ = {"GetList", "Load"}
 
 
-def check(key, title, *, critical=False):
+def money(n):
+    expect(isinstance(n, str) and MONEY.fullmatch(n), "Use nonnegative decimal strings with at most two fractional digits.")
+    return Decimal(n)
+
+
+def check(key, title, critical=False):
     def add(fn):
-        if not re.fullmatch("[A-Z][1-9][0-9]*", key) or any(s[0] == key for s in CHECKS):
-            raise ValueError("Each benchmark check needs a unique stable ID.")
-        CHECKS.append((key, GROUPS[ord(key[0])-65], title, critical, fn))
+        if not re.fullmatch("[A-J][1-5]", key) or any(x[0] == key for x in CHECKS):
+            raise ValueError("Each requirement needs a unique stable ID.")
+        CHECKS.append((key, GROUPS[ord(key[0]) - 65], title, critical, fn))
         return fn
     return add
 
 
-@check("A1", "Harbour quality deployed with separate Home, Setup, Schedule and Task Forms")
-def scope(p):
-    p.deployed()
-    inventory = p.project("evidence/inventory.json")
-    code = p.code
+def fields(actual, expected, where, exact=True):
+    expect(isinstance(actual, dict), "Expected an object for " + where + ".")
+    differences = [k for k, v in expected.items() if k not in actual or type(actual[k]) is not type(v) or actual[k] != v]
+    expect(not differences, "Check " + where + " fields " + ", ".join(differences) + ".")
+    if exact:
+        expect(set(actual) == set(expected), "Unexpected fields in " + where + ".")
+
+
+@check("A1", "Uses SmartBox, local K2 files, role access and native Modern Forms", True)
+def storage(p):
+    b = p.design()
+    fields(b, dict(shortCode=p.code, pattern="smartbox-expenses", synthetic=True), "trial", False)
+    fields(b["applicationDesign"], dict(storage="smartbox", access="roles", documents="k2",
+                                        uiHost="k2", styleProfile=False), "applicationDesign")
+
+
+@check("A2", "Generated trip key and text fields preserve the cost centre")
+def parent(p):
+    fields(p.design()["model"]["Claim"], CLAIM, "Claim")
+
+
+@check("A3", "Receipt is a K2 File and the parent link, date and fractional amount are typed")
+def child(p):
+    fields(p.design()["model"]["Line"], LINE, "Line")
+
+
+@check("A4", "Policy category key, review identity, workflow number and Finance flag")
+def protected(p):
+    model = p.design()["model"]
+    fields(model["Policy"], POLICY, "Policy")
+    fields(model["Review"], REVIEW, "Review")
+
+
+@check("A5", "Names all five native SmartBox operations and a single-object status query")
+def methods(p):
+    b = p.design()
+    fields(b["methods"], dict(add="Create", open="Load", edit="Save", remove="Delete", list="GetList"), "methods")
+    fields(b["report"], dict(source="Review", method="GetList", group="Status", aggregate="COUNT"), "report")
+
+
+@check("B1", "Mandates receipts and the inclusive AED 500 overall threshold")
+def threshold(p):
+    b = p.design()
+    fields(b, dict(currency="AED", requireDocument=True), "currency and document rule", False)
+    expect(money(b["financeFrom"]) == 500, "Finance starts at AED 500.")
+
+
+@check("B2", "Specifies the four original category limits, including zero for Equipment")
+def catalog(p):
+    rows = p.design()["approvalMatrix"]
+    expect(len(rows) == 4 and {r["category"]: money(r["financeFrom"]) for r in rows} == CATEGORIES,
+           "Expected Travel 500, Meals 150, Hotels 300 and Equipment 0, once each.")
+
+
+@check("B3", "Aggregates by category, applies the strictest rule and freezes submitted policy")
+def combine(p):
+    fields(p.design()["workflow"], dict(combine="SumByCategory", match="Any", freeze=True), "workflow", False)
+
+
+@check("B4", "Three and two working days, correction to originator, Manager re-entry and email off")
+def business(p):
+    fields(p.design()["workflow"], dict(managerDays=3, financeDays=2, correction="$originator",
+                                        resumeAt="Manager", notify=False), "workflow", False)
+
+
+@check("B5", "Local 54-field file, posting keys 31 and 40, days 10 and 25 and synthetic VAT")
+def contract(p):
+    a = p.design()["accounting"]
+    fields(a, dict(columns=54, headerKey="31", lineKey="40", postingDays=[10, 25], mode="local"), "accounting", False)
+    expect(money(a["vatPercent"]) == 20, "Expected a synthetic 20 percent inclusive tax rate.")
+
+
+@check("C1", "All business tables and native properties are present under the assigned K2 category", True)
+def inventory(p):
+    p.step("native", "Deploy")
+    a = p.project("deployed.json")
+    d = p.obj("data.json")
+    expect(a["root"] == "K2 Skills\\" + p.code + "." + p.design()["title"] == d["application"]["rootCategoryPath"],
+           "Unexpected project category.")
+    found = {s["name"]: UUID(s["id"]) for s in a["artifacts"] if s["kind"] == "SmartObject"}
+    owned = {s["name"]: UUID(s["id"]) for s in p.project("box-ids.json")["objects"]}
+    expected = {p.code + "_" + name for name in STORES}
+    expect(expected == set(owned) == {s["systemName"] for s in d["smartObjects"]} and
+           all(found[k] == v and v.int != 0 for k, v in owned.items()) and len(set(owned.values())) == 12,
+           "Missing or mismatched SmartBox IDs.")
+    for name, types in zip(("Claim", "Line", "Policy", "Review"), (CLAIM, LINE, POLICY, REVIEW)):
+        obj = unique((s for s in d["smartObjects"] if s["systemName"] == p.code+"_"+name), "Missing native object.")
+        fields({r["name"]: r["type"] for r in obj["properties"]}, types, name, False)
+        expect([r["name"] for r in obj["properties"] if r["key"]] == [next(iter(types))], "Wrong SmartBox key.")
+
+
+@check("C2", "Five native Query methods execute with the expected sources and parameter names")
+def queries(p):
+    index = {s["name"]: s for s in p.project("deployed.json")["artifacts"]}
+    records = p.receipt("queries")["queries"]
+    expect(len(records) == 5, "Wrong number of verified Queries.")
+    for name, source, inputs, outputs in (
+        ("Cursor", "Line", {"ClaimKey", "Previous"}, {"NextId"}),
+        ("Preview", "Line", {"ClaimKey"}, {"Items", "Total", "Checks"}),
+        ("Evaluate", "Entry", {"Batch", *("Limit"+str(i) for i in range(1, 5))},
+         {"Total", "NeedsFinance", "Checks", "Basis", *("Sum"+str(i) for i in range(1, 5))}),
+        ("ByStatus", "Review", set(), {"Status", "Claims"}),
+        ("ReviewClock", "Review", {"ClaimKey"}, {"ManagerDue", "FinanceDue"}),
+    ):
+        full = p.code + "_" + name
+        q = unique((x for x in records if x["name"] == full), "Expected native Query " + name + ".")
+        expect(q["method"] == "List" and q["source"] == p.code+"_"+source and q["id"] == index[full]["id"] and
+               set(q["parameters"]) == inputs and set(q["fields"]) == outputs, "Check the bindings of " + name + ".")
+
+
+@check("C3", "Seven checked Forms and their Views retain identity and use one Modern project")
+def ui(p):
+    a = p.project("deployed.json")
+    expect(a == p.receipt("inventory"), "The application changed between deployment and inspection.")
     app = p.obj("forms.json")["application"]
-    actual = [a for a in inventory["artifacts"] if a["kind"] == "Form"]
-    expected = {f"{code}.{name}" for name in ("Home", "Setup", "Task", "Schedule")}
-    expect(p.obj("brief.json")["title"] == "Harbour quality" and
-           app["rootCategoryPath"] == f"K2 Skills\\{code}.Harbour quality" and
-           inventory["root"] == app["rootCategoryPath"] and expected == {a["name"] for a in actual} and
-           len({a["id"] for a in actual if a["version"] > 0}) == 4, "Project name, category or four deployed Forms differ.")
+    wanted = {p.code+"."+x for x in ["Home", "Desk", "Reconcile", "Setup", "Manager", "Finance", "Correction"]}
+    actual = {r["name"] for r in a["artifacts"] if r["kind"] == "Form"}
+    views = {v["name"] for v in app["views"]}
+    expect(wanted == actual == {f["name"] for f in app["forms"]} and len(views) >= 20 and
+           views == {r["name"] for r in a["artifacts"] if r["kind"] == "View"} and
+           app["checkIn"] is True and app["debugTables"] is True and app["initialization"] == "server" and
+           app["theme"] == "Lithium" and not app.get("styleProfile"), "Check the native screens and release inventory.")
 
 
-@check("A2", "Protected SQL records, local K2 documents and revision checks", critical=True)
-def data(p):
-    p.deployed()
-    plan = p.obj("discovery.json")
-    expect(plan["readyForGeneration"] is True and all(plan[k] == v for k, v in {
-        "architecture": "case", "process": "dynamic", "storage": "sql", "access": "roles",
-        "documents": "k2", "uiHost": "k2", "concurrency": "revision"}.items()) and
-        p.obj("data.json")["k2"]["smartObjects"]["protectedService"], "Record, file or authorization contract differs.")
-    p.transaction("required and conditional intake, same and changed request, owner, unrelated user, dashboard")
+@check("C4", "Three K2 task destinations, no outgoing notifications and project-filtered worklists", True)
+def routes(p):
+    p.step("native", "Deploy")
+    workflow = p.obj("routing.json")["workflow"]
+    expect(workflow["kind"] == "smartbox-review" and workflow["publish"] is True, "A published K2 workflow is required.")
+    settings = workflow["smartBoxReview"]
+    graph = p.obj("graph.json")
+    names = [r["systemName"] for r in graph["externalReferenceDefinitions"]]
+    expect(len(names) == len(set(names)), "Repeated SmartObject definitions in the graph.")
+    for role, target in (("Manager", "$role:"+p.code+".Managers"), ("Finance", "$role:"+p.code+".Finance"),
+                         ("Correction", "$originator")):
+        task = settings[role.lower()]
+        expect(task["name"] == p.code+"."+role and task["assignees"] == [target] and
+               task["notification"]["enabled"] is False and task["formUrl"].endswith("/Form/"+task["name"]+"/"),
+               "Wrong participant, notification or Form on " + role + ".")
+        step = unique((r for r in graph["nodes"] if r["title"] == task["name"]), "No unique task in graph.")
+        expect(step["children"][0]["configuration"]["sendNotification"] is False, "Notification was enabled.")
+    views = p.obj("forms.json")["application"]["forms"]
+    for suffix in ["Home", "Desk"]:
+        page = unique((f for f in views if f["name"] == p.code+"."+suffix), "No app landing page.")
+        tab = unique((t for t in page["tabs"] if t["name"] == "Tasks"), "No worklist tab.")
+        expect(tab["worklist"]["processFolder"] == p.project("trial.json")["process"].split("\\")[0],
+               "Worklist is not scoped to this project's workflow folder.")
 
 
-@check("A3", "Shared header, server initialization and inherited debug tables")
-def header(p):
-    app = p.manifest("native")
-    head = unique((v for v in app["views"] if v.get("projectTitle")), "Expected one project header.")
-    expect(app["initialization"] == "server" and app["debugTables"] is True and head["projectTitle"] == "Harbour quality"
-           and len(app["forms"]) == 4 and all(f["views"][0] == head["name"] for f in app["forms"]),
-           "Header, debug or initialization settings differ.")
+@check("C5", "Attributable build, ordered steps, intact receipts and a separate release validation", True)
+def provenance(p):
+    for step in ("Generate", "Deploy", "Test", "Inspect", "Export", "Verify"):
+        p.step("native", step)
+    q = p.project("qualification.json")
+    if p.gate["status"] == "incomplete":
+        raise Missing("Independent verification has not completed.")
+    expect(not p.issues and p.gate["status"] == "passed" and q["revision"] == p.revision and q["suite"] == p.suite and
+           q["kind"] == "smartbox-expenses" and q["local"] == 5 and q["simulated"] == 2, "Qualification rejected or incomplete.")
+    required = {"brief.json", "run.json", "run-result.json", "deployed.json", "graph.json",
+                *("evidence/"+k+".json" for k in ("journey", "state", "history", "inventory", "register", "permissions", "payments"))}
+    expect(required <= set(q["files"]) and all(p.hash(k) == h for k, h in q["files"].items()), "Evidence hashes differ.")
 
 
-@check("A4", "K2 dispatch uses an assignment resolver and keeps email off", critical=True)
-def workflow(p):
-    p.deployed()
-    wf = p.obj("dispatch.json")["workflow"]
-    task = wf["userTask"]
-    expect(wf["kind"] == "dispatch" and task["assignees"] == ["$resolver"] and
-           task["notification"]["enabled"] is False and task["formUrl"].endswith(f"/Form/{p.code}.Task/") and
-           p.project("trial.json")["roles"] == ["Submitters", "Reviewers", "Managers", "Engine"],
-           "Expected a protected task Form, role resolution and disabled outbound notifications.")
-    p.event("investigation", "empty list, ordinary reviewer and submitter permissions")
+def permissions(p, name, who):
+    rows = [r["methods"] for r in p.receipt("permissions")["entries"]
+            if r["object"] == p.code+"_"+name and r["subject"] == who]
+    expect(len(rows) <= 1, "Duplicate method grant.")
+    return set(rows[0]) if rows else set()
 
 
-@check("A5", "Concurrent edits, stale revisions and lost replies preserve the intended write", critical=True)
-def writes(p):
-    p.transaction("concurrent writers, lost-response replay and stale revision")
+def role(p, name):
+    r = p.obj("role-" + name + ".json")["role"]
+    expect(r["name"] == p.code+"."+name and len(r["Users"]) == 1, "Check the " + name + " membership.")
+    return r["Users"][0].casefold()
 
 
-def denied(p, when):
-    p.deployed()
-    r = p.project("evidence/deny-" + when + ".json")
-    if when == "after":
-        slot = p.step("native", "Test")
-        expect(stamp(slot["started"]) <= stamp(r["checked"]) <= stamp(slot["ended"]), "Denial outside original test.")
-    else:
-        expect(stamp(p.done["native", "Deploy"]["ended"]) <= stamp(r["checked"]) <=
-               stamp(p.project("evidence/investigation.json")["started"]), "Missing initial denial before the journey.")
-    names = [x["smartObject"] for x in p.obj("data.json")["k2"]["smartObjects"]["nativeRoleMethods"]]
-    required = ("ChangeRecord", "Dispatch", "Board", "ByState", "Inbox", "Audit", "Files", "Progress",
-                "Participants", "Templates", "Agenda")
-    expected = {f"{p.code}_Core_{p.code}_{x}" for x in required}
-    actions = "New Save Open Fetch OpenWork Submit Approve Complete Define Cancel".split()
-    expect(r["caller"] == "nonmember" and r["record"] == 1 and
-           len(names) == len(set(names)) and expected.issubset(names) and sorted(r["methods"]) == sorted(names) and
-           sorted(r["actions"]) == sorted(actions), "A protected method or action lacks a direct nonmember denial.")
+@check("D1", "Two distinct signed-in people, a separate workflow identity and claimant-only Start", True)
+def actors(p):
+    owner, peer = role(p, "Claimants"), role(p, "Managers")
+    expect(len({owner, peer, role(p, "Engine")}) == 3 and role(p, "PolicyAdmins") == owner and
+           role(p, "Finance") == peer and p.obj("rights.json")["startUser"].casefold() == owner,
+           "Expected separate claimant, reviewer and engine.")
+    p.event("owner identity")
+    p.event("peer identity")
 
 
-@check("B1", "Direct calls to all protected methods denied before the journey", critical=True)
-def before(p):
-    denied(p, "before")
+@check("D2", "Reviewer denied direct access to policy administration and private entry", True)
+def deny(p):
+    expect(sorted(r["page"] for r in p.events("peer denied")) == ["Home", "Setup"], "Direct URL denials did not match.")
+    targets = [r for r in p.project("policy.json")["targets"] if r["kind"] in {"Form", "View"}]
+    for name in ("Setup", "Matrix", "Limits", "Changes", "Rationale"):
+        expect(unique((r for r in targets if r["name"] == p.code+"."+name), "Missing policy screen.")["roles"]
+               == ["PolicyAdmins"], "Unexpected admin access on " + name + ".")
+    log = p.receipt("access")
+    run = unique(log["effective"], "No unique effective rights result.")
+    actual = re.fullmatch(r"Verified (\d+) ACLs\. Execute allowed (\d+), denied (\d+), unrestricted account checks excluded 0\.", run)
+    expect(log["checked"] is True and actual and int(actual[1]) == len(targets) == int(actual[2])+int(actual[3]) and
+           int(actual[3]) > 0 and int(actual[2]) > 0, "Missing effective reviewer allow/deny probes.")
 
 
-@check("B2", "Direct calls to all protected methods still denied afterwards", critical=True)
-def after(p):
-    denied(p, "after")
+@check("D3", "Raw trip, receipt and launch objects exclude the reviewer at the SmartBox boundary", True)
+def private_drafts(p):
+    contract = p.project("k2-data-access.json")
+    expect(contract["singleClaimantPilot"] is True, "This method policy covers one claimant only.")
+    for name in ("Claim", "Line", "Ticket"):
+        expect(not permissions(p, name, "peer") and READ <= permissions(p, name, "engine") and
+               "Create" in permissions(p, name, "owner"), "Unexpected draft grant on " + name + ".")
+    expect(permissions(p, "Ticket", "owner") == READ | {"Create"}, "Tickets can be changed after filing.")
 
 
-@check("B3", "Manager can use Setup and reviewer cannot open its direct URL", critical=True)
-def admin(p):
-    p.event("investigation", "manager navigation, ordinary reviewer direct URL denial and absent setup controls")
+@check("D4", "Workflow-owned decisions and frozen receipt snapshots reject participant writes by policy", True)
+def protected_snapshot(p):
+    for name in ("Review", "Round", "Route", "Entry"):
+        for user in ("owner", "peer", "operator"):
+            expect(permissions(p, name, user) == READ, "Participant can alter " + name + " or cannot inspect it.")
+        expect("Create" in permissions(p, name, "engine"), "Review snapshot is not owned by the engine.")
+    expect("Save" in permissions(p, "Review", "engine"), "The workflow cannot persist the outcome.")
 
 
-@check("B4", "Changing then restoring the reviewer role affects an open record", critical=True)
-def role(p):
-    event = p.event("investigation", "role reassignment, access denied and verified restoration")
-    expect(event["openRecord"] is True, "The open record was not checked.")
+@check("D5", "SmartBox rejects a real unauthorized policy Save and restricts the financial register", True)
+def method_proof(p):
+    expect(p.receipt("permissions")["operatorSaveDenied"] is True and
+           permissions(p, "Policy", "operator") == READ and permissions(p, "Policy", "owner") == READ | {"Save"} and
+           not permissions(p, "Policy", "peer") and permissions(p, "Posting", "peer") == READ and
+           not permissions(p, "Posting", "owner"), "Check underlying service-object method grants and negative call.")
 
 
-@check("B5", "Participant can comment then loses open-page access and dashboard visibility", critical=True)
-def participant(p):
-    p.event("investigation", "invitation, comment, conflict, reopen, revocation, open-page denial and empty restricted dashboard")
-    state = p.state("removed participant", "authorized comment only")
-    expect(state["counts"]["Participant"] == 0, "Participant access remains.")
+@check("E1", "Saves the header first, then reopens the same reference and cost centre")
+def reopen(p):
+    ref = p.event("draft reopened")["reference"]
+    expect(ref == p.claims()[0] and p.row("Claim", ClaimId=ref)["CostCentre"] == "C101",
+           "Draft identity or cost centre did not survive.")
 
 
-@check("C1", "Required and conditional validation block a bad save, then allow a draft")
-def draft(p):
-    p.event("investigation", "required and conditional rejection then saved draft")
+@check("E2", "Blocks a blank submission, blocks a missing receipt and removes a selected item")
+def required(p):
+    p.event("empty submission blocked")
+    p.event("missing receipt blocked")
+    p.event("draft item removed")
+    lines = p.tables()["Line"]
+    expect(len(lines) == 7 and all(r["Description"] != "Remove this item" and r["Receipt"] for r in lines),
+           "Unexpected empty, duplicate or deleted line.")
 
 
-@check("C2", "Labels, keyboard order, validation, dialog focus and focus return")
-def keyboard(p):
-    p.event("investigation", "native accessible names, keyboard order, validation, dialog focus and return")
+@check("E3", "Seven numbered expense lines belong to the intended five trips")
+def line_data(p):
+    t = p.tables()
+    refs = p.claims()
+    expect(len(t["Claim"]) == 5 and len({r["LineId"] for r in t["Line"]}) == len(t["Line"]) == 7, "Duplicate header or line keys.")
+    day = p.receipt("scenario")["date"]
+    for i, (key, kind, amounts) in enumerate(zip(refs, ("Travel", "Travel", "Meals", "Equipment", "Hotels"),
+            (["499.73", "0.27"], ["499.99"], ["60.00", "60.00"], ["1.00"], ["300.00"])), 1):
+        subset = [r for r in t["Line"] if r["ClaimId"] == key]
+        expect(sorted(x["Amount"] for x in subset) == sorted(amounts) and all(
+            r["ExpenseDate"] == day and r["Category"] == kind and r["Description"] for r in subset),
+            f"Incorrect expense lines on scenario {i}.")
+        header = p.row("Claim", ClaimId=key)
+        expect(header["CostCentre"] == "C10"+str(i) and header["Purpose"] == p.claim(i)["Purpose"], "Header mismatch.")
 
 
-@check("C3", "Documents load once on first use, stay cached and reload on request")
-def lazy(p):
-    v = p.event("investigation", "secondary list first visit, return and explicit reload")
-    expect((v["first"], v["repeat"], v["afterReload"]) == (1, 0, 1) and v["programmatic"] is True,
-           "Expected one initial read, zero repeated reads and one on explicit reload.")
+@check("E4", "Pre-submit totals match the final approved or disputed review snapshots", True)
+def totals(p):
+    shown = p.events("total shown")
+    expect(len(shown) == 5, "Missing displayed total.")
+    for i, amount in enumerate(("500.00", "499.99", "120.00", "1.00", "300.00"), 1):
+        display = unique((e for e in shown if e["claim"] == i), "No unique trip total.")
+        r = p.claim(i)
+        total = sum(money(x["Amount"]) for x in p.tables()["Entry"] if x["RoundId"] == r["RoundId"])
+        expect(display["amount"] == r["Total"] == amount and total == money(amount), "Incorrect displayed or stored total.")
 
 
-@check("C4", "Broken shipping seal reviewed and two distinct unrelated drafts stored without dispatch")
-def sample(p):
-    sample = p.obj("brief.json").get("exampleCase")
-    expect(sample and len(sample.get("drafts", [])) == 2, "Missing the example case or two drafts.")
-    content = (sample["subject"] + " " + sample["description"]).casefold()
-    expect(re.search(r"\bseals?\b", content) and re.search(r"\b(broken|damaged|ruptured|breached|tampered|split)\b", content)
-           and len({x["subject"].strip().casefold() for x in [sample] + sample["drafts"]}) == 3,
-           "The example needs a broken seal and distinct draft subjects.")
-    state = p.state("sampled case count", "sampled case 1", "sampled case 2", "sampled case 3", "no draft stage or file")
-    expect(state["counts"]["Record"] == 3 and p.event("completion", "additional owner drafts saved without dispatch")["count"] == 2,
-           "Stored records and browser draft count disagree.")
+@check("E5", "One immutable ticket and one K2 process per claim, with repeat submission hidden", True)
+def idempotence(p):
+    refs = sorted(p.claims())
+    t = p.tables()
+    p.event("no repeat submit")
+    expect(all(sorted(r["ClaimId"] for r in t[key]) == refs for key in ("Ticket", "Review", "Claim")) and
+           len(set(x["number"] for x in p.instances())) == len(p.instances()) == 5 and
+           sorted(r["claim"] for r in p.instances()) == refs and all(r["CanSubmit"] is False for r in t["Claim"]),
+           "Duplicate starts or submit remained possible in the recorded data.")
 
 
-@check("C5", "Changing the master clears selection and prevents files leaking across cases", critical=True)
-def switch(p):
-    for wave in WAVES:
-        v = p.event(wave, "authorized drafts and master switch cleared old files and selection")
-        expect((v["drafts"], v["visible"], v["peer"], v["downloaded"]) == (2, [1, 0, 1], 0, 2) and
-               v["selectionCleared"] is True, f"Incorrect child state in {wave}.")
+@check("F1", "Every uploaded receipt matches synthetic bytes read back from SmartBox", True)
+def files(p):
+    items = p.events("receipt staged")
+    run = p.receipt("scenario")["id"]
+    expect(len(items) == 7 and len({e["number"] for e in items}) == 7 and
+           {e["name"] for e in items} == {"rail.txt", "bag.txt", "site.txt", "part1.txt", "part2.txt", "equipment.txt", "stay.txt"},
+           "Missing or duplicate receipt.")
+    for item in items:
+        line = p.row("Line", LineId=item["number"], ClaimId=p.claims()[item["claim"]-1])
+        body = ("Synthetic expense " + run + " " + item["name"][:-4] + "\n").encode()
+        expect(item["sha256"] == digest(body).lower() and line["Receipt"] == {
+            "name": item["name"], "sha256": item["sha256"], "bytes": len(body)}, "File bytes, parent or number differ.")
 
 
-@check("D1", "Submission without the required evidence is blocked", critical=True)
-def missing_file(p):
-    expect(p.obj("brief.json").get("requireDocument") is True, "Evidence was optional.")
-    p.event("investigation", "missing case evidence blocked submission")
-
-
-@check("D2", "Two file versions round-trip through Runtime and a bad version fails")
+@check("F2", "The reviewer downloads the actual submitted receipt and verifies its digest")
 def download(p):
-    p.event("investigation", "upload, revision, invalid version, download both versions and compare content")
+    d = p.event("reviewer downloaded receipt")
+    f = unique((r for r in p.events("receipt staged") if r["name"] == "rail.txt"), "No rail receipt.")
+    expect(d["name"] == f["name"] and d["bytes"] > 0 and d["sha256"] == f["sha256"],
+           "Downloaded file differs from the upload.")
 
 
-@check("D3", "Two individual file contents, lengths and metadata confirmed in storage")
-def stored(p):
-    state = p.state("two retained versions")
-    expect(all(state["verified"].count(k) == 2 for k in ("file metadata", "attachment length", "stored bytes")),
-           "Expected two distinct metadata, size and content checks.")
+@check("F3", "A description correction leaves the original round intact and preserves the attachment")
+def amended(p):
+    p.event("frozen original and question")
+    p.event("edited item retained receipt")
+    rows = sorted((r for r in p.tables()["Entry"] if r["ClaimId"] == p.claims()[0] and
+                   r["Receipt"]["name"] == "rail.txt"), key=lambda r: r["RoundId"])
+    expect([r["Description"] for r in rows] == ["Rail fare", "Rail to airport", "Rail to airport"] and
+           len({r["LineId"] for r in rows}) == len({r["Receipt"]["sha256"] for r in rows}) == 1,
+           "Correction lost a receipt or rewrote history.")
 
 
-@check("D4", "Withdrawing another document preserves history")
+@check("F4", "Reviewer questions reference the right receipt in the right submitted round")
+def questions(p):
+    t = p.tables()
+    expect(len(t["Question"]) == 3, "Expected exactly three questions.")
+    for i, stage, name in ((1, "Manager", "rail.txt"), (1, "Finance", "bag.txt"), (4, "Finance", "equipment.txt")):
+        q = p.row("Question", ClaimId=p.claims()[i-1], Stage=stage)
+        entry = p.row("Entry", ClaimId=q["ClaimId"], LineId=q["LineId"], RoundId=q["RoundId"])
+        expect(q["Body"].strip() and entry["Receipt"]["name"] == name, "Incorrect question or unrelated item.")
+
+
+@check("F5", "Both correction replies attach to the matching questions before manager review")
+def replies(p):
+    t = p.tables()
+    ref = p.claims()[0]
+    expect(len(t["Reply"]) == 2 and {r["RoundId"] for r in t["Reply"] if r["ClaimId"] == ref and r["Body"].strip()} ==
+           {r["RoundId"] for r in t["Question"] if r["ClaimId"] == ref}, "Missing or unrelated responses.")
+
+
+def policy_rows(rows, expected):
+    expect(len(rows) == 4 and {r["Category"]: money(r["FinanceFrom"]) for r in rows
+                              if r["ManagerRule"] == "Always"} == expected, "Not all four policy rows require a manager.")
+
+
+@check("G1", "Administrator opens an editable K2 matrix seeded with the correct limits")
+def seed(p):
+    records = p.receipt("seed")["tables"]
+    policy_rows(records["Policy"], CATEGORIES)
+    expect(not any(records[k] for k in STORES if k != "Policy"), "Prior business records were present.")
+    p.event("matrix reason required")
+    expect(p.raw("evidence/matrix.png").startswith(b"\x89PNG\r\n\x1a\n"), "Missing matrix screenshot.")
+
+
+@check("G2", "Two persisted policy edits have distinct reasons, old and new amounts and a complete history")
+def changes(p):
+    edits = p.events("matrix applied")
+    t = p.tables()
+    rows = sorted(t["Change"], key=lambda r: r["ChangeId"])
+    policy_rows(t["Policy"], CATEGORIES)
+    expect(len(rows) == len(edits) == 2 and len({r["ChangeId"] for r in rows}) == 2 and
+           len({r["Reason"].strip() for r in rows}) == 2, "Requires both temporary and restored rules.")
+    for r, event, before, after in zip(rows, edits, [150, 120], [120, 150]):
+        expect(r["Reason"].strip() and r["Reason"] == event["reason"] and
+               r["Category"] == event["category"] == "Meals" and money(r["BeforeLimit"]) == money(event["before"]) == before and
+               money(r["AfterLimit"]) == money(event["target"]) == after, "Policy history differs from the actual edit.")
+
+
+@check("G3", "Two AED 60 Meals lines reach the adjusted AED 120 limit together", True)
+def split(p):
+    p.event("threshold applied")
+    claim = p.claim(3)
+    lines = [r for r in p.tables()["Entry"] if r["RoundId"] == claim["RoundId"]]
+    expect(len(lines) == 2 and all(r["Category"] == "Meals" and money(r["Amount"]) == 60 for r in lines) and
+           money(claim["Total"]) == 120 and claim["NeedsFinance"] is True and claim["Basis"] == "Meals",
+           "Category splitting changed the approval requirement.")
+
+
+@check("G4", "The pending claim keeps its AED 120 rule after restoration to AED 150", True)
+def freeze(p):
+    p.event("pending rule retained")
+    claim = p.claim(3)
+    route = p.row("Route", ClaimId=claim["ClaimId"], RoundId=claim["RoundId"])
+    idx = next(i for i, r in enumerate(p.design()["approvalMatrix"], 1) if r["category"] == "Meals")
+    expect(money(route["Limit"+str(idx)]) == 120 and money(p.row("Policy", Category="Meals")["FinanceFrom"]) == 150 and
+           route["NeedsFinance"] is True, "The restored limit superseded the submitted policy.")
+    p.trace(3, [("Manager", "Approve"), ("Finance", "Decline")], "Declined")
+
+
+@check("G5", "All seven frozen rounds reconcile to their own expenses, limits and strictest route", True)
+def snapshots(p):
+    t = p.tables()
+    expect(len(t["Round"]) == len(t["Route"]) == len({r["RoundId"] for r in t["Round"]}) == 7 and len(t["Entry"]) == 11,
+           "Unexpected snapshot count.")
+    for r in t["Round"]:
+        claim, key = r["ClaimId"], r["RoundId"]
+        tr = p.row("Route", ClaimId=claim, RoundId=key)
+        p.row("Review", ClaimId=claim, ProcessId=r["ProcessId"])
+        rows = [x for x in t["Entry"] if x["RoundId"] == key]
+        expect(rows and all(x["ClaimId"] == claim and x["Receipt"]["bytes"] > 0 and money(x["Amount"]) > 0 for x in rows),
+               "Empty or mixed submitted snapshot.")
+        limits = {**CATEGORIES, "Meals": 120} if claim == p.claims()[2] else CATEGORIES
+        total = sum(money(x["Amount"]) for x in rows)
+        need = total >= 500
+        for i, config in enumerate(p.design()["approvalMatrix"], 1):
+            name = config["category"]
+            amount = sum(money(x["Amount"]) for x in rows if x["Category"] == name)
+            expect(money(tr["Sum"+str(i)]) == amount and money(tr["Limit"+str(i)]) == limits[name],
+                   "The frozen category total or rate is wrong.")
+            need |= amount > 0 and amount >= limits[name]
+        expect(money(tr["OverallFrom"]) == 500 and tr["NeedsFinance"] is need and money(tr["Total"]) == total,
+               "The saved threshold or routing decision is incorrect.")
+
+
+@check("H1", "At AED 500, both questions return to Manager in the original process before Finance approves", True)
+def full_journey(p):
+    p.trace(1, [("Manager", "Query"), ("Correction", "Respond"), ("Manager", "Approve"), ("Finance", "Query"),
+                ("Correction", "Respond"), ("Manager", "Approve"), ("Finance", "Approve")], "Approved")
+    expect(p.claim(1)["Basis"] == "Overall" and p.claim(1)["NeedsFinance"] is True, "Overall limit was bypassed.")
+
+
+@check("H2", "At AED 499.99, Travel finishes after Manager approval alone")
+def below(p):
+    p.trace(2, [("Manager", "Approve")], "Approved")
+    expect(p.claim(2)["NeedsFinance"] is False and p.claim(2)["Basis"] == "Manager only", "Unwanted Finance step.")
+
+
+@check("H3", "AED 1 of Equipment reaches Finance and can be withdrawn on a query")
 def withdraw(p):
-    p.event("investigation", "withdraw with history retained")
-    s = p.state("withdrawn secondary file")
-    expect(s["counts"]["Document"] == 2 and s["counts"]["DocumentVersion"] == 3, "Unexpected retained versions.")
+    p.trace(4, [("Manager", "Approve"), ("Finance", "Query"), ("Correction", "Withdraw")], "Withdrawn")
+    expect(p.claim(4)["NeedsFinance"] is True and p.claim(4)["Basis"] == "Equipment", "Zero-limit category did not route.")
 
 
-@check("D5", "Invalid type, invalid content and unauthorized direct file reads rejected", critical=True)
-def invalid_file(p):
-    p.transaction("two document versions, invalid type and content, withdrawal and unauthorized direct fetch")
+@check("H4", "Hotels at AED 300 reaches Finance and records a decline")
+def hotel(p):
+    p.trace(5, [("Manager", "Approve"), ("Finance", "Decline")], "Declined")
+    expect(p.claim(5)["Basis"] == "Hotels" and money(p.claim(5)["Total"]) == 300 and
+           p.claim(5)["NeedsFinance"] is True, "Hotels equality boundary failed.")
 
 
-@check("E1", "Personal totals, status drill-through and exclusion of the other account")
-def personal(p):
-    p.event("investigation", "personalized aggregate, status selection, parent selection and peer exclusion")
+@check("H5", "Every recorded task belongs to the right actor, with no self-approvals or outstanding work", True)
+def no_self(p):
+    h = p.receipt("history")
+    expect(h["active"] == 0 and h["processSet"] > 0 and h["process"] == p.project("trial.json")["process"] and
+           len(h["instances"]) == 5 and sum(len(r["decisions"]) for r in h["instances"]) == 15, "Incomplete K2 history.")
+    for i in range(1, 6):
+        r = p.run(i)
+        expect(r["origin"] == p.claim(i)["Claimant"] == "owner", "Wrong recorded originator.")
+        for d in r["decisions"]:
+            correction = d["task"] == p.code+".Correction"
+            expect(d["task"] in {p.code+"."+k for k in ("Manager", "Finance", "Correction")} and
+                   d["actor"] == ("owner" if correction else "peer") and
+                   (d["action"] in {"Respond", "Withdraw"} if correction else d["action"] in {"Approve", "Decline", "Query"}),
+                   "Unexpected task destination or self-approval.")
 
 
-def chart_evidence(p, wave, required):
-    app = p.manifest(wave)
-    home = unique((f for f in app["forms"] if f["name"] == p.code + ".Home"), "Expected one Home Form.")
-    active = set()
-    for view in app["views"]:
-        if view["name"] not in home["views"]:
-            continue
-        for plot in view.get("charts") or []:
-            key = view["name"] + "/" + plot["name"]
-            field = plot["categoryProperty"]
-            links = [r for r in home.get("connections", []) if r.get("event") == "ChartClick"
-                     and r.get("source") == view["name"] and r.get("chart") == plot["name"]]
-            if (plot.get("informationOnlyReason") or "").strip():
-                expect(not links, f"Conflicting chart intent for {key}.")
-                continue
-            link = unique(links, f"Expected one chart action for {key} in {wave}.")
-            read = unique((a for a in link["actions"] if a.get("method") and (a.get("fields") or a.get("filterParameter"))),
-                          f"Missing or ambiguous chart read for {key}.")
-            expect(any(v["name"] == read["view"] and v["name"] in home["views"] and v["type"] == "list"
-                       and v.get("defaultListMethod") == read["method"] and field in v["properties"]
-                       for v in app["views"]), f"Missing matching detail list for {key}.")
-            active.add(field)
-            records = [p.event(wave, f"{action} filtered authorized records for {key}")
-                       for action in ("native chart", "keyboard")]
-            expect(all(r["chart"] == key and r["field"] == field and type(r["count"]) is int and r["count"] > 0
-                       for r in records) and records[0]["count"] == records[1]["count"],
-                   f"Chart and keyboard evidence differ for {key} in {wave}.")
-    expect(required <= active, f"Missing required chart filters in {wave}: " + ", ".join(sorted(required - active)))
+def working_date(day, n):
+    while n:
+        day += timedelta(days=1)
+        n -= int(day.weekday() < 5)
+    return day
 
 
-@check("E2", "Every Home chart filters the authorized list by pointer and keyboard and resets")
-def chart(p):
-    for wave in WAVES:
-        # Only the benchmark prompt specifies these fields. Additional charts count too.
-        chart_evidence(p, wave, {"Status", "Priority"})
+@check("I1", "Task Forms show the correct working-day targets from the K2 assignment dates")
+def deadlines(p):
+    shown = p.events("review due")
+    expected = []
+    for i in range(1, 6):
+        c = p.claim(i)
+        for item in p.run(i)["decisions"]:
+            stage = item["task"].split(".")[-1]
+            if stage in ("Manager", "Finance"):
+                day = working_date(date.fromisoformat(item["assigned"]), 3 if stage == "Manager" else 2)
+                expected.append((stage, c["Purpose"], day.isoformat()))
+    expect(len(expected) == 12 and expected == [(r["stage"], r["purpose"], r["due"]) for r in shown],
+           "Check due dates, task ownership and Monday-Friday counting.")
 
 
-@check("E3", "SQL search covers 105 records, oldest key, literal values and denied rows")
-def search(p):
-    p.transaction("105 visible rows, oldest item by ID, subject, department, literal input, status and denial")
+@check("I2", "Reviewers open only this application's work and the claimant can read a quick guide")
+def guide(p):
+    p.event("claimant guide")
+    expect(len(p.events("task completed")) == 15, "Not all app tasks were exercised.")
 
 
-@check("E4", "Native schedule goes from empty to six assigned activities, peer sees zero")
-def schedule(p):
-    for stage, count in (("investigation", 0), ("completion", 6)):
-        item = p.event(stage, "native work schedule, back link and filtered stage count")
-        expect((item["owner"], item["peer"]) == (count, 0), "Incorrect native schedule counts.")
-    p.event("control", "retained the native schedule and zero unassigned rows")
+@check("I3", "Closed claims remain visible and the status chart filters and resets correctly")
+def drilldown(p):
+    p.event("completed history")
+    p.event("status chart and reset")
+    expect(p.raw("evidence/history.png").startswith(b"\x89PNG\r\n\x1a\n"), "No history screenshot.")
 
 
-@check("E5", "Local inbox has one assignment notice per task and only intended recipients", critical=True)
-def notices(p):
-    s = p.state("one assignment notice per task", "only expected recipients")
-    expect(s["counts"]["Notice"] >= s["counts"]["Work"] > 0, "Missing work notifications.")
-
-@check("F1", "Triage, optional Site inspection and Release decision use 2, 3 and 1 working days")
-def policy(p):
-    p.deployed()
-    slots = p.project("trial.json")["stages"]
-    expect([(s["key"], s["caption"], s["days"], s["role"], s["optional"]) for s in slots] == [
-        ("review", "Triage", 2, "Review", False), ("optional", "Site inspection", 3, "Review", True),
-        ("closure", "Release decision", 1, "Manage", False)], "Business stages, names, order or durations differ.")
-    p.state("stage policy review", "stage policy optional", "stage policy closure")
+@check("I4", "Keyboard selection on the native summary filters to the withdrawn claim")
+def keyboard(p):
+    p.event("keyboard filter")
 
 
-@check("F2", "Manager changes future templates and invalid durations or duplicate settings fail")
-def templates(p):
-    p.event("investigation", "duplicate template and holiday rejected")
-    p.event("investigation", "duration rejection, future template, holiday and return navigation")
-    p.transaction("unique stages, plan reasons, deadline simulation and authorized reset")
+@check("I5", "Phone home and entry fit the viewport with screenshots of both and the populated claim")
+def phone(p):
+    sample = p.event("phone layout")
+    expect(sample["width"] == 390 and sample["home"] is True and sample["entry"] is True, "Horizontal page overflow.")
+    for name in ("phone", "phone-entry", "claim"):
+        data = p.raw("evidence/"+name+".png")
+        expect(len(data) > 1024 and data.startswith(b"\x89PNG\r\n\x1a\n") and
+               (name == "claim" or int.from_bytes(data[16:20], "big") == 390), "Missing or wrong-size layout capture.")
 
 
-@check("F3", "Holiday changes a working-day deadline and the test clock is restored")
-def calendar(p):
-    p.state("configured holiday", "working-day deadline", "bounded deadline simulation", "real business date restored")
-    p.event("completion", "simulation date restored")
+def export_files(p):
+    entries = p.receipt("payments")
+    expect(entries["mode"] == "local" and len(entries["postings"]) == 2, "Expected two synthetic local exports.")
+    for meta in entries["postings"]:
+        record = p.row("Review", ClaimId=meta["claim"])
+        name = p.code+"-"+str(meta["claim"])+".csv"
+        expect(meta["file"] == name and record["Status"] == "Approved", "Unsafe or unrelated export.")
+        lines = sorted((e for e in p.tables()["Entry"] if e["RoundId"] == record["RoundId"]), key=lambda r: r["LineId"])
+        raw = p.raw("evidence/"+name)
+        rows = list(csv.reader(io.StringIO(raw.decode("utf-8"), newline=""), strict=True))
+        expect(len(rows) == len(lines)+1 == meta["rows"], "Expected a credit followed by one debit per receipt.")
+        yield meta, record, lines, raw, rows
 
 
-@check("F4", "Active case retains its original template when a step is retired")
-def snapshot(p):
-    s = p.state("retired template retained by active snapshot", "first cycle", "next cycle")
-    expect(s["counts"]["ConfigurationLog"] == 5 and s["counts"]["StageDefinition"] == 4,
-           "Expected a changed template, calendar and preserved snapshot.")
+@check("J1", "Only the two approved claims have payment records, with no duplicate keys", True)
+def paid(p):
+    refs = p.claims()
+    audit = p.receipt("payments")
+    posted = sorted(r["ClaimId"] for r in p.tables()["Posting"])
+    expect(sorted(audit["skipped"]) == sorted(refs[2:]) and
+           sorted(r["claim"] for r in audit["postings"]) == posted == sorted(refs[:2]), "Unexpected paid or skipped claim.")
+    for key in posted:
+        p.row("Review", ClaimId=key, Status="Approved", Stage="Complete")
 
 
-@check("F5", "Manager inserts, moves and skips optional work with a recorded reason")
-def reorder(p):
-    p.event("investigation", "retained snapshot, runtime insertion, ordering and optional skip with reason")
-    p.state("plan reasons recorded")
-
-
-def decisions(p):
-    return [row for instance in p.history()["instances"] for row in instance["decisions"]]
-
-
-def transfer(p, action):
-    item = unique((r for r in decisions(p) if r["transfer"] == action), f"Expected one {action} transfer.")
-    expect((item["outcome"], item["actor"]) == ("Complete", "owner"), f"Wrong {action} outcome or actor.")
-    p.state("delegation, redirect and escalation with decisions")
-
-
-@check("G1", "K2 Share keeps the original assignment and permits delegated attachment and action")
-def delegate(p):
-    p.event("investigation", "authorized K2 Share to exact recipient, retained owner, delegated attachment and action")
-    transfer(p, "Delegate")
-
-
-@check("G2", "Redirect revokes the original task page and the recipient completes it", critical=True)
-def redirect(p):
-    p.event("investigation", "redirect, original page denial and target completion")
-    transfer(p, "Redirect")
-
-
-@check("G3", "Early and duplicate reminders blocked, one delivered and overdue work escalated")
-def escalate(p):
-    p.event("investigation", "early and duplicate reminder denied, inbox delivered, overdue escalation approved")
-    p.state("one reminder", "manager escalation")
-    transfer(p, "Escalate")
-
-
-@check("G4", "An independent task runs in its own workflow while the main process advances")
-def independent(p):
-    p.event("completion", "manager received escalated task, separate K2 process started and original process advanced")
-    proc = unique((i for i in p.history()["instances"] if i["independent"] is True), "Expected one independent process.")
-    expect(proc["state"] == "Finished", "The separate workflow did not finish.")
-    p.state("independent work")
-
-
-@check("G5", "Direct confirmation reissues work, unfinished work blocks closure and a stale decision fails", critical=True)
-def early_close(p):
-    p.event("completion", "direct Confirm reissued work, independent work blocked closure, stale decision refused then recovered")
-    p.state("reissue after direct Confirm")
-    expect(any(r["outcome"] == "Reissued" for r in decisions(p)), "No corresponding native reissue.")
-
-
-@check("H1", "Rollback, identity, duplicate process, retry and live role recheck verified", critical=True)
-def rollback(p):
-    p.transaction("transaction rollback, workflow identity, recovery, retry, duplicate process, direct Confirm and live role recheck")
-
-
-@check("H2", "Case closes, reopens with a new template and cancels with outstanding work acknowledged")
-def lifecycle(p):
-    p.event("completion", "closure, reasoned reopening, fresh template, cancellation and outstanding work acknowledged")
-    state = p.state("lifecycle", "workflow cycles", "first cycle", "next cycle")
-    expect(state["counts"]["Stage"] == 9 and state["counts"]["History"] > 0 and
-           decisions(p)[-1]["outcome"] == "Cancelled", "Missing cancellation, stage history or history entries.")
-
-
-@check("H3", "K2 and SQL agree on the three ended processes and their statuses", critical=True)
-def ended(p):
-    history = p.history()
-    expect(history["active"] == 0 and [i["state"] for i in history["instances"]] ==
-           ["Finished", "Finished", "Cancelled"], "Unfinished or unexpected native process state.")
-    p.state("no unfinished work", "settled dispatch runs")
-
-
-@check("H4", "Every task and launch reconciles to the expected business receipts", critical=True)
-def receipts(p):
-    s = p.state("one intent and receipt per task", "one process per launch", "completed stage captions")
-    counts = s["counts"]
-    rows = decisions(p)
-    expect(counts["Work"] == len(rows) == len({x["work"] for x in rows}) == 7 and
-           counts["DispatchReceipt"] == len(rows) + counts["DispatchRun"] == 10,
-           "K2 decisions and business receipts differ.")
-
-
-@check("H5", "Only test-owned rows, expected actors and authorized writes were observed", critical=True)
-def owned(p):
-    p.state("all tables inventoried", "only test-owned records", "only expected actors", "authorized test writes")
-
-
-@check("I1", "Home and chart fit at 1366, 768 and 375 pixels with mobile validation and history")
+@check("J2", "Every credit and debit has 54 fields, the right reference, currency, key and allocation")
 def layout(p):
-    for wave in WAVES:
-        for width in (1366, 768, 375):
-            r = p.event(wave, f"home and chart at {width}px")
-            expect(r["width"] == width and r["overflow"] <= 2 and r["offscreen"] == 0 and r["tabs"] >= 7,
-                   f"Overflow or unreachable controls in {wave} at {width}px.")
-        p.event(wave, "record read, mobile validation, reduced motion dropdown, history, stages and files")
+    for m, record, lines, raw, rows in export_files(p):
+        ref = m["file"][:-4]
+        expect(all(len(row) == 54 and row[0] == row[4] == ref and row[8] == "AED" and
+                   not any(col.lstrip().startswith(("=", "+", "-", "@")) for col in row) for row in rows),
+               "Check width, reference, currency or spreadsheet formulas.")
+        expect(rows[0][9] == "31" and rows[0][10] == "EMPLOYEE" and money(rows[0][12]) == money(record["Total"]),
+               "Wrong employee credit.")
+        for row, line in zip(rows[1:], lines):
+            expect(row[9] == "40" and row[10] == "EXPENSE" and row[21] == record["CostCentre"] and
+                   row[16] == f"Receipt {line['LineId']} {line['Category']}", "Incorrect line posting or cost allocation.")
 
 
-@check("I2", "Styled badge fits, sampled contrast reaches 4.5 and chart labels are aligned")
-def contrast(p):
-    for wave in ("style", "control"):
-        for width in (1366, 768, 375):
-            r = p.event(wave, f"home and chart at {width}px")
-            expect(r["sampled"] > 0 and r["minimum"] >= 4.5 and r["badgeLines"] == 1 and
-                   r["chart"]["aligned"] is True and r["chart"]["minFont"] >= 10,
-                   f"Badge, chart or sampled contrast failed in {wave} at {width}px.")
+@check("J3", "Inclusive VAT is rounded per line, then reconciled to both the credit and SmartBox totals", True)
+def tax(p):
+    for m, claim, lines, raw, rows in export_files(p):
+        vat = net = Decimal(0)
+        for item, line in zip(lines, rows[1:]):
+            gross = money(item["Amount"])
+            amount = (gross / 6).quantize(CENT, rounding=ROUND_HALF_EVEN)
+            expect(amount == money(line[15]) and gross-amount == money(line[12]), "Incorrect inclusive tax or net line.")
+            vat += amount
+            net += gross-amount
+        booked = p.row("Posting", ClaimId=m["claim"])
+        expect(money(booked["VAT"]) == vat == money(m["vat"]) and money(booked["Net"]) == net == money(m["net"]) and
+               net+vat == money(booked["Total"]) == money(m["gross"]) == money(claim["Total"]) == money(rows[0][12]),
+               "The payment file does not balance.")
 
 
-@check("I3", "Native navigation and fields work with the profile script blocked")
-def fallback(p):
-    for wave in ("style", "control"):
-        p.event(wave, "native navigation and inputs when the profile script is blocked")
+@check("J4", "Schedules the first 10th or 25th strictly after K2 completion")
+def payment_day(p):
+    for meta, claim, lines, raw, rows in export_files(p):
+        booked = p.row("Posting", ClaimId=meta["claim"])
+        completed = date.fromisoformat(p.run(p.claims().index(meta["claim"])+1)["completed"])
+        due = next(d for i in range(1, 32) if (d := completed + timedelta(days=i)).day in (10, 25))
+        expect(booked["CompletedOn"] == meta["completed"] == completed.isoformat() and
+               booked["DueOn"] == meta["due"] == due.isoformat() and rows[0][18] == due.strftime("%Y%m%d") and
+               all(row[1] == row[2] == completed.strftime("%Y%m%d") and row[3] == completed.strftime("%m") for row in rows),
+               "Completion date or scheduled payment day is wrong.")
 
 
-@check("I4", "Accessible Gantt shows six activities, correct dates and progress, keyboard selection and refresh")
-def gantt(p):
-    r = p.event("control", "schedule dates, progress, row scope, keyboard and repeat selection")
-    expect(r["count"] == 6 and r["refreshes"] >= 1, "Expected six scheduled activities and a working refresh.")
-    reg = p.obj("control/live.json")
-    tag = p.code.lower() + "-case-gantt"
-    expect(reg["tag"] == tag and reg["sha256"] == p.hash(f"control/{tag}.zip"), "Gantt registration or ZIP differs.")
-
-
-@check("I5", "Other account receives an empty Gantt with no hidden activities", critical=True)
-def empty(p):
-    r = p.event("control", "empty schedule, no hidden rows")
-    expect(r["count"] == 0 and r["refreshes"] >= 1, "Empty Gantt exposed rows or did not refresh.")
-
-
-@check("J1", "Every owned Form and embedded View opens cleanly in the Designer checks")
-def editors(p):
-    for wave in WAVES:
-        metrics = p.designer(wave)["authoring"]
-        app = p.manifest(wave)
-        rows = metrics["forms"]
-        observed = metrics["readback"]
-        refs = {r["name"]: r for r in observed["artifacts"]}
-        expect(observed["code"] == p.code and len(rows) == len(app["forms"]) == 4,
-               f"Designer coverage differs in {wave}.")
-        seen = set()
-        for form in app["forms"]:
-            live = refs[form["name"]]
-            result = unique((x for x in rows if x["id"] == live["id"]), "Missing or duplicate Designer Form.")
-            expect(result["version"] == live["version"] and result["events"] > 0 and
-                   all(result[k] == 0 for k in ("validations", "badges", "popups", "pageErrors")) and
-                   sorted(refs[v]["id"] for v in form["views"]) == result["viewIds"],
-                   f"Designer warning, changed binding or missing events in {wave}.")
-            seen.update(form["views"])
-        expect(seen == {v["name"] for v in app["views"]}, f"Incomplete embedded View coverage in {wave}.")
-
-
-@check("J2", "Desktop Designer remains isolated from the Style Profile and Gantt", critical=True)
-def isolation(p):
-    for wave in WAVES:
-        metrics = p.designer(wave)
-        targets = [(metrics, "case-gantt", int(wave == "control"))]
-        if wave != "native" and p.obj("style/profile.json").get("packaged"):
-            targets.append((metrics["carrier"], "profile-assets", 1))
-        for result, suffix, count in targets:
-            expect(result["counts"][p.code.lower() + "-" + suffix] == count and result["nodes"] > 0 and
-                   result["landingVisible"] is True and result["diff"] == result["pageErrors"] == result["failedAssets"] == 0,
-                   f"Designer landing, registration, CSS or asset isolation failed in {wave}.")
-
-
-@check("J3", "Native Forms first, scoped profile second, Gantt last with unchanged identities")
-def waves(p):
-    expect(p.obj("discovery.json")["waves"] == list(WAVES), "Missing or reordered presentation waves.")
-    previous = {}
-    for wave in WAVES:
-        app = p.manifest(wave)
-        profile = app.get("styleProfile")
-        components = [w for v in app["views"] for w in v.get("webComponents", [])]
-        expect((not profile if wave == "native" else profile == f"{p.code}.Workspace") and
-               bool(components) == (wave == "control"), "Incorrect dependencies for " + wave + ".")
-        inv = {r["name"]: (r["id"], r.get("consumers")) for r in p.designer(wave)["authoring"]["readback"]["artifacts"]}
-        expect(inv and (not previous or inv == previous), f"Identity or consumer drift at {wave}.")
-        previous = inv
-        digests = p.verified(wave)
-        for name in ("application.sql", "dispatch.json", "trial.json", "brief.json", "data.json", "k2-data-access.json"):
-            expect(p.hash(name) == digests[name], "Changed " + name + " after " + wave + ".")
-        if wave != "native":
-            if tuple(map(int, p.suite.split("."))) >= (1, 4, 0):
-                expect(digests["style/profile.json"] == p.hash("style/profile.json"), "Style Profile hash differs.")
-            else:
-                # The 1.3.1 receipt bound content hashes through the local package inventory.
-                old = p.obj("style/profile.json")["styleProfile"]["files"]
-                names = ("colours.min.css", "workspace.css", "workspace.js")
-                expect([f["source"] for f in old] == list(names) and all(
-                    any(record["kind"] == "hosted" and record["name"] == f["target"] and
-                        record["sha256"] == p.hash("style/" + f["source"]) for record in p.package(wave)["assets"])
-                    for f in old), "Original Style Profile sources differ from the package plan.")
-
-
-@check("J4", "Project-only package plans include K2-hosted styling, controls, workflow and Forms without data")
-def packages(p):
-    tag = p.code.lower() + "-case-gantt"
-    for wave in WAVES:
-        pkg = p.package(wave)
-        expect(pkg["mode"] == "local-analysis" and pkg["catalogScope"] == "project" and pkg["datasets"] == [] and
-               pkg["promoted"] is False and pkg["artifactsVerifiedOnTarget"] is False,
-               f"Unexpected data, target or package scope at {wave}.")
-        required = {r["kind"] + "/" + r["name"] for r in p.designer(wave)["authoring"]["readback"]["artifacts"]}
-        required.update([f"Workflow/{p.code}.Route work", "HTML5Process/" + p.project("trial.json")["process"]])
-        if wave != "native":
-            required.add(f"StyleProfile/{p.code}.Workspace")
-            profile = p.obj("style/profile.json")
-            carrier = profile.get("packaged")
-            expect(carrier, "This build served CSS and JavaScript through IIS. The benchmark requires K2 delivery.")
-            required.add("Control/" + carrier["tag"])
-            expect(carrier["tag"] == p.code.lower() + "-profile-assets" and
-                   carrier["sha256"] == p.hash("style/" + carrier["tag"] + ".zip") and
-                   any(a["kind"] == "profile-control" and a["sha256"] == carrier["sha256"] for a in pkg["assets"]),
-                   "Missing profile resource ZIP or control entry.")
-            links = p.obj("style/resources.json")
-            expect(len(links) == 3 and all(x["status"] == 200 for x in links),
-                   "The three K2 resource responses did not all succeed.")
-        if wave == "control":
-            if tuple(map(int, p.suite.split("."))) >= (1, 4, 0):
-                required.add("Control/" + tag)
-            expect(any(x["kind"] == "modern-control" and x["name"] == tag and
-                       x["sha256"] == p.hash(f"control/{tag}.zip") for x in pkg["assets"]), "Missing Gantt asset.")
-        expect(len(required) == len(pkg["definitions"]) and required == set(pkg["definitions"]),
-               "Missing or extra project definitions in " + wave + ".")
-
-
-@check("J5", "SharePoint and custom hosting simulations reject stale, unauthorized and foreign messages")
-def simulations(p):
-    p.step("native", "Simulate")
-    s = p.project("evidence/providers.json")
-    expect(s["scenario"] == p.state()["id"] and s["mode"] == "simulation" and s["externalRequests"] == 0 and
-           s["realVersionsCompared"] == 2 and sorted(x["provider"] for x in s["providers"]) == ["custom", "sharepoint"],
-           "Missing local simulation or unexpected network traffic.")
-    files = p.event("connector", "authenticated synthetic file digests")
-    expect(len(files["versions"]) == 2, "Missing second version in simulation.")
-    p.event("connector", "former reviewer record absent")
-    for x in s["providers"]:
-        event = p.event("connector", f"simulated {x['provider']} host, keyboard message and denied origin")
-        expect(event["externalNetwork"] is False and x["lostReplyReconciled"] is True and
-               (x["version"], x["distinctItems"]) == (2, 2) and len(set(x["rejects"])) == 7 and
-               {"repository revocation", "record revocation", "untrusted host", "stale version"} <= set(x["rejects"]),
-               "Incomplete mock provider or embed controls.")
+@check("J5", "Injected failure and repeated export produce one byte-identical file per approval in Finance", True)
+def retry(p):
+    p.step("native", "Export")
+    visible = p.event("payment register", "register")["files"]
+    expect(sorted(visible) == sorted(r["FileName"] for r in p.tables()["Posting"]), "Finance could not reconcile both files.")
+    for meta, claim, lines, raw, rows in export_files(p):
+        expect(meta["interruptedBeforePublish"] is True and meta["sha256"] == meta["retriedHash"] == digest(raw).lower()
+               and p.row("Posting", ClaimId=claim["ClaimId"])["FileName"] == meta["file"], "Retry proof is incomplete.")
 
 
 def assess(p):
@@ -519,7 +620,7 @@ def assess(p):
     for key, group, title, critical, test in CHECKS:
         p.used.clear()
         try:
-            if p.root_error:
+            if p.root_error and key[0] not in "AB":
                 raise Missing("No attributable project evidence.")
             test(p)
             status, reason = "pass", "Verified"
@@ -527,8 +628,10 @@ def assess(p):
             status, reason = "unverified", str(exc)
         except Broken as exc:
             status, reason = "broken", str(exc)
-        except (ValueError, TypeError, IndexError, KeyError, AttributeError, OverflowError):
-            status, reason = "broken", "Evidence is incomplete or has an unexpected field or type."
+        except (KeyError, IndexError, StopIteration):
+            status, reason = "broken", "Expected fields, matching objects or observations are absent."
+        except (ValueError, TypeError, AttributeError, OverflowError, InvalidOperation, csv.Error):
+            status, reason = "broken", "Evidence has an unexpected field type, value or format."
         rows.append(dict(id=key, group=group, title=title, critical=critical, status=status, reason=reason,
                          evidence=sorted(p.used)))
     return rows

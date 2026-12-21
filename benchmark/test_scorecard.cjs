@@ -24,10 +24,10 @@ async function main() {
     assert.equal(await at('.item').count(),50);
     assert.equal(await at('#verdict').innerText(),'Critical failure');
     assert.match(await at('#baseline').innerText(),/-2 percentage points/);
-    assert.match(await at('#issues').innerText(),/G2/);
+    assert.match(await at('#issues').innerText(),/G4/);
     await at('#baseline button').click();
     assert.equal(await at('.item').count(),1);
-    assert.match(await at('.item').innerText(), /Redirect/);
+    assert.match(await at('.item').innerText(), /pending claim/);
     await at('#reset').click();
     await at('#filter').selectOption('unverified');
     assert.equal(await at('.item').count(),0);
@@ -35,8 +35,8 @@ async function main() {
     await at('.metric.broken').click();
     assert.equal(await at('.item').count(),1);
     await at('#reset').click();
-    await at('#find').fill('Gantt');
-    assert.equal(await at('.item').count(),4);
+    await at('#find').fill('pending claim');
+    assert.equal(await at('.item').count(),1);
     await at('#reset').click();
     await at('.domain').nth(2).click();
     assert.equal(await at('.item').count(),5);

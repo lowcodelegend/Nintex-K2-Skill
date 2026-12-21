@@ -293,17 +293,20 @@ namespace K2SmartBoxCli
             public string ClrType, ExtendType;
             public static PropertyShape For(PropertyDefinition property)
             {
+                // The SmartBox extender derives its primary key from ExtendType. The metadata
+                // unique flag alone is insufficient for caller-supplied keys.
+                var identity=property.Key?"UniqueId":"Default";
                 switch (property.Type)
                 {
                     case "autonumber": return New("System.Int64", "UniqueIdAuto");
                     case "autoguid": return New("", "UniqueIdAuto");
                     case "number":
-                    case "decimal": return New("System.Decimal", "Default");
-                    case "yesno": return New("System.Boolean", "Default");
+                    case "decimal": return New("System.Decimal", identity);
+                    case "yesno": return New("System.Boolean", identity);
                     case "date":
-                    case "datetime": return New("System.DateTime", "Default");
-                    case "guid": return New("System.Guid", "Default");
-                    default: return New("", "Default");
+                    case "datetime": return New("System.DateTime", identity);
+                    case "guid": return New("System.Guid", identity);
+                    default: return New("", identity);
                 }
             }
             private static PropertyShape New(string clr, string extend)

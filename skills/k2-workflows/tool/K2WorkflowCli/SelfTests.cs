@@ -11,6 +11,7 @@ namespace K2WorkflowCli
     {
         public static void Run()
         {
+            TestSmartBoxReview();
             TestStageWorkflows();
             TestDesignerIpcFixtures();
             TestImporterAttachment();
@@ -318,6 +319,49 @@ namespace K2WorkflowCli
             workflow.Kind = "call-subworkflow"; settings.WaitFor = "all"; settings.Outputs = new Dictionary<string,string> { { "Dummy", "Return Var" } };
             AssertThrows(delegate { ValidateManifest(manifest); }, "Multiple/All must not expose scalar result mapper hidden by native Designer");
             Console.WriteLine("SELFTEST native Designer fixtures: IPC wizard, activity, folio/result mapping and coupled multiple wait flags passed.");
+        }
+
+        private static void TestSmartBoxReview()
+        {
+            Func<string,string,UserTaskSettings> task=(name,actor)=>new UserTaskSettings{
+                Name="EXM."+name,Assignees=new List<string>{actor},Instructions="Check "+name,
+                Actions=(name=="Correction"?new[]{"Respond","Withdraw"}:new[]{"Approve","Query","Decline"}).ToList(),
+                RequestIdParameter="WorkId",FormUrl="https://localhost/Runtime/Form/EXM."+name+"/"};
+            var workflow=new WorkflowSettings{Kind="smartbox-review",Name="EXM.Review expenses",
+              SmartBoxReview=new SmartBoxReviewSettings{Code="EXM",Categories=new List<string>{"Rail","Food"},
+                Ceiling="250.00",Manager=task("Manager","$role:EXM.Managers"),Finance=task("Finance","$role:EXM.Finance"),
+                Correction=task("Correction","$originator")}};
+            // Deliberately model distinct list inputs, single-row keys and auto-generated outputs.
+            Func<string,List<SmartObjectInputDescriptor>> cols=text=>text.Split(new[]{' '},StringSplitOptions.RemoveEmptyEntries)
+                .Select((n,i)=>new SmartObjectInputDescriptor{SystemName=n,DisplayName=n,Type="text",InternalId=i+1}).ToList();
+            var fields=new Dictionary<string,string>{
+                {"Claim","ClaimId Purpose CostCentre"},{"Ticket","ClaimId Purpose"},{"Round","RoundId ClaimId ProcessId"},
+                {"Review","ClaimId ProcessId Stage Status Claimant Total Purpose CostCentre RoundId Basis NeedsFinance ReviewBy"},
+                {"Policy","Category FinanceFrom"},{"Line","LineId Category Amount ExpenseDate Description Receipt"},
+                {"Entry","EntryId RoundId ClaimId LineId Category Amount ExpenseDate Description Receipt"},
+                {"Route","RoundId ClaimId Total NeedsFinance Basis OverallFrom Limit1 Limit2 Sum1 Sum2"}};
+            Func<string,string,SmartObjectMethodDescriptor> loader=(name,method)=>{
+                var n=name.Substring(4);
+                bool query=method=="List";
+                var inputs=query?(n=="Evaluate"?"Batch Limit1 Limit2":n=="ReviewClock"?"ClaimKey":"ClaimKey Previous"):
+                    method=="Load"?fields[n].Split(' ')[0]:fields[n];
+                var outputs=query?(n=="Evaluate"?"Total NeedsFinance Basis Checks Sum1 Sum2":n=="ReviewClock"?"ManagerDue FinanceDue":"NextId"):
+                    method=="Load"?fields[n]:n=="Round"?"RoundId":"";
+                return new SmartObjectMethodDescriptor{SystemName=name,DisplayName=name,MethodSystemName=method,
+                    MethodDisplayName=method,MethodType=query?"list":method=="Load"?"read":method=="Save"?"update":"create",
+                    Inputs=cols(inputs),Returns=cols(outputs)};
+            };
+            var json=WorkflowJsonBuilder.BuildSmartBoxReview(workflow,loader);
+            var root=WorkflowJsonBuilder.ParseAndValidate(json,workflow.Name);
+            WorkflowJsonBuilder.CheckSmartBoxGraph(root,workflow);
+            var wrong=(JObject)root.DeepClone();
+            wrong["nodes"].Single(x=>(string)x["title"]=="EXM.Finance")["children"][0]["configuration"]["sendNotification"]=true;
+            AssertThrows(()=>WorkflowJsonBuilder.CheckSmartBoxGraph(wrong,workflow),"no email on native review");
+            wrong=(JObject)root.DeepClone();
+            var id=(int)wrong["nodes"].Single(x=>(string)x["title"]=="Finance needed")["internalId"];
+            wrong["links"].First(x=>(int)x["fromInternalId"]==id)["toInternalId"]=1;
+            AssertThrows(()=>WorkflowJsonBuilder.CheckSmartBoxGraph(wrong,workflow),"Finance cannot be bypassed");
+            Console.WriteLine("SELFTEST native SmartBox review, item copy loop, three recipients, matrix input and route drift passed.");
         }
 
         private static void AssertThrows(Action action, string name)

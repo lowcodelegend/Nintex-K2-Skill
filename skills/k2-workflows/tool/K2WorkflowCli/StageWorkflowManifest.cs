@@ -127,12 +127,12 @@ namespace K2WorkflowCli
                 throw new CliException("Stage request and outcome fields must be distinct.");
         }
 
-        private static void ValidateStageUserTask(UserTaskSettings task, string requestField, bool dispatch=false)
+        private static void ValidateStageUserTask(UserTaskSettings task, string requestField, bool dispatch=false, bool role=false)
         {
             if (task == null) throw new CliException("A stage task definition is required.");
             Required(task.Name, "stage task name"); Required(task.Instructions, "stage task instructions");
             if (task.Assignees == null || task.Assignees.Count == 0 || task.Assignees.Any(string.IsNullOrWhiteSpace) ||
-                task.Assignees.Any(x => x.StartsWith("$", StringComparison.Ordinal) && x != "$originator" && !(dispatch && x=="$resolver")))
+                task.Assignees.Any(x => x.StartsWith("$", StringComparison.Ordinal) && x != "$originator" && !(dispatch && x=="$resolver") && !(role && ReviewCycleSettings.IsRole(x))))
                 throw new CliException("Stage tasks require explicit K2 identities or $originator assignees.");
             if (task.Actions == null || task.Actions.Count == 0 || task.Actions.Any(string.IsNullOrWhiteSpace) ||
                 task.Actions.Distinct(StringComparer.OrdinalIgnoreCase).Count() != task.Actions.Count)

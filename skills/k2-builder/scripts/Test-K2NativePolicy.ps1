@@ -28,6 +28,8 @@ function Assert-K2NativePolicy($Policy,[string]$Root){
         }
         if($t.store -cnotin 'SQL','SmartBox'){throw 'Classify each data target as SQL or SmartBox.'}
         if($t.store -ceq 'SmartBox'){
+            if($t.enforcement -ceq 'SmartBoxQuery' -and $t.rows -ceq 'all' -and $Policy.dataAccessManifest -and $t.source -cmatch "^${prefix}_[a-zA-Z0-9_]+$"){continue}
+            if($t.enforcement -ceq 'SmartBoxMethods' -and $t.rows -ceq 'all' -and $Policy.dataAccessManifest){continue}
             if($t.enforcement -ceq 'SmartBoxDataAccess'){
                 if($t.rows -ceq 'all' -and !$t.PSObject.Properties['grants']){continue}
                 if($t.rows -cne 'limited' -or $t.grants -isnot [array] -or $t.grants.Count -ne $t.roles.Count){throw 'Specify one grant per SmartBox role.'}

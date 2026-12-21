@@ -17,7 +17,7 @@ See [phase status](phase-status.md) and the subsequent [profile delivery change]
 |---|---:|---:|---:|---|---|
 | Studio inventory | 3m 31s | 18 | 0 | 16 → 17 | Retired |
 | Travel reimbursements | 6m 27s | 16 | 2 | 36 → 37 | Retired |
-| Harbour quality | 11m 10s | 24 | 2 | 40 → 41 → 41 | Kept |
+| Investigation desk | 11m 10s | 24 | 2 | 40 → 41 → 41 | Retired later |
 
 Times cover the installed runner from generation through verification and local analysis. They exclude interpretation, review and cleanup.
 
@@ -27,9 +27,9 @@ Times cover the installed runner from generation through verification and local 
 | Studio inventory | style | 5 | 12 | 95 | 0 / 697 | 6.67:1 |
 | Travel reimbursements | native | 3 | 26 | 100 | 0 / 696 | 2.46:1 |
 | Travel reimbursements | style | 3 | 26 | 100 | 0 / 696 | 6.67:1 |
-| Harbour quality | native | 4 | 28 | 124 | 0 / 695 | 2.46:1 |
-| Harbour quality | style | 4 | 28 | 124 | 0 / 695 | 6.67:1 |
-| Harbour quality | control | 4 | 28 | 125 | 0 / 695 | 6.67:1 |
+| Investigation desk | native | 4 | 28 | 124 | 0 / 695 | 2.46:1 |
+| Investigation desk | style | 4 | 28 | 124 | 0 / 695 | 6.67:1 |
+| Investigation desk | control | 4 | 28 | 125 | 0 / 695 | 6.67:1 |
 
 **Three complete builds took five starts. Only expenses passed on the first start.** None of the three accepted runs needed application changes, a replacement input or a rerun of a failed operation. The investigation needed one infrastructure intervention. During a wait for SQL memory grants the coordinator asked Windows to trim the resident pages of the K2 IIS worker. SQL resumed and the same operation finished. This was an independent build with host assistance. It does not establish unattended reliability.
 
@@ -49,7 +49,7 @@ The expense operator chose protected SQL records, K2 roles and tasks, itemised c
 
 An AED 725.50 claim was returned, corrected, resubmitted and approved by Team lead and Finance check. The AED 725.49 route excluded Finance and the lead rejected that claim with a required reason. SQL matched four decisions and three finished processes. The dashboard showed AED 1,450.99 across two claims and AED 725.50 approved. A former reviewer saw zero claims and zero value. Testing included versioned receipts, denied calls to ten protected methods before and after, and a separate 105-record exercise across 11 pages. Below-threshold approval and a nonmanager submitter were outside the browser test.
 
-### Harbour quality
+### Investigation desk
 
 The retained project uses a native case workflow per cycle with a separate correlated process for independent work. Initial working-day targets were two for Triage, three for optional Site inspection and one for Release decision. The trial changed future definitions, retained the active snapshot, added and moved runtime work, rejected missing reasons, skipped an optional step and used a holiday to calculate the deadline.
 

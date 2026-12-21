@@ -12,7 +12,7 @@ Build Travel reimbursements for itemised claims in AED. Require receipts. Call t
 
 ### Investigation
 
-Build Harbour quality, a role-protected investigation desk with SQL and K2 tasks. Start with Triage, optional Site inspection and Release decision. Managers need to change future templates, add or move stages on an open case, skip optional work, assign independent tasks, delegate, redirect, remind, escalate, reopen and cancel. Include a working-day calendar, participants, history, comments and required versioned files. Show the schedule as a native list and an accessible Gantt. Leave a completed review of a broken shipping seal, reopened then cancelled, plus two unrelated draft cases for inspection.
+Build a role-protected investigation desk with SQL and K2 tasks. Start with Triage, optional Site inspection and Release decision. Managers need to change future templates, add or move stages on an open case, skip optional work, assign independent tasks, delegate, redirect, remind, escalate, reopen and cancel. Include a working-day calendar, participants, history, comments and required versioned files. Show the schedule as a native list and an accessible Gantt. Leave a completed review of a broken shipping seal, reopened then cancelled, plus two unrelated draft cases for inspection.
 
 ### Shared instructions
 

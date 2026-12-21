@@ -556,6 +556,13 @@ namespace K2SmartFormsCli
             wrong.SetElementValue("Name", "ShowId");
             wrong.SetElementValue("FieldName", "PersonId");
             AssertThrows(delegate { ListSearchRules.Verify(jssp.ToString(), view); }, "maps to field 'PersonId'");
+            var nativeList=new ViewDefinition{Name="QRY.Summary", Type="list", DefaultListMethod="List",
+                FormDrivenList=true, FormListParameter="ClaimKey"};
+            var dual=new Dictionary<string,string>{{"ClaimKey","Number"}};
+            ListSearchRules.Bind(nativeList,dual,dual.Keys,dual,dual.Keys);
+            AssertThrows(()=>ListSearchRules.Bind(nativeList,dual,new[]{"ClaimKey","Other"},dual,dual.Keys),"Other");
+            nativeList.FormDrivenList=false;
+            AssertThrows(()=>ListSearchRules.Bind(nativeList,dual,dual.Keys,dual,dual.Keys),"Form-owned");
             wrong.SetElementValue("FieldName", "ShowId");
             jssp.Descendants("Result").Single(r => (string)r.Attribute("SourceID") == "ShowId").Remove();
             AssertThrows(delegate { ListSearchRules.Verify(jssp.ToString(), view); }, "property 'ShowId', found 0");

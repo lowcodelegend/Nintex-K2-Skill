@@ -3,7 +3,7 @@
 // the first View appears. Allow an extra wait for that sequence only. Never navigate.
 function observeHome(page,url) {
  if(url.protocol!=='https:'||url.search||url.hash||url.username||url.password||
-    !/^\/Runtime\/Form\/[A-Z]{3,4}\.Home\/$/.test(url.pathname))throw Error('Expected a plain trial Home read.');
+    !/^\/Runtime\/Form\/[A-Z]{3,4}\.(?:Home|Desk)\/$/.test(url.pathname))throw Error('Expected a plain trial Home or Desk read.');
  let refreshes=0,prevent=false;
  const inspect=r=>{
    if(r.request().resourceType()!=='document'||r.frame()!==page.mainFrame())return;

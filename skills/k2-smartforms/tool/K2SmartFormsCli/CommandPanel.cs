@@ -35,8 +35,17 @@ namespace K2SmartFormsCli
         public List<string> Choices { get; set; }
         public PanelVisibility HideWhen { get; set; }
     }
+    public sealed class SmartBoxStep
+    {
+        public string View { get; set; }
+        public string Method { get; set; }
+        public Dictionary<string,string> Inputs { get; set; }
+        public Dictionary<string,string> Outputs { get; set; }
+        public SmartBoxStep(){Inputs=new Dictionary<string,string>();Outputs=new Dictionary<string,string>();}
+    }
     public sealed class CommandFlow
     {
+        public bool SmartBox { get; set; }
         public string View { get; set; }
         public string Process { get; set; }
         public string Activity { get; set; }
@@ -59,7 +68,12 @@ namespace K2SmartFormsCli
         public string Navigate { get; set; }
         public bool Start { get; set; }
         public bool Confirm { get; set; }
+        public List<SmartBoxStep> Steps { get; set; }
+        public List<string> Required { get; set; }
+        public string Decision { get; set; }
+        public string Guidance { get; set; }
         public CommandRule(){
+            Steps=new List<SmartBoxStep>();Required=new List<string>();
             HideTabs=new List<string>();RevealTabs=new List<string>();
             Inputs=new Dictionary<string,string>();Transfers=new Dictionary<string,string>();
             Refresh=new Dictionary<string,string>();
@@ -81,7 +95,7 @@ namespace K2SmartFormsCli
             if(toolbar && (v.Options==null || !v.Options.Contains("toolbar") || panel.Rows==null || panel.Rows.Count!=1 ||
                panel.Rows[0]==null || panel.Rows[0].Cells==null || panel.Rows[0].Cells.Any(x=>x==null || x.Kind!="FilePostBack" || x.ReadOnly || x.AllowedTypes==null)))
                 throw new CliException("The list toolbar requires a restricted upload.");
-            if(!toolbar && (v.Type!="capture" || (panel.Method!="Execute" && panel.Method!="List") || !v.Responsive || v.Methods.Count!=0) ||
+            if(!toolbar && (v.Type!="capture" || (panel.Method!="Execute" && panel.Method!="List" && panel.Method!="Load") || !v.Responsive || v.Methods.Count!=0) ||
                v.QuoteSummary || v.RecordEditorKey!=null || v.Charts.Count>0 || panel.Rows==null || panel.Rows.Count==0 ||
                panel.Rows.Any(r=>r==null || r.Cells==null || r.Cells.Count==0 || r.Cells.Count>3))
                 throw new CliException("Use a responsive command capture View with one to three controls per row.");

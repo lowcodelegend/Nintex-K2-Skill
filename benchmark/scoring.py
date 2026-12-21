@@ -15,7 +15,8 @@ def fingerprint(value):
 
 def source_id():
     return fingerprint({name: digest(bytes_of(HERE/name).replace(b"\r\n", b"\n")) for name in
-                        ("rubric.py", "evidence.py", "scoring.py", "bridge.py", "runner.ps1", "Harbour.md")})
+                        ("rubric.py", "evidence.py", "scoring.py", "bridge.py", "runner.ps1", "agent.py",
+                         "opencode_client.py", "setup_opencode.py", "measure.py", "Expenses.md")})
 
 
 def key(text):

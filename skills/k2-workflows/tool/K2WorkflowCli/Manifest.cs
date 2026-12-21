@@ -79,9 +79,10 @@ namespace K2WorkflowCli
                 !string.Equals(Workflow.Kind, "case-lifecycle", StringComparison.OrdinalIgnoreCase) &&
                 !string.Equals(Workflow.Kind, "stage-router", StringComparison.OrdinalIgnoreCase) &&
                 !string.Equals(Workflow.Kind, "dispatch", StringComparison.OrdinalIgnoreCase) &&
+                Workflow.Kind!="smartbox-review" &&
                 !string.Equals(Workflow.Kind, "stage-task", StringComparison.OrdinalIgnoreCase) &&
                 !string.Equals(Workflow.Kind, "json-file", StringComparison.OrdinalIgnoreCase))
-                throw new CliException("workflow.kind must be 'start-end', 'request-approval', 'call-subworkflow', 'case-lifecycle', 'stage-router', 'stage-task', 'dispatch', or 'json-file'.");
+                throw new CliException("workflow.kind must be 'start-end', 'request-approval', 'call-subworkflow', 'case-lifecycle', 'stage-router', 'stage-task', 'dispatch', 'smartbox-review', or 'json-file'.");
             if (string.Equals(Workflow.Kind, "json-file", StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(Workflow.DefinitionFile))
                 throw new CliException("workflow.definitionFile is required when workflow.kind is 'json-file'.");
             if (string.Equals(Workflow.Kind, "request-approval", StringComparison.OrdinalIgnoreCase)) ValidateRequestApproval();
@@ -93,6 +94,8 @@ namespace K2WorkflowCli
             if (string.Equals(Workflow.Kind, "case-lifecycle", StringComparison.OrdinalIgnoreCase)) ValidateCaseLifecycle();
             if (string.Equals(Workflow.Kind, "stage-router", StringComparison.OrdinalIgnoreCase)) ValidateStageRouter();
             if (string.Equals(Workflow.Kind, "stage-task", StringComparison.OrdinalIgnoreCase)) ValidateStageTask();
+            if(Workflow.Kind=="smartbox-review")ValidateSmartBoxReview();
+            else if(Workflow.SmartBoxReview!=null)throw new CliException("smartBoxReview settings require kind smartbox-review.");
             if (string.Equals(Workflow.Kind, "dispatch", StringComparison.OrdinalIgnoreCase)) ValidateDispatch();
             else if(Workflow.Dispatch!=null)throw new CliException("dispatch settings require kind dispatch.");
         }
@@ -337,6 +340,7 @@ namespace K2WorkflowCli
         [JsonProperty("dataFields")] public List<WorkflowDataFieldSettings> DataFields { get; set; }
         [JsonProperty("stageRouter")] public StageRouterSettings StageRouter { get; set; }
         [JsonProperty("reviewCycle")] public ReviewCycleSettings ReviewCycle { get; set; }
+        [JsonProperty("smartBoxReview")] public SmartBoxReviewSettings SmartBoxReview { get; set; }
         [JsonProperty("dispatch")] public DispatchSettings Dispatch { get; set; }
         [JsonProperty("stageTask")] public StageTaskSettings StageTask { get; set; }
         [JsonIgnore] public string ProcessFolderName { get; set; }

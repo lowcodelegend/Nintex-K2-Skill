@@ -1,5 +1,5 @@
 'use strict';
-// A fresh Home read distinguishes an open, expired tab from a usable signed-in session.
+// A fresh read of an allowed landing page distinguishes an open, expired tab from a usable signed-in session.
 // Never print a URL, read credentials or transfer browser state.
 const {chromium}=require('playwright-core');
 const {json,check}=require('./RuntimeChecks.cjs');
@@ -13,7 +13,10 @@ async function status(port,forms,accounts,key,mode){
       users.owner.toLowerCase()!==users.peer.toLowerCase(),'Accounts');
   const root=new URL(spec.verification.runtimeBaseUrl);
   check(root.protocol==='https:'&&!root.username&&!root.password&&!root.search&&!root.hash&&/^\/Runtime\/?$/i.test(root.pathname),'Origin');
-  const url=new URL('/Runtime/Form/'+code+'.Home/',root);
+  const trial=path.join(path.dirname(forms),'trial.json');
+  const desk=key==='peer'&&spec.application.forms.some(f=>f.name===code+'.Desk')&&
+     require('node:fs').existsSync(trial)&&json(trial).kind==='smartbox-expenses';
+  const url=new URL('/Runtime/Form/'+code+(desk?'.Desk/':'.Home/'),root);
   const bridge=await chromium.connectOverCDP('http://127.0.0.1:'+port,{timeout:6000});
   let page,home;
   try{

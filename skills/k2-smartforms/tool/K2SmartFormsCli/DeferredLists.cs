@@ -11,11 +11,11 @@ namespace K2SmartFormsCli
         internal static string FormDrivenList(string xml,ViewDefinition view,bool verify)
         {
             if(!view.FormDrivenList)return xml;
-            if(view.Type!="list" || view.DefaultListMethod!="List" || view.ListSearch!=null ||
+            if(view.Type!="list" || !new[]{"List","GetList"}.Contains(view.DefaultListMethod) || view.ListSearch!=null ||
                view.ReuseExisting)throw new CliException("Form-driven lists need a generated read-only list: "+view.Name);
             var doc=XDocument.Parse(xml);
             var reads=doc.Descendants("Event").Where(e=>(string)e.Element("Name")=="Init")
-                .Descendants("Action").Where(a=>(string)a.Attribute("Type")=="Execute" && CommandAttr(a,"Method")=="List").ToArray();
+                .Descendants("Action").Where(a=>(string)a.Attribute("Type")=="Execute" && CommandAttr(a,"Method")==view.DefaultListMethod).ToArray();
             if(verify)
             {
                 if(reads.Length!=0)throw new CliException("Unexpected initialization read in "+view.Name);

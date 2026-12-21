@@ -10,7 +10,7 @@ Use [discovery](references/composition.md) for new projects. Ask consequential g
 
 ## Choose by need
 
-- For complete synthetic registers, expense approvals, investigations or independent benchmarks use [application trials](references/benchmarks.md). Adapt the relevant brief. Use the installed release for independent runs. For Meridian operations use [Meridian](references/meridian.md).
+- For two-account expense approvals with SmartBox storage use [native expense claims](references/smartbox-expenses.md). For synthetic registers, SQL expense approvals or investigations use [application trials](references/benchmarks.md). Adapt the relevant brief. Use the installed release for independent runs. For Meridian operations use [Meridian](references/meridian.md).
 - For a fresh SQL service desk with intake, contacts, targets, activities, worklist, Gantt and two-outcome workflow use [service case](references/service-case.md). `scripts/new-service-case.ps1` supports Deploy or Generate, edit and Apply. Exercise creates real records and finishes two tasks. See [adaptation and cleanup](references/case-operations.md).
 - For [quotations](references/quotation.md) use native lookups, conditional sections and calculated totals. For multi-line pricing, cross-View rules, transactional writes and replay use [quote baskets](references/quote-basket.md). For quarantine and dispatch recovery see [transactional claims](references/claims.md).
 - For handoffs, sequential reviews or returns see [review cycles](references/review-cycle.md). For a shared Form, role changes and pending assignments see [adaptive access](references/adaptive-access.md).

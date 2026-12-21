@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Harbour quality. One application, one model submission, actual K2 business outcomes."""
+"""SmartBox expense claims. One application, one model submission, actual K2 business outcomes."""
 import sys
 sys.dont_write_bytecode = True
 
@@ -19,7 +19,7 @@ from scoring import Baselines, clean, key, read_card, review, source_id
 
 DEFAULT_HOME = Path.home() / "K2Benchmark"
 DEFAULT_SKILLS = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex")) / "skills"
-PROTECTED = {"HQSL", "SVQN", "HBQI", "ZSTI", "TVRQ", "CARE", "EHC", "CON", "NUL", "PRN", "AUX"}
+PROTECTED = {"CPR", "LON", "RQB", "KUEC", "QBM", "CARE", "EHC", "CON", "NUL", "PRN", "AUX"}
 
 
 def site(code):
@@ -52,7 +52,12 @@ def prepare(args):
     started, created = time.monotonic(), utc()
     path = location(args)
     model, provider = clean(args.model, 140), key(args.provider)
-    mode = "file" if args.action == "prepare" else ("codex-split" if args.split_tasks else "codex")
+    if args.action == "agent" and provider == "k2-lmstudio":
+        from setup_opencode import MODELS
+        if model not in MODELS or args.effort:
+            raise ValueError("Use an exact model key listed in setup_opencode.py without --effort.")
+    client = "opencode" if provider == "k2-lmstudio" else "codex"
+    mode = "file" if args.action == "prepare" else client + ("-split" if args.split_tasks else "")
     release = release_info(args.skills)
     prior = []
     if args.retry_of:
@@ -66,7 +71,7 @@ def prepare(args):
         args.attempt = old.get("attempt", 1) + 1
     work = path / "packet"
     path.mkdir(parents=True, exist_ok=False)
-    packet = create_packet(work, args.skills, args.code, split=mode == "codex-split")
+    packet = create_packet(work, args.skills, args.code, split=mode.endswith("-split"))
     if prior and any(old.get(k) != packet[k] for k in ("prompt", "context", "protocol")):
         raise ValueError("A different prompt, context or protocol requires a new comparison.")
     info = dict(code=args.code, created=created, build=release, packet=packet, rubric=source_id(),
@@ -97,7 +102,7 @@ def submit(args):
         validate_packet(work, info["packet"])
         meta.update(stats)
         rows.extend(calls)
-        record["origin"] = "codex"
+        record["origin"] = info["mode"].split("-")[0]
         if issue:
             invalid = calls[-1]["status"] == "invalid"
             record.update(issue=issue, invalid=invalid, noResult=not invalid, ended=utc())
@@ -194,8 +199,8 @@ def execute(args, retire=False):
     save(path / (stamp + ".json"), row)
     if not previewed:
         raise ValueError("Preview rejected. Check the private preview log. No live write requested.")
-    print(f"Preview passed for {code} on {args.environment}. This creates a database, K2 roles, two browser journeys, "
-          "workflow instances, a Style Profile and controls. External providers are simulated.")
+    print(f"Preview passed for {code} on {args.environment}. This creates native SmartBox objects, roles, Forms and Views, "
+          "runs two accounts and starts workflow instances. Accounting uses local test files.")
     if not args.confirm:
         print("No K2 changes. Use --confirm to run this reviewed project once.")
         return 0
@@ -272,7 +277,8 @@ def grade_own(args):
         else:
             raise ValueError("No runner exit record. Inspect the active process and logs before grading.")
     p = Evidence(folder if folder.is_dir() else path, code=args.code, release=info["build"],
-                 original=src.get("briefHash"), captured=original)
+                 original=src.get("briefHash"), captured=original,
+                 submission=path / "brief.json" if src.get("briefHash") else None)
     if p.suite and p.suite != meta["suite"]:
         raise ValueError("Mixed releases.")
     if getattr(args, "reverify", False):
@@ -297,7 +303,7 @@ def entry():
     parser.add_argument("--skills", type=Path, default=DEFAULT_SKILLS, help="Installed release root.")
     tasks = parser.add_subparsers(dest="action", required=True)
     for action, help_text in (
-        ("agent", "Give a fresh Codex CLI session one read-only turn to produce a brief."),
+        ("agent", "Give a fresh Codex CLI session or OpenCode agent a read-only task."),
         ("prepare", "Prepare a packet for another coding agent."),
         ("submit", "Import that agent's single JSON answer."),
         ("test", "Preview. With --confirm deploy, run K2 tests and score."),
@@ -308,14 +314,14 @@ def entry():
         if action in ("prepare", "agent"):
             task.add_argument("--model", required=True, help="Model ID or file-based operator label.")
             task.add_argument("--provider", default="file" if action == "prepare" else None, required=action == "agent",
-                              help="openai, lmstudio, ollama or an existing custom provider such as lcpp.")
+                              help="openai for Codex, k2-lmstudio for OpenCode, or a configured Codex provider.")
             series_args = task.add_mutually_exclusive_group()
             series_args.add_argument("--attempt", type=int, default=1, help="Manual label only, with no prior totals.")
             series_args.add_argument("--retry-of", help="Earlier result code or file. Sum costs, never replay previous writes.")
             task.add_argument("--support", choices=("none", "host", "assisted"), default="none")
         if action == "agent":
-            task.add_argument("--timeout", type=int, default=480, help="Seconds per Codex call, 30 to 3600.")
-            task.add_argument("--split-tasks", action="store_true", help="Measure separate design, workflow and example turns.")
+            task.add_argument("--timeout", type=int, default=480, help="Seconds per agent call, 30 to 3600.")
+            task.add_argument("--split-tasks", action="store_true", help="Measure separate design, workflow and policy turns.")
             task.add_argument("--retries", type=int, choices=(0, 1, 2), default=0,
                               help="Extra attempts per malformed JSON response only. Never replay K2 operations.")
             task.add_argument("--effort", choices=["minimal", "low", "medium", "high", "xhigh"])
@@ -330,7 +336,7 @@ def entry():
             task.add_argument("--confirm", action="store_true", help="Allow the selected K2 operation.")
         if action == "test":
             task.add_argument("--saved-sign-in", action="store_true", help="Only for previously approved dedicated browser sign-in.")
-    cmd = tasks.add_parser("score", help="Evaluate a separate instrumented K2 investigation directory.")
+    cmd = tasks.add_parser("score", help="Evaluate a separate instrumented K2 SmartBox expense directory.")
     cmd.add_argument("directory", type=Path)
     cmd.add_argument("--model", required=True)
     cmd.add_argument("--provider", default="import")
@@ -394,9 +400,9 @@ def entry():
     elif args.action == "compare":
         results = [recorded_source(args.home, name) for name in args.results]
     else:
-        proof = Evidence(args.directory, original=digest(bytes_of(args.input)))
+        proof = Evidence(args.directory, original=digest(bytes_of(args.input)), submission=args.input)
         if proof.root_error:
-            raise ValueError("Select an instrumented synthetic investigation and original input from that run.")
+            raise ValueError("Select an instrumented synthetic SmartBox expense and original input from that run.")
         info = dict(code=proof.code, mode="import", provider=key(args.provider), model=clean(args.model, 140),
                     prompt=digest(bytes_of(args.prompt)), support=args.support, note="Operator-supplied provenance")
         info["metrics"] = aggregate(load_tasks(args.metrics) + step_tasks(proof),

@@ -86,7 +86,11 @@ async function keyboardCategory(t,value,route){
  check(target>=0,'Missing summary category');
  await until(async()=>await highlighted()>=0,'Keyboard navigation has no current row');
  let index=await highlighted();
- for(let remaining=await rows.count();remaining>0&&index!==target;remaining--){
+ // In a compact SmartBox list K2 can advance a cell before highlighting the next row.
+ // Bound by visible cells and fail if focus leaves this table.
+ const budget=await table.locator('tr:visible td:visible').count()+await rows.count();
+ for(let remaining=budget;remaining>0&&index!==target;remaining--){
+   check(await table.evaluate(n=>n===document.activeElement),'Focus left the summary grid.');
    await t.keyboard.press(index<target?'ArrowDown':'ArrowUp');await wait(130);
    index=await highlighted();
  }

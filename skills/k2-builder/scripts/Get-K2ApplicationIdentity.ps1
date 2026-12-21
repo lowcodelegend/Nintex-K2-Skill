@@ -17,6 +17,11 @@ if($code -cnotmatch '^[A-Z]{3,4}$' -or !$root.StartsWith("K2 Skills\$code.")){th
 $data=Get-Content -LiteralPath "$dir/data.json" -Raw -Encoding UTF8|ConvertFrom-Json
 $objects=@($data.smartObjects.systemName)+@($data.k2.smartObjects.nativeRoleMethods.smartObject)
 if(Test-Path -LiteralPath "$dir/report.json"){$objects+=@((Get-Content -LiteralPath "$dir/report.json" -Raw -Encoding UTF8|ConvertFrom-Json).reportingObject)}
+if(Test-Path -LiteralPath "$dir/queries.json"){
+ $batch=Get-Content -LiteralPath "$dir/queries.json" -Raw -Encoding UTF8|ConvertFrom-Json
+ if($batch.code -cne $code){throw 'Wrong native Query batch.'}
+ $objects+=@($batch.queries.name)
+}
 $so=New-Object SourceCode.SmartObjects.Management.SmartObjectManagementServer
 $s=New-Object SourceCode.Forms.Management.FormsManager
 $inventory=[ordered]@{code=$code;root=$root;artifacts=@()}

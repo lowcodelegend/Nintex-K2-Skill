@@ -1,4 +1,4 @@
-"""Offline. The optional K2_BENCH_REVIEW variable points to an existing private review.json."""
+"""Offline benchmark contracts, evidence integrity, metering and reports."""
 import copy
 import csv
 import json
@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 from agent import create_packet, validate_packet, extract, command, parse_answer, save
 from evidence import Broken, Evidence, bytes_of, digest, read, safe_name, strict_json
-from rubric import assess, chart_evidence, CHECKS, GROUPS, VERSION, packages, simulations
+from rubric import assess, CHECKS, GROUPS, VERSION
 from bridge import card, inventory
 from scoring import Baselines, compare, review, read_card, summarize, source_id, validate
 from report import write_report
@@ -34,47 +34,19 @@ class Public(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.home = Path(tmp.name)
 
-    def test_chart_routes_by_view_and_control(self):
-        class Proof:
-            code = "TST"
-
-            def manifest(self, wave):
-                return app
-
-            def event(self, wave, label):
-                if label not in events:
-                    raise Broken(label)
-                return events[label]
-
-        home = dict(name="TST.Home", views=["Records"], connections=[])
-        app = dict(forms=[home], views=[dict(name="Records", type="list", defaultListMethod="Read",
-                                              properties=["Region", "Channel"])])
-        events = {}
-        for field in ("Region", "Channel"):
-            chart = dict(name="chart", categoryProperty=field)
-            app["views"].append(dict(name=field, charts=[chart]))
-            home["views"].append(field)
-            home["connections"].append(dict(event="ChartClick", source=field, chart="chart",
-                                             actions=[dict(view="Records", method="Read", filterParameter=field + "In")]))
-            key = field + "/chart"
-            for method in ("native chart", "keyboard"):
-                label = method + " filtered authorized records for " + key
-                events[label] = dict(chart=key, field=field, count=2)
-        proof = Proof()
-        chart_evidence(proof, "native", {"Region", "Channel"})
-        events[label]["count"] = 1
-        with self.assertRaisesRegex(Broken, "Channel"):
-            chart_evidence(proof, "native", {"Region"})
-        del events[label]
-        with self.assertRaisesRegex(Broken, "Channel"):
-            chart_evidence(proof, "native", {"Region"})
-        home["connections"].pop()
-        with self.assertRaisesRegex(Broken, "Channel"):
-            chart_evidence(proof, "native", {"Region"})
-        chart["informationOnlyReason"] = "Historical trend only"
-        chart_evidence(proof, "native", {"Region"})
-        with self.assertRaisesRegex(Broken, "Channel"):
-            chart_evidence(proof, "native", {"Region", "Channel"})
+    @unittest.skipUnless(os.getenv("K2_TEST_EDGEREPORT") == "1", "Opt in to headless Edge")
+    def test_offline_scorecard(self):
+        good = fake("fixture")
+        tasks = [task("model", "design", 1.4, "invalid", usage=tokens(dict(input_tokens=200,cached_input_tokens=20,output_tokens=40))),
+                 task("model", "design", 2.5, usage=tokens(dict(input_tokens=900,cached_input_tokens=400,output_tokens=100))),
+                 task("k2", "native.Test", 5.8)]
+        good["metadata"]["metrics"] = aggregate(tasks,origin="codex")
+        good = summarize(good)
+        regression = review(good, {"G4":"Approval limit changed while pending."}, "tester")
+        target = self.home/"report"
+        write_report(target, [regression, good], {"name":"reference","note":"Test","card":good})
+        subprocess.run(["node", str(Path(__file__).with_name("test_scorecard.cjs")), str(target/"Scorecard.html")],
+                       timeout=45, check=True)
 
     def test_unique_and_equal(self):
         c = fake()
@@ -128,7 +100,7 @@ class Public(unittest.TestCase):
 
     def test_file_exports_and_sanitization(self):
         a = fake("=SUM(1,2)</script><script>alert(1)</script>")
-        b = review(a, {"G2": "Operator retained an open task."}, "reviewer-A")
+        b = review(a, {"G4": "Operator retained an open task."}, "reviewer-A")
         base = Baselines(self.home).set("current", a, "Test only")
         dest = self.home/"report"
         write_report(dest, [a, b], base)
@@ -156,13 +128,13 @@ class Public(unittest.TestCase):
         validate_packet(p,a)
         self.assertFalse(list(p.rglob("*.ps1")))
         self.assertFalse(list(p.rglob("*.py")))
-        self.assertEqual(len(inventory(p)),3)
+        self.assertEqual(list(inventory(p)), ["skills/k2-smartbox-smartobjects/assets/smartbox-manifest.template.json"])
         (p/"request.md").write_text("other")
         with self.assertRaises(ValueError):
             validate_packet(p,a)
 
     def test_only_one_data_answer(self):
-        good = dict(pattern="investigation",shortCode="TST",synthetic=True,exampleCase={"description":"Test data."})
+        good = dict(pattern="smartbox-expenses",shortCode="TST",synthetic=True,exampleCase={"description":"Test data."})
         raw = json.dumps(good).encode()
         self.assertEqual(parse_answer(raw,"TST"),good)
         self.assertEqual(parse_answer(b"\x60\x60\x60json\n"+raw+b"\n\x60\x60\x60","TST"),good)
@@ -174,7 +146,7 @@ class Public(unittest.TestCase):
                 parse_answer(bad, "TST")
         with self.assertRaises(ValueError):
             strict_json('{"Word":1,"word":2}')
-        for bad in ("HQSL","CARE","../x","abc","TST/","CON","HBQI","TST$"):
+        for bad in ("QBM","CARE","../x","abc","TST/","CON","CPR","TST$"):
             with self.assertRaises(ValueError):
                 site(bad)
         for bad in ("../output","//server/share","./dir","a/../b","a:b","c:\\file"):
@@ -231,7 +203,7 @@ class Public(unittest.TestCase):
         self.assertIn(b"No baseline selected",before)
         bench("baseline","set","one",seeds,"--note","Synthetic reference")
         bench("baseline","set","one",seeds,"--note","No overwrite",expected=1)
-        save(self.home/"issue.json", {"G2":"The old task was still actionable."})
+        save(self.home/"issue.json", {"G4":"The old task was still actionable."})
         report = self.home/"reviewed"
         bench("review",seeds,"--reviewer","qa","--defects",self.home/"issue.json","--out",report)
         self.assertEqual(read_card(report)["percent"],98)
@@ -242,7 +214,7 @@ class Public(unittest.TestCase):
         output=self.home/"side-by-side"
         bench("compare",report,seeds,"--out",output)
         diff=read(output/"comparison.json")
-        self.assertEqual(diff["results"][0]["changes"],{"G2":"Regression"})
+        self.assertEqual(diff["results"][0]["changes"],{"G4":"Regression"})
         self.assertEqual(diff["results"][1]["delta"],0)
         if os.getenv("K2_BENCH_EDGE") == "1":
             subprocess.run([shutil.which("node") or "node",str(root/"test_scorecard.cjs"),str(output/"Scorecard.html")],
@@ -369,13 +341,13 @@ class Public(unittest.TestCase):
         packet = create_packet(work,source,"TST",split=True)
         self.assertNotEqual(packet["protocol"],create_packet(self.home/"once",source,"TST")["protocol"])
         info = dict(code="TST",provider="stub",model="stub",packet=packet)
-        design = dict(title="Synthetic desk",shortCode="TST",synthetic=True,pattern="investigation",applicationDesign={})
-        part2 = dict(requireDocument=True,stagePlan={})
-        part3 = dict(exampleCase={})
+        design = dict(title="Synthetic desk",shortCode="TST",synthetic=True,pattern="smartbox-expenses",applicationDesign={}, model={}, methods={})
+        part2 = dict(workflow={}, report={})
+        part3 = dict(currency="AED", financeFrom="500", requireDocument=True, approvalMatrix=[], accounting={})
         data = dict(seconds=1.25,usage=dict(input_tokens=100,cached_input_tokens=20,output_tokens=5),client="stub")
         with patch("agent.ask", side_effect=[("{}",data)]+[(json.dumps(x),data) for x in (design,part2,part3)]) as calls:
             raw, meta, rows, issue = run_agent(work,info,effort=None,timeout=30,retries=1)
-            self.assertEqual([x.args[-1] for x in calls.call_args_list],["design.md","design.md","workflow.md","examples.md"])
+            self.assertEqual([x.args[-1] for x in calls.call_args_list],["design.md","design.md","workflow.md","policy.md"])
         self.assertIsNone(issue)
         self.assertEqual(json.loads(raw),{**design,**part2,**part3})
         m = aggregate(rows,origin="codex")
@@ -426,7 +398,7 @@ class Public(unittest.TestCase):
         first = read_card(self.home/"runs/TAA/result")
         self.assertIsNone(first["percent"])
         self.assertEqual(first["metadata"]["metrics"]["failedAttempts"],1)
-        answer = json.dumps(dict(shortCode="TAB",pattern="investigation",synthetic=True))
+        answer = json.dumps(dict(shortCode="TAB",pattern="smartbox-expenses",synthetic=True))
         with patch("agent.ask",side_effect=[("bad",call),(answer,call)]), patch("k2bench.run_tool",return_value=True):
             self.assertEqual(invoke("agent","TAB",*opts,"--retries","1","--retry-of","TAA"),0)
         actors = self.home/"actors.json"
@@ -469,105 +441,6 @@ class Public(unittest.TestCase):
         self.assertIsNotNone(p.root_error)
 
 
-@unittest.skipUnless(os.getenv("K2_BENCH_REVIEW"), "No private archive requested")
-class OriginalEvidence(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        path = Path(os.environ["K2_BENCH_REVIEW"])
-        data = read(path)
-        cls.root = path.parent
-        cls.project = path.parent/next(i["output"] for i in data["runs"] if i["kind"]=="investigation")
-        cls.incomplete = next(path.parent/i["output"] for i in data["interrupted"]
-                              if read(path.parent/i["output"]/"run.json")["kind"]=="investigation")
-
-    def test_step_durations_match_original_receipts(self):
-        from measure import step_tasks
-        from evidence import stamp
-        proof = Evidence(self.project)
-        steps = step_tasks(proof)
-        self.assertEqual(len(steps),15)
-        expected = sum((stamp(x["ended"])-stamp(x["started"])).total_seconds() for x in proof.done.values())
-        self.assertAlmostEqual(sum(x["seconds"] for x in steps),expected,places=3)
-        self.assertTrue(all("usage" not in x and x["seconds"] >= 0 for x in steps))
-        actual = step_tasks(proof, dict(applySeconds=round(expected + 8,4),success=True,verifySeconds=1.25,
-                                        validation=dict(status="passed")))
-        first = task("model","brief",3.5,usage={})
-        summary = aggregate([first,*actual],origin="codex")
-        self.assertAlmostEqual(summary["activeSeconds"],expected+8+1.25+3.5,places=3)
-        self.assertIsNone(summary["usage"]["total_tokens"])
-        self.assertEqual([x["task"] for x in step_tasks(Evidence(self.incomplete))], ["native.Generate","native.Deploy"])
-
-    def test_original_attempts(self):
-        full = assess(Evidence(self.project))
-        self.assertEqual([(x["id"],x["status"]) for x in full if x["status"]!="pass"],[("J4","broken")])
-        early = assess(Evidence(self.incomplete))
-        self.assertEqual(sum(x["status"]=="pass" for x in early),17)
-        self.assertTrue(all(x["status"]=="unverified" for x in early if x["id"] in ("B2","C4","H3","G2")))
-        wrong = assess(Evidence(self.project,original="0"*64))
-        self.assertTrue(all(x["status"]=="unverified" for x in wrong))
-
-    def test_changed_proof_is_localized(self):
-        def event(p,file,title):
-            return next(v for v in p.obj("evidence/"+file+".json")["passed"] if title in v["event"])
-        for check, alter in [
-                ("B1", lambda p:p.obj("evidence/deny-before.json")["methods"].pop()),
-                ("B2", lambda p:p.obj("evidence/deny-after.json").update(caller="owner")),
-                ("B3", lambda p:event(p,"investigation","manager navigation").update(event="ignored")),
-                ("B5", lambda p:p.obj("evidence/state.json")["verified"].remove("authorized comment only")),
-                ("C3", lambda p:event(p,"investigation","secondary list").update(repeat=1)),
-                ("C5", lambda p:event(p,"native-proof","master switch").update(visible=[1,1,1])),
-                ("D3", lambda p:p.obj("evidence/state.json")["verified"].remove("stored bytes")),
-                ("E4", lambda p:event(p,"completion","filtered stage count").update(peer=1)),
-                ("F1", lambda p:p.obj("trial.json")["stages"][0].update(days=6)),
-                ("G1", lambda p:p.obj("evidence/workflows.json")["instances"][0]["decisions"][0].update(actor="peer")),
-                ("H3", lambda p:p.obj("evidence/workflows.json").update(active=1)),
-                ("I1", lambda p:event(p,"style-proof","375px").update(overflow=3)),
-                ("I2", lambda p:event(p,"style-proof","375px").update(minimum=2)),
-                ("I4", lambda p:event(p,"control-proof","schedule dates").update(refreshes=0)),
-                ("I5", lambda p:event(p,"control-proof","empty schedule").update(count=1)),
-                ("J1", lambda p:p.obj("evidence/control-designer.json")["authoring"]["forms"][0].update(validations=1)),
-                ("J2", lambda p:p.obj("evidence/style-designer.json").update(diff=1)),
-                ("J5", lambda p:p.obj("evidence/providers.json").update(externalRequests=1))]:
-            with self.subTest(target=check):
-                p = Evidence(self.project)
-                alter(p)
-                failed = [r["id"] for r in assess(p) if r["status"]!="pass"]
-                self.assertEqual(failed,sorted([check,"J4"]))
-
-    def test_receipt_tamper(self):
-        p = Evidence(self.project)
-        p.cache["control/"+p.code.lower()+"-case-gantt.zip"] = b"different bytes"
-        self.assertIn("I4",[r["id"] for r in assess(p) if r["status"]=="broken"])
-        p = Evidence(self.project)
-        p.obj("evidence/control-proof.json").update(code="XXX")
-        self.assertTrue(all(r["status"]=="broken" for r in assess(p) if r["id"] in ("I1","I4","I5")))
-        p = Evidence(self.project)
-        p.obj("evidence/connector-proof.json").update(complete=False)
-        with self.assertRaises(Broken):
-            simulations(p)
-
-    def test_packaged_delivery_predicate(self):
-        # Check just this predicate in memory with actual post-migration plan entries.
-        # Never issue a new benchmark card for a composite fixture.
-        upgrade = self.root/"HarbourUpgrade"
-        if not upgrade.is_dir():
-            self.skipTest("No migration records")
-        p = Evidence(self.project)
-        p.suite = "1.4.0"
-        plan = read(upgrade/"plan-packaged"/"inventory.json")
-        carrier = next(a for a in plan["assets"] if a["kind"]=="profile-control")
-        for name in ("style/profile.json", "style/resources.json", "style/"+carrier["name"]+".zip"):
-            p.cache[name] = bytes_of(upgrade/name)
-        for wave in ("style","control"):
-            m=p.obj("plan-"+wave+"/inventory.json")
-            m["assets"] = ([carrier] if wave=="style" else plan["assets"])
-            m["definitions"] += [i for i in plan["definitions"] if i.startswith("Control/") and
-                                 (wave=="control" or i.endswith("profile-assets"))]
-        packages(p)
-        p.obj("style/resources.json")[0]["status"]=404
-        with self.assertRaises(Broken):
-            packages(p)
-
 
 if __name__ == "__main__":
-    unittest.main(verbosity=2)
+    unittest.main()

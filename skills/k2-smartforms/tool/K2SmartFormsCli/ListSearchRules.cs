@@ -105,6 +105,17 @@ namespace K2SmartFormsCli
                         default: throw Error(view, "Unsupported search input type " + available[target] + " for " + target);
                     }
                 }
+            if(!String.IsNullOrEmpty(view.FormListParameter))
+            {
+                // The owning Form supplies this key. K2 reports the same required argument
+                // as both a property and a parameter on a native Query method.
+                var key=view.FormListParameter;
+                if(!view.FormDrivenList || view.ListSearch!=null || view.ReuseExisting ||
+                   view.DefaultListMethod!="List" || !parameters.ContainsKey(key))
+                    throw Error(view,"Expected a Form-owned Query parameter: "+key);
+                missing.Remove("parameter "+key);
+                missing.Remove("property "+key);
+            }
             ValidateRequired(view);
             if (missing.Count != 0) throw Error(view, "Missing required List inputs: " +
                 string.Join(", ", missing.OrderBy(x => x, Same)) + ". Map each in listSearch.inputs.");

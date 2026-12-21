@@ -6,9 +6,8 @@ import stat
 from datetime import datetime
 from pathlib import Path
 
-WAVES = ("native", "style", "control")
-STEPS = [("native", x) for x in ("Generate", "Deploy", "Test", "Inspect", "Simulate", "Verify", "Analyze")]
-STEPS += [(wave, x) for wave in WAVES[1:] for x in (wave, "Inspect", "Verify", "Analyze")]
+WAVES = ("native",)
+STEPS = [("native", x) for x in ("Generate", "Deploy", "Test", "Inspect", "Export", "Verify")]
 
 
 class Missing(Exception):
@@ -83,18 +82,27 @@ def safe_name(name):
 
 
 class Evidence:
-    def __init__(self, directory, *, code=None, release=None, original=None, captured=None):
+    def __init__(self, directory, *, code=None, release=None, original=None, captured=None, submission=None):
         self.path = plain(directory)
         self.captured = captured
         self.cache, self.parsed, self.used = {}, {}, set()
         self.issues, self.done, self.opened = [], {}, None
         self.code, self.suite, self.revision = code, None, None
-        self.root_error = None
+        self.root_error, self.answer = None, None
+        self.original = original
+        self.submission = submission is not None
+        if self.submission:
+            # The model's answer still exists if generation stops before the first K2 receipt.
+            raw = bytes_of(submission, 32768)
+            if not original or digest(raw) != original:
+                raise ValueError("Original design changed after submission.")
+            self.answer = strict_json(raw.decode("utf-8-sig"))
+        self.gate = {"status": "incomplete"}
         try:
             start = self.obj("run.json")
             self.code = code or start["code"]
             expect(re.fullmatch("[A-Z]{3,4}", self.code) and start["code"] == self.code and
-                   start["kind"] == "investigation", "Different project or application type.")
+                   start["kind"] == "smartbox-expenses", "Different project or application type.")
             build = start["build"]
             self.suite, self.revision = build["suite"], build["revision"]
             expect(build["mode"] == "release" and re.fullmatch(r"\d+\.\d+\.\d+", self.suite) and
@@ -105,9 +113,13 @@ class Evidence:
                 expect(start["inputSha256"] == original, "Original model answer differs from the runner input.")
             expect(start["generatedBriefSha256"] == self.hash("brief.json"), "The generated brief has changed.")
             brief = self.obj("brief.json")
-            expect(brief["shortCode"] == self.code and brief["pattern"] == "investigation" and
-                   brief["synthetic"] is True, "Not this synthetic investigation.")
+            expect(brief["shortCode"] == self.code and brief["pattern"] == "smartbox-expenses" and
+                   brief["synthetic"] is True, "Wrong synthetic expense application.")
+            if self.submission:
+                expect(json.dumps(self.answer, sort_keys=True) == json.dumps(brief, sort_keys=True),
+                       "Generated design differs from the submitted design.")
             self.start = start
+            self.answer = brief
         except (Broken, Missing) as error:
             self.root_error = error
             return
@@ -148,11 +160,11 @@ class Evidence:
     def _timeline(self):
         try:
             waves = self.obj("discovery.json")["waves"]
-            expect(waves in (["native"], ["native", "style"], ["native", "control"], list(WAVES)),
+            expect(waves == list(WAVES),
                    "Invalid presentation order.")
             last = stamp(self.start["started"])
             for wave, step in STEPS:
-                if wave not in waves or (step == "Simulate" and not self.start["simulation"]):
+                if wave not in waves:
                     continue
                 self.opened = (wave, step)
                 try:
@@ -183,106 +195,74 @@ class Evidence:
         if (wave, name) not in self.done:
             if wave not in self.obj("discovery.json")["waves"]:
                 raise Broken(f"The application omitted the {wave} wave.")
-            if name == "Simulate" and self.start["simulation"] is False:
-                raise Broken("The requested simulation was omitted.")
             raise Missing(f"No completed {wave} {name} step.")
         self.used.add(f"{wave}-{name}.done.json")
         return self.done[wave, name]
 
+
+    def design(self):
+        if self.answer is None:
+            if self.captured is not None or not self.original or not isinstance(self.root_error, Missing):
+                raise Missing("No attributable JSON submission.")
+            # Invalid but safe JSON in the private attempt directory can earn design points.
+            # Never use it to claim a deployment or repair a damaged evidence capture.
+            expect(self.hash("brief.json") == self.original, "Submission changed.")
+            self.answer = self.obj("brief.json")
+        self.used.add("submission/brief.json" if self.submission and self.root_error else "brief.json")
+        return self.answer
+
     def project(self, name):
         data = self.obj(name)
-        expect(data["code"] == self.code, f"Wrong project in {name}.")
+        expect(data["code"] == self.code, "Different project in " + name + ".")
         return data
 
-    def deployed(self):
-        self.step("native", "Deploy")
+    def receipt(self, key):
+        return self.project("evidence/" + key + ".json")
 
-    def event(self, journey, event):
-        self.deployed()
-        if journey in WAVES:
-            phase, step, stem = journey, "Inspect", journey + "-proof"
-        elif journey == "connector":
-            phase, step, stem = "native", "Simulate", "connector-proof"
-        else:
-            phase, step, stem = "native", "Test", journey
-        # Completed checks in the original stopped browser log count individually.
-        # A continuation, a later completion or a later state dump cannot backfill them.
-        partial = self.opened == (phase, step)
-        if not partial:
-            slot = self.step(phase, step)
-        elif journey != "investigation":
-            raise Missing(f"No completed {phase} {step} step.")
-        rec = self.project(f"evidence/{stem}.json")
-        expect(rec["journey"] == "investigation" and rec["schema"] == 1, "Wrong browser journey.")
-        if partial:
-            if rec["complete"] is not False or not rec.get("stoppedAt") or stamp(rec["started"]) < self.last:
-                raise Missing("No attributable first-attempt receipt.")
-        else:
-            expect(rec["complete"] is True and not rec.get("stoppedAt") and
-                   stamp(slot["started"]) <= stamp(rec["started"]) < stamp(rec["finished"]) <= stamp(slot["ended"]),
-                   "Browser journey was incomplete or outside the recorded step.")
-        entries = rec["passed"]
-        for identity in ("owner identity", "peer identity"):
-            unique((r for r in entries if r["event"] == identity), "Missing or duplicate account verification.")
-        matches = [r for r in entries if r["event"] == event]
-        if not matches and partial:
-            raise Missing("The original browser journey stopped before this observation.")
-        return unique(matches, "Expected one browser observation of " + event + ".")
+    def tables(self):
+        return self.receipt("state")["tables"]
 
-    def state(self, *labels):
-        self.step("native", "Test")
-        state = self.project("evidence/state.json")
-        expect(state["kind"] == "investigation" and state["id"] == self.project("evidence/scenario.json")["id"],
-               "Database state is from a different test.")
-        for label in labels:
-            expect(label in state["verified"], "SQL did not confirm " + label + ".")
-        return state
+    def row(self, name, **fields):
+        return unique((r for r in self.tables()[name] if all(r[k] == v for k, v in fields.items())),
+                      f"Expected a unique matching {name} row.")
 
-    def history(self):
-        state = self.state("one process per launch")
-        report = self.project("evidence/workflows.json")
-        ids = [item["number"] for item in report["instances"]]
-        expect(report["process"] == self.project("trial.json")["process"] and len(set(ids)) == len(ids) and
-               state["instances"] == ids, "Native process IDs do not reconcile with SQL.")
-        return report
+    def events(self, event, phase="journey"):
+        data = self.receipt(phase)
+        expect(data["journey"] == "smartbox-expenses", "Different browser journey.")
+        records = [r for r in data["passed"] if r["event"] == event]
+        if not records:
+            if data["complete"] is not True:
+                raise Missing("Browser stopped before " + event + ".")
+            raise Broken("No browser confirmation of " + event + ".")
+        return records
 
-    def transaction(self, label):
-        self.deployed()
-        tx = self.raw("evidence/transactions.log").decode("utf-8-sig").splitlines()
-        expect("PASS " + label in tx and "PASS local database checks complete" in tx,
-               "The isolated transaction checks did not confirm " + label + ".")
+    def event(self, event, phase="journey"):
+        return unique(self.events(event, phase), "Repeated browser event " + event + ".")
 
-    def verified(self, phase):
-        slot = self.step(phase, "Verify")
-        check = self.project(f"evidence/{phase}-verify.json")
-        expect(check["kind"] == "investigation" and phase == check["wave"] and
-               stamp(slot["started"]) <= stamp(check["verifiedUtc"]) <= stamp(slot["ended"]),
-               f"Wrong {phase} verification or time.")
-        return check["sha256"]
+    def claims(self):
+        data = self.events("submitted")
+        expect([r["claim"] for r in data] == [1, 2, 3, 4, 5], "Expected five different submissions in order.")
+        refs = [r["reference"] for r in data]
+        expect(len(set(refs)) == 5 and all(type(i) is int and i > 0 for i in refs), "Invalid or repeated reference.")
+        return refs
 
-    def manifest(self, phase):
-        files = {"native": "style/forms-before.json", "style": "control/forms-before.json",
-                 "control": "forms.json"}
-        path = files[phase]
-        if phase == "native" and "style" not in self.obj("discovery.json")["waves"]:
-            path = "control/forms-before.json" if ("control", "control") in self.done else "forms.json"
-        if phase == "style" and "control" not in self.obj("discovery.json")["waves"]:
-            path = "forms.json"
-        hashes = self.verified(phase)
-        expect(self.hash(path) == hashes["forms.json"], f"The {phase} Forms changed after verification.")
-        app = self.obj(path)["application"]
-        expect(app["solutionCode"] == self.code, "Wrong project on Form.")
-        return app
+    def claim(self, index):
+        return self.row("Review", ClaimId=self.claims()[index - 1])
 
-    def designer(self, phase):
-        self.step(phase, "Inspect")
-        result = self.project(f"evidence/{phase}-designer.json")
-        expect(result["wave"] == phase, "Designer wave differs.")
-        return result
+    def instances(self):
+        return self.receipt("history")["instances"]
 
-    def package(self, phase):
-        self.step(phase, "Analyze")
-        plan = self.project(f"plan-{phase}/inventory.json")
-        expect(plan["planSha256"] == self.hash(f"plan-{phase}/plan.log") and
-               plan["formsSha256"] == self.verified(phase)["forms.json"], "Package plan fingerprint differs.")
-        return plan
+    def run(self, index):
+        record = self.claim(index)
+        return unique((r for r in self.instances() if r["claim"] == record["ClaimId"] and
+                       r["number"] == record["ProcessId"] and r["state"] == record["Status"]),
+                      "No matching completed process for claim " + str(index) + ".")
+
+    def trace(self, index, expected, state):
+        r = self.run(index)
+        observed = [(d["task"], d["action"], d["actor"]) for d in r["decisions"]]
+        required = [(self.code + "." + task, action, "owner" if task == "Correction" else "peer")
+                    for task, action in expected]
+        expect(r["state"] == state and observed == required, f"Wrong actors, decisions or outcome for scenario {index}.")
+        browser = [(self.code+"."+d["stage"], d["action"]) for d in self.events("task completed") if d["claim"] == index]
+        expect(browser == [r[:2] for r in required], "Browser and process dispositions differ.")

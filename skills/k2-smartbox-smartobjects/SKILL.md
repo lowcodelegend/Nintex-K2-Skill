@@ -11,7 +11,7 @@ Start new models with [data-first access](../k2-builder/references/data-first.md
 For new apps requiring business roles default to [K2-managed access](../k2-builder/references/native-access.md). Configure SmartBox Data Access separately. Review default Full grants. Prove protected writes and direct calls independently of list filters.
 
 
-Confirm native SmartBox storage. Use SQL when foreign keys, transactional child integrity, complex reporting or approvals require it. An ID field alone provides no relational enforcement.
+For [native expense approvals](../k2-builder/references/smartbox-expenses.md) use separate SmartBox method grants for draft, policy and workflow records. Confirm the required store. Consider SQL when foreign keys or atomic changes are essential. An ID field alone provides no relational enforcement.
 
 Follow the builder environment and project feedback process. Copy the [template](assets/smartbox-manifest.template.json). Choose one key per object, preferably AutoNumber or AutoGuid. Keep stable system names and prefix owned display names with the solution code. See [manifest](references/manifest.md) and [design](references/smartbox-design.md).
 

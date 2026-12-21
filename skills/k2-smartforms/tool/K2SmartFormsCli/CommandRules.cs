@@ -18,9 +18,9 @@ namespace K2SmartFormsCli
                 return;
             }
             var names=f.Views.Concat(f.Tabs.SelectMany(t=>t.Views)).Distinct().ToList();
-            var panels=views.Where(v=>names.Contains(v.Name)&&v.CommandPanel!=null&&v.CommandPanel.Method=="Execute").ToList();
-            if(!panels.Any(v=>v.Name==flow.View)||panels.Select(v=>v.SmartObject).Distinct().Count()!=1||
-               flow.Rules==null || flow.Outputs==null || flow.Outputs.Count==0 ||
+            var panels=views.Where(v=>names.Contains(v.Name)&&v.CommandPanel!=null&&v.CommandPanel.Method==(flow.SmartBox?"Load":"Execute")).ToList();
+            if(!panels.Any(v=>v.Name==flow.View)||!flow.SmartBox&&panels.Select(v=>v.SmartObject).Distinct().Count()!=1||
+               flow.Rules==null || flow.Outputs==null || (!flow.SmartBox&&flow.Outputs.Count==0) ||
                flow.Rules.Count(x=>x.Source=="Init")!=1 || flow.Rules.GroupBy(x=>x.Source).Any(g=>g.Count()!=1) ||
                flow.Outputs.Keys.Any(x=>x=="Caller"||x.StartsWith("Mask")||x.StartsWith("Access")))
                 throw new CliException("Check command panels, data boundaries, outputs and unique triggers on "+f.Name);
@@ -55,10 +55,13 @@ namespace K2SmartFormsCli
                     var view=views.FirstOrDefault(v=>v.Name==refresh.Key && names.Contains(v.Name));
                     var value=refresh.Value??"";
                     var parts=value.Split(new[]{'='},2);
-                    if(view==null || (value.StartsWith("chart:")?!view.Charts.Any(c=>c.Name==value.Substring(6)):
+                    if(view==null || (!String.IsNullOrEmpty(view.FormListParameter) &&
+                        (!flow.SmartBox || parts.Length!=2 || parts[0]!=view.FormListParameter)) ||
+                        (value.StartsWith("chart:")?!view.Charts.Any(c=>c.Name==value.Substring(6)):
                         (view.Type!="list" || (value.Length>0 && (parts.Length!=2 || !valid(parts[1]))))))
                         throw new CliException("Unbound refresh on "+f.Name+"/"+rule.Source);
                 }
+                CheckSmartBoxRule(f,views,rule,panels,targets,buttons,valid);
                 if(!string.IsNullOrEmpty(rule.Verb) && !System.Text.RegularExpressions.Regex.IsMatch(rule.Verb,@"\A[A-Za-z]{2,24}\z"))
                     throw new CliException("Use a fixed command verb on "+f.Name);
                 if(rule.Navigate!=null && (rule.Source=="Init" || !buttons.Contains(rule.Source) || rule.Verb!=null ||
@@ -70,8 +73,8 @@ namespace K2SmartFormsCli
                     throw new CliException("Check tab visibility on "+rule.Source);
                 if(rule.Inputs==null || rule.Transfers==null||rule.Refresh==null ||
                    rule.Inputs.Keys.Any(k=>k=="Verb"||k=="Caller"||k.StartsWith("Access")||k.StartsWith("Mask")) ||
-                   (rule.Source=="Init" && rule.Verb!=(flow.Task?"OpenWork":"New")) ||
-                   (rule.Start && (flow.Task || !new[]{"Submit","SendCase","AddWork","Resume"}.Contains(rule.Verb))) ||
+                   (!flow.SmartBox && rule.Source=="Init" && rule.Verb!=(flow.Task?"OpenWork":"New")) ||
+                   (rule.Start && (flow.Task || !flow.SmartBox&&!new[]{"Submit","SendCase","AddWork","Resume"}.Contains(rule.Verb))) ||
                    (rule.Confirm && (!flow.Task||!new[]{"Approve","Reject","Return","Complete",null}.Contains(rule.Verb))) ||
                    ((rule.Start || flow.Task)&&string.IsNullOrWhiteSpace(flow.Process)) ||
                    (flow.Task && string.IsNullOrWhiteSpace(flow.Activity)) ||
@@ -116,7 +119,7 @@ namespace K2SmartFormsCli
                 new XElement("Properties",P("Location","View"),P("DesignTemplate","SetControlProperties"),P("ControlID",to.Id),P("ViewID",to.View)),
                 new XElement("Parameters",p));
         }
-        static XElement CommandWorkflow(CommandFlow flow,string method,PanelReference field,PanelReference title=null)
+        static XElement CommandWorkflow(CommandFlow flow,string method,PanelReference field,PanelReference title=null,string decision=null)
         {
             bool start=method=="StartProcess",load=method=="LoadProcess";
             var props=new XElement("Properties",P("Method",method),P("Location","State"),
@@ -139,11 +142,11 @@ namespace K2SmartFormsCli
                 {
                     props.Add(P("WorkflowAllocate","True"),P("WorkflowStripLocation","none"),P("WFMessage","Work item submitted."));
                     action.Add(new XElement("Results",new XElement("Result",A("SourceType","WorkflowProcessDataField"),
-                        A("SourceID","WorkId"),A("TargetInstanceID",field.Instance),A("TargetID",field.Id),A("TargetType","Control"))));
+                        A("SourceID",flow.SmartBox?"LaunchRef":"WorkId"),A("TargetInstanceID",field.Instance),A("TargetID",field.Id),A("TargetType","Control"))));
                 }
                 else
                 {
-                    var op=Literal("Confirm");
+                    var op=Literal(decision??"Confirm");
                     op.Add(A("TargetID","ActionName"),A("TargetType","WorkflowProcessProperty"));args.Add(op);
                 }
             }
@@ -258,7 +261,7 @@ namespace K2SmartFormsCli
                     }
                     if(ev==null)throw new CliException("Missing command event on "+entry.Source);
                     var handlers=ev.Element("Handlers").Elements("Handler").ToList();
-                    if(handlers.Count!=(verify&&entry.Start?2:1))throw new CliException("Unexpected command handlers on "+entry.Source);
+                    if(handlers.Count!=(verify&&(entry.Start||entry.Required.Count>0)?2:1))throw new CliException("Unexpected command handlers on "+entry.Source);
                     actions=handlers[0].Element("Actions");
                     if(!verify && actions.HasElements)throw new CliException("Command would replace a live event on "+entry.Source);
                 }
@@ -269,9 +272,11 @@ namespace K2SmartFormsCli
                     {
                         if(!list)throw new CliException("Field selection requires a List event.");
                         var n=value.Substring(1);
-                        var f=source.Owner.Descendants("Field").SingleOrDefault(c=>(string)c.Element("Name")==n);
+                        // K2 can give a SmartBox field a caption such as "Claim Id". Bind by system name.
+                        var f=source.Owner.Descendants("Field").SingleOrDefault(c=>
+                            (string)(c.Element("FieldName")??c.Element("Name"))==n);
                         if(f==null)throw new CliException("Missing selection "+n+" in "+source.Name);
-                        return new XElement("Parameter",A("SourceInstanceID",source.Instance),A("SourceID",(string)f.Attribute("ID")),A("SourceName",n),A("SourceType","ViewField"));
+                        return new XElement("Parameter",A("SourceInstanceID",source.Instance),A("SourceID",(string)f.Attribute("ID")),A("SourceName",(string)f.Element("Name")??n),A("SourceType","ViewField"));
                     }
                     var item=field(value);
                     return new XElement("Parameter",A("SourceType","Control"),A("SourceID",item.Id),A("SourceInstanceID",item.Instance));
@@ -282,6 +287,8 @@ namespace K2SmartFormsCli
                     args.Add(A("TargetID",k),A("TargetName",k),A("TargetType","MethodParameter"));
                 };
                 if(init && flow.Task)plan.Add(CommandWorkflow(flow,"LoadProcess",field("dlbWorkflowWork")));
+                if(flow.SmartBox)
+                    foreach(var step in entry.Steps)plan.Add(SmartBoxAction(step,references[step.View],field,input));
                 if(!string.IsNullOrEmpty(entry.Verb))
                 {
                     var editor=references[flow.View];
@@ -314,6 +321,8 @@ namespace K2SmartFormsCli
                 {
                     var ticket=field(flow.Outputs["LaunchTicket"]);
                     plan.Add(CommandWorkflow(flow,"StartProcess",ticket,flow.Outputs.ContainsKey("FolioText")?field(flow.Outputs["FolioText"]):null));
+                    if(!flow.SmartBox)
+                    {
                     // Re-read only the active record after Start returns. On an uncertain result the
                     // Reload command can offer Resume if no resolver claimed the launch.
                     var open=execute(references[flow.View],"Execute");
@@ -326,10 +335,11 @@ namespace K2SmartFormsCli
                         var change=new XElement(flag);
                         change.SetAttributeValue("ID",Id());change.SetAttributeValue("DefinitionID",Id());plan.Add(change);
                     }
+                    }
                 }
                 if(entry.Confirm)
                 {
-                    plan.Add(CommandWorkflow(flow,"ActionProcess",null));
+                    plan.Add(CommandWorkflow(flow,"ActionProcess",null,null,entry.Decision));
                     if(fields.ContainsKey("btnConfirm") && flow.Outputs.ContainsKey("CanReview"))
                         plan.Add(CommandProperty(field("btnConfirm"),field(flow.Outputs["CanReview"]),"IsVisible"));
                 }
@@ -365,7 +375,8 @@ namespace K2SmartFormsCli
                         plan.Add(LoadMarker(field(flagName),false));
                         continue;
                     }
-                    var action=execute(r,"List");
+                    var listMethod=flow.SmartBox?all.Single(v=>v.Name==r.Name).DefaultListMethod:"List";
+                    var action=execute(r,listMethod);
                     if(item.Value!=null && item.Value.StartsWith("chart:"))
                     {
                         var name=item.Value.Substring(6);
@@ -381,7 +392,10 @@ namespace K2SmartFormsCli
                         var parts=item.Value.Split(new[]{'='},2);
                         if(parts.Length!=2 || parts[0].StartsWith("Access") || parts[0]=="Caller"||parts[0].StartsWith("Mask"))
                             throw new CliException("Invalid list parameter for "+r.Name);
-                        var p=input(parts[1]);parameter(p,parts[0]);action.Add(new XElement("Parameters",p));
+                        var p=input(parts[1]);
+                        if(flow.SmartBox&&listMethod=="GetList")SmartBoxArgument(p,parts[0],r.Instance);
+                        else parameter(p,parts[0]);
+                        action.Add(new XElement("Parameters",p));
                     }
                     plan.Add(action);
                 }
@@ -410,7 +424,9 @@ namespace K2SmartFormsCli
                         new XElement("Parameters",url)));
                 }
                 if(plan.Count==0)throw new CliException("Empty panel rule on "+entry.Source);
-                if(entry.Start)
+                if(entry.Required.Count!=0)
+                    SmartBoxGuard(entry,field,actions,verify);
+                if(entry.Start && !flow.SmartBox)
                 {
                     int at=plan.FindIndex(a=>CommandAttr(a,"Method")=="StartProcess");
                     var guarded=plan.Skip(at).ToList();

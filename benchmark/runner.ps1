@@ -22,41 +22,24 @@ if($Step -eq 'Release'){
  return
 }
 if($Step -eq 'Verify'){
- $q=& "$base/Test-K2ApplicationEvidence.ps1" -Directory $Directory -RequireRelease -PassThru
+ $q=& "$base/Test-K2SmartBoxEvidence.ps1" -Directory $Directory -RequireRelease
  $prior=Read-ObjectFile "$Directory/qualification.json"
  Check-Benchmark (($q|ConvertTo-Json -Compress -Depth 25) -ceq ($prior|ConvertTo-Json -Compress -Depth 25)) 'Qualification changed.'
- Check-Benchmark ($q.code -ceq $Code -and $q.kind -ceq 'investigation') 'Unexpected project.'
- [ordered]@{local=@($q.findings|Where-Object boundary -ceq local).Count
-             simulated=@($q.findings|Where-Object boundary -ceq simulation).Count
-             revision=$q.revision;code=$q.code}|ConvertTo-Json -Compress
+ Check-Benchmark ($q.code -ceq $Code -and $q.kind -ceq 'smartbox-expenses') 'Unexpected project.'
+ [ordered]@{local=$q.local;simulated=$q.simulated;revision=$q.revision;code=$q.code}|ConvertTo-Json -Compress
  return
 }
 Check-Benchmark ($InputHash -and $Code -and $Brief -and (Get-FileHash -LiteralPath $Brief).Hash -ceq $InputHash) 'Different input.'
 $b=Read-ObjectFile $Brief
-Check-Benchmark ($b.shortCode -ceq $Code -and $b.pattern -ceq 'investigation' -and $b.synthetic -is [bool] -and $b.synthetic) 'Expected a fresh synthetic investigation.'
-$resolved=& "$base/Resolve-K2Trial.ps1" -Brief $Brief
-Check-Benchmark ($resolved.kind -ceq 'investigation' -and $resolved.plan.access -ceq 'roles' -and
- $resolved.plan.storage -ceq 'sql' -and $resolved.plan.documents -ceq 'k2' -and $resolved.plan.uiHost -ceq 'k2' -and
- $resolved.plan.wave -ceq 'native') 'Only the local protected investigation runner is authorized.'
+Check-Benchmark ($b.shortCode -ceq $Code -and $b.pattern -ceq 'smartbox-expenses' -and $b.synthetic -is [bool] -and $b.synthetic) 'Expected an isolated SmartBox submission.'
+$r=& "$base/Resolve-K2SmartBoxClaims.ps1" -Brief $b
+Check-Benchmark ($r.kind -ceq 'smartbox-expenses' -and $r.storage -ceq 'smartbox' -and ($r.waves -join ',') -ceq 'native') 'Only the native expense pilot is allowed.'
 if($Step -eq 'Check'){
- [ordered]@{kind=$resolved.kind;waves=$resolved.plan.waves;code=$Code}|ConvertTo-Json -Compress
+ [ordered]@{kind=$r.kind;waves=$r.waves;code=$Code}|ConvertTo-Json -Compress
  return
 }
 $build=& "$base/Get-K2ApplicationBuild.ps1" -RequireRelease
-Check-Benchmark ($build.revision -ceq $Revision -and [version]$build.suite -ge [version]'1.4.0') 'Use the original packaged delivery release, at least 1.4.0.'
-Check-Benchmark ($EnvironmentName -and $Accounts -and $Directory -and $Code -cnotin 'HQSL','HBQI','TVRQ','SVQN','ZSTI') 'Supply an environment, account map and an unused non-reference code.'
-if($Step -eq 'Retire'){
- Check-Benchmark ($Confirm.IsPresent -and (Split-Path -Leaf $Directory) -ceq $Code) 'Retire only a confirmed runner-owned project.'
- $r=Read-ObjectFile "$Directory/run.json"
- $done=Read-ObjectFile "$Directory/run-result.json"
- Check-Benchmark ($r.code -ceq $Code -and $r.kind -ceq 'investigation' -and $r.inputSha256 -ceq $InputHash -and
-     $done.code -ceq $Code -and $done.build.revision -ceq $Revision -and
-     !(Test-Path -LiteralPath "$Directory/evidence/retired.json")) 'Inspect the original run before retiring.'
- $null=& "$base/Test-K2ApplicationEvidence.ps1" -Directory $Directory -RequireRelease -PassThru
- & "$base/Invoke-K2Application.ps1" Retire -EnvironmentName $EnvironmentName -Directory $Directory -Accounts $Accounts -Evidence "$Directory/evidence" -Confirm
- $retired=Read-ObjectFile "$Directory/evidence/retired.json"
- Check-Benchmark ($retired.code -ceq $Code -and $retired.removed -is [bool] -and $retired.removed) 'Removal not confirmed.'
- return
-}
-Check-Benchmark ($Confirm.IsPresent -eq ($Step -eq 'Apply')) 'Separate preview and write.'
-& "$base/Invoke-K2Qualification.ps1" -EnvironmentName $EnvironmentName -Brief $Brief -Directory $Directory -Accounts $Accounts -SimulateConnectors -RequireRelease -UseSavedSignIn:$UseSavedSignIn -Confirm:$Confirm
+Check-Benchmark ($build.revision -ceq $Revision -and [version]$build.suite -ge [version]'1.12.0') 'Use the original installed release, 1.12.0 or later.'
+Check-Benchmark ($EnvironmentName -and $Accounts -and $Directory -and $Code -cnotin 'CPR','RQB','LON','KUEC','QBM') 'Supply a fresh trial code and a private identity map.'
+Check-Benchmark ($Confirm.IsPresent -eq ($Step -in 'Apply','Retire')) 'Separate preview and confirmed operations.'
+& "$base/Invoke-K2SmartBoxClaims.ps1" -EnvironmentName $EnvironmentName -Brief $Brief -Directory $Directory -Accounts $Accounts -RequireRelease -UseSavedSignIn:$UseSavedSignIn -Confirm:$Confirm -Retire:($Step -eq 'Retire')

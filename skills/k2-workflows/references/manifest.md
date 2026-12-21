@@ -90,3 +90,7 @@ When `smartForms` is omitted, `userTask.formUrl` is required and the CLI uses th
 The Start-state caption uses `smartForms.startButtonText`. Author requested success messages in the native rule. Verify title and body after check-in.
 
 For a lifecycle parent use `startOnly=true`, an explicit primarySmartObject and a dedicated submission rule. A shared form normally keeps makeStartStateDefault=false. Verify IsDefault on the checked-in form. GetFormStates omits this flag. Only a dedicated Start may be the sole default. Task must never be default.
+
+### Native SmartBox review
+
+Use the [expense pattern](../../k2-builder/references/smartbox-expenses.md) to generate `kind: smartbox-review` and `smartBoxReview` with code, categories, ceiling, manager, finance and correction. It is a bounded graph for one claimant, a separate reviewer and a workflow execution identity. The workflow copies each submitted round, applies the frozen grouped policy and routes queries to the originator before a fresh Manager review. Share one method collection per SmartObject across Create, Load and Save references. Check publication, due dates, actual recipients and the same process ID on resubmission.

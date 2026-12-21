@@ -61,9 +61,12 @@ foreach($o in $c.objects){
   $seen[$root.name]=$true
   $root=Find-Object $root.parent
  }
- if($o.boundary -cnotin 'ProtectedService','SmartBoxDataAccess','Shared','OpenDemo'){throw "Missing enforcement boundary for $name"}
+ if($o.boundary -cnotin 'ProtectedService','SmartBoxDataAccess','SmartBoxMethods','Shared','OpenDemo'){throw "Missing enforcement boundary for $name"}
  if($o.boundary -ceq 'OpenDemo' -and ($o.store -cne 'SmartBox' -or $scope -cne 'all' -or $c.syntheticSharedEdits -isnot [bool] -or !$c.syntheticSharedEdits -or $o.owner -or $o.state -or $c.roles.Count)){throw 'OpenDemo requires explicit public synthetic SmartBox edits without roles or protected fields.'}
  if($o.boundary -ceq 'Shared' -and $scope -cne 'all'){throw "Shared requires all rows on $name"}
+ if($o.boundary -ceq 'SmartBoxMethods' -and ($o.store -cne 'SmartBox' -or $scope -cne 'all' -or $o.owner -or $o.state -or $o.partition -or $o.parent -or $c.singleClaimantPilot -isnot [bool] -or !$c.singleClaimantPilot)){
+  throw "SmartBox method permissions are whole-object grants. Do not use them to claim row or transition protection on $name"
+ }
  if($o.boundary -ceq 'SmartBoxDataAccess' -and ($o.store -cne 'SmartBox' -or $scope -cnotin 'partition','all')){throw "Native SmartBox cannot prove this scope on $name"}
  if($o.store -ceq 'SQL' -and !$o.serviceObject){throw "Specify SQL serviceObject on $name"}
  $methods=@()
@@ -78,6 +81,9 @@ foreach($o in $c.objects){
   if($op.allow.Count -gt 1 -and 'Authenticated' -in $op.allow){throw "Ambiguous unrestricted grant on $name"}
   if($o.boundary -ceq 'OpenDemo' -and ($op.allow.Count -ne 1 -or $op.allow[0] -cne 'Authenticated' -or $op.method -cnotin 'GetList','Load','Save','Create','Delete')){throw 'Restrict OpenDemo to standard CRUD.'}
   if($o.boundary -ceq 'Shared' -and ($op.action -cne 'read' -or $op.allow[0] -cne 'Authenticated')){throw "Shared is for authenticated reference reads only on $name"}
+  if($o.boundary -ceq 'SmartBoxMethods' -and ($op.method -cnotin 'Load','GetList','Save','Create','Delete' -or @($op.allow|Where-Object {$_ -cnotin $c.roles}).Count)){
+   throw "Require native SmartBox methods and named roles on $name"
+  }
   if($o.boundary -ceq 'SmartBoxDataAccess' -and ($op.action -cne 'read' -or @($op.allow|Where-Object {$_ -cnotin $c.roles}).Count)){throw "Use named roles for native SmartBox reads and protected services for writes on $name"}
   if($o.boundary -ceq 'ProtectedService' -and (!$op.caller -or $op.caller -isnot [string] -or !$op.caller.Trim())){throw "Specify trusted caller input for $name.$($op.method)"}
   if($op.states -and !($o.state -or $root.state)){throw "Missing state property for $name"}
@@ -157,6 +163,16 @@ switch($Stage){
   }
  }
  'Forms' {
+  foreach($form in $m.application.forms){
+   if(!$form.commandFlow.smartBox){continue}
+   foreach($step in @($form.commandFlow.rules.steps|Where-Object {$_})){
+    $v=@($m.application.views|Where-Object name -ceq $step.view)
+    if($v.Count -ne 1 -or $v[0].commandPanel.method -cne 'Load'){throw 'Unknown native command View.'}
+    $object=Find-Endpoint $v[0].smartObject
+    $op=Find-Method $object $step.method
+    if($object.boundary -cne 'SmartBoxMethods' -or !@($op.allow|Where-Object {$_ -notin 'Workflow','Engine'}).Count){throw 'Unexpected native write in a consumer Form.'}
+   }
+  }
   foreach($v in $m.application.views){
    if(!$v.smartObject){continue}
    if('all-methods' -in $v.options){throw "Explicit methods required on $($v.name)"}
@@ -172,7 +188,8 @@ switch($Stage){
    if($o.owner -and $o.owner -in $v.properties -and $v.type -notin 'list','content' -and $o.owner -notin $v.readOnlyProperties){throw "Owner must be server-owned on $($v.name)"}
    $selected=@($v.methods|Where-Object {$_})
    if($v.commandPanel){
-    if($v.commandPanel.method -cnotin 'Execute','List','Toolbar' -or @($v.properties|Where-Object {$_ -match '^(Access|Mask|Caller$)'}).Count){throw 'Command View cannot expose privileged fields.'}
+    if($v.commandPanel.method -cnotin 'Execute','List','Toolbar','Load' -or @($v.properties|Where-Object {$_ -match '^(Access|Mask|Caller$)'}).Count){throw 'Command View cannot expose privileged fields.'}
+    if($v.commandPanel.method -ceq 'Load' -and $o.boundary -cne 'SmartBoxMethods'){throw 'Use SmartBox panels only with explicit method grants.'}
     if($v.commandPanel.method -ceq 'List' -and ($v.defaultListMethod -cne 'List' -or @($v.commandPanel.rows.cells|Where-Object kind -cne Label).Count)){
      throw 'Read-only list information panels may only display labels.'
     }
@@ -214,6 +231,12 @@ switch($Stage){
  }
  'Policy' {
   if($m.code -cne $c.code -or $m.roleSource -cne 'K2'){throw 'Require same-project native policy.'}
+  foreach($t in $m.targets|Where-Object enforcement -ceq 'SmartBoxQuery'){
+   $report=$reports[$t.name]
+   if(!$report -or $report.source -cne $t.source -or $c.singleClaimantPilot -ne $true){throw 'Unknown Query security inventory.'}
+   $op=Find-Method (Find-Endpoint $report.source) $report.sourceMethod
+   if($t.roles.Count -ne $op.allow.Count -or @($op.allow|Where-Object {$_ -cnotin $t.roles}).Count){throw 'Query source read grants differ.'}
+  }
   foreach($r in $c.roles){if(($c.code+'.'+$r) -cnotin $m.roles.name){throw "Missing K2 role $r"}}
   foreach($o in $c.objects){
    $t=@($m.targets|Where-Object {$_.kind -ceq 'SmartObject' -and $_.name -ceq $o.name})
