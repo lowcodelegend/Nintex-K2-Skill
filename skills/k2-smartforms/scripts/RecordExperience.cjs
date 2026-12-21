@@ -1,6 +1,6 @@
 'use strict';
 const {check,until}=require('./RuntimeChecks.cjs');
-module.exports=async function experience(x,a){
+module.exports=async function experience(x,a,charts=true){
  const {code,owner,title,mark,spec,expense}=x;
  const p=a.t;
  const label=await a.value('lblSession');
@@ -9,7 +9,8 @@ module.exports=async function experience(x,a){
   const header=p.locator('[data-k2-project-header] [data-k2-identity]:visible');
   await until(async()=>await header.count()===1&&(await header.textContent()).trim()===label,'Header identity missing or stale');
  }
- await until(async()=>await p.locator('.GenericChartContainer:visible svg:visible').count()>=2,'Expected status and priority plots');
+ if(!charts)check(await p.locator('[data-landing-intro]:visible').count()===1&&!await p.locator('.GenericChartContainer:visible').count(),'Compact workspace layout missing');
+ else await until(async()=>await p.locator('.GenericChartContainer:visible svg:visible').count()>=2,'Expected status and priority plots');
  const row=p.locator('tr:visible').filter({has:a.txt(title)}).last();
  const ref=(await row.innerText()).match(new RegExp(code+'-[0-9]{6,}'))?.[0];
  check(ref,'No record reference');
@@ -45,5 +46,5 @@ module.exports=async function experience(x,a){
   if(tab==='Documents')check(!await a.field('btnFetch').isVisible()&&!await a.field('btnWithdraw').isVisible(),'Actions without a file');
  }
  await a.tab('Home');
- mark('role display, two charts, reference, About, record context and unselected file actions');
+ mark(charts?'role display, two charts, reference, About, record context and unselected file actions':'compact landing, role display, reference, About, record context and unselected file actions');
 };

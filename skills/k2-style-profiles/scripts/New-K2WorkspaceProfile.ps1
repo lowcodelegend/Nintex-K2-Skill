@@ -2,7 +2,7 @@
 # Generate reviewable, content-addressed Style Profile assets. No deployment or network download.
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$Forms,[Parameter(Mandatory)][string]$Output,
- [string]$Palette,[ValidateSet('Package','Iis')][string]$Delivery='Package',[string]$SiteName='K2',[string]$AssetRoot='C:\inetpub')
+ [object]$Presentation,[string]$Palette,[ValidateSet('Package','Iis')][string]$Delivery='Package',[string]$SiteName='K2',[string]$AssetRoot='C:\inetpub')
 $ErrorActionPreference='Stop'
 $formsSpec=Get-Content -LiteralPath $Forms -Raw -Encoding utf8|ConvertFrom-Json
 $code=$formsSpec.application.solutionCode
@@ -40,6 +40,17 @@ $files=@()
 foreach($file in 'colours.min.css','workspace.css','workspace.js'){
  if($file -ne 'colours.min.css'){
    $template=[IO.File]::ReadAllText("$templates/$file")
+   if($Presentation -and $Presentation.workspace -and $formsSpec.application.forms.commandFlow.outputs.SessionLabel){
+    $options=[ordered]@{landing=$Presentation.workspace;preview=$Presentation.roleSwitcher -eq 'superusers';arabic=$Presentation.languages -eq 'en-ar'}
+    if($options.landing -cnotin 'operations','personal','pipeline'){throw 'Invalid landing page.'}
+    if($options.preview -and ($Presentation.purpose -ne 'demo' -or $Presentation.access -ne 'roles' -or 'dlbCanSwitch' -notin $formsSpec.application.forms.commandFlow.outputs.CanSwitch)){throw 'Missing trusted preview binding.'}
+    if($file -eq 'workspace.js'){
+     $extra=[IO.File]::ReadAllText("$templates/presentation.js").Replace('__OPTIONS__',($options|ConvertTo-Json -Compress))
+     $words=if($options.arabic){Get-Content "$templates/ar.json" -Raw|ConvertFrom-Json -AsHashtable|ConvertTo-Json -Compress}else{'{}'}
+     $extra=$extra.Replace('__LEXICON__',$words)
+     $template=$template.Replace('/* presentation module */',$extra)
+    }else{$template+=[Environment]::NewLine+[IO.File]::ReadAllText("$templates/presentation.css")}
+   }
    [IO.File]::WriteAllText("$dest/$file",$template.Replace('__CODE__',$code),[Text.UTF8Encoding]::new($false))
  }
  $suffix=[IO.Path]::GetExtension($file)

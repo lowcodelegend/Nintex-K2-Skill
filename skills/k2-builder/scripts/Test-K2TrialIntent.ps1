@@ -24,7 +24,7 @@ $app=$forms.application
 $parts=$solution.components
 $source=$parts.smartObjects
 $rules=$accepted.plan
-foreach($key in 'scope','architecture','storage','access','purpose','documents','uiHost','process','capabilities','concurrency','portability','waves'){
+foreach($key in 'scope','architecture','storage','access','purpose','documents','uiHost','process','capabilities','concurrency','portability','waves','workspace','languages','roleSwitcher'){
  Assert-Intent ((($design.$key -join ',') -ceq ($rules.$key -join ',')) -and
                 (($active.$key -join ',') -ceq ($rules.$key -join ','))) "Decision $key"
 }

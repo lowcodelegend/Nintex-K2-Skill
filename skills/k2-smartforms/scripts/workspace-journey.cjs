@@ -8,19 +8,20 @@ journey(async context=>{
  const {owner,peer,home,code,dir,title,name,step,mark,tabName,brief,spec,folder}=x;
  const phase=json(path.join(dir,'solution.json')).applicationDesign.wave||'native';
  const style=Boolean(spec.application.styleProfile);
+ const charts=!style || !['personal','pipeline'].includes(json(path.join(dir,'discovery.json')).workspace);
  const capture=(t,screen)=>t.screenshot({path:path.join(folder,phase+'-'+screen+'.png'),scale:'css'});
  step('workspace and personal status');
  const p=await home(owner);
  await p.seen(title);
- await require('./RecordExperience.cjs')(x,p);
+ await require('./RecordExperience.cjs')(x,p,charts);
  if(brief.exampleCase)await require('./RecordExamples.cjs').switchCases(x,p);
  await appearance(x,p.t,true);
- await require('./ChartSelection.cjs').checkProtected(x,p,x.expense?'Approved':'Cancelled');
+ if(charts)await require('./ChartSelection.cjs').checkProtected(x,p,x.expense?'Approved':'Cancelled');
  for(const width of [1366,768,375]){
-  const audit=await fit(p.t,width,style,true);
+  const audit=await fit(p.t,width,style,charts);
   const filter=p.t.getByRole('textbox',{name:/Subject, department or reference/i});
   check(await filter.count()===1&&await filter.isVisible(),'Search needs a visible and accessible label.');
-  if(style&&width===1366){
+  if(charts&&style&&width===1366){
    const summary=await p.t.evaluate(()=>Array.from(document.querySelectorAll('[data-k2-home] > .row')).filter(r=>r.matches('[data-k2-summary="chart"]')||r.querySelector('[name$=".Summary"]')).map(r=>r.offsetTop));
    check(summary.length===3&&Math.max(...summary)-Math.min(...summary)<3,'Desktop filters pushed records below both charts');
   }
@@ -32,7 +33,7 @@ journey(async context=>{
   });
   check(hint,'Clipped search hint on '+width+'px.');
   if(width!==768)await capture(p.t,'home-'+width);
-  mark('home and chart at '+width+'px',audit);
+  mark((charts?'home and chart at ':'compact home at ')+width+'px',audit);
  }
  step('scoped navigation and native fields');
  await p.t.emulateMedia({reducedMotion:'reduce'});

@@ -21,7 +21,7 @@ try{Open-K2Service $ac;$actor=$ac.GetCurrentUser()}finally{if($ac.Connection){$a
  $peer=(Read-TrialFile role-Reviewers).role.Users[0]
  $engine=(Read-TrialFile role-Engine).role.Users[0]
  foreach($role in $trial.roles){
-  if($role -cnotin 'Submitters','Reviewers','Managers','Finance','Engine' -or
+  if($role -cnotin 'Submitters','Reviewers','Managers','Finance','Engine','Superusers' -or
     $actor -in (Read-TrialFile "role-$role").role.Users){throw 'Require a separate reporting identity.'}
  }
  Open-K2Service $wm

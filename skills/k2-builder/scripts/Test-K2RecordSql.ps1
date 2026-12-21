@@ -38,6 +38,7 @@ if($expense){$rights.AccessFinance=Role-Xml Bob}
 function New-Call($db,[string]$name,[hashtable]$values,[string]$who='Alice'){
  $cmd=$db.CreateCommand();$cmd.CommandType='StoredProcedure';$cmd.CommandText="[$code].[$name]"
  $argsMap=$rights+@{Caller="LAB:$who"}+$values
+ if($name -eq 'ChangeRecord' -and 'Superusers' -in $trial.roles){$argsMap.AccessPreview=Role-Xml Alice}
  if($name -eq 'Dispatch'){$argsMap.AccessEngine=Role-Xml Engine}
  foreach($key in $argsMap.Keys){
   if($null -ne $argsMap[$key]){[void]$cmd.Parameters.AddWithValue('@'+$key,[string]$argsMap[$key])}

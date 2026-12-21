@@ -1,0 +1,59 @@
+// Focused UI smoke on a fresh synthetic Home tab. No workflow, record or deployment writes.
+'use strict';
+const {journey,check,until,wait,json}=require('./RuntimeChecks.cjs');
+const path=require('node:path');
+journey(async x=>{
+ const d=json(path.join(x.dir,'brief.json')).applicationDesign;
+ const preview=d.roleSwitcher==='superusers', bilingual=d.languages==='en-ar';
+ check(x.spec.application.styleProfile&&(preview||bilingual),'Select a published demo with workspace features');
+ for(const key of preview?['owner','peer']:['owner']){
+  x.step('workspace '+key);
+  const user=await x.as(key),page=await user.open(x.code+'.Home');
+  const picker=name=>page.locator('[data-picker="'+name+'"]');
+  const role=picker('Role'),language=picker('Language');
+  await page.locator('[data-landing-intro]').waitFor();
+  const initial=bilingual?await language.inputValue():null;
+  const lang=async value=>{
+   await language.selectOption(value);
+   await until(()=>page.locator('.runtime-form').evaluate((f,v)=>f.lang===v&&f.dir===(v==='ar'?'rtl':'ltr'),value),'Wrong language or direction');
+  };
+  try{
+   if(bilingual)await lang('en');
+   if(preview){
+    const flag=page.locator('[name="dlbCanSwitch"]');
+    await until(async()=>/^(true|false|0|1)$/i.test((await flag.textContent()).trim()),'No trusted preview result');
+    const granted=/^(true|1)$/i.test((await flag.textContent()).trim());
+    check(granted===(key==='owner')&&await role.count()===Number(granted),'Unexpected Superuser result');
+    if(granted){
+     const session=await page.locator('[data-k2-identity]').textContent();
+     for(const [value,tab] of [['personal','Home'],['pipeline','Tasks'],['operations','Home'],['','Home']]){
+      await role.selectOption(value);
+      await until(async()=>await page.locator('a.tab.selected').first().getAttribute('data-original-tab')===tab,'Wrong destination '+value);
+      check(await page.locator('[data-landing]').getAttribute('data-preview')===value,'Stale preview');
+      if(value==='personal')check(!await page.locator('[name="btnSetup"]:visible').count()&&await page.locator('[name="btnNew"]:visible').count()===1,'Requester actions');
+      check((await page.locator('[data-k2-identity]').textContent())===session,'Session identity changed');
+     }
+    }
+    x.mark(granted?'Superuser switched layouts with unchanged identity':'ordinary reviewer has no role selector');
+   }
+   if(bilingual){
+    await lang('ar');
+    check((await page.locator('.tab-text').first().innerText()).trim()==='الرئيسية','Untranslated Home');
+    for(const width of [1366,390]){
+     await page.setViewportSize({width,height:920});await wait(550);
+     check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'RTL overflow at '+width);
+     if(key==='owner')await page.screenshot({path:path.join(x.folder,'home-ar-'+width+'.png')});
+    }
+    if(key==='owner'){
+     await page.locator('[name="btnNew"]:visible').click();
+     const save=page.locator('[name="btnSave"]:visible');
+     await save.waitFor();
+     check((await save.innerText()).trim()==='حفظ مسودة','Missing intake translation');
+    }
+    await lang('en');
+    check((await page.locator('.tab-text').first().innerText()).trim()==='Home','Language restoration failed');
+    x.mark('English and Arabic, RTL and phone width',{key});
+   }
+  }finally{if(bilingual&&!page.isClosed())await lang(initial)}
+ }
+});

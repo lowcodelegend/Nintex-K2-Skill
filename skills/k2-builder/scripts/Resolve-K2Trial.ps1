@@ -15,6 +15,7 @@ function Check-Fields($source,[string[]]$allowed){
  if($extra){throw "Review these additional requirements with the relevant skill before generation. $($extra -join ', ')"}
 }
 $register=$kind -ceq 'register'
+if($register -and ($p.roleSwitcher -ne 'off' -or $p.languages -ne 'en')){throw 'Use a record workspace or a custom SmartForms implementation for preview and localization.'}
 $source=if($register){'equipment'}else{"$kind-desk"}
 $recipe=Get-Content "$PSScriptRoot/../assets/patterns/$source.json" -Raw -Encoding utf8|ConvertFrom-Json
 $goal=& "$PSScriptRoot/Resolve-K2Application.ps1" -Design $recipe.applicationDesign -RequireReady
@@ -57,7 +58,7 @@ if($kind -eq 'investigation'){
  }
 }
 Check-Fields $s $keys
-Check-Fields $s.applicationDesign @('scope','purpose','discovery','architecture','storage','access','process','documents','uiHost','capabilities','atomicWrites','relationalIntegrity','crossObjectReporting','styleProfile','customCode','concurrency','portability','wave')
+Check-Fields $s.applicationDesign @('scope','purpose','discovery','architecture','storage','access','process','documents','uiHost','capabilities','atomicWrites','relationalIntegrity','crossObjectReporting','styleProfile','customCode','concurrency','portability','wave','workspace','roleSwitcher','languages')
 foreach($key in 'scope','purpose','architecture','storage','access','process','documents','uiHost','concurrency','wave'){
  if($p.$key -cne $goal.$key){throw "This trial needs $key $($goal.$key). Use a separate design for $($p.$key)."}
 }

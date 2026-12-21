@@ -52,6 +52,8 @@ $roleUsers=[ordered]@{Submitters=$privateRoster.owner;Reviewers=$privateRoster.p
 $roles=[ordered]@{AccessOwn='Submitters';AccessReview='Reviewers';AccessManage='Managers'}
 if($expense){$roles.AccessFinance='Finance';$roleUsers.Finance=$privateRoster.peer}
 $logicalRoles=@($roles.Values)
+$preview=$p.roleSwitcher -eq 'superusers'
+if($preview){$roleUsers.Superusers=$privateRoster.owner}
 $asset="$PSScriptRoot/../assets/records"
 $operations=@()
 $projections=@()
@@ -64,6 +66,7 @@ function Add-Endpoint([string]$key,[string]$identifier,[string]$method,[switch]$
  $procedure="$code-$key"
  $map=[ordered]@{}
  foreach($role in $roles.Keys){$map[$role]=$roles[$role]}
+ if($preview -and $key -eq 'ChangeRecord'){$map.AccessPreview='Superusers'}
  if($key -eq 'Dispatch'){$map.AccessEngine='Engine'}
  $full=[ordered]@{}
  foreach($id in $map.Keys){$full[$id]="$code.$($map[$id])"}
@@ -114,6 +117,9 @@ $vars=[ordered]@{KIND=$spec.pattern;CURRENCY=$currency;THRESHOLD=$threshold;RECE
  FLAGS=$flags;VISIBLE='__APP__.Visible(@Caller,@own,@review,@manage,@finance)';FINANCE=$finance;APP=$code}
 function Read-Template([string]$file){Get-Content -Raw -LiteralPath "$asset/$file.sql" -Encoding utf8}
 $command=(Read-Template change).Replace('__FILES__',(Read-Template files)).Replace('__ACTIONS__',(Read-Template actions)).Replace('__END__',(Read-Template result))
+if($preview){
+ $command=$command.Replace('__ROLES__','__ROLES__, @AccessPreview nvarchar(max)').Replace('__MASKS__',"__MASKS__, CAST(N'<values/>' as nvarchar(16)) AS MaskAccessPreview, __APP__.InRole(@Caller,@AccessPreview) AS CanSwitch")
+}
 $scriptText=@((Read-Template schema),(Read-Template security),$command,(Read-Template dispatch),($projections -join [Environment]::NewLine)) -join [Environment]::NewLine
 foreach($key in $vars.Keys){$scriptText=$scriptText.Replace(('__'+$key+'__'),[string]$vars[$key])}
 if($scriptText -match '__[A-Z]+__'){throw 'Unresolved SQL template variable.'}

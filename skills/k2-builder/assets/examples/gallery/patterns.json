@@ -1,0 +1,68 @@
+[
+  {
+    "id": "operations",
+    "role": "Service lead",
+    "name": "Exceptions first",
+    "question": "Which deadlines need intervention today?",
+    "layout": "Use a small metric strip, a deadline queue and a breakdown that explains where to intervene. Show the scope and refresh time.",
+    "review": "Can the user reconcile four overdue requests with the site counts and open the matching rows?",
+    "avoid": "Large charts pushing urgent work below the fold.",
+    "desktop": "screens/operations-1440.png",
+    "phone": "screens/operations-390.png"
+  },
+  {
+    "id": "pipeline",
+    "role": "Coordinator",
+    "name": "Stage queue",
+    "question": "Which requests are waiting for a decision?",
+    "layout": "Use stage counts as a single filter over one register. Keep a search, one useful refinement and a clear route back to all work.",
+    "review": "Does choosing a stage visibly change the scope, count and populated rows together?",
+    "avoid": "Repeating the same filter as a chart, dropdown and separate list.",
+    "desktop": "screens/pipeline-1440.png",
+    "phone": "screens/pipeline-390.png"
+  },
+  {
+    "id": "personal",
+    "role": "Requester",
+    "name": "Personal home",
+    "question": "What do I need to do next?",
+    "layout": "Give one timely action prominence. Put the user’s own recent requests, a way to start and help below it.",
+    "review": "With nothing due, can the user still start a request and find an earlier one?",
+    "avoid": "Showing operational metrics or an empty welcome banner to someone who visits monthly.",
+    "desktop": "screens/personal-1440.png",
+    "phone": "screens/personal-390.png"
+  },
+  {
+    "id": "case",
+    "role": "Case owner",
+    "name": "Case summary",
+    "question": "What happened, who owns it and what happens next?",
+    "layout": "Keep a readable subject, reference, current stage and permitted action together. Group evidence and recent activity below.",
+    "review": "Can a reviewer explain the case without opening the editor or deciphering disabled inputs?",
+    "avoid": "Confusing counts across all cases with the current case’s stage.",
+    "desktop": "screens/case-1440.png",
+    "phone": "screens/case-390.png"
+  },
+  {
+    "id": "intake",
+    "role": "Requester",
+    "name": "Focused intake",
+    "question": "Can I provide the facts and evidence in one visit?",
+    "layout": "Group related fields. Show conditional guidance next to its trigger. Make attachment readiness visible before the final action.",
+    "review": "Is Submit reachable without saving a draft, and does it follow files in mobile reading order?",
+    "avoid": "A success message while uploads are incomplete or a disabled data field that looks editable.",
+    "desktop": "screens/intake-1440.png",
+    "phone": "screens/intake-390.png"
+  },
+  {
+    "id": "decision",
+    "role": "Approver",
+    "name": "Decision with evidence",
+    "question": "Do I have enough information to approve this repair?",
+    "layout": "Keep the proposal, amount, precautions and evidence beside the decision. Describe consequences before confirmation.",
+    "review": "Can the approver check the supporting document, return to the task and understand what each outcome does?",
+    "avoid": "A generic Submit action or a preselected irreversible choice. The illustration shows an explicit selection.",
+    "desktop": "screens/decision-1440.png",
+    "phone": "screens/decision-390.png"
+  }
+]

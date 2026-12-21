@@ -127,6 +127,29 @@ if($styled){
  }
 }
 if($custom){$waves+='control';$deps+='Control package, registration and Designer isolation test'}
+$workspace=Choice workspace @('auto','personal','operations','pipeline') auto
+if($workspace -eq 'auto'){
+ $workspace=if('dashboard' -in $cap -and ('admin' -in $cap -or 'reports' -in $cap)){'operations'}elseif('stages' -in $cap -or 'worklist' -in $cap){'pipeline'}else{'personal'}
+}
+$switcher=Choice roleSwitcher @('off','superusers') off
+$languages=Choice languages @('en','en-ar') en
+if($switcher -eq 'superusers' -and ($purpose -ne 'demo' -or $access -ne 'roles')){$checks+='Role preview requires an explicitly scoped role-based demo.'}
+if(($switcher -ne 'off' -or $languages -ne 'en') -and (!$styled -or $d.customCode -ne $true -or $portability -eq 'definitions-only')){$checks+='Interactive demo tools require approved packaged profile scripts.'}
+$examples=@()
+if($full){
+ $gallery=Join-Path $PSScriptRoot '../assets/examples/gallery'
+ foreach($sample in (Get-Content "$gallery/patterns.json" -Raw|ConvertFrom-Json)){
+  if($sample.id -in 'personal','pipeline','operations' -or $sample.id -eq $architecture -or $sample.id -in 'decision','intake'){
+   $examples+=[ordered]@{id=$sample.id;question=$sample.question;desktop=([uri](Resolve-Path "$gallery/$($sample.desktop)").Path).AbsoluteUri;phone=([uri](Resolve-Path "$gallery/$($sample.phone)").Path).AbsoluteUri}
+  }
+ }
+}
+$suggestions=@()
+if($full -and $mode -eq 'guided'){
+ if(!$d.workspace){$suggestions+="Who opens the app most often? Compare the $workspace concept with one other relevant layout."}
+ if(!$d.languages){$suggestions+='Which languages and text directions are needed?'}
+ if($purpose -eq 'demo' -and $access -eq 'roles' -and !$d.roleSwitcher){$suggestions+='Offer a Superusers-only demo workspace selector. Confirm membership and approved profile scripting.'}
+}
 $wave=Choice wave $waves native
 if($wave -ne 'native' -and !$d.nativeVerified){$checks+='Verify native wave first'}
 if($wave -eq 'control' -and $styled -and !$d.styledVerified){$checks+='Verify styling before adding controls'}
@@ -147,6 +170,7 @@ $result=[pscustomobject]@{
  scope=$scope;purpose=$purpose;discovery=$mode;concurrency=$concurrency;portability=$portability;architecture=$architecture;storage=$storage;documents=$docs;uiHost=$hostUI
  hybridDocuments=($docs -in 'sharepoint','custom' -or ($docs -eq 'k2' -and $storage -eq 'sql'))
  access=if($scope -ne 'component' -and !$d.PSObject.Properties['access']){'unresolved'}else{$access}
+ presentationQuestions=$suggestions;workspace=$workspace;roleSwitcher=$switcher;languages=$languages;examples=$examples
  remainingWaves=$remaining;process=$process;capabilities=$cap;recipes=$recipes;waves=$waves;wave=$wave
  nextQuestions=@($questions|Select-Object -First 4);questions=$questions;pending=$checks;dependencies=$deps
  readyForGeneration=($questions.Count+$checks.Count -eq 0)

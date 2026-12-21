@@ -18,6 +18,7 @@ The agent clarifies storage and permissions, verifies native K2 first, then adds
 |---|---|
 | Applications | Shared registers, service desks, quotations, expense approvals and [investigations with editable stages](skills/k2-builder/references/stage-composition.md) |
 | Data | [SmartBox and native Queries](skills/k2-builder/references/native-reporting.md), [SQL transactions](skills/k2-sql-smartobjects/references/sql-design.md), parent and child records, lookups and conflict checks |
+| [Design gallery](skills/k2-builder/references/gallery.md) | Six desktop and phone layouts, discovery links, Superuser demo views and English/Arabic workspace captions with right-to-left layout |
 | SmartForms | [Master-detail](skills/k2-smartforms/references/master-detail.md), conditional rules, shared headers, responsive layouts, deferred tabs, [inline, expanding and dialog editors](skills/k2-smartforms/references/list-experience.md) |
 | Dashboards | Native charts, KPIs, drill-through, worklists, preset searches, saved filters and paging |
 | Security | [K2 roles](skills/k2-builder/references/native-access.md), Form and navigation access, trusted caller identity and separate record permissions |

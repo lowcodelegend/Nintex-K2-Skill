@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "suiteName": "k2-skills",
-  "suiteVersion": "1.7.1",
+  "suiteVersion": "1.8.0",
   "skills": [
     {
       "name": "k2-sql-smartobjects",
@@ -61,7 +61,7 @@
     },
     {
       "name": "k2-smartforms",
-      "version": "0.73.1",
+      "version": "0.74.0",
       "platform": "win-x64",
       "buildScript": "skills/k2-smartforms/scripts/build.ps1",
       "buildParameters": {
@@ -77,12 +77,12 @@
         "arguments": [
           "version"
         ],
-        "expectedOutput": "k2forms 0.73.1"
+        "expectedOutput": "k2forms 0.74.0"
       }
     },
     {
       "name": "k2-style-profiles",
-      "version": "0.21.1",
+      "version": "0.22.0",
       "platform": "win-x64",
       "buildScript": "skills/k2-style-profiles/scripts/build.ps1",
       "buildParameters": {
@@ -98,7 +98,7 @@
         "arguments": [
           "version"
         ],
-        "expectedOutput": "k2style 0.21.1"
+        "expectedOutput": "k2style 0.22.0"
       }
     },
     {
@@ -124,7 +124,7 @@
     },
     {
       "name": "k2-builder",
-      "version": "0.48.1",
+      "version": "0.49.0",
       "platform": "win-x64",
       "buildScript": "skills/k2-builder/scripts/build.ps1",
       "buildParameters": {
@@ -139,7 +139,7 @@
         "arguments": [
           "version"
         ],
-        "expectedOutput": "k2build 0.48.1"
+        "expectedOutput": "k2build 0.49.0"
       }
     },
     {

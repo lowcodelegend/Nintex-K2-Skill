@@ -17,6 +17,7 @@
       return;
     }
     var form = forms[0], queued = false, observer;
+    /* presentation module */
     // K2 can still activate a tab carrying its own disabled class.
     // Limit this enhancement to the generated record workspace.
     function syncCaseTabs() {
@@ -25,7 +26,7 @@
       var locked = !/^(true|1)$/i.test(state.textContent.trim());
       form.querySelectorAll(".tab-box.form-tabs > .tab-box-tabs a.tab").forEach(function (tab) {
         var label = tab.querySelector(".tab-text");
-        if (!label || !/^(Documents|Lines|History|Progress|People)$/.test(label.textContent.trim())) return;
+        if (!label || !/^(Documents|Lines|History|Progress|People)$/.test(tab.dataset.originalTab || label.textContent.trim())) return;
         if (locked && !tab.hasAttribute("data-case-locked")) {
           tab.dataset.caseLocked = JSON.stringify(["tabindex","aria-disabled","title"].map(function (k) { return tab.getAttribute(k); }));
           tab.setAttribute("aria-disabled","true");
@@ -243,7 +244,7 @@
       var title = form.querySelector('[name="dlbApplicationTitle"]');
       if (!title) return;
       var header = title.closest(".view");
-      if (!header || header.querySelector('input:not([type=hidden]),button,select,textarea,a[href]:not(.collapse-vertical):not([name^="Go to "])')) return;
+      if (!header || header.querySelector('input:not([type=hidden]),button,select:not([data-picker]),textarea,a[href]:not(.collapse-vertical):not([name^="Go to "])')) return;
       var links = header.querySelectorAll('a[name^="Go to "]');
       for (var link of links) {
         if (link.getAttribute("name") === "Go to " + application + "." + match[1]) link.setAttribute("aria-current", "page");
@@ -314,6 +315,7 @@
         if (!output.hasAttribute("aria-live")) output.setAttribute("aria-live", "polite");
       }
       form.setAttribute("data-k2-workspace", application);
+      if (typeof presentWorkspace === "function") presentWorkspace(header);
       if (match[1].toLowerCase() === "home") {
         syncCaseTabs();
         enhanceEditor();

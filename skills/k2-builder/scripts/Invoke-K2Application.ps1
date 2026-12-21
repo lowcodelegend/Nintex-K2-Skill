@@ -1,7 +1,7 @@
 #requires -Version 7.2
 # Repeatable application steps. Never automate prompts by guessing an environment, identities or approvals.
 [CmdletBinding()]
-param([Parameter(Mandatory,Position=0)][ValidateSet('Generate','Deploy','Verify','Test','Analyze','Style','Control','Inspect','Simulate','Retire')][string]$Step,
+param([Parameter(Mandatory,Position=0)][ValidateSet('Generate','Deploy','Verify','Test','Features','Analyze','Style','Control','Inspect','Simulate','Retire')][string]$Step,
  [Parameter(Mandatory)][string]$EnvironmentName,[Parameter(Mandatory)][string]$Directory,
  [string]$Brief,[string]$Accounts,[string]$Evidence,[ValidatePattern('^[A-Za-z][A-Za-z0-9-]{0,60}$')][string]$Continuation,[switch]$UseSavedSignIn,[switch]$AllowIis,[switch]$Confirm)
 $ErrorActionPreference='Stop'
@@ -86,6 +86,7 @@ if($protected){
  $source=Read-Artifact $data
  $expected=@('Submitters','Reviewers','Managers','Engine')
  if($trial.kind -ceq 'expense'){$expected+='Finance'}
+ if($design.applicationDesign.roleSwitcher -ceq 'superusers'){$expected+='Superusers'}
  if($design.pattern -cne $trial.kind -or $design.synthetic -ne $true -or
     $source.name -cne $summary.name -or $source.database.name -cne $summary.name -or
     $source.database.server -cne 'localhost' -or !$source.k2.smartObjects.protectedService -or
@@ -96,6 +97,12 @@ if($protected){
   if($definition.role.name -cne "$code.$role" -or $definition.role.description -cne "Managed by $($summary.name)"){throw 'Role namespace or ownership changed.'}
  }
  if((Read-Artifact "$dir/rights.json").process -cne $trial.process){throw 'Workflow rights mismatch.'}
+}
+if($Step -eq 'Features'){
+ if(!$protected -or !$Accounts -or !$Evidence -or !$Confirm -or !$spec.application.styleProfile){throw 'Use a styled synthetic record workspace, test accounts, a private evidence folder and -Confirm.'}
+ [void][IO.Directory]::CreateDirectory($Evidence)
+ Start-Journey workspace-features "$Evidence/features-$([guid]::NewGuid().ToString('N')).json" @('features',$EnvironmentName,"$PSHOME/pwsh.exe")
+ return
 }
 if(Test-Path -LiteralPath "$dir/reviewer-trial.json"){throw 'Check membership. Use Invoke-K2ReviewerTrial Restore before continuing.'}
 $deployed="$dir/deployed.json"
@@ -158,6 +165,12 @@ if($Step -eq 'Verify'){
   if(Test-Path -LiteralPath $file){
    $prior=Read-Artifact $file
    foreach($name in $fingerprint.Keys){if($prior.sha256.$name -cne $fingerprint[$name]){throw 'Trial changed since prior verification. Check the source and receipts.'}}
+   # An early verification does not cover a later browser inspection.
+   $screen="$ev/$wave-proof.json"
+   if((Test-Path -LiteralPath $screen) -and $prior.verifiedUtc -lt (Read-Artifact $screen).finished){
+    Save-Artifact "$ev/$wave-before-inspection-$([guid]::NewGuid().ToString('N')).json" $prior
+    $proof|ConvertTo-Json -Depth 80|Set-Content -LiteralPath $file -Encoding utf8
+   }
   }else{Save-Artifact $file $proof}
  }
  return

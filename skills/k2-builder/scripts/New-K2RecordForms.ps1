@@ -81,6 +81,9 @@ function Add-Rule([string]$source,[string]$verb,[hashtable]$inputs=@{},[System.C
 function New-Flow([string]$view,[bool]$taskMode){
  # Local selection keys must never appear as SmartObject outputs in Designer.
  $resultSql=Get-Content "$PSScriptRoot/../assets/records/result.sql" -Raw
+ if($spec.applicationDesign.roleSwitcher -eq 'superusers'){
+  $resultSql=(Get-Content "$dir/application.sql" -Raw).Split('CREATE PROCEDURE '+$code+'.ChangeRecord',[StringSplitOptions]::None)[1].Split('CREATE PROCEDURE',[StringSplitOptions]::None)[0]
+ }
  foreach($key in $outputs.Keys){
   if($resultSql -notmatch ('\bAS\s+'+[regex]::Escape($key)+'\b')){throw "Unknown ChangeRecord output $key on $view"}
  }
@@ -123,6 +126,7 @@ if($expense){
 }
 $keys=@('RecordKey','VersionKey','RequestToken','LaunchTicket','FolioText','DefinitionKey','WorkKey','CanOwn','CanEdit','CanComment',
  'CanManage','CanFile','CanSubmit','CanReview','CanConfirm','CanSchedule','CanInvite','CanCancel','CanReopen','CanResume','CanExplain','FileReady','HasRecord','CanAddFile','FileSelected','EditFile','ReasonMode','RecordSummary','ReadMode','CanInsert','CanSend')
+if($spec.applicationDesign.roleSwitcher -eq 'superusers'){$keys+='CanSwitch'}
 $contextLabels=@('lblFileContext','lblHistoryContext','lblPlanContext')+$(if($expense){'lblClaimContext'}else{'lblPeopleContext'})
 $outputs=[ordered]@{SessionLabel='lblSession';DisplaySubject='lblSubject';DisplayDetails='lblDetails';DisplayTeam='lblTeam';DisplayPriority='lblPriority';SubmittedBy='lblOwner';FormTitle='txtSubject';DepartmentName='txtDepartment';DetailText='txtDetails';Urgency='txtPriority';Impact='txtImpact'
  RecordState='lblStatus';MessageText='lblMessage';CalendarDate='lblDate';DownloadFile='filDownload'}

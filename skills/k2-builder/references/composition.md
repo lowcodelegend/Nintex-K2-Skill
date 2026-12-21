@@ -4,6 +4,8 @@ For new work load the existing solution and answers first. Translate the request
 
 ## Discovery
 
+Open the [example catalogue](gallery.md) for layout selection. Treat prototypes and demonstrations as common starting points. When intent is unclear offer a demo alongside production choices. Never infer permission to create privileged users or load synthetic data into business systems. Use the resolver's gallery suggestions to show one or two relevant pictures when a visual choice matters. Ask which audiences, languages, text directions and demo administrators apply.
+
 - Data first? Unless answered, ask whether a complete app is planned. Offer wider discovery now (futureApp yes), anticipate likely needs (anticipate), data only (no), or existing application (existing). Keep scope data until the user requests further implementation. For existing systems inspect the current model and consumers first.
 - Infer demo, departmental or production intent and data, process or case architecture. For a clear specification ask only consequential gaps. For a vague request group 1–4 relevant questions per round. Explain material consequences and recommend a choice. Reuse explicit answers. With delegation infer reversible defaults and record assumptions. Resolve ambiguity about rights, destructive changes, external publishing and records of authority before acting.
 - Ask about the system of record, ownership and roles when they influence design. Decide caller, roles, department boundaries and exceptions using [data-first access](data-first.md). Use K2 membership and separate record checks. Never infer unrestricted rights from a brief prompt.
@@ -19,7 +21,7 @@ Use scripts/Resolve-K2Application.ps1 -Design BRIEF.json -Json. It accepts an ap
 - storage auto, smartbox, smartbox-sql, sql or existing. Record atomicWrites, relationalIntegrity and crossObjectReporting if needed. access shared, owner, roles or existing. Choose shared only when warranted.
 - Set concurrency shared only for accepted overwrites. Use revision for stale-write rejection, or existing with a verified recordSource. SmartBox with reporting SQL alone cannot enforce transactional revisions. Prefer native portability. Choose definitions-only when external assets cannot be provisioned. If extensions are approved, list them and their target configuration separately.
 - process none, simple, tracked, configured or dynamic. Use [stage guidance](stage-composition.md).
-- capabilities selects individual functions. See the resolver and three [example briefs](../assets/patterns/register.json). Add explicit choices. An empty list suppresses optional defaults.
+- capabilities selects individual functions. Use the [unified examples](gallery.md). Add explicit choices. An empty list suppresses optional defaults.
 
 ## Generate and extend
 

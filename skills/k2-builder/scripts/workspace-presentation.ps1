@@ -128,7 +128,7 @@ function Add-WorkspaceStyle {
   throw 'This workspace wave adds custom CSS and JavaScript. For native colours only, use the native Style Profile route.'
  }
  if($spec.application.styleProfile -or (Test-Path -LiteralPath "$dir/style/owned.json") -or (Test-Path -LiteralPath "$dir/style/before.json") -or (Test-Path -LiteralPath "$dir/style-forms.json")){throw 'Inspect existing style assets. Never overwrite a wave.'}
- if(!(Test-Path -LiteralPath "$dir/style/profile.json")){& "$styleScripts/New-K2WorkspaceProfile.ps1" -Forms $forms -Output "$dir/style"}
+ if(!(Test-Path -LiteralPath "$dir/style/profile.json")){& "$styleScripts/New-K2WorkspaceProfile.ps1" -Forms $forms -Output "$dir/style" -Presentation $(if($protected){& "$b/Resolve-K2Application.ps1" -Design $summary.applicationDesign -RequireReady})}
  $profilePath="$dir/style/profile.json"
  $style=Read-Artifact $profilePath
  if($style.packaged){

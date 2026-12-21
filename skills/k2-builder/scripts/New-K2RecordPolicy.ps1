@@ -17,12 +17,12 @@ $roles=@()
 $audience=@()
 $peer=@()
 foreach($role in $access.roles){
- if($role -cnotin 'Engine','Submitters','Managers','Reviewers','Finance'){throw 'Unexpected role.'}
+ if($role -cnotin 'Engine','Submitters','Managers','Reviewers','Finance','Superusers'){throw 'Unexpected role.'}
  $binding=Read-ProjectFile "role-$role"
  $id=[guid](Get-Content -LiteralPath "$dir/role-$role.json.role-id" -Raw)
  if($binding.role.name -cne "$code.$role"){throw 'Unexpected role binding.'}
  $roles+=@{name=$binding.role.name;id=$id.ToString()}
- if($role -cne 'Engine'){$audience+=$role}
+ if($role -cnotin 'Engine','Superusers'){$audience+=$role}
  if($role -ceq 'Reviewers'){$peer=@($binding.role.Users)}
 }
 if($peer.Count -ne 1){throw 'Supply a separate ordinary reviewer for the development trial.'}

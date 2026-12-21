@@ -4,7 +4,7 @@ This project-local log captures reusable evidence for improving the K2 skills th
 
 - Initialized: 2026-10-28
 - Last reviewed: 2026-12-21
-- Next learning ID: `K2L-0101`
+- Next learning ID: `K2L-0104`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -1220,3 +1220,30 @@ Recommend K2L-0097 through K2L-0099 together on the feature branch. Recheck file
 ## Review history - 2026-12-21 tab interactions
 
 Recommend K2L-0100 upstream with the record inspection checks. Keep the native fallback until functional disabling is verified.
+
+## Demo workspace patterns
+
+### K2L-0101 - Select visual examples by task
+- Owner: $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: The six original example layouts provide desktop and phone images. A mobile intake review moved attachments ahead of Submit.
+- Acceptance: Resolve role, page purpose and layout independently of implementation starter. Return local links in discovery and load only relevant images.
+
+### K2L-0102 - Demo preview and translation
+- Owner: $k2-builder, $k2-smartforms, $k2-style-profiles
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: The published role-enabled demo returned a separate switch flag through trusted role mapping. The Superuser changed destinations with unchanged identity. The ordinary reviewer had no switcher. Both sessions passed English, Arabic and RTL phone checks.
+- Acceptance: Keep the switcher specific to explicitly approved demos. Preserve true actor, permissions, record content and machine identifiers. Check ordinary users separately. Platform text and bespoke content need their own language plan.
+
+### K2L-0103 - Focused design iterations
+- Owner: $k2-builder, $k2-smartforms
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: Isolated presentation previews caught header density and RTL issues before publication. A dedicated browser check changed views and languages without repeating workflow writes. Early verification receipts needed refreshing after inspection.
+- Acceptance: Preview the affected feature first. Preserve original receipts. Qualify the complete journey when the design settles and recheck relevant security boundaries whenever changed.
+
+## Review history - 2026-12-21 demo workspaces
+
+Recommend K2L-0101 through K2L-0103 on the feature branch. Keep role preview separate from real delegation and compare screenshots by task, with language-specific product review before production.
