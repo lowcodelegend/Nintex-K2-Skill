@@ -4,7 +4,7 @@ description: Create, deploy and troubleshoot K2 Five Style Profiles, hosted or K
 ---
 
 # K2 Style Profiles
-After native acceptance, advanced profiles may substantially adapt presentation. Test focus, pending uploads and script-disabled fallback. Check density at phone and desktop widths. Join related command strips to their collection, collapse hidden cell padding and keep status filtering beside charts when space permits. Preserve the [native workspace](../k2-builder/references/record-experience.md). Style existing controls and keep headings, identity, muted hints and action groups readable without scripts.
+Enhance the [verified native workspace](../k2-builder/references/record-experience.md). Check responsive density, hidden spacing, chart filters, command grouping, identity, hints, popup focus, pending uploads and script-disabled fallback.
 For new applications follow [build waves](../k2-builder/references/view-waves.md). Verify a profile-free native baseline before adding a requested profile and reviewed assets.
 
 

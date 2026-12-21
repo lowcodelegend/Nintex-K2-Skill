@@ -4,7 +4,7 @@ description: Build, verify, repair or retire self-hosted K2 Five apps across Sma
 ---
 
 # K2 application builder
-Build and walk the native workspace first. Verify both roles, phone layout, selection changes and rejection paths before enhancing it. For record apps apply [workspace defaults](references/record-experience.md) before choosing grids, actions, file handling and stage context. Combine related rows behind one authorized read when possible.
+Apply [workspace defaults](references/record-experience.md). Test both roles, mobile, selection changes and denials before styling. Consolidate authorized reads.
 
 Use [discovery](references/composition.md) for new projects. Ask consequential gaps only. For data first, ask if a wider app is planned. Separate [record access](references/data-first.md), [documents and hosting](references/documents-and-hosts.md) and [presentation waves](references/view-waves.md). Verify native Forms first. For approved CSS or JS use [packaged assets](../k2-style-profiles/references/packaged-assets.md) by default. Leave IIS unchanged. Add the requested Gantt separately.
 
