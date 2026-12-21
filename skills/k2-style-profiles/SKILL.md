@@ -4,13 +4,13 @@ description: Create, deploy and troubleshoot K2 Five Style Profiles, hosted or K
 ---
 
 # K2 Style Profiles
-Use [layout examples](../k2-builder/references/gallery.md) to enhance the [native workspace](../k2-builder/references/record-experience.md). Check responsive groups, identity, RTL, popup focus, uploads and script fallback.
+Use [layout examples](../k2-builder/references/gallery.md) to enhance the [native workspace](../k2-builder/references/record-experience.md). Check [native languages](../k2-smartforms/references/localization.md), RTL, focus and script fallback.
 For new applications follow [build waves](../k2-builder/references/view-waves.md). Verify a profile-free native baseline before adding a requested profile and reviewed assets.
 
 
 Follow Builder environment and feedback guidance. Prefer native profile colours when sufficient. For generated workspaces with approved CSS/JS, default to [packaged assets](references/packaged-assets.md) on compatible K2. The project Web Component stays unplaced. Include it and its Style Profile explicitly in P&D. Verify links, public bytes, Designer and Runtime. Avoid IIS changes. See [Less memory](references/less-memory.md).
 
-- [List controls](references/list-controls.md) — responsive native filter tools, Quick Search, preset buttons, wide grids, pagers, focus, forced colours and mobile checks.
+- [List controls](references/list-controls.md) — progressive columns, mobile layouts, filters and paging.
 - [Colour schemes](references/color-schemes.md) — edit palette.json, generate the adapter from installed Variables_Dynamic.css, and test variable and contextual coverage. Regenerate after K2 upgrades.
 - [Manifest](references/manifest.md) — load the adapter first, application styles next and behavior last. Use versioned targets for cache changes. Prefer same-origin HTTPS. Check CSP, asset hashes, exact virtual and physical paths. Preserve mismatched IIS mappings and TLS protections.
 - [Design](references/design.md) — scope every selector to `html:not(.designer)` or equivalent. Place `/* k2style: designer-guard */` beside a real early return before Designer DOM changes. Preserve native IDs, validation, accessibility and event handlers. Keep enhancements reversible, idempotent and usable if assets fail.

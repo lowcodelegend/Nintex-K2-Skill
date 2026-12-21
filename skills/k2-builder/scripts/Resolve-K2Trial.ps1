@@ -21,7 +21,17 @@ $recipe=Get-Content "$PSScriptRoot/../assets/patterns/$source.json" -Raw -Encodi
 $goal=& "$PSScriptRoot/Resolve-K2Application.ps1" -Design $recipe.applicationDesign -RequireReady
 $keys=@($recipe.PSObject.Properties.Name)+@('pattern')
 if(!$register){
- $keys+=@('stagePlan','revisedSubjectHint')
+ $keys+=@('stagePlan','revisedSubjectHint','about')
+ if($s.PSObject.Properties['about']){
+  if($s.about -isnot [pscustomobject]){throw 'Provide an About audience and business need.'}
+  Check-Fields $s.about @('audience','need')
+  foreach($field in 'audience','need'){
+   $text=$s.about.$field
+   if($text -isnot [string] -or $text -cnotmatch "\A[\p{L}\d][\p{L}\p{M}\d ,.?!'’&()/-]{9,229}\z" -or $text.Trim() -cne $text){
+    throw "Provide about.$field as 10-230 characters of plain text."
+   }
+  }
+ }
  if($s.PSObject.Properties['revisedSubjectHint'] -and ($s.revisedSubjectHint -isnot [string] -or
      $s.revisedSubjectHint -cnotmatch '\A[\p{L}\d][\p{L}\p{M}\d ,.?&()-]{1,49}\z' -or
      $s.revisedSubjectHint.Trim() -cne $s.revisedSubjectHint -or $s.revisedSubjectHint -eq 'Short summary')){

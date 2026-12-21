@@ -18,8 +18,8 @@ The agent clarifies storage and permissions, verifies native K2 first, then adds
 |---|---|
 | Applications | Shared registers, service desks, quotations, expense approvals and [investigations with editable stages](skills/k2-builder/references/stage-composition.md) |
 | Data | [SmartBox and native Queries](skills/k2-builder/references/native-reporting.md), [SQL transactions](skills/k2-sql-smartobjects/references/sql-design.md), parent and child records, lookups and conflict checks |
-| [Design gallery](skills/k2-builder/references/gallery.md) | Six desktop and phone layouts, discovery links, Superuser demo views and English/Arabic workspace captions with right-to-left layout |
-| SmartForms | [Master-detail](skills/k2-smartforms/references/master-detail.md), conditional rules, shared headers, responsive layouts, deferred tabs, [inline, expanding and dialog editors](skills/k2-smartforms/references/list-experience.md) |
+| [Design gallery](skills/k2-builder/references/gallery.md) | Six desktop and phone layouts, [About guides](skills/k2-builder/references/about.md), Superuser previews and English/Arabic demo captions with right-to-left layout |
+| SmartForms | [Master-detail](skills/k2-smartforms/references/master-detail.md), conditional rules, shared headers, responsive lists, [native translation guidance](skills/k2-smartforms/references/localization.md), deferred tabs, [inline, expanding and dialog editors](skills/k2-smartforms/references/list-experience.md) |
 | Dashboards | Native charts, KPIs, drill-through, worklists, preset searches, saved filters and paging |
 | Security | [K2 roles](skills/k2-builder/references/native-access.md), Form and navigation access, trusted caller identity and separate record permissions |
 | Workflows | Start and task Forms, [approval matrices](skills/k2-workflows/references/approval-matrices.md), corrections, parallel case work, delegation, deadlines, escalation and reopening |
@@ -27,7 +27,7 @@ The agent clarifies storage and permissions, verifies native K2 first, then adds
 | Presentation | K2 Modern, [packaged Style Profile CSS and JavaScript](skills/k2-style-profiles/references/packaged-assets.md), Web Components and accessible Gantt charts |
 | Verification | Two-user Runtime journeys, denied actions, Designer checks, stored-state comparison and [package analysis](skills/k2-package-deployment/SKILL.md) |
 
-[Pattern and CLI guide](docs/features.md) · [Tested scope and limitations](docs/phase-status.md)
+See the [pattern and CLI guide](docs/features.md) and [tested scope and limitations](docs/phase-status.md).
 
 ## Build
 

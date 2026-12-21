@@ -108,9 +108,9 @@ $views+=@(@{name=$priorityChart;type='capture';smartObject=($stem+'ByPriority');
  charts=@(@{name='chtPriority';title='Records by priority';type='column';categoryProperty='Priority';valueProperty='Total';height=245;showLabels=$true;emptyState='No records are available.'})})
 $titles[$priorityChart]='Priority'
 Add-List 'Summary' 'Filter by status' ByState @('Status','Total')
-$board=@('RecordId','Reference','Subject','Status','SubmittedBy','Department')+$(if($expense){'Amount'}else{'Priority'})+@('CurrentStage','DueDate')
+$board=@('RecordId','Reference','Subject','SubmittedBy','Department')+$(if($expense){'Amount'}else{'Priority'})+@('CurrentStage','DueDate','Status')
 Add-List 'Register' "Open a record" Board $board
-Add-List 'Inbox' 'My updates · select a message to open the record' Inbox @('RecordId','Reference','Subject','EventType','Message','CreatedAt')
+Add-List 'Inbox' 'Recent updates' Inbox @('RecordId','Reference','Subject','EventType','Message','CreatedAt')
 Add-List 'Events' 'Recent changes and comments' Audit @('ActionName','Note','ActorFqn','OccurredAt','RoundNumber')
 Add-List 'Files' 'Select a file for version history or download' Files @('DocumentId','FileName','Label','VersionNo','ByteCount','UploadedAt')
 Add-List 'Route' 'Stage order and current progress' Progress @('StageId','Sequence','Caption','Status','DueDate','Assignee','WorkId','Skippable','Escalated','ActiveSelection','OptionalSelection','PendingSelection')
@@ -133,7 +133,7 @@ $outputs=[ordered]@{SessionLabel='lblSession';DisplaySubject='lblSubject';Displa
 if($expense){$outputs.TotalDisplay='lblAmount'}
 foreach($key in $keys){$outputs[$key]='dlb'+$key}
 Add-Panel "$code.Start" $nav @(
- Row-Of (Info lblSession 'Signed in · project roles')
+ Row-Of (Info lblSession 'Signed in with project roles')
  if($expense -and $spec.spendingReport){Row-Of (Btn Insights 'Spending report' $null quietaction)}
  if($schedule){Row-Of (Btn Schedule 'Work schedule' $null quietaction)}
  if(!$expense){Row-Of (Btn Setup 'Stage and calendar setup' CanManage quietaction)}
@@ -156,7 +156,7 @@ $recordRows=@(
  Row-Of (Input-Cell txtDetails 'Description (required)' 1800 '' CanEdit TextArea)
  Row-Of $priority $impact
  if($expense){Row-Of (Info lblAmount 'Claim total')}
- Row-Of (Cell filEvidence FilePostBack $(if($spec.requireDocument){'Supporting document required before review · TXT, PDF or PNG up to 1 MiB'}else{'Optional supporting document · TXT, PDF or PNG up to 1 MiB'}) CanEdit)
+ Row-Of (Cell filEvidence FilePostBack $(if($spec.requireDocument){'Supporting document required before review (TXT, PDF or PNG up to 1 MiB)'}else{'Optional supporting document (TXT, PDF or PNG up to 1 MiB)'}) CanEdit)
  Row-Of (Cell filSecond FilePostBack 'Additional document (optional)' CanEdit) (Cell filThird FilePostBack 'Additional document (optional)' CanEdit)
  Row-Of (Btn Save 'Save draft' CanEdit quietaction) (Btn Submit 'Submit for review' $(if($expense){'CanSubmit'}else{'CanSend'}) mainaction)
  Row-Of (Cell lblMessage DataLabel 'Last action' HasRecord)
@@ -203,7 +203,7 @@ Add-Rule btnDismiss -sets $reasonClear
 Add-Rule btnResume Resume -refresh $all -sets $clear -start
 Add-Rule btnCancel Cancel @{NoteIn='txtExplanation'} $all $clear
 if(!$expense){Add-Rule btnReopen Reopen @{NoteIn='txtExplanation'} $all $clear}
-Add-Tab Home @($header,"$code.Start",$chart,$priorityChart,"$code.Summary","$code.Register","$code.Inbox")
+Add-Tab Home @($header,"$code.Start",$chart,$priorityChart,"$code.Inbox","$code.Summary","$code.Register")
 Add-Tab $main @("$code.Overview",$recordView,"$code.Actions")
 if($expense){
  Add-Panel "$code.Amounts" 'Expense lines' @(
@@ -257,14 +257,7 @@ if(!$expense){. "$PSScriptRoot/../assets/records/investigation.ps1"}else{
  Add-Panel "$code.Planning" 'Claim progress' @(Row-Of (Info lblPlanContext 'Claim'))
  Add-Tab Progress @("$code.Planning","$code.Route")
 }
-$routeText=($trial.stages|ForEach-Object {"$($_.caption) ($($_.days) working day$(if($_.days -ne 1){'s'}))"}) -join ' → '
-Add-Panel "$code.Help" "About $($spec.title)" @(
- Row-Of (Cell lblAudience Label $(if($expense){'Staff submit expenses. Reviewers check receipts and Finance handles claims at the approval threshold.'}else{'Submitters report issues. Reviewers investigate assigned work. Managers plan stages, maintain templates and decide closure.'}))
- Row-Of (Cell lblInstructions Label $(if($expense){'Save a draft, add lines and receipts, then submit. Use Tasks for assigned decisions.'}else{'Start on Home. Enter a case and attach evidence, then submit or keep a draft. Select a record on Home to work with it across tabs.'}))
- Row-Of (Cell lblRoute Label "Initial route · $routeText. Progress shows the live order, deadlines and assignees.")
- Row-Of (Cell lblTerms Label 'A round is one submission under a snapshot of the stage template. History keeps earlier rounds. Updates on Home are messages. Tasks require a decision.')
- if(!$expense){Row-Of (Cell lblPlanHelp Label 'During active review a manager can insert a stage on Progress. Parallel work starts independently and must finish before closure. People grants case participation without changing project roles.')}
-)
+. "$PSScriptRoot/../assets/records/about.ps1"
 Add-Tab About @("$code.Help")
 $contextLabels=@()
 $workActions=if($expense){@('viewWorkflow','release')}else{@('viewWorkflow','release','redirect','share')}
@@ -290,7 +283,7 @@ if(!$expense){. "$PSScriptRoot/../assets/records/setup.ps1"}
 if($schedule){. "$PSScriptRoot/../assets/records/schedule.ps1"}
 $taskViews=@($header,$readPanel)
 $jobRows=@(
- Row-Of (Info outSession 'Signed in · project roles')
+ Row-Of (Info outSession 'Signed in with project roles')
  Row-Of (Info outStage 'Your task') (Info outTaskStatus 'Status')
  Row-Of (Info outSubject 'Subject') (Info outTeam 'Department')
  Row-Of (Info outDetails 'Description')
@@ -356,6 +349,7 @@ foreach($v in $views|Where-Object type -ceq 'list'){
  $technical=@($v.properties|Where-Object {$_ -in 'RecordId','StageId','DocumentId','WorkId','DefinitionId','LineId','CaseId','ActiveSelection','OptionalSelection','PendingSelection','Retirable','InviteSelection','RevokeSelection'})
  if($technical){$v.selectionOnly=$technical}
  $v.listSettings=@{multiSelect=$false;filtering=$false;paging=$true;pageSize=10}
+ if($v.name -eq "$code.Inbox"){$v.listSettings.pageSize=4}
  if($v.name -in "$code.Summary","$code.Claim breakdown"){$v.listSettings=@{filtering=$false;paging=$false;multiSelect=$false}}
  # Use the mandatory toolbar for a single semantic label on static sections.
  if($v.name -notin "$code.Work calendar","$code.Inbox","$code.Summary"){

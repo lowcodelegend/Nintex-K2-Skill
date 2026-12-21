@@ -29,7 +29,7 @@ Add-Panel "$code.Access" 'Share this case' @(
  Row-Of (Info lblPeopleContext 'Case')
  Row-Of (Cell lblAccessHint Label 'Select an eligible project user to invite as a participant. Select a participant to remove their case access.' CanInvite)
  Row-Of (Cell lblAccessMessage DataLabel 'Update' CanInvite)
- Row-Of (Cell txtParticipant DataLabel 'Selected user' CanInvite) (Cell lblParticipation Label 'Case role · Participant' CanInvite)
+ Row-Of (Cell txtParticipant DataLabel 'Selected user' CanInvite) (Cell lblParticipation Label 'Case role (participant)' CanInvite)
  Row-Of (Btn Invite 'Add participant' CanAddPerson mainaction) (Btn Revoke 'Remove participant' CanRemovePerson destructiveaction)
 )
 Add-Rule "$code.Directory" -sets @{txtParticipant='@Principal';dlbCanAddPerson='@InviteSelection';dlbCanRemovePerson='@RevokeSelection'}

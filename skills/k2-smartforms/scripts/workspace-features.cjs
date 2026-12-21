@@ -11,7 +11,7 @@ journey(async x=>{
   const user=await x.as(key),page=await user.open(x.code+'.Home');
   const picker=name=>page.locator('[data-picker="'+name+'"]');
   const role=picker('Role'),language=picker('Language');
-  await page.locator('[data-landing-intro]').waitFor();
+  await page.locator('[data-landing]').waitFor();
   const initial=bilingual?await language.inputValue():null;
   const lang=async value=>{
    await language.selectOption(value);
@@ -42,7 +42,34 @@ journey(async x=>{
     for(const width of [1366,390]){
      await page.setViewportSize({width,height:920});await wait(550);
      check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'RTL overflow at '+width);
+     if(key==='owner'){
+       await require('./WorkspaceChecks.cjs').checkRegister(page,width);
+       await page.evaluate(()=>window.scrollTo(0,0));
+     }
      if(key==='owner')await page.screenshot({path:path.join(x.folder,'home-ar-'+width+'.png')});
+    }
+    if(await page.locator('[name="lblHandoff"]').count()){
+     // Visit About before loading a record. Verify only the generated labels.
+     const tab=name=>page.locator('a[data-original-tab="'+name+'"]');
+     const guide=page.locator('[data-application-guide]');
+     const label=name=>guide.locator('[name="'+name+'"]');
+     await page.setViewportSize({width:1366,height:920});
+     await tab('About').click();
+     await label('lblStop').waitFor();
+     check(await label('lblStop').getAttribute('role')==='heading','Solo stop point needs a heading');
+     for(const name of ['lblTour','lblStop','lblHandoff','lblTerms','lblRoute']){
+      check(/\p{Script=Arabic}/u.test(await label(name).innerText()),'Arabic guide missing '+name);
+     }
+     await page.setViewportSize({width:390,height:920});await wait(480);
+     check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'About overflow on phone');
+     if(key==='owner')await page.screenshot({path:path.join(x.folder,'about-ar-390.png'),fullPage:true});
+     await lang('en');
+     await until(async()=>/different eligible reviewer/.test(await label('lblHandoff').innerText()),'Handoff did not return to English');
+     check((await label('lblStop').innerText()).trim()==='Stop at Draft for a solo trial','Wrong solo stop point');
+     await page.setViewportSize({width:1366,height:920});
+     await tab('Home').click();await lang('ar');
+     await page.setViewportSize({width:390,height:920});
+     x.mark('Bilingual About, solo draft limit and two-person handoff',{key});
     }
     if(key==='owner'){
      await page.locator('[name="btnNew"]:visible').click();

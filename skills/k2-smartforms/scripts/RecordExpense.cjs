@@ -54,7 +54,7 @@ async function review(x){
  await decide(first,'Return','Add cost centre');
  const a=await managed();
  await a.current('Changes requested');
- await a.tab('History');await a.seen(x.stages.approval+' · Add cost centre');
+ await a.tab('History');await a.seen(x.stages.approval+'. Add cost centre');
  await a.tab('Claim');await a.input('txtDetails','Corrected site inspection. Cost centre 72.');
  await a.click('Save');await a.equals('lblMessage','Draft saved.');
  await wait(530);
@@ -68,8 +68,10 @@ async function review(x){
  await decide(finance,'Approve');
  await a.current('Approved');
  check(!await a.field('btnSubmit').isVisible()&&!await a.field('btnSave').isVisible(),'Final claim still editable.');
- await a.refresh();await a.expand('Inbox');await a.seen('Approved · 1');
- await a.seen('Changes requested · 1');
+ await a.refresh();await a.expand('Inbox');for(const event of ['Approved','Changes requested']){
+   const notice=a.t.locator('.grid[name="'+x.code+'.Inbox"] tr[aria-rowindex]').filter({has:a.t.getByText(x.title,{exact:true})}).filter({has:a.t.getByText(event,{exact:true})});
+   await until(async()=>await notice.first().isVisible(),'Missing personalized notice for '+event);
+ }
  const other=await x.home(peer);
  check(!await other.has(x.title)&&!await other.has('Approved'),'Finished claim visible to former reviewer.');
  mark('approval, threshold finance, immutable status, personalized notices and ended grant');

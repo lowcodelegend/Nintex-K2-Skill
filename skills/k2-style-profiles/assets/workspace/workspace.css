@@ -394,7 +394,6 @@ html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-figures] > [data-k2-
   align-self: stretch;
 }
 html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-figures] > [data-k2-metric^="title"] {
-  border-top: 2px solid var(--k2sp-accent);
   align-content: end;
 }
 html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-figures] > [data-k2-metric^="title"] > span {
@@ -508,15 +507,6 @@ html:not(.designer) [data-k2-workspace="__CODE__"] .form > .row:has([name="btnAt
   border-radius: 0 0 12px 12px;
   border-top: 0;
   padding-top: 0;
-}
-/* Keep the keyboard status selector beside both charts on wide screens. */
-@media (min-width: 1200px) {
-  html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-home]:has(> [data-k2-summary="chart"] + [data-k2-summary="chart"] + .row [name$=".Summary"]) {
-    grid-template-columns: minmax(0,1.2fr) minmax(0,1fr) minmax(295px,.85fr);
-  }
-  html:not(.designer) [data-k2-workspace="__CODE__"] [data-k2-home] > [data-k2-summary="chart"] + [data-k2-summary="chart"] + .row:has([name$=".Summary"]) {
-    grid-column: auto;
-  }
 }
 /* Preserve native submission order. On narrow screens stack labels before
    controls and give frequently used actions a full-width target. */

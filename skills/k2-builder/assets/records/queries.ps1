@@ -1,7 +1,7 @@
 # The service account can see the database. Each report starts from the same authorized rows.
 Add-Projection Board RecordId @'
-SELECT __MASKS__,r.RecordId,CONVERT(nvarchar(20),CONCAT('__APP__-',RIGHT('000000'+CONVERT(varchar(10),r.RecordId),IIF(r.RecordId<1000000,6,LEN(r.RecordId))))) AS Reference,r.OwnerFqn AS SubmittedBy,r.Subject,r.Department,r.Status,r.Priority,r.Amount,active.Caption AS CurrentStage,
- CONVERT(nvarchar(10),active.DueDate,23) AS DueDate,r.UpdatedAt
+SELECT __MASKS__,r.RecordId,CONVERT(nvarchar(20),CONCAT('__APP__-',RIGHT('000000'+CONVERT(varchar(10),r.RecordId),IIF(r.RecordId<1000000,6,LEN(r.RecordId))))) AS Reference,r.Subject,r.OwnerFqn AS SubmittedBy,r.Department,r.Priority,r.Amount,active.Caption AS CurrentStage,
+ CONVERT(nvarchar(10),active.DueDate,23) AS DueDate,r.Status,r.UpdatedAt
 FROM __VISIBLE__ r
 OUTER APPLY(SELECT TOP(1) s.Caption,s.DueDate FROM __APP__.Stage s WHERE s.RecordId=r.RecordId AND s.Cycle=r.Cycle AND s.Status='Active' AND s.Independent=0 ORDER BY s.SortOrder) active
 WHERE (NULLIF(@StateIn,N'') IS NULL OR r.Status=@StateIn)
@@ -84,7 +84,7 @@ if($spec.applicationDesign.capabilities -contains 'timeline' -or $spec.applicati
  # Keep the authorized, scheduled window identical in the list and optional visualization.
  Add-Projection Agenda ActivityId @'
 SELECT TOP(60) __MASKS__,s.StageId AS ActivityId,s.RecordId AS CaseId,
- CAST(CONCAT(s.Caption,N' · ',s.Status,N' · round ',s.Cycle) AS nvarchar(180)) AS TaskName,
+ CAST(CONCAT(s.Caption,N' (',s.Status,N', round ',s.Cycle,N')') AS nvarchar(180)) AS TaskName,
  CONVERT(nvarchar(10),s.ActivatedAt,23) AS StartDate,CONVERT(nvarchar(10),s.DueDate,23) AS EndDate,
  CAST(CASE WHEN s.Status='Completed' THEN 100 ELSE 0 END AS int) AS Progress,
  s.Status AS StageStatus,r.Subject,

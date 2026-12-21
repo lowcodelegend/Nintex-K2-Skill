@@ -5,18 +5,18 @@ Apply to generated applications. Select only relevant features. Keep the native 
 ## Orient the user
 
 - Put the app name, signed-in identity and effective project roles together in the header when roles apply. Use the connected SmartObject caller and current role results. Keep the workflow identity separate. Never authorize from labels, URL parameters or browser state.
-- Give unfamiliar or multi-role applications a short About tab. Tell each audience how to start, find work, return for changes and finish. Explain local terms, optional work, deadlines, escalation and where to find help. Derive examples from the chosen stage plan. Identify the initial route separately from the current template.
+- For demos and unfamiliar or multi-role apps, build an [About guide](about.md) with organisation examples, the business decision, a safe solo walkthrough and a glossary linking business terms to K2. Keep it available before selection.
 - Give records an immutable business reference, searchable alongside subject and department. Use an existing scheme first. A project prefix and zero-padded sequence works for a demo. Keep the full key as the sequence grows. Keep internal IDs in bindings or debug state. Use `selectionOnly` on list properties used only for rules. Visibility does not restrict read access.
 - Show a compact reference, subject, state and current round on record tabs. Load the parent once and transfer its summary with the key. On switch, clear stale rows, download values, selection flags, reasons and errors before exposing another record. Use an empty-state instruction without a selection. Global Home, Tasks and About need no case lock.
-- Prefer two complementary scoped measures when useful, such as status and urgency. Include count labels, a keyboard-accessible list, drill-through and a clear way back. Distinguish informational updates from assigned tasks. Label a local inbox and link messages to the record. A toolbar or unread badge is optional only when supported by read state and accessible navigation.
+- Use complementary measures, counts, keyboard drill-through and Reset. Keep recipient updates distinct from tasks. Link each update to its record. Show unread badges only with real read state.
 
 ## Choose the smallest useful surface
 
-Design around the next decision. Sketch the phone layout first. For every tab identify its main object, primary action, secondary actions and empty state. Each additional grid must answer a different question. Remove repeated titles, blank updates and panels that merely restate the selected row. Keep one way back to the record.
+Sketch the phone layout first. Identify the main object, action and empty state. Remove duplicate titles, cosmetic accent bars, middot separators and panels that repeat a row. Keep one route back.
 
 | Screen | Default | Check |
 |---|---|---|
-| Home | Lead with creation, search and actionable records. Use a compact status filter and only useful charts. Put low-priority updates behind an accessible disclosure if discovery and unread cues survive. | Can a keyboard user find the same rows as a chart user and clear the filter? |
+| Home | Put status next to search. Pair useful charts with Recent updates. Keep [essential columns](../../k2-smartforms/references/list-experience.md) visible on phones. | Can keyboard and chart users reach and reset the same records? |
 | Detail | Show the reference and state once. Show inputs only when editable or when the values explain the record. | Does switching records clear pending reasons, decisions, file content and selection? |
 | Files | One file list. Place a native upload in the header when the form designer, binding and transport support it. Prefer a row download when the server can authorize it at click time. | Does the chosen item, version and allowed action remain obvious after refresh? |
 | People | One scoped directory with participant status and project roles. Select to add **or** remove. For large directories use bounded server search. | Can a participant enumerate anyone else? Can a revoked user still act? |

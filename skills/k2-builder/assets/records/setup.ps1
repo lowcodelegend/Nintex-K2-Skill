@@ -5,7 +5,7 @@ $outputs=[ordered]@{SessionLabel='lblSetupSession';DefinitionKey='dlbDefinitionK
 Add-Rule Init New
 Add-Rule btnBack -navigate $homeName
 Add-Panel "$code.Template" 'Configure future rounds' @(
- Row-Of (Info lblSetupSession 'Signed in · project roles')
+ Row-Of (Info lblSetupSession 'Signed in with project roles')
  Row-Of (Btn Back 'Return to cases' $null quietaction) (Info lblCurrentDay 'Business date')
  Row-Of (Info lblPolicyMessage 'Update')
  Row-Of (Input-Cell txtStepName 'Review name' 70 'Stage name' CanManage) (Input-Cell txtStepDays 'Business days (1 to 30)' 2 'Days' CanManage)

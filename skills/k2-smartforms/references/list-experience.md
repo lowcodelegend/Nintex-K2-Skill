@@ -2,6 +2,15 @@
 
 Start with semantic layout in K2 Modern. Use a shared project header unless embedded. Keep business rules, selection and result mappings native. Lists shared by multiple Forms share their settings. Use separate Views if operators need different tools. Test without any Style Profile, then [style the native controls](../../k2-style-profiles/references/list-controls.md).
 
+## Start from the narrowest useful table
+
+For comparison, keep reference and title first, due date and status last. Rank additional fields in between. Match the projection and View order. Check the rendered order because the broker may supply its own. Keep keys out of sight and authorization on the server. A column hidden by CSS is still downloaded.
+
+- Plan four useful fields at phone width. Substitute equivalent decision fields for another domain. Shorten headings, use unambiguous dates, preserve full identifiers and wrap text. Provide access to every field and record.
+- Use [progressive columns](../../k2-style-profiles/references/list-controls.md) for a verified read-only grid. Plain Modern and unknown, editable or dense grids retain their native table. Allow local horizontal scrolling where essential.
+- Prefer a compact updates feed for a title, event, reference and date with one Open action. Use cards for an individual decision or a narrative with a clear action. Stack only a handful of fields that read naturally together.
+- Place a single status control by search when a chart already shows totals. Keep the native keyboard path and Reset. Explain whether filters combine or replace one another. Avoid decorative tiles.
+
 ## Show only useful tools
 
 - Small bounded summary or child list — `"listSettings":{"filtering":false,"paging":false,"multiSelect":false}`. Keep paging on when size is unknown or queries are expensive. Use a required parent key at the service boundary. Never auto-load an unconstrained child collection.

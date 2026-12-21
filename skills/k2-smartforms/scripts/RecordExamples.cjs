@@ -54,7 +54,7 @@ async function switchCases(x,p){
  await p.select(filename);
  await until(async()=>await p.field('btnFetch').isVisible(),'Document key not selected.');
  await p.click('Fetch');
- await p.equals('lblFileMessage',filename+' · version 2 is ready.');
+ await p.equals('lblFileMessage',filename+' (version 2) is ready.');
  await p.download('filDownload',x.revised,filename);
  await p.tab('Home');
  await p.open(drafts[0].subject);

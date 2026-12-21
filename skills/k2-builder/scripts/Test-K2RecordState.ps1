@@ -66,7 +66,7 @@ try{
 SELECT COUNT(*) FROM __APP__.Work w JOIN __APP__.Stage s ON w.StageId=s.StageId
  WHERE w.Outcome IN ('Approve','Return','Complete','Reject') AND NOT EXISTS (
  SELECT 1 FROM __APP__.History h WHERE h.RecordId=s.RecordId AND h.Cycle=s.Cycle AND h.ActionName=w.Outcome AND
- h.ActorFqn=w.DecidedBy AND h.Note=CONCAT(s.Caption,N' · ',ISNULL(w.DecisionNote,N'')))
+ h.ActorFqn=w.DecidedBy AND h.Note IN (CONCAT(s.Caption,CASE WHEN NULLIF(w.DecisionNote,N'') IS NOT NULL THEN N'. '+w.DecisionNote ELSE N'' END),CONCAT(s.Caption,N' '+NCHAR(183)+N' ',ISNULL(w.DecisionNote,N''))))
 '@) 0
  Confirm-Check 'one assignment notice per task' (Read-TrialScalar "SELECT COUNT(*) FROM __APP__.Work w JOIN __APP__.Notice n ON n.DistinctKey=CONCAT('Work/',w.WorkId) AND n.EventType='Assignment' AND n.Recipient=w.Assignee") $sizes.Work
  Confirm-Check 'only expected recipients' (Read-TrialScalar "SELECT COUNT(*) FROM __APP__.Notice WHERE Recipient NOT IN (@user,@peer)" $bind) 0
@@ -120,7 +120,7 @@ SELECT COUNT(*) FROM __APP__.Work w JOIN __APP__.Stage s ON w.StageId=s.StageId
   $advances=Read-TrialScalar "SELECT COUNT(*) FROM __APP__.ConfigurationLog WHERE Operation='AdvanceDay'"
   if($advances -lt 1){throw 'Expected an audited simulation.'}
   Confirm-Check 'bounded deadline simulation' (Read-TrialScalar "SELECT COUNT(*) FROM __APP__.ConfigurationLog WHERE Operation='ResetDay'") $advances
-  Confirm-Check 'plan reasons recorded' (Read-TrialScalar "SELECT COUNT(*) FROM __APP__.History WHERE (ActionName='MoveUp' AND Note LIKE N'% · Read prior records before optional follow-up') OR (ActionName='AddWork' AND Note LIKE N'% · Seek independent advice') OR (ActionName='Insert' AND Note LIKE N'% · Verify the site conditions')") 3
+  Confirm-Check 'plan reasons recorded' (Read-TrialScalar "SELECT COUNT(*) FROM __APP__.History WHERE (ActionName='MoveUp' AND Note LIKE N'%[.·] Read prior records before optional follow-up') OR (ActionName='AddWork' AND Note LIKE N'%[.·] Seek independent advice') OR (ActionName='Insert' AND Note LIKE N'%[.·] Verify the site conditions')") 3
   Confirm-Check 'configured holiday' $sizes.Holiday 1
   Confirm-Check 'retired template retained by active snapshot' (Read-TrialScalar "SELECT COUNT(*) FROM __APP__.Stage s JOIN __APP__.StageDefinition d ON d.DefinitionId=s.SourceDefinition WHERE s.Caption=@template AND d.Active=0 AND s.Cycle=1 AND s.Status='Completed'" @{template=$sample.template}) 1
   Confirm-Check 'first cycle' (Read-TrialScalar 'SELECT COUNT(*) FROM __APP__.Stage WHERE Cycle=1') 6

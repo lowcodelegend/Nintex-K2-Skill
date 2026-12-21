@@ -13,7 +13,7 @@
    IF ISNULL(@fileVersion,0)=0 SET @fileVersion=@number;
    SELECT @data=FileValue FROM __APP__.DocumentVersion WHERE DocumentId=@child AND VersionNo=@fileVersion;
    IF @data IS NULL THROW 51027,'That file version is unavailable.',1;
-   SET @message=CONCAT(@fileName,' · version ',@fileVersion,N' is ready.');
+   SET @message=CONCAT(@fileName,N' (version ',@fileVersion,N') is ready.');
    GOTO OutputRecord;
   END
   IF @draft=0 AND NOT (@canPlan=1 AND @status='In progress') THROW 51028,'Files cannot be changed here.',1;
@@ -63,6 +63,6 @@
     IF @ThirdFileIn IS NOT NULL BEGIN SET @FileIn=@ThirdFileIn;SET @ThirdFileIn=NULL;GOTO StoreFile;END
    END
    IF @Verb='SendCase' GOTO SubmitRecord;
-   SET @message=CONCAT(N'File saved · ',@name,N' · version ',@number,N'.');
+   SET @message=CONCAT(N'Saved ',@name,N' (version ',@number,N').');
   END
  END

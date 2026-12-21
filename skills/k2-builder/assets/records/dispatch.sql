@@ -68,7 +68,7 @@ BEGIN
   ELSE
   BEGIN
    SET @event=@choice;
-   SET @message=CONCAT(@completedCaption,N' · ',@choice,CASE WHEN @why IS NOT NULL THEN N' · '+LEFT(@why,120) ELSE N'' END);
+   SET @message=CONCAT(@completedCaption,N' (',@choice,N')',CASE WHEN @why IS NOT NULL THEN N'. '+LEFT(@why,120) ELSE N'' END);
    UPDATE __APP__.Stage SET Status=CASE @choice WHEN 'Return' THEN 'Returned' WHEN 'Reject' THEN 'Rejected' ELSE 'Completed' END,
      EndedAt=@now WHERE StageId=@stage;
    IF @choice IN ('Return','Reject')
@@ -108,19 +108,19 @@ BEGIN
   SET @next=SCOPE_IDENTITY();
   UPDATE __APP__.Record SET Status='In progress' WHERE RecordId=@id;
   INSERT __APP__.Notice(RecordId,Recipient,EventType,Message,DistinctKey)
-   VALUES(@id,@recipient,'Assignment',CONCAT(N'Review ',@id,N' · ',@caption),CONCAT('Work/',@next));
+   VALUES(@id,@recipient,'Assignment',CONCAT(N'Review requested for ',@caption),CONCAT('Work/',@next));
  END
  UPDATE __APP__.Record SET Revision+=1,UpdatedAt=@now WHERE RecordId=@id;
  IF @event IS NOT NULL
   INSERT __APP__.History(RecordId,Cycle,Revision,ActionName,ActorFqn,Note)
-   SELECT @id,@cycle,Revision,@event,@actor,IIF(@prepared=1,CONCAT(@completedCaption,N' · ',ISNULL(@why,N'')),@message)
+   SELECT @id,@cycle,Revision,@event,@actor,IIF(@prepared=1,CONCAT(@completedCaption,CASE WHEN NULLIF(@why,N'') IS NOT NULL THEN N'. '+@why ELSE N'' END),@message)
     FROM __APP__.Record WHERE RecordId=@id;
  IF @stage IS NOT NULL
   INSERT __APP__.History(RecordId,Cycle,Revision,ActionName,ActorFqn,Note)
-   SELECT @id,@cycle,Revision,N'Assigned',@Caller,CONCAT(@caption,N' · ',@recipient) FROM __APP__.Record WHERE RecordId=@id;
+   SELECT @id,@cycle,Revision,N'Assigned',@Caller,CONCAT(@caption,N' assigned to ',@recipient) FROM __APP__.Record WHERE RecordId=@id;
  IF @terminal IS NOT NULL
   INSERT __APP__.Notice(RecordId,Recipient,EventType,Message,DistinctKey)
-   VALUES(@id,@owner,@terminal,CONCAT(@terminal,N' · ',@id),CONCAT('Outcome/',@pi));
+   VALUES(@id,@owner,@terminal,@terminal,CONCAT('Outcome/',@pi));
  RecordResult:
  INSERT __APP__.DispatchReceipt(InstanceNo,PriorWork,LaunchRef,NextWork,NextAssignee,Finished)
   VALUES(@pi,@prior,@run,@next,ISNULL(@recipient,N''),@done);

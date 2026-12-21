@@ -1,0 +1,58 @@
+# Native, read-only guidance. Use the configured stages and the same sample as the rest of the app.
+$demoPreview=$spec.applicationDesign.purpose -eq 'demo' -and $spec.applicationDesign.roleSwitcher -eq 'superusers' -and $spec.applicationDesign.styleProfile
+$sample=$spec.exampleCase
+$audience=$spec.about.audience
+$need=$spec.about.need
+if(!$audience){
+ if($expense){
+  $audience='Staff at organisations such as engineering firms and charities use this app to claim travel and other costs. Reviewers check the evidence and decide what to reimburse.'
+  $need='A receipt shows a price. A claim brings the reason for the trip, the costs, the receipts and the approval together.'
+ }elseif($sample.subject -match '\b(berth|quay|cargo|shipping seal)\b'){
+  $audience='At container terminals and freight companies, receiving staff report problems, inspectors check the evidence and managers decide whether cargo can move.'
+  $need='When a shift changes, a case keeps the inspection notes, evidence, owner and deadline with the release decision.'
+ }else{
+  $audience='Manufacturers investigating defects and facilities teams responding to incidents use this app to report issues, review evidence and decide when to close a case.'
+  $need='When work changes hands, the case keeps the evidence, next owner, deadline and decision together.'
+ }
+}
+$subject=if($expense){'Site visit travel'}elseif($sample){$sample.subject}else{'Damaged delivery'}
+$department=if($sample){$sample.department}else{'Operations'}
+$subject='Trial '+$subject.Substring(0,[Math]::Min(119,$subject.Length))
+$routeText=($trial.stages|ForEach-Object {
+ $actor=@{Review='Reviewer';Manage='Manager';Finance='Finance'}[$_.role]
+ $condition=if($_.optional){', optional'}elseif($_.role -eq 'Finance'){", from $($spec.currency) $($spec.financeFrom)"}
+ "$($_.caption) ($actor, $($_.days) working day$(if($_.days -ne 1){'s'})$condition)"
+}) -join ' → '
+Add-Panel "$code.Help" "About $($spec.title)" @(
+ Row-Of (Cell lblAudience Label $audience)
+ Row-Of (Cell lblNeed Label $need)
+ if($sample){Row-Of (Cell lblExample Label "For example, the $department team reports «$($sample.subject)». $($sample.impact)")}
+ Row-Of (Cell lblRouteTitle Label 'How work moves')
+ Row-Of (Cell lblRoute Label $routeText)
+ Row-Of (Cell lblTour Label 'To explore without saving, open a record on Home. Progress shows its actual stages, owners and deadlines. History shows what happened. A draft has no active review.')
+ Row-Of (Cell lblInstructions Label 'Try it on your own')
+ if($demoPreview){
+  Row-Of (Cell lblPreview Label 'Superuser preview is optional. If you see Role, choose Submitter. Changing the layout keeps your own permissions and assignments.')
+ }
+ Row-Of (Cell lblWrites Label 'These steps save a test draft and file. Use sample data only. If you cannot see New, ask a submitter to demonstrate.')
+ Row-Of (Cell lblTryNew Label "1. On Home, choose New $($main.ToLowerInvariant()). Enter «$subject» as the subject and «$department» as the department. Add a description, choose Normal and select Save draft.")
+ Row-Of (Cell lblTryFind Label '2. On Home, search for the subject. Note the reference and search for it. Open the result and check the Draft status and description.')
+ if($expense){
+  Row-Of (Cell lblTryLines Label "On Lines, enter today's date as YYYY-MM-DD, category Travel, description Rail ticket and amount 25. Choose Add line. The total should increase by $($spec.currency) 25.")
+ }
+ Row-Of (Cell lblTryFile Label "3. On Documents, enter Evidence as the document label. Select a test PDF under 1 MiB and choose Add file. Check the filename after reopening.$(if($spec.requireDocument){' A document is required for review.'})")
+ if($demoPreview){
+  Row-Of (Cell lblTryRole Label '4. If Role is available, choose Reviewer to open Tasks. An empty list means you have no visible assignments. Choose Manager to compare Home, then restore Superuser.')
+ }else{
+  Row-Of (Cell lblTryRole Label '4. Open a submitted record you can access. Compare its current stage on Progress with the decisions on History.')
+ }
+ Row-Of (Cell lblStop Label 'Stop at Draft for a solo trial')
+ Row-Of (Cell lblHandoff Label "Submit for review starts real K2 work. With a different eligible reviewer ready, submit from $main. The reviewer opens Tasks and records a decision. Refresh Progress and History to check the result.")
+ Row-Of (Cell lblTerms Label 'How the business terms map to K2')
+ Row-Of (Cell lblRecordTerm Label "A $($main.ToLowerInvariant()) is the business record. Its reference stays the same across submissions. K2 SmartObjects read and update the record.")
+ Row-Of (Cell lblFormTerm Label 'Home is a K2 SmartForm. Each list or input area is a View. Selecting a row tells the other Views which record to load.')
+ Row-Of (Cell lblRoundTerm Label 'Each submission starts a round with a copy of the stage plan. Resubmitting starts a new round. History keeps previous decisions.')
+ Row-Of (Cell lblRoleTerm Label 'A role groups people who can do a job. An assignee receives a particular task. Tasks shows your K2 worklist for this app.')
+ Row-Of (Cell lblStageTerm Label "A stage is a business step such as $($trial.stages[0].caption). A task is a K2 workflow assignment. Recent updates on Home are messages.")
+ if(!$expense){Row-Of (Cell lblPlanHelp Label 'Managers can add a stage on Progress during review. Parallel work must finish before closure. People grants case participation without changing project roles.')}
+)

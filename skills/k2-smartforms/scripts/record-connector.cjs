@@ -52,7 +52,7 @@ journey(async state=>{
  for(const [index,content] of [original,revised].entries()){
   await a.input('txtFileVersion',String(index+1));
   await a.click('Fetch');
-  await a.equals('lblFileMessage',filename+' · version '+(index+1)+' is ready.');
+  await a.equals('lblFileMessage',filename+' (version '+(index+1)+') is ready.');
   versions.push(await a.download('filDownload',content,filename));
  }
  check(versions.length===2&&versions[0].sha256!==versions[1].sha256,'Expected distinct file versions');

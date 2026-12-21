@@ -5,7 +5,7 @@ description: Create and repair self-hosted K2 Five SmartForms Views, native rule
 
 # SmartForms
 Choose [layouts](../k2-builder/references/gallery.md) and use [workspace defaults](../k2-builder/references/record-experience.md) for native tabs, labels, responsive layouts and toolbar uploads. Verify selection, permissions and Designer mappings separately.
-Before provisioning run `scripts/k2forms.ps1 validate --manifest FILE` for local checks. See [dashboards](references/dashboard-design.md) for chart and keyboard selections.
+Before provisioning run `scripts/k2forms.ps1 validate --manifest FILE` for local checks. See [chart selections](references/dashboard-design.md) and [native translations](references/localization.md).
 
 For new applications use [replaceable Views and native waves](../k2-builder/references/view-waves.md), [native reporting](../k2-builder/references/native-reporting.md) and [host-aware documents](../k2-builder/references/documents-and-hosts.md). Verify the native shell before requested enhancements.
 
@@ -25,7 +25,7 @@ Use the validated builder environment and its feedback initialization for projec
 
 - CRUD and admin forms — [fields](references/fields.md), [layout](references/form-layout.md), [validation](references/validation.md) and [lookups](references/lookups.md). Inspect live method inputs. Keep keys bound. Use controlled lookup sources for foreign keys and countries. Mirror SQL constraints on editable fields and reuse existing validation pattern GUIDs.
 - Repeating children — [master-detail](references/master-detail.md) and [rule design](references/detail-design.md). Give each child its own editable list and mapped parent key. Verify parent Create result and Read by source field or bound control FieldID, then reopen after editing a child. Use a transactional service for atomic writes.
-- [Guided journeys](references/journey.md), [tabs, Worklist and search](references/tabs-search.md). See [List tools and editors](references/list-experience.md). Prefer compact summaries and child lists, purpose-built search or presets for daily work, native filters for saved or admin searches, paging when needed. Choose focused details, inline correction or a contained subform by task. Remove duplicate titles with untitledViews. Keep Read on capture Views.
+- [Guided journeys](references/journey.md), [tabs, Worklist and search](references/tabs-search.md). See [List tools and editors](references/list-experience.md). Keep four essential columns on mobile where practical. Prefer compact child lists, everyday search or presets, admin filters and necessary paging. Choose details, inline edits or subforms by task. Remove duplicate titles with untitledViews. Keep Read on capture Views.
 - [Charts, metrics, trackers and registered components](references/visual-controls.md). Author custom controls in k2-smartforms-web-components. Use modern themes and explicitly selected framework assets. Check [design gates](references/design-gates.md) when composing controls.
 
 ## Deploy or change

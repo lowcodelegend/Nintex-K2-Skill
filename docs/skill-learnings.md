@@ -4,7 +4,7 @@ This project-local log captures reusable evidence for improving the K2 skills th
 
 - Initialized: 2026-10-28
 - Last reviewed: 2026-12-21
-- Next learning ID: `K2L-0104`
+- Next learning ID: `K2L-0106`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -1231,6 +1231,7 @@ Recommend K2L-0100 upstream with the record inspection checks. Keep the native f
 - Acceptance: Resolve role, page purpose and layout independently of implementation starter. Return local links in discovery and load only relevant images.
 
 ### K2L-0102 - Demo preview and translation
+- About review, 2026-12-21. The generated guide previously omitted why an organisation uses the app and how to try it alone. The revised generator passed an isolated investigation manifest check and expense copy checks. Preserve the stop before live review because the submitter is excluded from that assignment.
 - Owner: $k2-builder, $k2-smartforms, $k2-style-profiles
 - Status: implemented-locally
 - Disposition: upstream-code-pr
@@ -1247,3 +1248,25 @@ Recommend K2L-0100 upstream with the record inspection checks. Keep the native f
 ## Review history - 2026-12-21 demo workspaces
 
 Recommend K2L-0101 through K2L-0103 on the feature branch. Keep role preview separate from real delegation and compare screenshots by task, with language-specific product review before production.
+
+## Review history - 2026-12-21 About content
+
+Recommend the K2L-0102 guide changes for the builder source branch. Before publishing, follow the read-only and draft routes with one test account, check the real handoff boundary and review translated captions on a phone.
+
+### K2L-0104 - Keep comparable records in a table on narrow screens
+- Owner: $k2-smartforms, $k2-style-profiles, $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: The published register showed eight fields on desktop, five at tablet width and reference, subject, due date and status at 320 and 390 px. The full table remained available. A status selector used the same scoped results as the native chart. Recent updates opened the selected record. Two users saw different rows.
+- Acceptance: Preserve sort, selection, paging, keyboard filtering, reset and RTL. Keep a usable native fallback. Check field identities and navigation before hiding any column or filter. Never hide an active page transition.
+
+### K2L-0105 - Separate Runtime culture from caption translation
+- Owner: $k2-smartforms, $k2-style-profiles, $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: Selecting Arabic culture without the profile changed direction and native paging text. The example app's authored captions stayed English. The packaged demo translated mapped captions and restored the original 22 guide labels exactly. The test made no environment translation changes.
+- Acceptance: Inventory native keys and usages before proposing changes. Include translation transfer alongside P&D when needed. Identify which captions the demo profile owns and test language restoration, accessibility and mixed-script data in both directions.
+
+## Review history - 2026-12-21 responsive workspaces and About
+
+Recommend K2L-0102, K2L-0104 and K2L-0105 together on the builder, SmartForms and Style Profile source branch. Both users opened About before record selection. A submitter followed the read-only route via an existing draft, checked the document controls, progress and history, then tried the sample fields without saving. The trial stopped before a workflow handoff. The two local generated examples passed manifest validation and differ in stage conditions and line entry. Recheck native and styled screens whenever the route, evidence requirements or captions change. K2L-0005, K2L-0008, K2L-0011 and K2L-0013 remain open for their owners.

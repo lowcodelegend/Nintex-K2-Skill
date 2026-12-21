@@ -7,11 +7,11 @@ module.exports=async function experience(x,a,charts=true){
  check(label.toLowerCase().includes(owner.principal.toLowerCase())&&label.includes('Submitter'),'Incorrect session roles');
  if(spec.application.styleProfile){
   const header=p.locator('[data-k2-project-header] [data-k2-identity]:visible');
-  await until(async()=>await header.count()===1&&(await header.textContent()).trim()===label,'Header identity missing or stale');
+  await until(async()=>await header.count()===1&&(await header.textContent()).trim()===label.replace(/^(.+?)\s+\u00b7\s+(.+)$/,'$1 ($2)'),'Header identity missing or stale');
  }
- if(!charts)check(await p.locator('[data-landing-intro]:visible').count()===1&&!await p.locator('.GenericChartContainer:visible').count(),'Compact workspace layout missing');
+ if(!charts)check(await p.locator('[data-landing]:visible').count()===1&&!await p.locator('.GenericChartContainer:visible').count(),'Compact workspace layout missing');
  else await until(async()=>await p.locator('.GenericChartContainer:visible svg:visible').count()>=2,'Expected status and priority plots');
- const row=p.locator('tr:visible').filter({has:a.txt(title)}).last();
+ const row=p.locator('.grid[name$=".Register"] tr:visible').filter({has:a.txt(title)}).last();
  const ref=(await row.innerText()).match(new RegExp(code+'-[0-9]{6,}'))?.[0];
  check(ref,'No record reference');
  const dependent=['Documents','History','Progress',expense?'Lines':'People'];

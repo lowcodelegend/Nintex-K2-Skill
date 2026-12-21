@@ -12,6 +12,15 @@ The [workspace CSS](../assets/workspace/workspace.css) and [guarded script](../a
 | Wide grids | Keep posted data and header together inside `.grid-body`. At small widths give `.grid-column-headers` and `.grid-body-content` matching minimum widths and one horizontal scroll surface. Keep native toolbars and page controls in the visible column. Test both axes, sorting and inline editing with the actual theme. |
 | Panel names | Prefer native blank title plus non-collapsible instance for self-labelled sections. Preserve meaningful titles and collapse controls elsewhere. Never globally hide panel headers or suppress a route back to the master list. |
 
+## Choose by task
+
+Keep comparable data in a table. Read [the workspace presentation](../assets/workspace/presentation.js) and [its CSS](../assets/workspace/presentation.css) when adapting one. The enhancements apply to the generated read-only Register and Inbox. Use explicit mappings per View, including locale variants. Confirm headings and fields before enabling a layout. Check again on native list replacement. Unknown structures keep native behaviour.
+
+- Give the subject extra space. Reduce central columns as the container narrows. Keep reference, subject, due date and status at the edges. Provide All columns and a way back. Preserve sort, keyboard selection, identity and reachable pages. Keep editable inputs and validation visible.
+- Put status near search. Here the complete authorized category summary supplies the options. The picker delegates to its native ListClick. A status choice clears search and a search replaces the filter. Keep Reset and restore the list without scripting. Never infer options from one page.
+- Put recent updates beside two useful charts. Keep the feed newest first, recipient-scoped, collapsible and bounded. Each event opens its record. Keep tasks separate. Preserve the original K2 rows. Avoid accent stripes, repeated banners, middot separators and copied card grids.
+- Cards work when a person reads one item at a time and acts on it. Show a stable title, the decision and one primary action. Test long text, touch, keyboard, RTL, paging, empty and selected states. If a card only rearranges arbitrary cells, choose the table.
+
 ## Acceptance
 
 - Check the approved browser at 1366, 768, 375 and 320 CSS pixels. Inspect button and input bounds against their containing grid as well as document width. Compare header and cell coordinates at both ends of horizontal scroll. Use visible keyboard focus, readable colours and forced colours. Retest after an AJAX refresh and a resize.

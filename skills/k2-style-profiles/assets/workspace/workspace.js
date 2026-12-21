@@ -209,7 +209,7 @@
             sent = true;
             fetchButton.click();
           } else if (sent && match && result.offsetWidth &&
-                     message.textContent.trim() === file + " · version " + number + " is ready.") {
+                     [file + " (version " + number + ") is ready.",file + " \u00b7 version " + number + " is ready."].includes(message.textContent.trim())) {
             var target = result.querySelector(".file-label");
             finish();
             if (target) target.click();
@@ -268,7 +268,7 @@
           user.setAttribute("data-k2-identity", application);
           header.querySelector(".innerpanel").appendChild(user);
         }
-        var current = identity.textContent.trim();
+        var current = identity.textContent.trim().replace(/^(.+?)\s+\u00b7\s+((?:(?:Submitter|Manager|Reviewer|Finance|Superuser)(?:, |$))+)$/, "$1 ($2)");
         if (user.textContent !== current) user.textContent = current;
         var sourceRow = identity.closest(".editor-cell, .editor-row");
         if (sourceRow && !sourceRow.querySelector("input,textarea,a,button,select") && current)

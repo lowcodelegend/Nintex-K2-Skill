@@ -10,7 +10,7 @@ $titles[$visual]='Delivery window'
 Add-List 'Work calendar' 'Assigned stages' Agenda @('CaseId','Subject','TaskName','StartDate','EndDate','Progress')
 $outputs=[ordered]@{SessionLabel='lblScheduleSession';CalendarDate='lblScheduleDay'}
 Add-Panel "$code.Calendar actions" 'Work schedule' @(
- Row-Of (Info lblScheduleSession 'Signed in · project roles')
+ Row-Of (Info lblScheduleSession 'Signed in with project roles')
  Row-Of (Btn CalendarBack "Return to $($nav.ToLowerInvariant())" $null quietaction) (Info lblScheduleDay 'Business date')
  Row-Of (Cell lblWindow Label 'The latest 60 assignments appear with active work first. Dates run from assignment to deadline.')
 )

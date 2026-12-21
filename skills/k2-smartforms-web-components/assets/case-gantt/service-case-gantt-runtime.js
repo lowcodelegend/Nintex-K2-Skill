@@ -268,7 +268,7 @@
           const today = Number.isFinite(clock) ? clock : Math.floor(Date.now()/day);
           const late = r => !r.finished && r.end < today && r.percent < 100;
           const summary = node("header");
-          summary.append(node("strong",null,"Activity schedule"),node("span","count",rows.length+" activities · "+rows.filter(late).length+" overdue"));
+          summary.append(node("strong",null,"Activity schedule"),node("span","count",rows.length+(rows.length===1?" activity, ":" activities, ")+rows.filter(late).length+" overdue"));
           board.append(summary);
           if (this._lazy) {
             const refresh = node("button","refresh","Refresh schedule");
@@ -304,7 +304,7 @@
               row.setAttribute("aria-pressed",String(this.Value===r.id));
               const caption=node("span","caption");
               const dates=label(r.start)+" – "+label(r.end);
-              caption.append(node("b",null,(r.group?"#"+r.group+" · ":"")+r.name),node("small",null,dates));
+              caption.append(node("b",null,r.name+(r.group?" (#"+r.group+")":"")),node("small",null,dates));
               const track=node("span","track");
               track.setAttribute("aria-hidden","true");
               const bar=node("span","bar");
@@ -317,7 +317,7 @@
               if(today>=first && today<=last){
                 const marker=node("span","today");
                 marker.style.insetInlineStart=(today-first+0.5)*100/span+"%";
-                marker.title=(Number.isFinite(clock)?"Business date":"Today (UTC)")+" · "+label(today);
+                marker.title=(Number.isFinite(clock)?"Business date":"Today (UTC)")+" "+label(today);
                 track.append(marker);
               }
               row.append(caption,track,node("span","amount",r.percent+"%"+(late(r)?" overdue":"")));

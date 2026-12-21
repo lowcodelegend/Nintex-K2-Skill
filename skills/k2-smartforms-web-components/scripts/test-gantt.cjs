@@ -62,7 +62,7 @@ const dir = path.resolve(__dirname,'../assets/case-gantt');
             ({...past,StageStatus,ActivityId:41+i}))});
         });
         assert.equal(await host.locator('.late').count(),1);
-        assert.equal(await host.locator('.count').innerText(),'4 activities · 1 overdue');
+        assert.equal(await host.locator('.count').innerText(),'4 activities, 1 overdue');
         await host.evaluate(el=>{el.Data=[{ActivityId:45,StartDate:'2000-01-01',EndDate:'2000-01-02',
           CalendarDate:{Value:'2000-01-02'},TaskName:'Current in business calendar',Progress:50}]});
         assert.equal(await host.locator('.late').count(),0);

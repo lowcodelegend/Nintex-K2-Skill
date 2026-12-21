@@ -82,7 +82,9 @@ async function intake(x){
  await a.tab('Home');await a.seen(title);
  const chart=a.t.locator('.GenericChartContainer').first();
  await until(async()=>((await chart.textContent())||'').includes('Draft'),'Draft missing from status chart.');
- await a.expand('Summary');await a.select('Draft');await a.seen(title);await a.open();
+ if(await a.t.locator('select[data-status-filter]').isVisible())await a.t.locator('select[data-status-filter]').selectOption('Draft');
+ else{await a.expand('Summary');await a.select('Draft')}
+ await a.seen(title);await a.open();
  check(await a.field('txtImpact').isVisible()&&await a.field('txtImpact').inputValue()===impact,'Stored priority did not hydrate the conditional field.');
  mark('personalized aggregate, status selection, parent selection and peer exclusion');
  step('deferred related records');
@@ -129,19 +131,19 @@ async function evidence(x,a){
  step('document versions');
  await a.attach(filename,original);
  await a.seen(filename);
- await a.equals('lblFileMessage','File saved · '+filename+' · version 1.');
+ await a.equals('lblFileMessage','Saved '+filename+' (version 1).');
  await wait(550);await a.select(filename);
  await a.attach(filename,revised,'ReviseFile');
- await a.equals('lblFileMessage','File saved · '+filename+' · version 2.');
+ await a.equals('lblFileMessage','Saved '+filename+' (version 2).');
  await wait(480);
  await a.select(filename);
  await a.input('txtFileVersion','9');
  await a.error('Fetch',/file version is unavailable/);
  await a.input('txtFileVersion','1');
- await a.click('Fetch');await a.equals('lblFileMessage',filename+' · version 1 is ready.');
+ await a.click('Fetch');await a.equals('lblFileMessage',filename+' (version 1) is ready.');
  await a.download('filDownload',original,filename);
  await a.input('txtFileVersion','2');await a.click('Fetch');
- await a.equals('lblFileMessage',filename+' · version 2 is ready.');
+ await a.equals('lblFileMessage',filename+' (version 2) is ready.');
  await a.download('filDownload',revised,filename);
  mark('upload, revision, invalid version, download both versions and compare content');
  step('withdraw supporting file');

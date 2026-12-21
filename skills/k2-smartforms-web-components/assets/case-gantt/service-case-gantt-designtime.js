@@ -106,7 +106,7 @@
           this._preview.className = "k2-design-preview";
           this.append(this._preview);
         }
-        this._preview.textContent = "Activity schedule · Design preview";
+        this._preview.textContent = "Design preview of the activity schedule";
         for (const item of ["Intake", "Assessment", "Resolution"]) {
           const row = document.createElement("p");
           row.textContent = item;

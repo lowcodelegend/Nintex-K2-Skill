@@ -37,7 +37,7 @@ These are interpretations of visible layouts. Suggested interactions and mobile 
 
 ### Registers, record context and editors
 
-11. Use rows for comparison and cards when each item needs meaningful narrative. Put subject above the business reference. Keep priority, status, owner and time visually distinct.
+11. Keep comparable records in rows. As space narrows, drop lower-priority central columns first. Keep reference, title, due date and status. Give people a way to see every column. Reserve compact two-line items for updates and cards for decisions that need a narrative and a clear action.
 12. Use a side preview for fast inspection while preserving queue position. Move long, multi-step work to a dedicated page. On a phone, replace a narrow drawer with a full-width view.
 13. Use a compact dialog for one contained operation. Keep action buttons together and return focus to the initiating row. Use inline editing for repeated low-risk changes.
 14. Keep case identity present when changing sections. Place read-only facts in a label/value layout. Explain what is waiting on whom.

@@ -125,4 +125,33 @@ async function nativeFallback(x){
  await p.t.close();
  mark('native navigation and inputs when the profile script is blocked');
 }
-module.exports={fit,appearance,nativeFallback,projectBadge,profileRequest};
+// Page width alone can hide a 960px register on a phone.
+async function checkRegister(page,width){
+ const grid=page.locator('.grid[data-register]:visible');
+ await until(async()=>await grid.count()===1,'Expected one responsive register');
+ const measure=()=>grid.evaluate(el=>{
+   const body=el.querySelector('.grid-body'),first=body.querySelector('tr[aria-rowindex]');
+   const fields=Array.from(body.querySelectorAll('td[role=columnheader]')).filter(c=>c.offsetWidth)
+     .sort((a,b)=>a.getBoundingClientRect().left-b.getBoundingClientRect().left);
+   if(fields.length&&getComputedStyle(fields[0].parentNode).direction==='rtl')fields.reverse();
+   const aligned=!first||fields.every(h=>{
+     const cell=first.querySelector('td[aria-colindex="'+h.getAttribute('aria-colindex')+'"]');
+     return cell&&cell.offsetWidth&&Math.abs(cell.getBoundingClientRect().left-h.getBoundingClientRect().left)<2;
+   });
+   return {columns:fields.map(e=>e.dataset.recordColumn),aligned,overflow:body.scrollWidth-body.clientWidth};
+ });
+ const result=await measure();
+ check(result.overflow<=2&&result.aligned,'Register overflow or column misalignment at '+width);
+ const names=result.columns;
+ check(names.slice(0,2).join('|')==='Reference|Subject'&&names.slice(-2).join('|')==='Due Date|Status','Essential record columns changed');
+ if(width<=400){
+   check(names.length===4,'Unexpected phone columns');
+   const button=grid.locator('[data-table-toggle]');
+   await button.click();await wait(240);
+   try{check((await measure()).columns.length===8,'Full register unavailable')}
+   finally{await button.click();await wait(240)}
+   check((await measure()).columns.length===4,'Phone layout did not return');
+ }else if(width>=1300)check(names.length===8,'Missing desktop columns');
+ return names.length;
+}
+module.exports={fit,appearance,nativeFallback,projectBadge,profileRequest,checkRegister};

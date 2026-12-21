@@ -17,11 +17,17 @@ Run `scripts/Resolve-K2Application.ps1 -Design FILE -Json`. Use presentationQues
 
 Pair case, intake and decision pictures with the relevant pages. For custom definitions retain the copyable examples via `scripts/copy-example.ps1 -Name NAME -Destination NEW_DIRECTORY`. Use corporate-workflow for routing, expense-claim for capture, request-management for the transactional model and smartbox-request for native data. Keep the [access sample](../assets/examples/native-access/K2AppAccess.cs) for legacy policy audits. Treat source examples as dependencies to adapt. Never copy credentials, role IDs or production data.
 
+## Layout defaults
+
+Use clear headings and spacing. Skip overlines, accent stripes and dot-separated metadata. Start comparable records with the four-column phone queue. On larger screens restore the middle columns in priority order. Use compact feeds for events and cards for a single decision. Check a real narrow render. Avoid duplicating status totals in a chart and tile strip.
+
 ## Demo features
+
+Include [About](about.md) before a selection is required. Match the trial steps to the actual role options, stage plan, sample, labels and attachment policy. Ask for a domain example only if the request lacks one and the choice will affect the walkthrough.
 
 For generated investigation or expense demos with approved profile scripting use `purpose: demo`, `access: roles`, `styleProfile: true`, `customCode: true`. Add `roleSwitcher: superusers` and/or `languages: en-ar` only when wanted. Defaults are off and English. The generator binds the designated synthetic owner to CODE.Superusers in addition to the owner's normal roles. Do not silently enroll others. Grant ordinary operational roles separately. The selector previews pages, never impersonates users, assigns tasks or broadens data rights. Use a second identity for real reviewer work. Superusers alone do not provide application access. Keep this elevation out of production.
 
-The packaged workspace uses the connected caller's role result. A client-side choice only routes to existing screens. English and Arabic cover the generated shell and mapped captions. Extend [the catalogue](../../k2-style-profiles/assets/workspace/ar.json) for specific labels. Check right-to-left alignment, long captions, keyboard focus and mixed-direction references. Keep submitted text, identities, document names, task payloads and machine keys unchanged. Budget separate work for platform messages and domain translations. Build matching native alternatives when custom scripts are unavailable.
+Choose [native translations](../../k2-smartforms/references/localization.md) for maintained multilingual Forms. The generated demo uses a separate profile catalogue and the connected caller's role result. A client-side choice only routes to existing screens. English and Arabic cover the generated shell and mapped captions. Extend [the catalogue](../../k2-style-profiles/assets/workspace/ar.json) for specific labels. Check right-to-left alignment, long captions, keyboard focus and mixed-direction references. Keep submitted text, identities, document names, task payloads and machine keys unchanged. Plan the native key inventory, import and domain translations separately. The profile switch leaves the K2 locale unchanged.
 
 ## Feature-first iteration
 

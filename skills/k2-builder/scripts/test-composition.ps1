@@ -68,6 +68,32 @@ try{
  Assert-Design ($samples.visit -ceq 'Site visit 3' -and $samples.independent -ceq 'Specialist opinion 2') 'Test tasks collided with real steps'
  $draft=[pscustomobject]@{subject='Damaged label';department='Goods in';description='Confirm the identifier.'}
  $case=[pscustomobject]@{subject='Supplier statement';department='Purchasing';description='Check the delivery records.';impact='Assess the stock.';drafts=@($draft)}
+ # Exercise the same native About copy as the generator, without a K2 connection.
+ & {
+  function Cell($name,$kind,$label){@{name=$name;label=$label}}
+  function Row-Of {@{cells=@($args)}}
+  function Add-Panel($name,$title,$rows){
+   $text=$rows.cells.label -join ' '
+   Assert-Design ($text.Contains('K2 workflow assignment') -and $text.Contains('different eligible reviewer')) 'About must explain K2 and the solo limit'
+   Assert-Design ($text.Contains('Superuser') -eq !$expense) 'About described an unavailable switcher'
+   if($expense){Assert-Design ($text.Contains('GBP 500.00') -and $text.Contains('Add line')) 'About missed the expense route'}
+   else{Assert-Design ($text.Contains('optional') -and $text.Contains('Save draft')) 'About missed the investigation route'}
+  }
+  foreach($expense in $true,$false){
+   $main=if($expense){'Claim'}else{'Case'}
+   $spec=Read-Design "$base/$(if($expense){'expense'}else{'investigation'})-desk.json"
+   $spec.applicationDesign|Add-Member roleSwitcher $(if($expense){'off'}else{'superusers'}) -Force
+   $spec.applicationDesign|Add-Member styleProfile $true -Force
+   $trial=@{stages=@(& "$PSScriptRoot/Get-K2StagePlan.ps1" -Brief $spec)}
+   $code=$spec.shortCode
+   . "$PSScriptRoot/../assets/records/about.ps1"
+  }
+ }
+ $intent|Add-Member about ([pscustomobject]@{audience='Site teams at factories and warehouses.';need='Track damage from intake through inspection.'})
+ $null=& $trial -Brief $intent
+ $intent.about.need='<strong>Unsafe</strong>'
+ Expect-Failure {& $trial -Brief $intent} 'about.need'
+ $intent.PSObject.Properties.Remove('about')
  $intent|Add-Member exampleCase $case
  $null=& $trial -Brief $intent
  $case.drafts=@($draft,$draft)

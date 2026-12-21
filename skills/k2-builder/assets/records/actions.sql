@@ -29,7 +29,7 @@
   SET @message=N'Comment recorded.';SET @note=@NoteIn;
   IF @owner<>@Caller
    INSERT __APP__.Notice(RecordId,Recipient,EventType,Message,DistinctKey)
-    VALUES(@id,@owner,'Comment',CONCAT('New comment on ',@id),CONCAT('Note/',@nonce));
+    VALUES(@id,@owner,'Comment',N'New comment',CONCAT('Note/',@nonce));
  END
  ELSE IF @Verb IN ('Invite','Revoke')
  BEGIN
@@ -42,7 +42,7 @@
     THROW 51048,'Select a new participant in a current project role.',1;
    INSERT __APP__.Participant(RecordId,MemberFqn,AddedBy,AddedAt) VALUES(@id,@TextIn,@Caller,@now);
    INSERT __APP__.Notice(RecordId,Recipient,EventType,Message,DistinctKey)
-    VALUES(@id,@TextIn,'Access',CONCAT('Invited to ',@id),CONCAT('Invite/',@nonce));
+    VALUES(@id,@TextIn,'Access',N'You have been invited to participate.',CONCAT('Invite/',@nonce));
    SET @message=N'Participant added.';
   END
   ELSE
@@ -143,7 +143,7 @@
     SET @message=N'Independent work saved. Refresh to verify its assignment.';
    END
    ELSE SET @message=N'Optional review inserted after the active stage.';
-   SET @note=CONCAT(@TextIn,N' · ',@NoteIn);
+   SET @note=CONCAT(@TextIn,N'. ',@NoteIn);
   END
   ELSE
   BEGIN
@@ -154,7 +154,7 @@
     IF @NoteIn IS NULL OR LEN(@NoteIn)>500 THROW 51064,'Record why this stage can be skipped.',1;
     UPDATE __APP__.Stage SET Status='Skipped',EndedAt=@now WHERE StageId=@child AND Skippable=1;
     IF @@ROWCOUNT<>1 THROW 51065,'A mandatory stage cannot be skipped.',1;
-    SET @message=N'Optional stage skipped.';SET @note=CONCAT(@child,N' · ',@NoteIn);
+    SET @message=N'Optional stage skipped.';SET @note=CONCAT(@child,N'. ',@NoteIn);
    END
    ELSE
    BEGIN
@@ -164,7 +164,7 @@
     UPDATE __APP__.Stage SET SortOrder=-1 WHERE StageId=@child;
     UPDATE __APP__.Stage SET SortOrder=@order WHERE StageId=@stage;
     UPDATE __APP__.Stage SET SortOrder=@seq WHERE StageId=@child;
-    SET @message=N'Pending stages reordered.';SET @note=CONCAT(@child,N' before ',@stage,N' · ',@NoteIn);
+    SET @message=N'Pending stages reordered.';SET @note=CONCAT(@child,N' before ',@stage,N'. ',@NoteIn);
    END
   END
  END
@@ -189,7 +189,7 @@
   ELSE SET @message=N'Reminder recorded in the assigned user inbox.';
   IF EXISTS(SELECT 1 FROM __APP__.Notice WHERE DistinctKey=CONCAT(@Verb,N'/',@work)) THROW 51072,'This alert has already been sent to the inbox.',1;
   INSERT __APP__.Notice(RecordId,Recipient,EventType,Message,DistinctKey)
-   VALUES(@id,@assigned,@Verb,CONCAT(@Verb,N' · ',@id,N' · due ',CONVERT(nvarchar(10),@due,23)),CONCAT(@Verb,N'/',@work));
+   VALUES(@id,@assigned,@Verb,CONCAT(@Verb,N' due ',CONVERT(nvarchar(10),@due,23)),CONCAT(@Verb,N'/',@work));
  END
  ELSE IF @Verb IN ('GrantDelegate','GrantRedirect')
  BEGIN
@@ -200,7 +200,7 @@
      AND (w.Alternate IS NULL OR (w.Alternate=@Caller AND w.TransferMode='Delegate' AND @Verb='GrantRedirect'));
   IF @@ROWCOUNT<>1 THROW 51074,'Use an available active task for another reviewer.',1;
   SET @message=N'Alternate decision authority recorded. Verify the corresponding K2 worklist transfer.';
-  SET @note=CONCAT(@work,N' · ',@NoteIn);
+  SET @note=CONCAT(@work,N'. ',@NoteIn);
  END
  ELSE IF @Verb IN ('Approve','Return','Reject','Complete')
  BEGIN
@@ -213,7 +213,7 @@
   UPDATE __APP__.Work SET Decision=@Verb,DecisionNote=@NoteIn,DecidedBy=@Caller,DecidedAt=@now WHERE WorkId=@work AND ClosedAt IS NULL AND Decision IS NULL;
   IF @@ROWCOUNT<>1 THROW 51079,'A decision was already recorded. Reconcile the task.',1;
   SET @event='Decision recorded';
-  SET @note=CONCAT(@Verb,N' · ',@NoteIn);
+  SET @note=CONCAT(@Verb,N'. ',@NoteIn);
   SET @message=N'Decision recorded. Confirm the task to apply it.';
  END
  ELSE IF @Verb='Cancel'

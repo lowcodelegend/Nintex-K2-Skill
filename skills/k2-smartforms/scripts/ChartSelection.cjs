@@ -23,6 +23,17 @@ async function clickCategory(t,value){
 
 // On this K2 build Space dispatches ListClick. Enter selects the row but can dispatch ListDoubleClick.
 async function keyboardCategory(t,value){
+ const menu=t.locator('select[data-status-filter]:visible');
+ if(await menu.count()){
+   const index=await menu.evaluate((el,v)=>Array.from(el.options).findIndex(o=>o.value===v),value);
+   check(index>0,'Missing authorized status option');
+   await menu.focus();await t.keyboard.press('Alt+ArrowDown');
+   await t.keyboard.press('Home');
+   for(let n=0;n<index;n++)await t.keyboard.press('ArrowDown');
+   await t.keyboard.press('Enter');
+   await until(async()=>await menu.inputValue()===value,'Status picker not reachable with keyboard');
+   return;
+ }
  const cell=t.getByText(value,{exact:true});
  const table=t.locator('table.grid-content-table:visible').filter({has:cell}).first();
  const header=table.locator('xpath=ancestor::div[contains(concat(" ",normalize-space(@class)," ")," grid ")][1]').locator('table.grid-column-header-table');
@@ -49,7 +60,7 @@ async function checkProtected(x,p,status){
  for(const method of [clickCategory,keyboardCategory]){
    await p.input('txtFind','Unmatched '+x.run.id);
    await p.click('Find');await until(()=>list.getByText('No items to display',{exact:true}).first().isVisible(),'Unable to clear the visible list');
-   if(method===keyboardCategory)await p.expand('Summary');
+   if(method===keyboardCategory&&!await p.t.locator('select[data-status-filter]').isVisible())await p.expand('Summary');
    await method(p.t,status);
    await until(async()=>await list.getByText(title,{exact:true}).first().isVisible()&&
      await list.locator('tr:visible').filter({has:p.t.getByText(status,{exact:true})}).count()===1&&
