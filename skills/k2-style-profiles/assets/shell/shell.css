@@ -176,7 +176,7 @@ html:not(.designer) [data-k2-workspace="__CODE__"] .grid[name] .grid-content-tab
 html:not(.designer) [data-k2-workspace="__CODE__"] .grid[name] .grid-column-header-table td { border: 0; }
 html:not(.designer) [data-k2-workspace="__CODE__"] .grid[name] .grid-content-table tr { background: transparent; cursor: pointer; }
 html:not(.designer) [data-k2-workspace="__CODE__"] .grid[name] .grid-content-table tr:hover { background: var(--k2sp-accent-subtle); }
-html:not(.designer) [data-k2-workspace="__CODE__"] .grid[name] .runtime-list-item { font-size: 15px; line-height: 1.45; white-space: normal; overflow-wrap: anywhere; }
+html:not(.designer) [data-k2-workspace="__CODE__"] .grid[name] .runtime-list-item { font-size: 15px; line-height: 1.45; white-space: normal; overflow-wrap: break-word; }
 html:not(.designer) [data-k2-workspace="__CODE__"] [data-col="__KEY__"] .runtime-list-item { color: var(--k2sp-accent); font-weight: 600; }
 html:not(.designer) [data-k2-workspace="__CODE__"] tr:is(.selected,[aria-selected="true"]) [data-col="__KEY__"] .runtime-list-item { color: inherit; }
 html:not(.designer) [data-k2-workspace="__CODE__"] .grid[name] .grid-footer { margin-top: 12px; }
@@ -198,6 +198,7 @@ html:not(.designer) [data-k2-workspace="__CODE__"] [data-tone="good"] { --ink: v
 html:not(.designer) [data-k2-workspace="__CODE__"] [data-tone="live"] { --ink: var(--k2sp-accent) !important; --tint: var(--k2sp-accent-soft) !important; }
 html:not(.designer) [data-k2-workspace="__CODE__"] td[data-tone]:not([data-tone="none"]) .runtime-list-item,
 html:not(.designer) [data-k2-workspace="__CODE__"] [data-cell="value"][data-tone] > [class*="DataLabel"] { display: inline-block; box-sizing: border-box; width: auto !important; padding: 3px 11px; border-radius: 99px; background: var(--tint); color: var(--ink) !important; font-size: 13px; font-weight: 600; line-height: 1.5; }
+html:not(.designer) [data-k2-workspace="__CODE__"] td[data-tone]:not([data-tone="none"]) .runtime-list-item { white-space: nowrap; }
 
 /* Compact cells for the two designs that flow a row */
 html:not(.designer) [data-k2-workspace="__CODE__"] :is([data-kind="steps"],[data-kind="activity"]) :is(.grid-content-cell,.grid-content-cell-wrapper,.runtime-list-item) { min-height: 0; margin: 0; padding: 0; }
@@ -258,6 +259,12 @@ html:not(.designer) [data-k2-workspace="__CODE__"] [data-kind="activity"] td { o
   html:not(.designer) [data-k2-workspace="__CODE__"] [data-nav="side"] .editor-cell[data-part="person"] .SFC { color: #fff; }
   html:not(.designer) [data-k2-workspace="__CODE__"] [data-nav="side"] .editor-cell[data-part="switch"] { padding: 0 6px !important; }
   html:not(.designer) [data-k2-workspace="__CODE__"] [data-nav="side"] .editor-cell[data-part] [name$=" caption"] { color: rgb(255 255 255/.75) !important; }
+}
+
+/* The side menu takes its width from the page, so one column lasts until there is room for two */
+@media (min-width: 1001px) and (max-width: 1279px) {
+  html:not(.designer) .runtime-form[data-k2-workspace="__CODE__"][data-nav="side"] .form[data-columns]:not([data-queue]) { display: block; }
+  html:not(.designer) .runtime-form[data-k2-workspace="__CODE__"][data-nav="side"] .form[data-columns]:not([data-queue]) > .row { margin: 0 0 var(--gap); }
 }
 
 /* Width and density */
