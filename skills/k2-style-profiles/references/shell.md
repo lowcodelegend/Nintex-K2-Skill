@@ -7,7 +7,9 @@ Defaults come from forms.json. Views named as lists, charts, panels and headers 
 | Key | Use |
 |---|---|
 | mark | One to three letters beside the app name |
-| pages | Title and one-line intro per Form |
+| logo | A small SVG beside shell.json, used instead of the letters |
+| header | `solid` (default) or `light` |
+| pages | Title and one-line intro per Form. `tabs: false` hides a tab strip that only holds the Worklist |
 | views | Per View: `kind`, `area` (top, main or aside), `empty` text, `hideEmpty`, `status` |
 | tones, pills | Words that need another colour, and the fields shown as status words |
 | weights, wide, narrow | Column widths by property |
@@ -19,6 +21,7 @@ Defaults come from forms.json. Views named as lists, charts, panels and headers 
 | hero | One welcome message and the main action |
 | cards | Two to four figures |
 | record | Reference, title and facts of the open record |
+| figures | A panel of values shown large, such as a live budget |
 | steps | Stages in order with their state |
 | activity | History as a timeline |
 | list, panel, chart, plain | The native View in a card, or as it is |

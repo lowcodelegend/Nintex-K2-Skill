@@ -34,6 +34,8 @@ After defining the tables, classify every column/check invariant as form-facing 
 
 For a current-user projection, filter in SQL before returning any rows. Give the stored procedure a bounded `nvarchar` user parameter, map that exact method target to `ConnectedUserFQN` through `k2.smartObjects.systemValueMappings`, and return a deterministic bounded result. Never accept the authoritative user identity from a Form control, URL, Web Component property, or other browser input.
 
+A parent-scoped list must not return a column with the same name as its filter parameter. With `@Parent` and `... AS Parent`, K2 calls without the parameter: SQL tests pass but the list is empty. Omit or rename the column, and require rows on screen.
+
 ## SQL-backed K2 File properties
 
 K2's File value is an XML structure containing the file name, MIME/content metadata, and Base64 payload. To persist that native value in the application SQL database:

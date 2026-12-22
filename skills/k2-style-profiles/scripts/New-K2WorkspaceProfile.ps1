@@ -11,7 +11,7 @@ $formsSpec=Get-Content -LiteralPath $Forms -Raw -Encoding utf8|ConvertFrom-Json
 $code=$formsSpec.application.solutionCode
 $root=$formsSpec.application.rootCategoryPath
 $runtime=[uri]$formsSpec.verification.runtimeBaseUrl
-if($code -cnotmatch '^[A-Z]{3,4}$' -or $root -cnotmatch "^K2 Skills\\$code\.[A-Za-z][A-Za-z0-9 -]{1,44}$" -or
+if($code -cnotmatch '^[A-Z]{3,4}$' -or $root -cnotmatch "^(?:[^\\]+\\)+$code\.[A-Za-z][A-Za-z0-9 -]{1,44}$" -or
  $runtime.Scheme -cne 'https' -or $runtime.AbsolutePath -cnotmatch '^/Runtime/?$' -or $runtime.UserInfo -or $runtime.Query -or $runtime.Fragment -or
  !$formsSpec.application.forms.Count -or $SiteName -cnotmatch '^[A-Za-z0-9][A-Za-z0-9. -]{0,50}$'){throw 'Check the application namespace, IIS site and HTTPS Runtime.'}
 $dest=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Output)

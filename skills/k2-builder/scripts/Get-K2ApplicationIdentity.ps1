@@ -13,7 +13,7 @@ foreach($lib in 'SmartObjects.Management','Forms.Management'){
 $dir=Split-Path $path
 $code=$m.application.solutionCode
 $root=$m.application.rootCategoryPath
-if($code -cnotmatch '^[A-Z]{3,4}$' -or !$root.StartsWith("K2 Skills\$code.")){throw 'Invalid namespace.'}
+if($code -cnotmatch '^[A-Z]{3,4}$' -or !$root.Contains('\') -or !$root.Split('\')[-1].StartsWith("$code.")){throw 'Invalid namespace.'}
 $data=Get-Content -LiteralPath "$dir/data.json" -Raw -Encoding UTF8|ConvertFrom-Json
 $objects=@($data.smartObjects.systemName)+@($data.k2.smartObjects.nativeRoleMethods.smartObject)
 if(Test-Path -LiteralPath "$dir/report.json"){$objects+=@((Get-Content -LiteralPath "$dir/report.json" -Raw -Encoding UTF8|ConvertFrom-Json).reportingObject)}

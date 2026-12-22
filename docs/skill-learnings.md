@@ -1763,3 +1763,36 @@ Reviewed the open items K2L-0005, K2L-0008, K2L-0011, K2L-0013, K2L-0113, K2L-01
 - Disposition: upstream-code-pr
 - Evidence: A user opened a record from its list, added a file and found no way to progress it. The decision existed only on the K2 task, reached from another page. Every scripted journey had started from the task, so none noticed.
 - Acceptance: From each record page the person with open work reaches the right native task in one click. Nobody else sees the button. The remembered task opens once. Test journeys that start from every list, not only from the task list.
+
+### K2L-0159 - A result column named like the parameter empties a child list
+
+- Owner: $k2-sql-smartobjects
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: Three record-detail lists showed no rows. A database capture showed K2 calling each procedure without its parent parameter although the browser sent it. Each result set also returned a column of the parameter's name. Offline SQL tests passed, and an automatic save that refreshed the lists had hidden the fault in screenshots.
+- Acceptance: Documented. Removing the column restores the rows. The journey asserts rows in each detail list after selecting from the record list. A static check in the SQL tooling is still open.
+
+### K2L-0160 - Drop-down change rules fire while commands fill the form
+
+- Owner: $k2-smartforms
+- Status: proposed
+- Disposition: upstream-code-pr
+- Evidence: A rule saving on drop-down change ran while opening a record filled the drop-downs, before the record key arrived. Approvers saw an ownership error and a second draft was created.
+- Acceptance: The generator refuses, or guards, a write on change of a control that a method result also fills. Meanwhile save with a button.
+
+### K2L-0161 - Button visibility refreshes only after known verbs
+
+- Owner: $k2-smartforms
+- Status: proposed
+- Disposition: upstream-code-pr
+- Evidence: After a custom verb added a line, the Send button stayed hidden although the returned flag allowed it. Visibility is re-applied only after a fixed verb list in the generator.
+- Acceptance: Visibility rules are re-applied after every command verb, or the manifest declares which verbs refresh. Validation names a button whose verb will not refresh.
+
+### K2L-0162 - Let applications live under any parent category
+
+- Owner: $k2-builder and $k2-style-profiles
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: A demo portfolio was asked for its own category. The style builder, application runner and identity inventory required `K2 Skills` as the parent.
+- Acceptance: `K2 Skills` stays the default. Any parent is accepted when the last part is `CODE.Title`. Moved apps redeploy into the new folder and pass their journeys. The skill's own trial generators keep their fixed root.
+

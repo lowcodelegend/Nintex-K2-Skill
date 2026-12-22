@@ -60,7 +60,7 @@ $summary=Read-Artifact $solution
 $spec=Read-Artifact $forms
 $code=$summary.shortCode
 $root=$summary.application.rootCategoryPath
-if($code -cnotmatch '^[A-Z]{3,4}$' -or !$summary.name.StartsWith("$code.") -or $root -cne "K2 Skills\$($summary.name)" -or
+if($code -cnotmatch '^[A-Z]{3,4}$' -or !$summary.name.StartsWith("$code.") -or !$root.Contains('\') -or $root.Split('\')[-1] -cne $summary.name -or
  $spec.application.rootCategoryPath -cne $root -or $spec.application.solutionCode -cne $code){throw 'Mismatched project namespace.'}
 if($Step -eq 'Generate'){
  & "$f/k2forms.ps1" validate --manifest $forms

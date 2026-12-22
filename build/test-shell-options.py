@@ -38,6 +38,19 @@ refused(lambda s: s.update(task={"view": "Work", "title": "Nope"}), "K2 task tit
 options2, _ = shell.build(copy.deepcopy(FORMS), {"task": {"view": "Work", "title": "Folio", "button": "btnJobs", "source": "dlbApplicationTitle"}})
 assert options2["task"]["button"] == "btnJobs"
 refused(lambda s: s.update(task={"view": "Work", "title": "Folio", "button": "btnJobs"}), "must both name controls")
+refused(lambda s: s.update(header="glass"), "solid or light")
+assert shell.build(copy.deepcopy(FORMS), {"header": "light"})[0]["header"] == "light"
+import pathlib, tempfile
+with tempfile.TemporaryDirectory() as folder:
+    good, bad = pathlib.Path(folder, "a.svg"), pathlib.Path(folder, "b.svg")
+    good.write_text('<svg xmlns="http://www.w3.org/2000/svg"/>')
+    bad.write_text('<svg onload="x()"/>')
+    assert shell.logo(good).startswith("data:image/svg+xml;base64,")
+    try:
+        shell.logo(bad)
+        raise AssertionError("unsafe logo accepted")
+    except SystemExit as error:
+        assert "plain SVG" in str(error)
 refused(lambda s: s.update(pills=['x"] {}']), "not a property name")
 refused(lambda s: s.update(mark="<b>"), "one to three letters")
 for file in ("shell.js", "shell.css"):

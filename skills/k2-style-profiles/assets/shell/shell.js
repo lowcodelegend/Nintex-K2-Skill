@@ -49,6 +49,8 @@
       }
       set(view, "shellHeader", application);
       set(title, "mark", options.mark);
+      set(view, "header", options.header || "solid");
+      if (options.logo && title.dataset.logo !== "1") { title.dataset.logo = "1"; title.style.setProperty("--shell-logo", 'url("' + options.logo + '")'); }
       if (!title.hasAttribute("role")) title.setAttribute("role", "banner");
       view.querySelectorAll(".root-table > .editor-cell").forEach(function (cell) {
         var control = cell.querySelector(":scope > .SFC:not([name$=' caption']), :scope > .input-control");
@@ -150,6 +152,8 @@
           var off = kind === "value" ? control.matches(".hidden,.empty") || !text(control) || !!(options.task && options.task.source && control.getAttribute("name") === options.task.source) :
             kind === "action" || kind === "words" ? control.classList.contains("hidden") : !!(caption && caption.classList.contains("hidden"));
           flag(cell, "off", off);
+          // A sentence among large figures is read, not scanned.
+          if (kind === "value" && view.dataset.kind === "figures") flag(cell, "words", text(control).length > 24);
           if (kind === "words") flag(cell, "step", /^\d+\.\s/.test(text(control)));
           if (kind === "value" && options.pills.indexOf((control.getAttribute("name") || "").replace(/^(lbl|dlb|out)/, "")) >= 0)
             set(cell, "tone", tone("", text(control)));
@@ -232,7 +236,8 @@
         var tabs = Array.from(box.querySelectorAll(":scope > ul.tab-box-tabs > li")).filter(function (li) {
           return [li, li.firstElementChild].every(function (el) { return el && getComputedStyle(el).display !== "none"; });
         });
-        flag(box, "one-tab", tabs.length < 2);
+        // A page may keep a second tab only to hold the native Worklist its task links come from.
+        flag(box, "one-tab", tabs.length < 2 || !!(options.pages[page] && options.pages[page].tabs === false));
       });
     }
     function span(view) {

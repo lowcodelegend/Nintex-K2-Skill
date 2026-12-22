@@ -3,14 +3,15 @@
 Nothing here names an application, form, view or field. Defaults follow what the
 manifest already declares, so a new application needs a palette and page titles only.
 """
+import base64
 import json
 import re
 import sys
 
-KINDS = {"list", "panel", "record", "hero", "cards", "chart", "steps", "activity", "plain"}
+KINDS = {"list", "panel", "record", "figures", "hero", "cards", "chart", "steps", "activity", "plain"}
 AREAS = {"top", "main", "aside"}
 PILLS = ["Status", "TimeLeft", "Target", "AlertState", "Priority", "Risk"]
-TOP = {"mark", "pages", "views", "tones", "pills", "key", "wide", "narrow", "weights", "task", "activity"}
+TOP = {"mark", "logo", "header", "pages", "views", "tones", "pills", "key", "wide", "narrow", "weights", "task", "activity"}
 
 
 def fail(text):
@@ -25,6 +26,14 @@ def known(value, allowed, where):
 
 def words(name):
     return re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", name)
+
+
+def logo(path):
+    """A small self-contained SVG, carried inside the script so it needs no extra hosted file."""
+    text = path.read_text("utf-8-sig").strip() if path.is_file() else ""
+    if not text.startswith("<svg") or len(text) > 6000 or re.search(r"<script|<foreignObject|\son\w+=|href=|url\(|@import", text, re.I):
+        fail("logo needs a plain SVG file up to 6000 characters, beside shell.json, with no scripts, events or links.")
+    return "data:image/svg+xml;base64," + base64.b64encode(text.encode("utf-8")).decode("ascii")
 
 
 def build(forms, shell):
@@ -83,7 +92,7 @@ def build(forms, shell):
 
     pages = {}
     for name, page in shell.get("pages", {}).items():
-        known(page, {"title", "intro"}, f"pages.{name}")
+        known(page, {"title", "intro", "tabs"}, f"pages.{name}")
         if not page.get("title"):
             fail(f"pages.{name} needs a title.")
         pages[resolve(name, names, "pages").lower()] = page
@@ -104,6 +113,9 @@ def build(forms, shell):
     mark = shell.get("mark") or "".join(w[0] for w in prefix.split())[:2]
     if not re.fullmatch(r"\w{1,3}", mark):
         fail("mark needs one to three letters.")
+    header = shell.get("header", "solid")
+    if header not in ("solid", "light"):
+        fail("header needs solid or light.")
     fields = {p for v in views.values() for p in v.get("properties", [])}
     activity = {"what": "Action", "note": "Note", **shell.get("activity", {})}
     known(activity, {"what", "note"}, "activity")
@@ -113,7 +125,7 @@ def build(forms, shell):
     for value in [key, *wide, *activity.values(), *shell.get("pills", []), *shell.get("narrow", [])]:
         if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", value):
             fail(f"{value} is not a property name.")
-    options = dict(forms=names, mark=mark, links=links, pages=pages, views=result, task=task,
+    options = dict(forms=names, mark=mark, header=header, links=links, pages=pages, views=result, task=task,
                    tones=shell.get("tones", {}), pills=shell.get("pills", PILLS), wide=wide,
                    narrow=shell.get("narrow", ["TimeLeft"]), weights=shell.get("weights", {}))
     css = {"__KEY__": key, "__WHAT__": activity["what"], "__NOTE__": activity["note"],
@@ -129,6 +141,8 @@ def render(forms_path, shell_path, templates, output):
     forms = json.loads(Path(forms_path).read_text("utf-8-sig"))
     shell = json.loads(Path(shell_path).read_text("utf-8-sig")) if shell_path else {}
     options, css = build(forms, shell)
+    if shell.get("logo"):
+        options["logo"] = logo(Path(shell_path).parent / shell["logo"])
     code = forms["application"]["solutionCode"]
     # Escaped so no value can close a script element or start a new statement.
     text = json.dumps(options, ensure_ascii=True, separators=(",", ":")).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
