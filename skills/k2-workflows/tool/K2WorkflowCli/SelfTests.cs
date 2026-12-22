@@ -380,6 +380,36 @@ namespace K2WorkflowCli
             assignment.Routes.Add("Approve","save");
             var live=WorkflowJsonBuilder.ParseAndValidate(WorkflowJsonBuilder.BuildBoxFlow(custom,loader),custom.Name);
             WorkflowJsonBuilder.CheckBoxFlow(live,custom);
+            var plain=WorkflowJsonBuilder.BuildBoxFlow(custom,loader);
+            assignment.Due=new TaskDueSettings{Hours=4,Clock="elapsed",Next="save"};
+            foreach(var clock in new[]{"elapsed","working"})
+            {
+                assignment.Due.Clock=clock;
+                WorkflowManifest.ValidateBoxFlow(custom,"EXM.Work");
+                var timed=WorkflowJsonBuilder.ParseAndValidate(WorkflowJsonBuilder.BuildBoxFlow(custom,loader),custom.Name);
+                WorkflowJsonBuilder.CheckBoxFlow(timed,custom);
+                if(((JArray)timed["nodes"]).Count!=((JArray)live["nodes"]).Count+1)throw new Exception("Every action needs its own test when a task can expire.");
+                AssertThrows(()=>WorkflowJsonBuilder.CheckBoxFlow(live,custom),"missing deadline in the saved workflow");
+                assignment.Due.Minutes=5;
+                AssertThrows(()=>WorkflowJsonBuilder.CheckBoxFlow(timed,custom),"changed deadline");
+                assignment.Due.Minutes=0;
+            }
+            assignment.Due.Clock="daily";
+            AssertThrows(()=>WorkflowManifest.ValidateBoxFlow(custom,"EXM.Work"),"unknown clock");
+            assignment.Due.Clock="elapsed";assignment.Due.Hours=0;
+            AssertThrows(()=>WorkflowManifest.ValidateBoxFlow(custom,"EXM.Work"),"zero deadline");
+            assignment.Due.Minutes=60;
+            AssertThrows(()=>WorkflowManifest.ValidateBoxFlow(custom,"EXM.Work"),"minutes overflow");
+            assignment.Due.Minutes=1;assignment.Due.Next="unknown";
+            AssertThrows(()=>WorkflowManifest.ValidateBoxFlow(custom,"EXM.Work"),"missing deadline destination");
+            assignment.Due.Next=null;
+            AssertThrows(()=>WorkflowManifest.ValidateBoxFlow(custom,"EXM.Work"),"no deadline destination");
+            assignment.Due=new TaskDueSettings{Days=1,Clock="elapsed",Next="save"};
+            reviewer.Actions[2]="Expired";assignment.Routes.Remove("Decline");assignment.Routes.Add("Expired","end");
+            AssertThrows(()=>WorkflowManifest.ValidateBoxFlow(custom,"EXM.Work"),"reserved outcome name");
+            reviewer.Actions[2]="Decline";assignment.Routes.Remove("Expired");assignment.Routes.Add("Decline","end");
+            assignment.Due=null;
+            if(WorkflowJsonBuilder.BuildBoxFlow(custom,loader)!=plain)throw new Exception("A flow without a deadline changed.");
             flow.Steps[1].Yes="unknown";
             AssertThrows(()=>WorkflowManifest.ValidateBoxFlow(custom,"EXM.Work"),"missing decision destination");
             flow.Steps[1].Yes="assign";

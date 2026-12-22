@@ -39,14 +39,25 @@ namespace K2WorkflowCli
         [JsonProperty("no")] public string No { get; set; }
         [JsonProperty("task")] public UserTaskSettings Task { get; set; }
         [JsonProperty("routes"),ManifestField(Min=1,Max=8,Help="One step ID per task action.")] public Dictionary<string,string> Routes { get; set; }
+        [JsonProperty("due"),ManifestField(Help="Optional task deadline. K2 closes the task and continues at next. Omit for no deadline.")] public TaskDueSettings Due { get; set; }
 
         [JsonIgnore] public string Title {get {return Task==null ? Label??Id : Task.Name;}}
         public IEnumerable<string> Targets()
         {
-            if(Task!=null)return Task.Actions.Select(a=>Routes[a]);
+            if(Task!=null)return Task.Actions.Select(a=>Routes[a]).Concat(Due==null?new string[0]:new[]{Due.Next});
             if(When!=null)return new[]{Yes,No};
             return new[]{Next};
         }
+    }
+
+    internal sealed class TaskDueSettings
+    {
+        internal const string OutcomeName="Expired";
+        [JsonProperty("days"),ManifestField(Min=0,Max=365)] public int Days { get; set; }
+        [JsonProperty("hours"),ManifestField(Min=0,Max=23)] public int Hours { get; set; }
+        [JsonProperty("minutes"),ManifestField(Min=0,Max=59)] public int Minutes { get; set; }
+        [JsonProperty("clock"),ManifestField(Required=true,Options="elapsed|working",Help="elapsed runs continuously. working counts only the default K2 working hours.")] public string Clock { get; set; }
+        [JsonProperty("next"),ManifestField(Required=true,Help="Step ID to run when time runs out.")] public string Next { get; set; }
     }
 
     internal sealed partial class WorkflowManifest
@@ -86,7 +97,7 @@ namespace K2WorkflowCli
                 if(new[]{p.Call!=null,p.Task!=null,p.When!=null}.Count(v=>v)!=1 ||
                     (p.Call==null && (p.Inputs!=null || p.Outputs!=null || p.Next!=null)) ||
                     (p.When==null && (p.Test!=null || p.Yes!=null || p.No!=null)) ||
-                    (p.Task==null && p.Routes!=null))
+                    (p.Task==null && (p.Routes!=null || p.Due!=null)))
                     throw new CliException(error+"Choose one of call, when or task and its corresponding next step(s).");
                 if(p.Call!=null)
                 {
@@ -133,6 +144,19 @@ namespace K2WorkflowCli
                         throw new CliException(error+"Set task.notification.enabled to false.");
                     if(t.Actions.Count>8 || p.Routes==null || p.Routes.Count!=t.Actions.Count || t.Actions.Any(a=>!p.Routes.ContainsKey(a)))
                         throw new CliException(error+"Set routes on the step, with exactly one destination per task action (maximum 8).");
+                    if(p.Due!=null)
+                    {
+                        var due=p.Due;
+                        if(due.Days<0 || due.Days>365 || due.Hours<0 || due.Hours>23 || due.Minutes<0 || due.Minutes>59 ||
+                            due.Days+due.Hours+due.Minutes==0)
+                            throw new CliException(error+"Set due to at least one minute, using days 0-365, hours 0-23 and minutes 0-59.");
+                        if(due.Clock!="elapsed" && due.Clock!="working")
+                            throw new CliException(error+"Choose due.clock elapsed or working.");
+                        if(String.IsNullOrEmpty(due.Next))
+                            throw new CliException(error+"Set due.next to the step that handles a missed deadline.");
+                        if(t.Actions.Contains(TaskDueSettings.OutcomeName,StringComparer.OrdinalIgnoreCase))
+                            throw new CliException(error+"Expired is reserved for the deadline. Rename that action.");
+                    }
                 }
             }
             if(written.Count!=written.Distinct(StringComparer.OrdinalIgnoreCase).Count() || written.Count>250)
@@ -250,9 +274,11 @@ namespace K2WorkflowCli
                     else
                     {
                         var t=Task(p.Task,++slot,x);
+                        if(p.Due!=null)ApplyDue(t,p.Due);
                         map[p.Id]=t;
                         var cases=tests[p.Id]=new List<JObject>();
-                        for(int i=0;i<p.Task.Actions.Count-1;i++)
+                        // With a deadline every action gets a test. Only the expired outcome falls through.
+                        for(int i=0;i<ChoiceCount(p);i++)
                         {
                             var test=Chosen(t,i+1,x);
                             test["title"]=p.Id+" choice "+(i+1);
@@ -280,11 +306,60 @@ namespace K2WorkflowCli
                             graph.Connect(test,map[p.Routes[p.Task.Actions[count++]]],1);
                             from=test;
                         }
-                        graph.Connect(from,map[p.Routes[p.Task.Actions[count]]],count==0?0:2);
+                        graph.Connect(from,map[p.Due==null?p.Routes[p.Task.Actions[count]]:p.Due.Next],count==0?0:2);
                     }
                 }
                 return graph.Build(references);
             }
+        }
+
+        private static int ChoiceCount(BoxStep step) { return step.Task.Actions.Count-(step.Due==null?1:0); }
+
+        // Matches the native task Deadline panel: expire the activity into its own outcome.
+        private static void ApplyDue(JObject activity,TaskDueSettings due)
+        {
+            var path=NodeReference((int)activity["internalId"]);
+            var configuration=(JObject)activity["configuration"];
+            var outcomes=(JArray)configuration["outcomes"];
+            var id=outcomes.Count+1;
+            outcomes.Add(Obj("title",TaskDueSettings.OutcomeName,"originalTitle",TaskDueSettings.OutcomeName,
+                "eventConfigurationReference",path+".children[{\"internalId\":1}].configuration","isExpiredOutcome",true,
+                "internalId",id,"componentId",30020));
+            var deadline=(JObject)configuration["deadline"];
+            deadline.Remove("noDeadline");
+            deadline["timeChecked"]=true;
+            deadline["expireOnDeadline"]=true;
+            deadline["actionType"]=3;
+            // The publisher rejects unused escalation blocks. Durations are text, as the native panel stores them:
+            // K2 publishes a number field here but reads it as zero, so the task expires at once.
+            foreach(var unused in new[]{"deadlineEmailAction","deadlineSmoAction","repetition"})deadline.Remove(unused);
+            if(due.Days>0)deadline["expressDays"]=LiteralExpression(due.Days.ToString());
+            if(due.Hours>0)deadline["expressHours"]=LiteralExpression(due.Hours.ToString());
+            if(due.Minutes>0)deadline["expressMinutes"]=LiteralExpression(due.Minutes.ToString());
+            if(due.Clock=="working")
+            {
+                deadline["withinWorkingHoursOnly"]=true;
+                deadline["isDefaultWorkingHours"]=true;
+            }
+            deadline["outcomeReference"]=path+".configuration.outcomes[{\"internalId\":"+id+"}]";
+        }
+
+        private static void CheckDue(JToken activity,BoxStep step)
+        {
+            var live=activity["configuration"]["deadline"];
+            if(step.Due==null)
+            {
+                if(live.Value<bool?>("noDeadline")!=true)throw new CliException("Unexpected deadline at "+step.Id);
+                return;
+            }
+            Func<string,int> amount=key=>{var field=live[key]==null?null:live[key].SelectToken("smartFields[0].text");int n;return field!=null && Int32.TryParse((string)field,out n)?n:0;};
+            var expired=activity["configuration"]["outcomes"].SingleOrDefault(o=>o.Value<bool?>("isExpiredOutcome")==true);
+            if(live.Value<bool?>("noDeadline")==true || live.Value<bool?>("expireOnDeadline")!=true || expired==null ||
+                (int)expired["internalId"]!=step.Task.Actions.Count+1 ||
+                (string)live["outcomeReference"]!=NodeReference((int)activity["internalId"])+".configuration.outcomes[{\"internalId\":"+(int)expired["internalId"]+"}]" ||
+                amount("expressDays")!=step.Due.Days || amount("expressHours")!=step.Due.Hours || amount("expressMinutes")!=step.Due.Minutes ||
+                (live.Value<bool?>("withinWorkingHoursOnly")==true)!=(step.Due.Clock=="working"))
+                throw new CliException("Missing or changed deadline at "+step.Id);
         }
 
         public static string BuildBoxFlow(WorkflowSettings workflow,Func<string,string,SmartObjectMethodDescriptor> lookup)
@@ -299,7 +374,7 @@ namespace K2WorkflowCli
             var links=(JArray)root["links"];
             var fields=(JArray)root["configuration"]["dataFields"];
             if((string)root["systemName"]!=workflow.Name || nodes.Count!=2+s.Steps.Count+
-                s.Steps.Where(p=>p.Task!=null).Sum(p=>p.Task.Actions.Count-1) ||
+                s.Steps.Where(p=>p.Task!=null).Sum(p=>ChoiceCount(p)) ||
                 fields.Count(x=>x.Value<bool?>("hidden")!=true)!=1 || (string)fields.First["title"]!="LaunchRef" ||
                 root["externalReferenceDefinitions"].GroupBy(r=>(string)r["systemName"]).Any(g=>g.Count()!=1))
                 throw new CliException("Unexpected SmartBox flow nodes, public inputs or duplicated SmartObject resource.");
@@ -351,8 +426,9 @@ namespace K2WorkflowCli
                        !JToken.DeepEquals(live["destinationSets"],expected["destinationSets"]) ||
                        !JToken.DeepEquals(live["formConfiguration"],expected["formConfiguration"]))
                         throw new CliException("Unexpected task destination or action at "+p.Id);
+                    CheckDue(a,p);
                     int i=0;
-                    for(;i<task.Actions.Count-1;i++)
+                    for(;i<ChoiceCount(p);i++)
                     {
                         var test=nodes.Single(n=>(string)n["title"]==p.Id+" choice "+(i+1));
                         string reference=NodeReference(id)+".configuration.outcomes[{\"internalId\":"+(i+1)+"}]";
@@ -362,7 +438,7 @@ namespace K2WorkflowCli
                         edge(test,ids[p.Routes[task.Actions[i]]],1);
                         a=test;
                     }
-                    edge(a,ids[p.Routes[task.Actions[i]]],i==0?0:2);
+                    edge(a,ids[p.Due==null?p.Routes[task.Actions[i]]:p.Due.Next],i==0?0:2);
                 }
             }
             if(remaining.Count!=0)throw new CliException("Unexpected SmartBox flow connections.");
