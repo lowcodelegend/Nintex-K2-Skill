@@ -1753,5 +1753,5 @@ Reviewed the open items K2L-0005, K2L-0008, K2L-0011, K2L-0013, K2L-0113, K2L-01
 - Owner: $k2-builder
 - Status: implemented-locally
 - Disposition: local-commit
-- Evidence: A demo offered nine choices, including numbered second people, because the guidance suggested second stand-ins and mapped each job to a role. The owner wanted to show only how pages change with more or fewer rights. Five merged K2 roles kept every workflow rule. Extra stand-ins moved into the SQL tests.
-- Acceptance: Three to five roles ordered by access, each with different pages and waiting work. The K2 roles match the switcher. Validation advises against second stand-ins and more than five choices without blocking either.
+- Evidence: A demo offered nine choices, including numbered second people, because the guidance suggested second stand-ins and mapped each job to a role. The owner wanted to show only how pages change with more or fewer rights. Five merged K2 roles kept every workflow rule. Extra stand-ins moved into the SQL tests. Merging also mixed two record types on pages that had relied on one role seeing one type.
+- Acceptance: Three to five roles ordered by access, each with different pages and waiting work. The K2 roles match the switcher. After merging, every page filters its own record type. Validation advises against second stand-ins and more than five choices without blocking either.

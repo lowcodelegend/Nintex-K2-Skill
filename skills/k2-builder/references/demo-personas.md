@@ -15,7 +15,7 @@ That is enough. The header offers each business role in the contract, in order. 
 The switcher shows how the app changes with fewer or more rights. Offer roles, never individuals.
 
 - Aim for three to five, from least to most access. Typically requester, worker, decision maker, administrator.
-- Merge jobs that would see the same pages. Merge the K2 roles too, so K2 and the switcher show the same list.
+- Merge jobs that would see the same pages. Merge the K2 roles too, and filter each page to its own record type.
 - Keep two roles when one person must not do both, such as a decision and its appeal.
 - Give each role different pages, figures or actions, and work waiting in the sample data. If switching changes nothing visible, merge the role.
 - Everyone else in the story, such as a witness or other requesters, is sample data.
