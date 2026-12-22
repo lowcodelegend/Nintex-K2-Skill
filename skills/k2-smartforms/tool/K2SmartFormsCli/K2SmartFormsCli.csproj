@@ -99,6 +99,7 @@
     <Compile Include="NativeChartBinding.cs" />
     <Compile Include="ViewMetricCardDefinition.cs" />
     <Compile Include="ViewLifecycleDefinition.cs" />
+    <Compile Include="RoleGate.cs" />
     <Compile Include="ServerLoad.cs" />
     <Compile Include="RuntimeState.cs" />
     <Compile Include="CommandPanel.cs" />

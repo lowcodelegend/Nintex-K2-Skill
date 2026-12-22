@@ -10,7 +10,7 @@ namespace K2SmartFormsCli
         {
             return v!=null && v.Type=="list" && v.DefaultListMethod=="List" && v.ListSearch==null &&
                 app.Forms.Where(f=>f.Views.Concat(f.Tabs.SelectMany(t=>t.Views)).Contains(v.Name,StringComparer.OrdinalIgnoreCase))
-                    .All(f=>f.Tabs.Count==0 && f.MasterDetail==null && f.Views.Count==1 && f.WorkflowStartButton==null && f.CompletionButton==null);
+                    .All(f=>!Gated(f) && f.Tabs.Count==0 && f.MasterDetail==null && f.Views.Count==1 && f.WorkflowStartButton==null && f.CompletionButton==null);
         }
         internal static void VerifyServerCalls(string xml,ApplicationOptions app)
         {

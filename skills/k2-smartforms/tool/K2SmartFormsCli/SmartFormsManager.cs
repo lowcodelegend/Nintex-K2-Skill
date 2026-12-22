@@ -241,6 +241,28 @@ namespace K2SmartFormsCli
             return pair.SetEquals(new[] { "Number", "Autonumber" }) || pair.SetEquals(new[] { "Guid", "AutoGuid" });
         }
 
+        private RoleSource _roleSource;
+        private RoleSource LoadRoleSource()
+        {
+            var access = _manifest.Application.RoleAccess;
+            if (access == null || _roleSource != null) return _roleSource;
+            return WithSmartObjectServer(delegate(SmartObjectClientServer server)
+            {
+                SmartObject item;
+                try { item = server.GetSmartObject(access.SmartObject); }
+                catch (Exception ex) { throw new CliException("roleAccess SmartObject '" + access.SmartObject + "' is unavailable: " + ex.Message); }
+                var method = item.ListMethods.Cast<SmartListMethod>().FirstOrDefault(x => x.Name == access.Method);
+                if (method == null) throw new CliException("roleAccess has no List method '" + access.Method + "'.");
+                if (method.RequiredProperties.Count > 0 || method.Parameters.Count > 0) throw new CliException("roleAccess method must need no inputs.");
+                var role = item.Properties.Cast<SmartProperty>().FirstOrDefault(x => x.Name == access.RoleProperty);
+                if (role == null || access.UserProperty != null && !item.Properties.Cast<SmartProperty>().Any(x => x.Name == access.UserProperty))
+                    throw new CliException("roleAccess properties are missing on '" + access.SmartObject + "'.");
+                _roleSource = new RoleSource { Id = item.Guid.ToString(), Name = item.Name, Method = method.Name, RoleType = role.Type.ToString(),
+                    Display = item.Metadata == null ? item.Name : item.Metadata.DisplayName };
+                return _roleSource;
+            });
+        }
+
         private IDictionary<string, LookupRuntimeSource> LoadLookupRuntimeSources()
         {
             if (_lookupSources != null) return _lookupSources;
@@ -1205,6 +1227,7 @@ namespace K2SmartFormsCli
                             definition = FormPreFillRules.Navigation(definition,form,_manifest.Application.Forms,_manifest.Verification.RuntimeBaseUrl,false);
                             definition = RuntimeState.Form(definition, form, masterDetail, _manifest.Application.DebugTables);
                             definition = RuntimeState.ServerLoad(definition, _manifest.Application, null, id=>deploymentManager.GetViewDefinition(id));
+                            definition = RuntimeState.RoleGate(definition, form, _manifest.Application, LoadRoleSource());
                             definition = LabelWrappingDefinition.Apply(definition);
                             FormRuleReferenceDefinition.Verify(definition, form.Name);
                             deploymentManager.DeployForms(definition, _manifest.Application.GetFormCategoryPath(form), _manifest.Application.CheckIn);
@@ -1329,6 +1352,7 @@ namespace K2SmartFormsCli
                         throw new CliException("K2 Form has style profile '" + actualStyleProfile.Name + "' but the manifest expects none: " + expected);
                     if (formStyleProfile != null && (actualStyleProfile == null || actualStyleProfile.Guid != formStyleProfile.Guid))
                         throw new CliException("K2 Form style profile does not match '" + formStyleProfile.DisplayName + "' [" + formStyleProfile.Name + "]: " + expected);
+                    definition = RuntimeState.VerifyRoleGate(definition,declaredForm,_manifest.Application,LoadRoleSource());
                     RuntimeState.VerifyServerCalls(definition,_manifest.Application);
                     RuntimeState.Verify(definition, "Form", _manifest.Application.DebugTables || declaredForm.HiddenVariables.Count > 0);
                     FormLayoutDefinition.Verify(definition, declaredForm, formCommonHeader, ResolveHeaderParameters(formCommonHeader, declaredForm), ResolveHeaderControlTransfers(formCommonHeader, declaredForm));

@@ -24,7 +24,7 @@ Follow builder validation and feedback. Separate Runtime and management identiti
 
 ## Read by task
 
-For SmartBox CRUD and tasks use [panels and commands](references/smartbox-panels.md).
+For SmartBox CRUD and tasks use [panels and commands](references/smartbox-panels.md). Add the [role check](references/form-role-check.md).
 
 [Manifest example](references/manifest.md) and [design](references/design.md) index the available modes. Follow only the relevant links.
 

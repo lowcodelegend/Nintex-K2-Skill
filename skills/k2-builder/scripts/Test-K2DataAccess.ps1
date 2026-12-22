@@ -322,6 +322,15 @@ switch($Stage){
  }
  'Forms' {
   $formFailures=[Collections.Generic.List[string]]::new()
+  $roleAccess=$m.application.roleAccess
+  if($c.roles.Count -and !$roleAccess -and !$Quiet){Write-Warning 'These Forms do not check roles when they open. Add application.roleAccess and allowedRoles, or rely on native Execute rights with separate users.'}
+  if($roleAccess){
+   $known=@($c.roles)+@($c.roles|ForEach-Object {"$($c.code).$_"})
+   if($c.demoPersonas){$known+=@((Get-K2DemoChoices $c).name)}
+   foreach($form in $m.application.forms){
+    foreach($name in @($form.allowedRoles|Where-Object {$_ -and $_ -cne '*' -and $_ -cnotin $known})){$formFailures.Add("$($form.name) allows unknown role '$name'. Use a role from the access contract.")}
+   }
+  }
   foreach($form in $m.application.forms){
    if(!$form.commandFlow.smartBox){continue}
    foreach($step in @($form.commandFlow.rules.steps|Where-Object {$_})){

@@ -8,6 +8,8 @@ namespace K2SmartFormsCli
 {
     internal static partial class RuntimeState
     {
+        // The browser supplies this value. Use it to pick a personal row, never to authorize.
+        const string CurrentUser="$user";
         internal static void CheckCommands(FormDefinition f,IEnumerable<ViewDefinition> views,IEnumerable<FormDefinition> forms)
         {
             var flow=f.CommandFlow;
@@ -83,7 +85,7 @@ namespace K2SmartFormsCli
             foreach(var rule in flow.Rules)
             {
                 var list=views.FirstOrDefault(v=>v.Name==rule.Source && names.Contains(v.Name) && v.Type=="list");
-                Func<string,bool> valid=value=>!string.IsNullOrEmpty(value) && (targets.Contains(value) || value.StartsWith("#") ||
+                Func<string,bool> valid=value=>!string.IsNullOrEmpty(value) && (targets.Contains(value) || value.StartsWith("#") || value==CurrentUser ||
                     (list!=null && value.StartsWith("@") && list.Properties.Contains(value.Substring(1))));
                 if(rule.HideTabs==null || rule.RevealTabs==null || rule.HideTabs.Intersect(rule.RevealTabs).Any() ||
                     rule.HideTabs.Concat(rule.RevealTabs).Any(n=>!f.Tabs.Any(t=>t.Name==n)) || rule.HideTabs.Contains(rule.ShowTab))
@@ -372,6 +374,7 @@ namespace K2SmartFormsCli
                 var plan=new List<XElement>();
                 Func<string,XElement> input=value=>{
                     if(value.StartsWith("#"))return Literal(value.Substring(1));
+                    if(value==CurrentUser)return new XElement("Parameter",A("SourceType","SystemVariable"),A("SourceID","CurrentUserFQN"),A("SourceName","CurrentUserFQN"),A("SourceDisplayName","FQN"));
                     if(value.StartsWith("@"))
                     {
                         if(!list)throw new CliException("Field selection requires a List event.");

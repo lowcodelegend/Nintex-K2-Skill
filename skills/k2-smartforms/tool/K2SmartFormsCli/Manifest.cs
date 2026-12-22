@@ -523,6 +523,7 @@ namespace K2SmartFormsCli
                 if(incomplete && (form.Views==null || form.Views.Any(n=>!viewNames.Contains(n)) ||
                     form.Tabs==null || form.Tabs.Any(t=>t==null || t.Views==null || t.Views.Any(n=>!viewNames.Contains(n)))))return;
                 FormPreFillRules.CheckConnections(form, Application.Views);
+                RuntimeState.CheckRoles(Application);
                 RuntimeState.CheckCommands(form,Application.Views,Application.Forms);
                 if(incomplete)return;
                 if(form.QuoteBasket!=null){
@@ -1017,6 +1018,7 @@ namespace K2SmartFormsCli
         [ManifestField(Required=true,Min=1)] public List<ViewDefinition> Views { get; set; }
         [ManifestField(Required=true,Min=1)] public List<FormDefinition> Forms { get; set; }
         public List<LookupSourceDefinition> Lookups { get; set; }
+        [ManifestField(Help="Check the caller's role before any Form loads. Then every Form declares allowedRoles.")] public RoleAccess RoleAccess { get; set; }
 
         [ScriptIgnore]
         public string ViewsCategoryPath { get { return RootCategoryPath.TrimEnd('\\') + "\\Views"; } }
@@ -1313,6 +1315,7 @@ namespace K2SmartFormsCli
         public SubformEditor SubformEditor { get; set; }
         public List<ViewConnection> Connections { get; set; }
         public CommandFlow CommandFlow { get; set; }
+        [ManifestField(Min=1,Help="Role names that may open this Form, as returned by application.roleAccess. Use [\"*\"] for everyone.")] public List<string> AllowedRoles { get; set; }
         public QuoteBasketDefinition QuoteBasket { get; set; }
         public string NavigateToForm { get; set; }
         public Dictionary<string, string> ViewTitles { get; set; }

@@ -42,7 +42,7 @@ namespace K2SmartFormsCli
         internal const string Methods="Load|Create|Save|Delete";
         [ManifestField(Required=true,Help="Hosted capture View with commandPanel.method=Load, including secondary write targets.")] public string View { get; set; }
         [ManifestField(Required=true,Options=Methods)] public string Method { get; set; }
-        [ManifestField(Required=true,Min=1,Help="Property to control, #literal or @selectedColumn. Persist any state the workflow tests.")] public Dictionary<string,string> Inputs { get; set; }
+        [ManifestField(Required=true,Min=1,Help="Property to control, #literal, @selectedColumn or $user for the signed-in user. Persist any state the workflow tests.")] public Dictionary<string,string> Inputs { get; set; }
         [ManifestField(Help="View property to control or hidden variable.")] public Dictionary<string,string> Outputs { get; set; }
         public SmartBoxStep(){Inputs=new Dictionary<string,string>();Outputs=new Dictionary<string,string>();}
     }

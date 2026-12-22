@@ -20,7 +20,7 @@ Map each caller-sensitive service input to the SmartObject system value Connecte
 
 ## Navigation is an application choice
 
-Use the same Form and View Execute policy for both patterns. Decide from the entry points, number of restricted destinations and impact of revealing links. Never use a menu flag to grant access. Keep data and workflow checks independent.
+Use the same Form and View Execute policy for both patterns. Decide from the entry points, number of restricted destinations and impact of revealing links. Never use a menu flag to grant access. Add the [Form role check](../../k2-smartforms/references/form-role-check.md) to every Form, so a wrong role is refused on direct and task links too. Keep data and workflow checks independent.
 
 - FormOnly. Omit menu and set navigation to FormOnly. Suitable for direct links, task Forms, embedded screens and role-specific landing pages. No extra runtime membership lookup. A shared static menu can expose unusable links. Check denied URLs and provide a clear recovery route.
 - RoleMenu. For a shared landing page or header map stable menu keys to Form names as in the example. Derive allowed destinations from each Form's declared roles. Avoid a second role-to-link matrix. Start hidden and disabled. On initialization load memberships once in the shared header, compute the union, and distribute only Can<Action> flags. Refresh on explicit access refresh and clear on error. Avoid per-button calls or long-lived browser caching. Compare warm and cold first paint and request counts on the target app.
