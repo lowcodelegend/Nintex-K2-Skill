@@ -12,6 +12,7 @@ Set-StrictMode -Off
 $contract=Get-Content -LiteralPath $Access -Raw -Encoding UTF8|ConvertFrom-Json
 $demo=$contract.demoPersonas
 if(!$demo){throw 'The contract declares no demoPersonas.'}
+if(!@($contract.objects|Where-Object boundary -ceq 'ProtectedService').Count){throw 'This native SmartBox project needs no persona SQL. Use the screen filter in references/demo-personas.md.'}
 if(!$Prefix){$Prefix="[$($contract.code)]."}
 function Quote($value){"N'"+([string]$value).Replace("'","''")+"'"}
 $rows=[Collections.Generic.List[string]]::new()

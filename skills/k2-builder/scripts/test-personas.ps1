@@ -41,7 +41,9 @@ try{
   @({param($x) $x.demoPersonas.people[1].roles=@('Presenters')},'business roles only'),
   @({param($x) $x.demoPersonas.people[1].roles=@('Engine')},'business roles only'),
   @({param($x) $x.demoPersonas.startAs='zed'},'startAs'),
-  @({param($x) $x.objects+=[pscustomobject]@{name='DEMO_Note';store='SmartBox';key='Id';scope='partition';partition='Area';boundary='SmartBoxDataAccess';operations=@([pscustomobject]@{method='GetList';action='read';allow=@('Officers')})}},'follow the real user')
+  @({param($x) $x.demoPersonas.people[1].name=$x.demoPersonas.people[0].name},'different names'),
+  @({param($x) $x.demoPersonas|Add-Member filterBy ([pscustomobject]@{DEMO_Permit='Owner'})},'Protected services use'),
+  @({param($x) $x.demoPersonas|Add-Member filterBy ([pscustomobject]@{DEMO_Missing='Owner'})},'native SmartBox object')
  )
  foreach($case in $cases){
   $x=$source|ConvertFrom-Json
@@ -57,11 +59,29 @@ try{
  $design=@{scope='application';purpose='demo';access='roles';storage='sql';roleSwitcher='personas'}
  $r=& $resolve $design
  if($r.roleSwitcher -cne 'personas' -or @($r.pending|Where-Object {$_ -match 'personas|profile scripts'}).Count){throw 'Personas should need no profile script.'}
- foreach($change in @{purpose='production'},@{access='shared'},@{storage='smartbox'}){
+ foreach($change in @{purpose='production'},@{access='shared'},@{storage='existing'}){
   $bad=$design.Clone()
   foreach($key in $change.Keys){$bad[$key]=$change[$key]}
   if(!@((& $resolve $bad).pending|Where-Object {$_ -match 'Demo personas'}).Count){throw "Accepted personas with $($change.Values)"}
  }
+ # Native SmartBox is allowed. It reports filtered and open objects and checks the field.
+ if(@((& $resolve (@{scope='application';purpose='demo';access='roles';storage='smartbox';roleSwitcher='personas'})).pending|Where-Object {$_ -match 'personas'}).Count){throw 'SmartBox personas should be allowed.'}
+ $box=$source|ConvertFrom-Json
+ $box.PSObject.Properties.Remove('participation')
+ $box|Add-Member singleClaimantPilot $true
+ $box.objects=@('Job','Topic'|ForEach-Object {[pscustomobject]@{name="DEMO_$_";store='SmartBox';key='Id';scope='all';boundary='SmartBoxMethods';operations=@([pscustomobject]@{method='GetList';action='read';allow=@('Officers')})}})
+ $box.demoPersonas|Add-Member filterBy ([pscustomobject]@{DEMO_Job='AssignedTo'})
+ Save $box
+ $note=& $check $path -Quiet 3>&1|Out-String
+ if($note -notmatch 'screen filters' -or $note -notmatch 'all rows of DEMO_Topic\.'){throw "Expected a SmartBox notice. $note"}
+ Reject {& $render $path 3>$null} 'needs no persona SQL'
+ $boxFile=Join-Path $dir 'box.json'
+ $model=@{smartObjects=@('Job','Topic'|ForEach-Object {@{systemName="DEMO_$_";properties=@(@{name='Id';key=$true},@{name='AssignedTo'})}})}
+ $model|ConvertTo-Json -Depth 9|Set-Content $boxFile
+ & $check $path -Stage SmartBox -Manifest $boxFile -Quiet 3>$null
+ $model.smartObjects[0].properties[1].name='Other'
+ $model|ConvertTo-Json -Depth 9|Set-Content $boxFile
+ Reject {& $check $path -Stage SmartBox -Manifest $boxFile -Quiet 3>$null} 'Missing SmartBox field AssignedTo'
  # A solution must state personas in both its design and its contract. Uses the shipped SQL example, data only.
  $app=Join-Path $dir 'app'
  Copy-Item "$PSScriptRoot/../assets/examples/expense-claim" $app -Recurse
@@ -164,5 +184,5 @@ PRINT 'SQL PASS';
   if($LASTEXITCODE -or "$out" -notlike '*SQL PASS*'){throw "SQL persona checks failed. $out"}
   $live='SQL rules passed'
  }
- "PASS demo persona defaults, design limits, solution agreement, $($cases.Count) invalid contracts and rendering. $live"
+ "PASS demo persona defaults, design limits, SmartBox filters, solution agreement, $($cases.Count) invalid contracts and rendering. $live"
 }finally{Remove-Item -LiteralPath $dir -Recurse}
