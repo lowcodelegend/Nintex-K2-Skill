@@ -30,7 +30,7 @@ Run scripts/New-K2ParticipationSql.ps1 -Access k2-data-access.json -OutFile part
 2. Expand groups to individual users on the server and pass them in order to AssignParticipant. Create one task for the returned user. Never assign the K2 task to the original group.
 3. Pass Replaces for reassignment or delegation. Disable native Redirect and Delegate where they would bypass this call.
 4. On Hold, keep the work unassigned and alert an administrator. On Fallback, expand the returned role and call again with IsFallback 1.
-5. Call RecordParticipantAction in the transaction that saves the decision. Take the person from ConnectedUserFQN, never a Form field.
+5. Call RecordParticipantAction in the transaction that saves the decision. Take the person from ConnectedUserFQN, or from ResolveActor with [demo personas](demo-personas.md), never a Form field.
 6. Call CheckParticipation with view in detail reads. Apply the same exclusion as a set filter in lists, counts, exports and file reads.
 
 ## Verify

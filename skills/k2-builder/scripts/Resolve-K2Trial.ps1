@@ -15,6 +15,7 @@ function Check-Fields($source,[string[]]$allowed){
  if($extra){throw "Review these additional requirements with the relevant skill before generation. $($extra -join ', ')"}
 }
 $register=$kind -ceq 'register'
+if($p.roleSwitcher -eq 'personas'){throw 'Generated trials use distinct accounts. Build personas from the access contract in a custom application.'}
 if($register -and ($p.roleSwitcher -ne 'off' -or $p.languages -ne 'en')){throw 'Use a record workspace or a custom SmartForms implementation for preview and localization.'}
 $source=if($register){'equipment'}else{"$kind-desk"}
 $recipe=Get-Content "$PSScriptRoot/../assets/patterns/$source.json" -Raw -Encoding utf8|ConvertFrom-Json

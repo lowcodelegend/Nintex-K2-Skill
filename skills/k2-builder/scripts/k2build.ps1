@@ -777,6 +777,11 @@ if($design -and $Command -ne 'cleanup'){
         if($resolvedDesign.wave -ne 'control' -and $customViews.Count){Add-Issue 'Complete the native and any selected styling wave before controls.'}
     }
 }
+if($Command -ne 'cleanup'){
+    $demoContract=if($accessPaths.Count -and $accessPaths[0]){Get-PropertyValue (Read-JsonFile $accessPaths[0] 'Access') 'demoPersonas'}
+    $wantsPersonas=$resolvedDesign -and $resolvedDesign.roleSwitcher -eq 'personas'
+    if([bool]$demoContract -ne [bool]$wantsPersonas){Add-Issue 'Demo personas need both roleSwitcher personas in a demo applicationDesign and demoPersonas in the access contract. Remove both outside demonstrations.'}
+}
 $result = [pscustomobject]@{
     applicationDesign = $resolvedDesign
     valid = ($issues.Count -eq 0)

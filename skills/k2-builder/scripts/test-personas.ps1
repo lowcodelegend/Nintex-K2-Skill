@@ -1,0 +1,168 @@
+#requires -Version 7.2
+# Contract checks run offline. Add -SqlServer to run the generated procedures in session-local objects in tempdb.
+param([string]$SqlServer)
+$ErrorActionPreference='Stop'
+Set-StrictMode -Off
+$check="$PSScriptRoot/Test-K2DataAccess.ps1"
+$render="$PSScriptRoot/New-K2PersonaSql.ps1"
+$resolve="$PSScriptRoot/Resolve-K2Application.ps1"
+$dir=Join-Path ([IO.Path]::GetTempPath()) ('k2-personas-'+[guid]::NewGuid())
+[void][IO.Directory]::CreateDirectory($dir)
+$path=Join-Path $dir 'k2-data-access.json'
+$sqlFile=Join-Path $dir 'test.sql'
+function Save($doc){$doc|ConvertTo-Json -Depth 30|Set-Content -LiteralPath $path -Encoding UTF8}
+function Reject([scriptblock]$Run,[string]$Reason){
+ try{& $Run|Out-Null}catch{if($_.Exception.Message -notlike "*$Reason*"){throw};return}
+ throw "Accepted invalid personas. Expected $Reason"
+}
+$source=@'
+{"schemaVersion":1,"code":"DEMO","roles":["Officers","Leads","Presenters","Engine"],"objects":[
+ {"name":"DEMO_Permit","store":"SQL","serviceObject":"Permit","key":"Id","scope":"all","boundary":"ProtectedService",
+  "operations":[{"method":"List","action":"read","allow":["Officers"],"caller":"Caller"}]}],
+ "participation":[{"object":"DEMO_Permit","steps":["Survey","Decide"],"rules":[
+  {"name":"survey-not-decide","kind":"different","steps":["Survey","Decide"]}]}],
+ "demoPersonas":{"operators":"Presenters","startAs":"ann","people":[
+  {"key":"ann","name":"Ann O'Dell","title":"Officer","roles":["Officers"]},
+  {"key":"bo","name":"Bo Lind","title":"Lead","roles":["Leads","Officers"]},
+  {"key":"cy","name":"Cy Moss","title":"Applicant","roles":[]}]}}
+'@
+try{
+ $valid=$source|ConvertFrom-Json
+ Save $valid
+ & $check $path -Quiet
+ $cases=@(
+  @({param($x) $x.demoPersonas.operators='Nobody'},'operators role'),
+  @({param($x) $x.demoPersonas.operators='Engine'},'operators role'),
+  @({param($x) $x.demoPersonas.people=@()},'Add people'),
+  @({param($x) $x.demoPersonas.people[1].key='ann'},'unique lowercase'),
+  @({param($x) $x.demoPersonas.people[1].key='B:o'},'unique lowercase'),
+  @({param($x) $x.demoPersonas.people[1].title=' '},'name and title'),
+  @({param($x) $x.demoPersonas.people[1].roles=@('Unknown')},'business roles only'),
+  @({param($x) $x.demoPersonas.people[1].roles=@('Presenters')},'business roles only'),
+  @({param($x) $x.demoPersonas.people[1].roles=@('Engine')},'business roles only'),
+  @({param($x) $x.demoPersonas.startAs='zed'},'startAs'),
+  @({param($x) $x.objects+=[pscustomobject]@{name='DEMO_Note';store='SmartBox';key='Id';scope='partition';partition='Area';boundary='SmartBoxDataAccess';operations=@([pscustomobject]@{method='GetList';action='read';allow=@('Officers')})}},'follow the real user')
+ )
+ foreach($case in $cases){
+  $x=$source|ConvertFrom-Json
+  & $case[0] $x
+  Save $x
+  Reject {& $check $path -Quiet} $case[1]
+ }
+ $x=$source|ConvertFrom-Json
+ $x.PSObject.Properties.Remove('demoPersonas')
+ Save $x
+ & $check $path -Quiet
+ Reject {& $render $path} 'no demoPersonas'
+ $design=@{scope='application';purpose='demo';access='roles';storage='sql';roleSwitcher='personas'}
+ $r=& $resolve $design
+ if($r.roleSwitcher -cne 'personas' -or @($r.pending|Where-Object {$_ -match 'personas|profile scripts'}).Count){throw 'Personas should need no profile script.'}
+ foreach($change in @{purpose='production'},@{access='shared'},@{storage='smartbox'}){
+  $bad=$design.Clone()
+  foreach($key in $change.Keys){$bad[$key]=$change[$key]}
+  if(!@((& $resolve $bad).pending|Where-Object {$_ -match 'Demo personas'}).Count){throw "Accepted personas with $($change.Values)"}
+ }
+ # A solution must state personas in both its design and its contract. Uses the shipped SQL example, data only.
+ $app=Join-Path $dir 'app'
+ Copy-Item "$PSScriptRoot/../assets/examples/expense-claim" $app -Recurse
+ $data=Get-Content "$app/manifest.json" -Raw|ConvertFrom-Json
+ $services=@($data.verification.smartObjectServiceObjects)
+ $objects=@($services|ForEach-Object {$n++;[ordered]@{name="EXP_Item$n";store='SQL';serviceObject=$_;key='Id';scope='all';boundary='ProtectedService'
+  operations=@(@{method='List';action='read';allow=@('Officers');caller='Caller'})}})
+ $data|Add-Member dataAccessManifest 'k2-data-access.json' -Force
+ $data.masterDetails=@()
+ $data.k2.smartObjects|Add-Member systemValueMappings @($objects|ForEach-Object {@{smartObject=$_.name;method='List';target='Caller';value='ConnectedUserFQN'}}) -Force
+ $data|ConvertTo-Json -Depth 30|Set-Content "$app/manifest.json" -Encoding UTF8
+ $solution=Get-Content "$app/solution-manifest.json" -Raw|ConvertFrom-Json
+ $solution.components.PSObject.Properties.Remove('forms')
+ $solution.policies.masterDetails=@()
+ foreach($mode in 'both','neither','design','contract'){
+  $contract=[ordered]@{schemaVersion=1;code='EXP';roles=@('Officers','Presenters');objects=$objects}
+  if($mode -in 'both','contract'){$contract.demoPersonas=@{operators='Presenters';people=@(@{key='ann';name='Ann';title='Officer';roles=@('Officers')})}}
+  $contract|ConvertTo-Json -Depth 30|Set-Content "$app/k2-data-access.json" -Encoding UTF8
+  $solution|Add-Member applicationDesign @{scope='data';futureApp='no';purpose='demo';access='roles';storage='sql';roleSwitcher=$(if($mode -in 'both','design'){'personas'}else{'off'})} -Force
+  $solution|ConvertTo-Json -Depth 30|Set-Content "$app/solution-manifest.json" -Encoding UTF8
+  $lines=[Collections.Generic.List[string]]::new()
+  $ok=$true
+  try{& "$PSScriptRoot/k2build.ps1" validate -Manifest "$app/solution-manifest.json" *>&1|ForEach-Object {$lines.Add([string]$_)}}catch{$ok=$false;$lines.Add($_.Exception.Message)}
+  $flagged=($lines -join ' ') -match 'Demo personas need both'
+  if($ok -ne ($mode -in 'both','neither') -or $flagged -eq $ok){throw "Unexpected solution result for $mode. $($lines -join ' ')"}
+ }
+ Save $valid
+ $text=& $render $path
+ if($text -notmatch 'CREATE PROCEDURE \[DEMO\]\.ResolveActor' -or $text -notmatch 'DemoSetting VALUES\(1,0,NULL'){throw 'Expected a disabled project module.'}
+ $live='SQL not run'
+ if($SqlServer){
+  $sql=$text.Replace('[DEMO].','#')+(& "$PSScriptRoot/New-K2ParticipationSql.ps1" $path -Prefix '#')+@'
+CREATE PROCEDURE #Expect @Sql nvarchar(max), @Number int AS
+BEGIN
+  DECLARE @Seen int=0;
+  BEGIN TRY EXEC(@Sql); END TRY BEGIN CATCH SET @Seen=ERROR_NUMBER(); IF @@TRANCOUNT>0 ROLLBACK; END CATCH
+  IF @Seen<>@Number BEGIN DECLARE @M nvarchar(400)=CONCAT('Expected ',@Number,' got ',@Seen,' for ',LEFT(@Sql,200)); THROW 51999,@M,1; END
+END
+GO
+CREATE PROCEDURE #Who @Caller nvarchar(256),@Want nvarchar(256),@Role nvarchar(100)='Officers',@InRole bit=0,@Expected nvarchar(256)=NULL AS
+BEGIN
+  -- The native roster gives the real operator every role. No persona may inherit that.
+  DECLARE @Ops nvarchar(max)=N'<values><value>K2:Pat</value></values>',@A nvarchar(256),@P nvarchar(40),@I bit,@R nvarchar(max);
+  EXEC #ResolveActor @Caller,@Ops,@Expected,@A OUTPUT,@P OUTPUT,@I OUTPUT;
+  EXEC #EffectiveRoster @P,@Role,N'<values><value>K2:Pat</value></values>',@R OUTPUT;
+  DECLARE @X xml=@R,@Has bit; SET @Has=@X.exist('/values/value[text()=sql:variable("@A")]');
+  IF @A<>@Want OR ISNULL(@Has,0)<>@InRole BEGIN DECLARE @M nvarchar(400)=CONCAT(@Caller,' became ',@A,' role ',@Role,' ',@Has); THROW 51999,@M,1; END
+END
+GO
+SET NOCOUNT ON;
+DECLARE @Ops nvarchar(100)=N'<values><value>K2:Pat</value></values>',@U nvarchar(256);
+CREATE TABLE #Header(Persona nvarchar(40),Name nvarchar(80),Title nvarchar(80),Actor nvarchar(256),Selected bit);
+-- Disabled means everyone is themselves.
+EXEC #Who 'K2:Pat','K2:Pat','Officers',1;
+INSERT #Header EXEC #ListPersonas 'K2:Pat',@Ops;
+IF EXISTS(SELECT 1 FROM #Header) THROW 51999,'Choices while disabled',1;
+EXEC #Expect 'EXEC #SelectPersona ''K2:Pat'',N''<values><value>K2:Pat</value></values>'',''bo''',51024;
+EXEC #Expect 'DECLARE @U nvarchar(256); EXEC #ResolveTaskUser ''DEMO:ann'',@U OUTPUT',51024;
+EXEC #Expect 'EXEC #SetDemoPersonas 1',51020;
+EXEC #Expect 'EXEC #SetDemoPersonas 1,''DEMO:ann''',51020;
+EXEC #SetDemoPersonas 1,'K2:Pat';
+-- Start persona, isolation from the operator's roles, and other users unaffected.
+EXEC #Who 'K2:Pat','DEMO:ann','Officers',1;
+EXEC #Who 'K2:Pat','DEMO:ann','Leads',0;
+EXEC #Who 'K2:Sam','K2:Sam','Officers',0;
+INSERT #Header EXEC #ListPersonas 'K2:Sam',@Ops;
+IF EXISTS(SELECT 1 FROM #Header) THROW 51999,'Choices for another user',1;
+INSERT #Header EXEC #ListPersonas 'K2:Pat',@Ops;
+IF (SELECT COUNT(*) FROM #Header)<>4 OR (SELECT Persona FROM #Header WHERE Selected=1)<>'ann' THROW 51999,'Header choices',1;
+EXEC #Expect 'EXEC #SelectPersona ''K2:Sam'',N''<values><value>K2:Pat</value></values>'',''bo''',51024;
+EXEC #Expect 'EXEC #SelectPersona ''K2:Pat'',N''<values><value>K2:Pat</value></values>'',''zed''',51022;
+EXEC #Expect 'EXEC #Who ''DEMO:ann'',''DEMO:ann''',51021;
+EXEC #Expect 'EXEC #Who NULL,NULL',51021;
+EXEC #SelectPersona 'K2:Pat',@Ops,'bo';
+EXEC #Who 'K2:Pat','DEMO:bo','Leads',1,'DEMO:bo';
+EXEC #Expect 'EXEC #Who ''K2:Pat'',''DEMO:bo'',''Leads'',1,''DEMO:ann''',51023;
+EXEC #SelectPersona 'K2:Pat',@Ops,'cy';
+EXEC #Who 'K2:Pat','DEMO:cy','Officers',0;
+EXEC #SelectPersona 'K2:Pat',@Ops,'';
+EXEC #Who 'K2:Pat','K2:Pat','Officers',1;
+-- Two personas satisfy separation while both K2 tasks go to one account.
+DECLARE @W bigint,@O varchar(8),@Person nvarchar(256),@B nvarchar(60),@F nvarchar(128),@C nvarchar(max)=N'["DEMO:ann","DEMO:bo"]';
+EXEC #AssignParticipant 'DEMO_Permit',1,1,'Survey',@C,NULL,0,@W OUTPUT,@O OUTPUT,@Person OUTPUT,@B OUTPUT,@F OUTPUT;
+IF @Person<>'DEMO:ann' THROW 51999,'First persona',1;
+EXEC #ResolveTaskUser @Person,@U OUTPUT; IF @U<>'K2:Pat' THROW 51999,'Task user',1;
+EXEC #AssignParticipant 'DEMO_Permit',1,1,'Decide',@C,NULL,0,@W OUTPUT,@O OUTPUT,@Person OUTPUT,@B OUTPUT,@F OUTPUT;
+IF @Person<>'DEMO:bo' THROW 51999,'Separate persona',1;
+DECLARE @Q nvarchar(max)=CONCAT('BEGIN TRAN; EXEC #RecordParticipantAction ',@W,',''DEMO:ann''; COMMIT;'); EXEC #Expect @Q,51015;
+BEGIN TRAN; EXEC #RecordParticipantAction @W,'DEMO:bo'; COMMIT;
+EXEC #ResolveTaskUser 'K2:Sam',@U OUTPUT; IF @U<>'K2:Sam' THROW 51999,'Real task user',1;
+EXEC #SelectPersona 'K2:Pat',@Ops,'bo';
+EXEC #SetDemoPersonas 0;
+EXEC #Who 'K2:Pat','K2:Pat','Officers',1;
+IF EXISTS(SELECT 1 FROM #DemoChoice) THROW 51999,'Choice survived',1;
+IF @@TRANCOUNT<>0 THROW 51999,'Open transaction',1;
+PRINT 'SQL PASS';
+'@
+  [IO.File]::WriteAllText($sqlFile,$sql)
+  $out=& sqlcmd -E -C -S $SqlServer -d tempdb -b -I -i $sqlFile 2>&1
+  if($LASTEXITCODE -or "$out" -notlike '*SQL PASS*'){throw "SQL persona checks failed. $out"}
+  $live='SQL rules passed'
+ }
+ "PASS demo persona defaults, design limits, solution agreement, $($cases.Count) invalid contracts and rendering. $live"
+}finally{Remove-Item -LiteralPath $dir -Recurse}

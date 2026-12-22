@@ -19,12 +19,13 @@ $ruleSpans = @("record","round")
 $ruleRepeats = @("allow","block")
 $noneEligible = @("hold","fallback")
 # @schema data-access data-access.example.json
-# @schema-read {"members":{"c":"","o":"objects","op":"objects.operations","report":"reports","group":"participation","rule":"participation.rules"}}
+# @schema-read {"members":{"c":"","o":"objects","op":"objects.operations","report":"reports","group":"participation","rule":"participation.rules","demo":"demoPersonas","person":"demoPersonas.people"}}
 # @schema {"properties":{"syntheticSharedEdits":{"type":"boolean"},"objects":{"type":"array","items":{"type":"object","properties":{"nativeRoles":{"type":"object","additionalProperties":{"type":"string"}}}}}}}
 # @schema {"required":["schemaVersion","code","roles","objects"],"properties":{"schemaVersion":{"const":1},"code":{"pattern":"^[A-Z]{3,4}$"},"roles":{"uniqueItems":true},"singleClaimantPilot":{"type":"boolean"},"objects":{"minItems":1,"items":{"required":["name","key","store","scope","boundary","operations"],"properties":{"store":{"enum":{"$ps":"accessStores"}},"scope":{"enum":{"$ps":"accessScopes"}},"facade":{"type":"string"},"boundary":{"enum":{"$ps":"accessBoundaries"}},"operations":{"minItems":1,"items":{"required":["method","action","allow"],"properties":{"action":{"enum":{"$ps":"accessActions"}},"allow":{"minItems":1}}}}}}}}}
 # @schema {"properties":{"reports":{"type":"array","items":{"type":"object","required":["name","method","source","sourceMethod"],"properties":{"name":{"type":"string"},"source":{"type":"string"},"method":{"type":"string"},"sourceMethod":{"type":"string"}}}}}}
 # @schema {"properties":{"objects":{"items":{"properties":{"boundary":{"description":"SmartBoxMethods grants whole-object access per method. Requires singleClaimantPilot=true and scope=all."},"scope":{"description":"Row access. Use parent and foreignKey only for inherited row authorization."},"parent":{"description":"Required only with scope=parent. Keep ordinary relationships in the data model."},"foreignKey":{"description":"Access inheritance only. Omit unless scope=parent."}}}}}}
 # @schema {"properties":{"participation":{"type":"array","description":"Optional rules on who may view, receive or act on work for a protected record.","items":{"type":"object","required":["object","steps","rules"],"properties":{"object":{"type":"string"},"steps":{"type":"array","minItems":1,"uniqueItems":true,"items":{"type":"string"}},"relations":{"type":"object","description":"Named links from a record to people. Each value is Object.Field maintained by the server.","additionalProperties":{"type":"string"}},"whenNoneEligible":{"enum":{"$ps":"noneEligible"},"description":"Default hold."},"fallback":{"type":"string","description":"Declared role to try when whenNoneEligible=fallback."},"rules":{"type":"array","minItems":1,"items":{"type":"object","required":["name","kind"],"properties":{"name":{"type":"string"},"kind":{"enum":{"$ps":"ruleKinds"}},"steps":{"type":"array","items":{"type":"string"}},"relations":{"type":"array","items":{"type":"string"}},"applies":{"type":"array","uniqueItems":true,"description":"Default assign and act. Use view only with exclude.","items":{"enum":{"$ps":"ruleUses"}}},"span":{"enum":{"$ps":"ruleSpans"},"description":"Compare across the whole record or only the current round. Default record."},"repeat":{"enum":{"$ps":"ruleRepeats"},"description":"Whether one person may do the same step in a later round. Default allow."}}}}}}}}}
+# @schema {"properties":{"demoPersonas":{"type":"object","description":"Demo only. Let named operators act as synthetic people through the server.","required":["operators","people"],"properties":{"operators":{"type":"string","description":"Declared K2 role whose members may switch. It grants no business access."},"startAs":{"type":"string","description":"Persona selected at first. Omit to start as the signed-in user."},"people":{"type":"array","minItems":1,"items":{"type":"object","required":["key","name","title","roles"],"properties":{"key":{"type":"string"},"name":{"type":"string"},"title":{"type":"string"},"roles":{"type":"array","items":{"type":"string"}}}}}}}}}
 $c=Read-Document $Path
 if($c.schemaVersion -ne 1 -or $c.code -cnotmatch '^[A-Z]{3,4}$' -or $c.objects -isnot [array] -or !$c.objects.Count -or $c.roles -isnot [array]){
  throw 'Expected v1 data access contract with project code, roles array and objects.'
@@ -125,6 +126,23 @@ foreach($report in $c.reports){
  if($op.action -cne 'read' -or $report.name -cnotmatch ('^'+$c.code+'_[A-Za-z0-9_]+$') -or !$report.method -or
     $index.ContainsKey($report.name) -or $endpoints.ContainsKey($report.name) -or $reports.ContainsKey($report.name)){throw 'Invalid report or source.'}
  $reports[$report.name]=$report
+}
+if($c.PSObject.Properties['demoPersonas']){
+ $demo=$c.demoPersonas
+ if($demo -isnot [pscustomobject] -or $demo.operators -cnotin $c.roles -or $demo.operators -cin 'Engine','Workflow'){throw 'demoPersonas needs a declared operators role.'}
+ if($demo.people -isnot [array] -or !$demo.people.Count){throw 'Add people to demoPersonas.'}
+ $personKeys=@()
+ foreach($person in $demo.people){
+  if($person.key -isnot [string] -or $person.key -cnotmatch '^[a-z][a-z0-9-]{0,39}\z' -or $person.key -cin $personKeys){throw 'Use unique lowercase demo persona keys.'}
+  $personKeys+=$person.key
+  foreach($text in $person.name,$person.title){if($text -isnot [string] -or !$text.Trim() -or $text.Length -gt 80){throw "Add a short name and title for demo persona $($person.key)"}}
+  if($person.roles -isnot [array] -or @($person.roles|Where-Object {$_ -cnotin $c.roles -or $_ -ceq $demo.operators -or $_ -cin 'Engine','Workflow'}).Count -or
+     @($person.roles|Sort-Object -Unique).Count -ne $person.roles.Count){throw "Give demo persona $($person.key) distinct business roles only. Operator and workflow rights stay with real accounts."}
+ }
+ if($demo.PSObject.Properties['startAs'] -and $demo.startAs -cnotin $personKeys){throw 'startAs must name a demo persona.'}
+ $fixed=@($c.objects|Where-Object {$_.boundary -cnotin 'ProtectedService','Shared'})
+ if($fixed.Count){throw "Demo personas cannot change native SmartBox permissions, which follow the real user. Protect $($fixed[0].name) with a service or remove demoPersonas."}
+ if(!@($c.objects|Where-Object {$_.store -ceq 'SQL' -and $_.boundary -ceq 'ProtectedService'}).Count){throw 'demoPersonas needs a protected SQL object.'}
 }
 if($null -ne $c.participation -and $c.participation -isnot [array]){throw 'Use an array for participation.'}
 $governed=@{}
