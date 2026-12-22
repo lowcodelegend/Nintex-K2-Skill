@@ -57,7 +57,7 @@ html:not(.designer) [data-k2-workspace="__CODE__"] .editor-cell[data-part="perso
 html:not(.designer) [data-k2-workspace="__CODE__"] .editor-cell[data-part="person"] .SFC { width: auto !important; color: #fff; font-size: 14px; line-height: 1.35; font-weight: 600 !important; }
 html:not(.designer) [data-k2-workspace="__CODE__"] .editor-cell[data-part] [name$=" caption"] { color: rgb(255 255 255/.75) !important; font-size: 12px !important; font-weight: 400 !important; line-height: 1.35; }
 html:not(.designer) [data-k2-workspace="__CODE__"] .editor-cell[data-part="person"][data-part]:has(> [class*="DataLabel"].empty) { display: none; }
-html:not(.designer) [data-k2-workspace="__CODE__"] [data-shell-header] .editor-cell[data-part="switch"] { flex-direction: column; align-items: stretch !important; justify-content: center; width: 176px !important; flex: 0 0 176px; margin-inline-start: 18px !important; }
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-shell-header] .editor-cell[data-part="switch"] { flex-direction: column; align-items: stretch !important; justify-content: center; width: 208px !important; flex: 0 0 208px; margin-inline-start: 18px !important; }
 
 html:not(.designer) [data-k2-workspace="__CODE__"] [name="dlbApplicationTitle"][data-logo]::before { content: ""; width: 40px; height: 40px; border-radius: 0; background: var(--shell-logo) center / contain no-repeat; }
 

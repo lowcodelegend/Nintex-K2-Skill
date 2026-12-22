@@ -12,7 +12,7 @@ KINDS = {"list", "panel", "record", "figures", "hero", "cards", "chart", "steps"
 AREAS = {"queue", "top", "main", "aside"}
 CHOICES = {"nav": ("top", "side"), "density": ("normal", "compact", "roomy"), "width": ("normal", "narrow", "wide")}
 PILLS = ["Status", "TimeLeft", "Target", "AlertState", "Priority", "Risk"]
-TOP = {"mark", "logo", "header", "pages", "views", "tones", "pills", "key", "wide", "narrow", "weights", "task", "activity", "nav", "density", "width"}
+TOP = {"mark", "logo", "header", "pages", "views", "tones", "pills", "key", "wide", "narrow", "weights", "task", "activity", "nav", "density", "width", "text"}
 
 
 def fail(text):
@@ -80,7 +80,7 @@ def build(forms, shell):
                 for caption in ((labels[key],) if key in labels else (key, words(key))):
                     columns[caption] = key
             settings = view.get("listSettings") or {}
-            item.update(columns=columns, status=spec.get("status", "Status"), hideEmpty=bool(spec.get("hideEmpty")),
+            item.update(columns=columns, order=view["properties"], status=spec.get("status", "Status"), hideEmpty=bool(spec.get("hideEmpty")),
                         size=settings.get("pageSize") or 1000, empty=spec.get("empty", "Nothing to show yet."))
             if spec.get("match"):
                 item["match"] = spec["match"]
@@ -144,7 +144,10 @@ def build(forms, shell):
     for value in [key, *wide, *activity.values(), *shell.get("pills", []), *shell.get("narrow", [])]:
         if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", value):
             fail(f"{value} is not a property name.")
-    options = dict(**layout, key=key, forms=names, mark=mark, header=header, links=links, pages=pages, views=result, task=task,
+    text = shell.get("text", {})
+    if not all(re.fullmatch(r"[a-z]{2}", k) and isinstance(v, dict) and all(isinstance(w, str) for w in v.values()) for k, v in text.items()):
+        fail("text needs two-letter language codes, each with English words and their translation.")
+    options = dict(**layout, text=text, key=key, forms=names, mark=mark, header=header, links=links, pages=pages, views=result, task=task,
                    tones=shell.get("tones", {}), pills=shell.get("pills", PILLS), wide=wide,
                    narrow=shell.get("narrow", ["TimeLeft"]), weights=shell.get("weights", {}))
     css = {"__KEY__": key, "__WHAT__": activity["what"], "__NOTE__": activity["note"],

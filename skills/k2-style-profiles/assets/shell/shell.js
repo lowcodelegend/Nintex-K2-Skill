@@ -71,13 +71,26 @@
 
     function heading() {
       var words = options.pages[page];
-      if (!words || form.querySelector('[data-shell="heading"]')) return;
+      if (!words) return;
+      var drawn = form.querySelector('[data-shell="heading"]');
+      // Runtime names its culture after the first pass, so a drawn heading is worded again.
+      if (drawn) { reword(drawn.querySelector("h1"), words.title); reword(drawn.querySelector("p"), words.intro); return; }
       var box = make("div", "heading");
-      var title = make("h1", "title", box, words.title);
+      var title = make("h1", "title", box, say(words.title));
       title.tabIndex = -1;
-      if (words.intro) make("p", "intro", box, words.intro);
+      if (words.intro) make("p", "intro", box, say(words.intro));
       var header = form.querySelector("[data-shell-header]");
       if (header) header.after(box); else form.prepend(box);
+    }
+
+    // Words the shell itself adds are not K2 captions, so K2 translation never reaches them.
+    function say(words) {
+      var own = options.text[String(window.currentCulture || "").slice(0, 2)];
+      return (own && own[words]) || words;
+    }
+
+    function reword(node, words) {
+      if (node && words && node.textContent !== say(words)) node.textContent = say(words);
     }
 
     function rowsOf(grid) {
@@ -100,7 +113,8 @@
     function list(grid, spec, view) {
       var heads = Array.from(grid.querySelectorAll(".grid-column-header-table tr:first-child > td"));
       var visible = heads.map(function (td) { return text(td.querySelector(".grid-column-header-text")); });
-      var names = visible.map(function (caption) { return spec.columns[caption] || ""; });
+      // Translated headings match no caption, so a column is then known by its position.
+      var names = visible.map(function (caption, i) { return spec.columns[caption] || (visible.length === spec.order.length && spec.order[i]) || ""; });
       var weights = names.map(function (n, i) {
         return heads[i].classList.contains("hidden") ? 0 : options.weights[n] || (options.wide.indexOf(n) >= 0 ? 30 : options.narrow.indexOf(n) >= 0 ? 10 : 15);
       });
@@ -138,7 +152,8 @@
       flag(view, "one-page", rows.length < spec.size && (!page || Number(page.value) <= 1));
       if (spec.empty) {
         var note = view.querySelector('[data-shell="empty"]');
-        if (!note) { note = make("p", "empty", null, spec.empty); grid.after(note); }
+        if (!note) { note = make("p", "empty", null, say(spec.empty)); grid.after(note); }
+        reword(note, spec.empty);
       }
     }
 
@@ -177,7 +192,7 @@
       box.dataset.drawn = drawn;
       box.textContent = "";
       if (!down.length) return;
-      make("p", "matrix-title", box, want.title);
+      make("p", "matrix-title", box, say(want.title));
       var table = make("table", "matrix-table", box), head = table.insertRow();
       head.appendChild(document.createElement("th"));
       across.forEach(function (c) { var th = document.createElement("th"); th.textContent = c; th.scope = "col"; head.appendChild(th); });

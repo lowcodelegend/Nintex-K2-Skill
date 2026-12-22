@@ -50,3 +50,13 @@ Defaults come from forms.json. Views named as lists, charts, panels and headers 
 ## Check
 
 Take full-page pictures of every page, for every role, at 1440 and 390 pixels. Look at an empty list, a long title, one overdue record, a refused page and a new record. Check that nothing is cut off, repeated or empty. Then open each task from the list and from the native Worklist. Check Designer as in [packaged assets](packaged-assets.md).
+
+## Other languages
+
+Use K2's native translation for captions. The shell adds a few words of its own (page titles and introductions, empty-list sentences, matrix titles), which K2 translation never reaches. Give them in shell.json, keyed by two-letter language code and the English words:
+
+```json
+{"text": {"fr": {"No licences yet.": "Aucune licence pour le moment."}}}
+```
+
+The shell picks the language from the Runtime culture. Translated column headings are matched by position, so keep the list's columns in the order forms.json declares them. Words stored in the database are application data and need their own translation.
