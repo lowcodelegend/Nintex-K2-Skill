@@ -147,7 +147,7 @@
           set(cell, "cell", kind);
           var span = (Number(cell.style.gridColumnEnd) - Number(cell.style.gridColumnStart)) / columns;
           set(cell, "span", span > 0.9 ? "full" : span > 0.4 ? "half" : "part");
-          var off = kind === "value" ? control.matches(".hidden,.empty") || !text(control) :
+          var off = kind === "value" ? control.matches(".hidden,.empty") || !text(control) || !!(options.task && options.task.source && control.getAttribute("name") === options.task.source) :
             kind === "action" || kind === "words" ? control.classList.contains("hidden") : !!(caption && caption.classList.contains("hidden"));
           flag(cell, "off", off);
           if (kind === "words") flag(cell, "step", /^\d+\.\s/.test(text(control)));
@@ -241,17 +241,38 @@
     }
 
     // The native worklist remains the way to open a task. Match its title, then use its own link.
+    function taskLink(wanted) {
+      var match = wanted && Array.from(form.querySelectorAll("tr.WorklistItemGridRow")).filter(function (row) {
+        return Array.from(row.querySelectorAll("td[title]")).some(function (td) { return td.title === wanted; });
+      });
+      return match && match.length === 1 ? match[0].querySelector(".WorklistItemFirstCell span") : null;
+    }
+    // A record page has no worklist. Its button goes to the worklist page, which then opens the remembered task once.
+    var memory = "k2-shell-task-" + application;
+    function remember(event) {
+      var spec = options.task;
+      if (!spec || !spec.button || (event.type === "keydown" && event.key !== "Enter")) return;
+      if (!event.target.closest || !event.target.closest('[name="' + spec.button + '"]')) return;
+      var wanted = text(form.querySelector('[name="' + spec.source + '"]'));
+      try { if (wanted) sessionStorage.setItem(memory, Date.now() + "|" + wanted); } catch (e) { /* The task list is still shown. */ }
+    }
+    function resume() {
+      var spec = options.task, saved, at;
+      if (!spec || !spec.button || !form.querySelector('.grid[name="' + spec.view + '"]')) return;
+      try { saved = sessionStorage.getItem(memory); } catch (e) { return; }
+      if (!saved) return;
+      at = saved.indexOf("|");
+      var fresh = Date.now() - Number(saved.slice(0, at)) < 20000, link = fresh && taskLink(saved.slice(at + 1));
+      if (fresh && !link) return;
+      sessionStorage.removeItem(memory);
+      if (link) link.click();
+    }
     function openTask(event) {
       var spec = options.task;
       if (!spec || (event.type === "keydown" && event.key !== "Enter")) return;
       var tr = event.target.closest && event.target.closest('.grid[name="' + spec.view + '"] .grid-content-table tr');
       if (!tr) return;
-      var cell = tr.querySelector('[data-col="' + spec.title + '"]'), wanted = text(cell);
-      var match = wanted && Array.from(form.querySelectorAll("tr.WorklistItemGridRow")).filter(function (row) {
-        return Array.from(row.querySelectorAll("td[title]")).some(function (td) { return td.title === wanted; });
-      });
-      if (!match || match.length !== 1) return;
-      var link = match[0].querySelector(".WorklistItemFirstCell span");
+      var link = taskLink(text(tr.querySelector('[data-col="' + spec.title + '"]')));
       if (!link) return;
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -265,6 +286,7 @@
       shellHeader();
       heading();
       views();
+      resume();
       form.querySelectorAll('[name="lblMessage"]').forEach(function (el) {
         if (!el.hasAttribute("aria-live")) el.setAttribute("aria-live", "polite");
       });
@@ -272,7 +294,7 @@
       if (form.getAttribute("data-k2-workspace") !== application) form.setAttribute("data-k2-workspace", application);
     }
     function queue() { if (!queued) { queued = true; requestAnimationFrame(apply); } }
-    ["click", "keydown"].forEach(function (type) { form.addEventListener(type, openTask, true); });
+    ["click", "keydown"].forEach(function (type) { form.addEventListener(type, openTask, true); form.addEventListener(type, remember, true); });
     var observer = new MutationObserver(queue);
     observer.observe(form, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["class"] });
     window.addEventListener("pagehide", function () { observer.disconnect(); sizes.disconnect(); }, { once: true });

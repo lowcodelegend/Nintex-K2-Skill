@@ -90,11 +90,17 @@ def build(forms, shell):
 
     task = shell.get("task")
     if task:
-        known(task, {"view", "title"}, "task")
+        known(task, {"view", "title", "button", "source"}, "task")
         view = resolve(task["view"], views, "task")
         if task["title"] not in views[view]["properties"]:
             fail("task.title must be a property of the task list, holding the K2 task title.")
-        task = {"view": view, "title": task["title"]}
+        chosen = {"view": view, "title": task["title"]}
+        if "button" in task or "source" in task:
+            cells = {c["name"] for v in views.values() for r in (v.get("commandPanel") or {}).get("rows", []) for c in r["cells"]}
+            if not {task.get("button"), task.get("source")} <= cells:
+                fail("task.button and task.source must both name controls: the record page button and the label holding the K2 task title.")
+            chosen.update(button=task["button"], source=task["source"])
+        task = chosen
     mark = shell.get("mark") or "".join(w[0] for w in prefix.split())[:2]
     if not re.fullmatch(r"\w{1,3}", mark):
         fail("mark needs one to three letters.")

@@ -35,6 +35,9 @@ refused(lambda s: s["views"].update(Missing={"kind": "list"}), "does not declare
 refused(lambda s: s["views"].update(Work={"kind": "poster"}), "needs kind")
 refused(lambda s: s["views"].update(Work={"kind": "record"}), "cannot be shown")
 refused(lambda s: s.update(task={"view": "Work", "title": "Nope"}), "K2 task title")
+options2, _ = shell.build(copy.deepcopy(FORMS), {"task": {"view": "Work", "title": "Folio", "button": "btnJobs", "source": "dlbApplicationTitle"}})
+assert options2["task"]["button"] == "btnJobs"
+refused(lambda s: s.update(task={"view": "Work", "title": "Folio", "button": "btnJobs"}), "must both name controls")
 refused(lambda s: s.update(pills=['x"] {}']), "not a property name")
 refused(lambda s: s.update(mark="<b>"), "one to three letters")
 for file in ("shell.js", "shell.css"):

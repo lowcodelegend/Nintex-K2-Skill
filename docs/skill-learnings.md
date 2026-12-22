@@ -1755,3 +1755,11 @@ Reviewed the open items K2L-0005, K2L-0008, K2L-0011, K2L-0013, K2L-0113, K2L-01
 - Disposition: local-commit
 - Evidence: A demo offered nine choices, including numbered second people, because the guidance suggested second stand-ins and mapped each job to a role. The owner wanted to show only how pages change with more or fewer rights. Five merged K2 roles kept every workflow rule. Extra stand-ins moved into the SQL tests. Merging also mixed two record types on pages that had relied on one role seeing one type.
 - Acceptance: Three to five roles ordered by access, each with different pages and waiting work. The K2 roles match the switcher. After merging, every page filters its own record type. Validation advises against second stand-ins and more than five choices without blocking either.
+
+### K2L-0158 - Offer the open task on the record page
+
+- Owner: $k2-style-profiles and $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: A user opened a record from its list, added a file and found no way to progress it. The decision existed only on the K2 task, reached from another page. Every scripted journey had started from the task, so none noticed.
+- Acceptance: From each record page the person with open work reaches the right native task in one click. Nobody else sees the button. The remembered task opens once. Test journeys that start from every list, not only from the task list.

@@ -11,7 +11,7 @@ Defaults come from forms.json. Views named as lists, charts, panels and headers 
 | views | Per View: `kind`, `area` (top, main or aside), `empty` text, `hideEmpty`, `status` |
 | tones, pills | Words that need another colour, and the fields shown as status words |
 | weights, wide, narrow | Column widths by property |
-| task | List `view` and the property with the K2 task title. A click on a row then opens the native task |
+| task | List `view` and the property with the K2 task title. A click on a row then opens the native task. For record pages add `button`, which navigates to that list's page, and `source`, a label holding the K2 task title. The shell hides the label and opens the task |
 | activity | The `what` and `note` properties of a history list |
 
 | Kind | Shows |
@@ -29,6 +29,7 @@ Defaults come from forms.json. Views named as lists, charts, panels and headers 
 - K2 sizes chart text against a small root. Change labels through the chart's own options, not CSS, or the text overlaps.
 - K2 hides a control but keeps its cell. Check for gaps when a panel shows fewer fields.
 - Override borders only together with a visible invalid state.
+- A record page must show the way forward. When the current person has open work on the record, name it and offer a button that opens the task. Return that from the server for this person only.
 - Match a figure to the list below it by using the same filter in both.
 
 ## Check
