@@ -13,6 +13,8 @@ Create k2-data-access.json beside the component manifests. With separate folders
 3. For each method record action, allow and applicable source states. Require both row scope and an allowed principal. Authenticated means any authenticated user. Owner requires matching persisted owner or trusted creation. Workflow represents separately authorized process execution. Use exact role suffixes for other principals. Model a reviewer queue with a different scope as a distinct protected endpoint. Record state when lifecycle restrictions apply. Check stage, destination, self-approval, revision and ownership atomically at execution.
 4. Use ProtectedService for privileged operations. SQL requires serviceObject from verification.smartObjectServiceObjects and each protected method's caller input mapped to ConnectedUserFQN. SmartBoxDataAccess covers named-role reads on all rows or a partition. For personal rows, inherited scopes or restricted writes on SmartBox use a distinct protected facade with verified caller and close raw access. Prefer SQL when this cannot be proven. Inspect all published methods including generated CRUD.
 
+For separation of duties, continuity or conflicts of interest use [participation rules](participation.md).
+
 ## Validate and hand off
 
 Run Builder scripts/Test-K2DataAccess.ps1 -Path ./k2-data-access.json before Forms, accounts or a live target exist. Add -Stage SQL, SmartBox, Forms, Workflow or Policy and -Manifest FILE to check a consuming manifest. Add -RequireResolved to reject open decisions.

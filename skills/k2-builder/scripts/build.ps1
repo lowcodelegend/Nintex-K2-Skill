@@ -254,6 +254,7 @@ finally {
 
 & "$PSScriptRoot/test-native-access.ps1"
 & "$PSScriptRoot/test-data-contract.ps1"
+& "$PSScriptRoot/test-participation.ps1"
 & "$PSScriptRoot/test-composition.ps1"
 & "$PSScriptRoot/test-document-integration.ps1"
 Write-Output "k2-builder 0.54.0 validation passed ($Configuration); k2env 0.12.0 built at $environmentExecutable."

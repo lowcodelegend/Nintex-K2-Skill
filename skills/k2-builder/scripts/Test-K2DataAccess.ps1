@@ -13,12 +13,18 @@ $accessStores = @("SQL","SmartBox")
 $accessScopes = @("all","owner","parent","partition")
 $accessBoundaries = @("ProtectedService","SmartBoxDataAccess","SmartBoxMethods","Shared","OpenDemo")
 $accessActions = @("read","create","update","delete","approve")
+$ruleKinds = @("different","same","exclude")
+$ruleUses = @("view","assign","act")
+$ruleSpans = @("record","round")
+$ruleRepeats = @("allow","block")
+$noneEligible = @("hold","fallback")
 # @schema data-access data-access.example.json
-# @schema-read {"members":{"c":"","o":"objects","op":"objects.operations","report":"reports"}}
+# @schema-read {"members":{"c":"","o":"objects","op":"objects.operations","report":"reports","group":"participation","rule":"participation.rules"}}
 # @schema {"properties":{"syntheticSharedEdits":{"type":"boolean"},"objects":{"type":"array","items":{"type":"object","properties":{"nativeRoles":{"type":"object","additionalProperties":{"type":"string"}}}}}}}
 # @schema {"required":["schemaVersion","code","roles","objects"],"properties":{"schemaVersion":{"const":1},"code":{"pattern":"^[A-Z]{3,4}$"},"roles":{"uniqueItems":true},"singleClaimantPilot":{"type":"boolean"},"objects":{"minItems":1,"items":{"required":["name","key","store","scope","boundary","operations"],"properties":{"store":{"enum":{"$ps":"accessStores"}},"scope":{"enum":{"$ps":"accessScopes"}},"facade":{"type":"string"},"boundary":{"enum":{"$ps":"accessBoundaries"}},"operations":{"minItems":1,"items":{"required":["method","action","allow"],"properties":{"action":{"enum":{"$ps":"accessActions"}},"allow":{"minItems":1}}}}}}}}}
 # @schema {"properties":{"reports":{"type":"array","items":{"type":"object","required":["name","method","source","sourceMethod"],"properties":{"name":{"type":"string"},"source":{"type":"string"},"method":{"type":"string"},"sourceMethod":{"type":"string"}}}}}}
 # @schema {"properties":{"objects":{"items":{"properties":{"boundary":{"description":"SmartBoxMethods grants whole-object access per method. Requires singleClaimantPilot=true and scope=all."},"scope":{"description":"Row access. Use parent and foreignKey only for inherited row authorization."},"parent":{"description":"Required only with scope=parent. Keep ordinary relationships in the data model."},"foreignKey":{"description":"Access inheritance only. Omit unless scope=parent."}}}}}}
+# @schema {"properties":{"participation":{"type":"array","description":"Optional rules on who may view, receive or act on work for a protected record.","items":{"type":"object","required":["object","steps","rules"],"properties":{"object":{"type":"string"},"steps":{"type":"array","minItems":1,"uniqueItems":true,"items":{"type":"string"}},"relations":{"type":"object","description":"Named links from a record to people. Each value is Object.Field maintained by the server.","additionalProperties":{"type":"string"}},"whenNoneEligible":{"enum":{"$ps":"noneEligible"},"description":"Default hold."},"fallback":{"type":"string","description":"Declared role to try when whenNoneEligible=fallback."},"rules":{"type":"array","minItems":1,"items":{"type":"object","required":["name","kind"],"properties":{"name":{"type":"string"},"kind":{"enum":{"$ps":"ruleKinds"}},"steps":{"type":"array","items":{"type":"string"}},"relations":{"type":"array","items":{"type":"string"}},"applies":{"type":"array","uniqueItems":true,"description":"Default assign and act. Use view only with exclude.","items":{"enum":{"$ps":"ruleUses"}}},"span":{"enum":{"$ps":"ruleSpans"},"description":"Compare across the whole record or only the current round. Default record."},"repeat":{"enum":{"$ps":"ruleRepeats"},"description":"Whether one person may do the same step in a later round. Default allow."}}}}}}}}}
 $c=Read-Document $Path
 if($c.schemaVersion -ne 1 -or $c.code -cnotmatch '^[A-Z]{3,4}$' -or $c.objects -isnot [array] -or !$c.objects.Count -or $c.roles -isnot [array]){
  throw 'Expected v1 data access contract with project code, roles array and objects.'
@@ -119,6 +125,68 @@ foreach($report in $c.reports){
  if($op.action -cne 'read' -or $report.name -cnotmatch ('^'+$c.code+'_[A-Za-z0-9_]+$') -or !$report.method -or
     $index.ContainsKey($report.name) -or $endpoints.ContainsKey($report.name) -or $reports.ContainsKey($report.name)){throw 'Invalid report or source.'}
  $reports[$report.name]=$report
+}
+if($null -ne $c.participation -and $c.participation -isnot [array]){throw 'Use an array for participation.'}
+$governed=@{}
+foreach($group in $c.participation){
+ $o=Find-Object $group.object
+ $label="participation on $($o.name)"
+ if($governed.ContainsKey($o.name)){throw "Combine duplicate $label"}
+ $governed[$o.name]=$true
+ if($o.boundary -cne 'ProtectedService'){throw "Enforce $label through a ProtectedService. Form rules and whole-object grants cannot check individuals."}
+ $steps=@($group.steps)
+ if($group.steps -isnot [array] -or !$steps.Count -or @($steps|Where-Object {$_ -isnot [string] -or $_ -cnotmatch '^[A-Za-z][A-Za-z0-9 -]{0,59}\z' -or $_.Trim() -cne $_}).Count -or
+    @($steps|ForEach-Object {$_.ToLowerInvariant()}|Sort-Object -Unique).Count -ne $steps.Count){throw "Declare unique business steps for $label"}
+ $links=@{}
+ if($group.relations){
+  foreach($link in $group.relations.PSObject.Properties){
+   if($link.Name -cnotmatch '^[A-Za-z][A-Za-z0-9]{0,59}\z' -or [string]$link.Value -cnotmatch '^([^.]+(?:\.[^.]+)?)\.([A-Za-z][A-Za-z0-9_]*)\z'){throw "Map each relation to Object.Field for $label"}
+   $source=Find-Object $Matches[1]
+   if($source.boundary -cne 'ProtectedService'){throw "Relation $($link.Name) needs a server-maintained source for $label"}
+   $links[$link.Name]=$true
+  }
+ }
+ $when=if($group.whenNoneEligible){$group.whenNoneEligible}else{'hold'}
+ if($when -cnotin $noneEligible -or ($when -ceq 'fallback' -and $group.fallback -cnotin $c.roles) -or ($when -ceq 'hold' -and $group.fallback)){throw "Choose hold, or fallback with a declared role, for $label"}
+ if($group.rules -isnot [array] -or !$group.rules.Count){throw "Add rules for $label"}
+ $names=@()
+ $pairs=@{}
+ $used=@()
+ foreach($rule in $group.rules){
+  if($rule.name -isnot [string] -or $rule.name -cnotmatch '^[a-z][a-z0-9-]{0,59}\z' -or $rule.name -cin $names){throw "Use unique lowercase rule names for $label"}
+  $names+=$rule.name
+  $at="$($rule.name) in $label"
+  if($rule.kind -cnotin $ruleKinds){throw "Choose different, same or exclude for $at"}
+  foreach($field in 'steps','relations','applies'){
+   if($rule.PSObject.Properties[$field] -and ($rule.$field -isnot [array] -or !$rule.$field.Count -or @($rule.$field|Sort-Object -Unique).Count -ne $rule.$field.Count)){throw "Use a non-empty array of distinct $field for $at"}
+  }
+  if(($rule.PSObject.Properties['span'] -and $rule.span -cnotin $ruleSpans) -or ($rule.PSObject.Properties['repeat'] -and $rule.repeat -cnotin $ruleRepeats)){throw "Unknown span or repeat for $at"}
+  $uses=if($rule.applies){@($rule.applies)}else{@('assign','act')}
+  if(@($uses|Where-Object {$_ -cnotin $ruleUses}).Count){throw "Unknown use for $at"}
+  if('assign' -cin $uses -and 'act' -cnotin $uses){throw "Check action as well as assignment for $at. A task can outlive the facts that allowed it."}
+  $ruleSteps=@($rule.steps|Where-Object {$_})
+  if(@($ruleSteps|Where-Object {$_ -cnotin $steps}).Count){throw "Undeclared step for $at"}
+  if($rule.kind -ceq 'exclude'){
+   if($rule.span -or $rule.repeat){throw "Omit span and repeat for exclusion $at"}
+   if(!$rule.relations.Count -or @($rule.relations|Where-Object {!$links.ContainsKey($_)}).Count){throw "Name declared relations for $at"}
+   $used+=@($rule.relations)
+   if('act' -cin $uses -and !$ruleSteps.Count){throw "Name the excluded steps for $at"}
+   if('act' -cnotin $uses -and $ruleSteps.Count){throw "A view exclusion covers the whole record. Omit steps for $at"}
+  }else{
+   if($rule.relations){throw "Relations belong to exclude rules, not $at"}
+   if('view' -cin $uses){throw "Only exclude rules can restrict viewing. Check $at"}
+   $block=$rule.repeat -ceq 'block'
+   if($block -and ($rule.kind -cne 'different' -or $rule.span -ceq 'round')){throw "repeat=block needs a different rule across the record for $at"}
+   if($ruleSteps.Count -lt 2 -and !($block -and $ruleSteps.Count -eq 1)){throw "Compare at least two steps for $at"}
+   for($i=0;$i -lt $ruleSteps.Count;$i++){for($j=$i+1;$j -lt $ruleSteps.Count;$j++){
+    $pair=(@($ruleSteps[$i],$ruleSteps[$j])|Sort-Object) -join '|'
+    if($pairs.ContainsKey($pair) -and $pairs[$pair] -cne $rule.kind){throw "Contradictory same and different rules for $at"}
+    $pairs[$pair]=$rule.kind
+   }}
+  }
+ }
+ $spare=@($links.Keys|Where-Object {$_ -cnotin $used})
+ if($spare.Count){throw "Remove unused relations or add their rules for $label ($($spare -join ', '))"}
 }
 if($c.deferred.Count){
  if($RequireResolved -or $Stage -eq 'Policy'){throw 'Resolve deferred security decisions before deployment or role binding.'}
