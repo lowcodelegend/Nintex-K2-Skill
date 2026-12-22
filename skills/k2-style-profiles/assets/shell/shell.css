@@ -246,7 +246,7 @@ html:not(.designer) [data-k2-workspace="__CODE__"] [data-kind="activity"] td { o
 /* Side menu: the same header parts down the edge of a wide screen */
 @media (min-width: 1001px) {
   html:not(.designer) .runtime-form[data-k2-workspace="__CODE__"][data-nav="side"] { padding-inline-start: 252px !important; }
-  html:not(.designer) [data-k2-workspace="__CODE__"] [data-shell-header][data-nav="side"] { position: fixed; z-index: 30; inset-block: 0; inset-inline-start: 0; width: 232px !important; margin: 0 !important; overflow-y: auto; border: 0; background: var(--k2sp-accent-strong); color: #fff; }
+  html:not(.designer) [data-k2-workspace="__CODE__"] [data-shell-header][data-nav="side"] { position: fixed; z-index: 1; inset-block: 0; inset-inline-start: 0; width: 232px !important; margin: 0 !important; overflow-y: auto; border: 0; background: var(--k2sp-accent-strong); color: #fff; }
   html:not(.designer) [data-k2-workspace="__CODE__"] [data-nav="side"] .root-table { flex-direction: column !important; flex-wrap: nowrap; align-items: stretch; min-height: 100vh; padding: 20px 12px !important; gap: 4px; }
   html:not(.designer) [data-k2-workspace="__CODE__"] [data-nav="side"] .root-table > .editor-cell[data-part] { flex: 0 0 auto; width: auto !important; margin: 0 !important; align-items: stretch !important; }
   html:not(.designer) [data-k2-workspace="__CODE__"] [data-nav="side"] .editor-cell[data-part="title"] { padding: 0 6px 18px !important; }
@@ -254,7 +254,7 @@ html:not(.designer) [data-k2-workspace="__CODE__"] [data-kind="activity"] td { o
   html:not(.designer) [data-k2-workspace="__CODE__"] [data-nav="side"] [name="dlbApplicationTitle"][data-logo]::before { flex: 0 0 34px; width: 34px; height: 34px; padding: 4px; border-radius: 8px; background: #fff var(--shell-logo) center / 30px 30px no-repeat; }
   html:not(.designer) [data-k2-workspace="__CODE__"] [data-nav="side"] .editor-cell[data-part="nav"] a.SourceCode-Forms-Controls-Web-Button { width: 100%; min-height: 42px; padding: 8px 12px; border: 0; border-inline-start: 4px solid transparent; border-radius: 6px; color: rgb(255 255 255/.86); }
   html:not(.designer) [data-k2-workspace="__CODE__"] [data-nav="side"] .editor-cell[data-part="nav"] a.SourceCode-Forms-Controls-Web-Button[aria-current="page"] { background: rgb(255 255 255/.14); color: #fff; border-inline-start-color: var(--k2sp-chart-1,#f08a5d); }
-  html:not(.designer) [data-k2-workspace="__CODE__"] [data-nav="side"] .editor-cell[data-part="person"] { margin-top: auto !important; padding: 0 10px !important; align-items: flex-start !important; }
+  html:not(.designer) [data-k2-workspace="__CODE__"] [data-nav="side"] .editor-cell[data-part="person"] { margin-top: 22px !important; padding: 0 10px !important; align-items: flex-start !important; }
   html:not(.designer) [data-k2-workspace="__CODE__"] [data-nav="side"] .editor-cell[data-part="person"] .SFC { color: #fff; }
   html:not(.designer) [data-k2-workspace="__CODE__"] [data-nav="side"] .editor-cell[data-part="switch"] { padding: 0 6px !important; }
   html:not(.designer) [data-k2-workspace="__CODE__"] [data-nav="side"] .editor-cell[data-part] [name$=" caption"] { color: rgb(255 255 255/.75) !important; }
@@ -272,7 +272,7 @@ html:not(.designer) [data-k2-workspace="__CODE__"][data-density="compact"] .grid
 html:not(.designer) [data-k2-workspace="__CODE__"][data-density="compact"] .grid[name] .runtime-list-item { font-size: 13.5px; line-height: 1.3; }
 html:not(.designer) [data-k2-workspace="__CODE__"][data-density="compact"] :is(.panel-header-text,.panel-header-text [data-sf-title],[name="List section label"]) { font-size: 15px !important; }
 html:not(.designer) [data-k2-workspace="__CODE__"][data-density="compact"] [data-card="value"] > .SFC { font-size: 24px; }
-html:not(.designer) [data-k2-workspace="__CODE__"][data-density="compact"] [data-kind="figures"] [data-cell="value"] > [class*="DataLabel"] { font-size: 20px; }
+html:not(.designer) [data-k2-workspace="__CODE__"][data-density="compact"] [data-kind="figures"] [data-cell="value"]:not([data-words]) > [class*="DataLabel"] { font-size: 20px; }
 html:not(.designer) .runtime-form[data-k2-workspace="__CODE__"][data-density="roomy"] { --gap: 28px; font-size: 17px; }
 html:not(.designer) [data-k2-workspace="__CODE__"][data-density="roomy"] [data-shell="title"] { font-size: 38px; }
 html:not(.designer) [data-k2-workspace="__CODE__"][data-density="roomy"] [data-shell="intro"] { font-size: 19px; }
