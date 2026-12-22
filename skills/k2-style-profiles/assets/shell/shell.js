@@ -50,6 +50,10 @@
       set(view, "shellHeader", application);
       set(title, "mark", options.mark);
       set(view, "header", options.header || "solid");
+      set(view, "nav", options.nav || "top");
+      set(form, "nav", options.nav || "top");
+      set(form, "density", options.density || "normal");
+      set(form, "width", options.width || "normal");
       if (options.logo && title.dataset.logo !== "1") { title.dataset.logo = "1"; title.style.setProperty("--shell-logo", 'url("' + options.logo + '")'); }
       if (!title.hasAttribute("role")) title.setAttribute("role", "banner");
       view.querySelectorAll(".root-table > .editor-cell").forEach(function (cell) {
@@ -120,13 +124,15 @@
             set(td, "tone", value ? tone(names[i], value) : "none");
           }
         });
-        if (view.dataset.kind === "steps") {
+        if (view.dataset.kind === "steps" || view.dataset.kind === "tracker") {
           var state = tr.querySelector('[data-col="' + spec.status + '"]');
           set(tr, "tone", state ? state.dataset.tone : "quiet");
         }
       });
       var loaded = grid.querySelector(".grid-content-table") && !grid.querySelector(".grid-body .loader");
       flag(view, "no-rows", !!loaded && !rows.length);
+      if (spec.match) current(rows, spec);
+      if (spec.matrix) matrix(grid, rows, spec, view);
       // A single page needs no pager.
       var page = grid.querySelector(".grid-paging-control input");
       flag(view, "one-page", rows.length < spec.size && (!page || Number(page.value) <= 1));
@@ -134,6 +140,67 @@
         var note = view.querySelector('[data-shell="empty"]');
         if (!note) { note = make("p", "empty", null, spec.empty); grid.after(note); }
       }
+    }
+
+    function cellText(tr, name) { return text(tr.querySelector('[data-col="' + name + '"] .runtime-list-item')); }
+
+    // A queue beside an open record marks the row that names it.
+    function current(rows, spec) {
+      var open = text(form.querySelector('[name="' + spec.match + '"]'));
+      rows.forEach(function (tr) {
+        var key = cellText(tr, options.key);
+        flag(tr, "current", !!key && (open === key || open.indexOf(key + " ") === 0));
+      });
+    }
+
+    // A count of the loaded rows by two of their properties. A cell filters the list to its rows.
+    // Only what the list already holds is counted, so it shows nothing the person may not read.
+    function matrix(grid, rows, spec, view) {
+      var want = spec.matrix, down = [], across = want.order.slice(), count = {}, most = 0;
+      rows.forEach(function (tr) {
+        var r = cellText(tr, want.rows), c = cellText(tr, want.cols);
+        if (!r || !c) return;
+        if (down.indexOf(r) < 0) down.push(r);
+        if (across.indexOf(c) < 0) across.push(c);
+        var at = r + "|" + c;
+        count[at] = (count[at] || 0) + 1;
+        if (count[at] > most) most = count[at];
+      });
+      down.sort();
+      var pick = view.dataset.pick || "";
+      if (pick && !count[pick]) pick = "";
+      rows.forEach(function (tr) { flag(tr, "filtered", !!pick && cellText(tr, want.rows) + "|" + cellText(tr, want.cols) !== pick); });
+      var box = view.querySelector('[data-shell="matrix"]');
+      var drawn = JSON.stringify([down, across, count, pick]);
+      if (box && box.dataset.drawn === drawn) return;
+      if (!box) { box = make("div", "matrix"); grid.before(box); }
+      box.dataset.drawn = drawn;
+      box.textContent = "";
+      if (!down.length) return;
+      make("p", "matrix-title", box, want.title);
+      var table = make("table", "matrix-table", box), head = table.insertRow();
+      head.appendChild(document.createElement("th"));
+      across.forEach(function (c) { var th = document.createElement("th"); th.textContent = c; th.scope = "col"; head.appendChild(th); });
+      down.forEach(function (r) {
+        var line = table.insertRow(), th = document.createElement("th");
+        th.textContent = r; th.scope = "row"; line.appendChild(th);
+        across.forEach(function (c) {
+          var at = r + "|" + c, n = count[at] || 0, cell = line.insertCell();
+          var button = make("button", "matrix-cell", cell, String(n));
+          button.type = "button";
+          button.disabled = !n;
+          button.dataset.level = n ? String(Math.ceil(4 * n / most)) : "0";
+          button.setAttribute("aria-label", r + ", " + c + ": " + n);
+          button.setAttribute("aria-pressed", String(pick === at));
+          button.addEventListener("click", function (event) {
+            event.preventDefault();
+            event.stopPropagation();
+            view.dataset.pick = pick === at ? "" : at;
+            queue();
+          });
+        });
+      });
+      if (pick) make("p", "matrix-note", box, "Showing " + pick.replace("|", ", ") + ". Select the cell again to show all.");
     }
 
     // A K2 grid cell keeps its place even when its control is hidden. Flow the cells instead.
@@ -229,7 +296,10 @@
       // The stylesheet places them in two columns and these spans let each column flow on its own.
       form.querySelectorAll(".form").forEach(function (host) {
         var own = Array.from(host.children).filter(function (el) { return el.matches(".row[data-area]"); });
-        flag(host, "columns", own.some(function (r) { return r.dataset.area === "aside" && !r.hasAttribute("data-off"); }));
+        var has = function (area) { return own.some(function (r) { return r.dataset.area === area && !r.hasAttribute("data-off"); }); };
+        flag(host, "columns", has("aside") || has("queue"));
+        flag(host, "queue", has("queue"));
+        flag(host, "aside", has("aside"));
         own.forEach(function (r) { if (!r.dataset.seen) { r.dataset.seen = "1"; sizes.observe(r.querySelector(".view")); } });
       });
       form.querySelectorAll(".form-tabs").forEach(function (box) {

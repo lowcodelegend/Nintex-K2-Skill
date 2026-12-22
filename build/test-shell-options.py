@@ -48,6 +48,11 @@ assert options2["task"]["button"] == "btnJobs"
 refused(lambda s: s.update(task={"view": "Work", "title": "Folio", "button": "btnJobs"}), "must both name controls")
 refused(lambda s: s.update(header="glass"), "solid or light")
 assert shell.build(copy.deepcopy(FORMS), {"header": "light"})[0]["header"] == "light"
+refused(lambda s: s.update(nav="bottom"), "nav needs")
+refused(lambda s: s.update(density="tiny"), "density needs")
+laid = shell.build(copy.deepcopy(FORMS), {"nav": "side", "width": "wide", "views": {"Work": {"area": "queue", "match": "lblHeading", "matrix": {"rows": "Title", "cols": "Status"}}}})[0]
+assert laid["nav"] == "side" and laid["density"] == "normal" and laid["views"]["LAB.Work"]["matrix"]["title"] == "By Title"
+refused(lambda s: s["views"].update(Work={"matrix": {"rows": "Title", "cols": "Nope"}}), "must be properties")
 import pathlib, tempfile
 with tempfile.TemporaryDirectory() as folder:
     good, bad = pathlib.Path(folder, "a.svg"), pathlib.Path(folder, "b.svg")

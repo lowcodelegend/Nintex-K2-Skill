@@ -9,8 +9,11 @@ Defaults come from forms.json. Views named as lists, charts, panels and headers 
 | mark | One to three letters beside the app name |
 | logo | A small SVG beside shell.json, used instead of the letters |
 | header | `solid` (default) or `light` |
+| nav | `top` (default) or `side`, a menu down the left of a wide screen |
+| density | `normal`, `compact` for a data-heavy desk, or `roomy` for the public |
+| width | `normal`, `wide`, or `narrow` for one reading column |
 | pages | Title and one-line intro per Form. `tabs: false` hides a tab strip that only holds the Worklist |
-| views | Per View: `kind`, `area` (top, main or aside), `empty` text, `hideEmpty`, `status` |
+| views | Per View: `kind`, `area` (queue, top, main or aside), `empty` text, `hideEmpty`, `status`. Lists also take `match` and `matrix` |
 | tones, pills | Words that need another colour, and the fields shown as status words |
 | weights, wide, narrow | Column widths by property |
 | task | List `view` and the property with the K2 task title. A click on a row then opens the native task. For record pages add `button`, which navigates to that list's page, and `source`, a label holding the K2 task title. The shell hides the label and opens the task |
@@ -23,9 +26,17 @@ Defaults come from forms.json. Views named as lists, charts, panels and headers 
 | record | Reference, title and facts of the open record |
 | figures | A panel of values shown large, such as a live budget. A long value or a sentence shows as text |
 | steps | Stages in order with their state |
+| tracker | Large numbered stages across the page, for someone following their own case |
 | activity | History as a timeline |
 | list, panel, chart | The native View in a card |
 | plain | The View with no card, such as a New button. A record card puts its first quiet button in the corner |
+
+## Layouts
+
+- Workbench: add a second view of the record list to the record Form, `area: queue`, with `match` naming the label that begins with the open record's reference. A row click links to the same Form with that record's key.
+- Matrix: `"matrix": {"rows": "Area", "cols": "Severity", "order": ["Low","High"], "title": "..."}` counts the list's loaded rows and filters on click. Raise the page size so every row is loaded, or say it counts this page.
+- Tracker: put the steps list first on the record Form with `kind: tracker`, and keep stages to about five.
+- Vary layouts between applications in one portfolio. Colour and logo alone read as the same product.
 
 ## Rules learned on K2 5.1
 

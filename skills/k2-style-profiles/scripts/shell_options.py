@@ -8,10 +8,11 @@ import json
 import re
 import sys
 
-KINDS = {"list", "panel", "record", "figures", "hero", "cards", "chart", "steps", "activity", "plain"}
-AREAS = {"top", "main", "aside"}
+KINDS = {"list", "panel", "record", "figures", "hero", "cards", "chart", "steps", "tracker", "activity", "plain"}
+AREAS = {"queue", "top", "main", "aside"}
+CHOICES = {"nav": ("top", "side"), "density": ("normal", "compact", "roomy"), "width": ("normal", "narrow", "wide")}
 PILLS = ["Status", "TimeLeft", "Target", "AlertState", "Priority", "Risk"]
-TOP = {"mark", "logo", "header", "pages", "views", "tones", "pills", "key", "wide", "narrow", "weights", "task", "activity"}
+TOP = {"mark", "logo", "header", "pages", "views", "tones", "pills", "key", "wide", "narrow", "weights", "task", "activity", "nav", "density", "width"}
 
 
 def fail(text):
@@ -54,7 +55,7 @@ def build(forms, shell):
 
     chosen = {}
     for name, spec in shell.get("views", {}).items():
-        known(spec, {"kind", "area", "empty", "hideEmpty", "status"}, f"views.{name}")
+        known(spec, {"kind", "area", "empty", "hideEmpty", "status", "match", "matrix"}, f"views.{name}")
         if spec.get("kind", "list") not in KINDS or spec.get("area", "main") not in AREAS:
             fail(f"views.{name} needs kind {'|'.join(sorted(KINDS))} and area {'|'.join(sorted(AREAS))}.")
         chosen[resolve(name, views, "views")] = spec
@@ -69,7 +70,7 @@ def build(forms, shell):
         listing = view.get("type") == "list"
         kind = spec.get("kind") or ("list" if listing else "cards" if view.get("metricCards") else
                                     "chart" if view.get("charts") else "panel" if cells else "plain")
-        if listing != (kind in {"list", "steps", "activity"}):
+        if listing != (kind in {"list", "steps", "tracker", "activity"}):
             fail(f"views.{name} cannot be shown as {kind}.")
         item = {"kind": kind, "area": spec.get("area", "main")}
         if listing:
@@ -81,6 +82,16 @@ def build(forms, shell):
             settings = view.get("listSettings") or {}
             item.update(columns=columns, status=spec.get("status", "Status"), hideEmpty=bool(spec.get("hideEmpty")),
                         size=settings.get("pageSize") or 1000, empty=spec.get("empty", "Nothing to show yet."))
+            if spec.get("match"):
+                item["match"] = spec["match"]
+            matrix = spec.get("matrix")
+            if matrix:
+                known(matrix, {"rows", "cols", "order", "title"}, f"views.{name}.matrix")
+                if not {matrix.get("rows"), matrix.get("cols")} <= set(view["properties"]):
+                    fail(f"views.{name}.matrix rows and cols must be properties the list shows.")
+                item["matrix"] = {"order": [], "title": "By " + words(matrix["rows"]), **matrix}
+        elif spec.get("match") or spec.get("matrix"):
+            fail(f"views.{name}: match and matrix need a list.")
         if kind == "chart":
             item["height"] = view["charts"][0].get("height") or 0
         result[name] = item
@@ -119,6 +130,11 @@ def build(forms, shell):
     header = shell.get("header", "solid")
     if header not in ("solid", "light"):
         fail("header needs solid or light.")
+    layout = {}
+    for choice, allowed in CHOICES.items():
+        layout[choice] = shell.get(choice, allowed[0])
+        if layout[choice] not in allowed:
+            fail(f"{choice} needs {' or '.join(allowed)}.")
     fields = {p for v in views.values() for p in v.get("properties", [])}
     activity = {"what": "Action", "note": "Note", **shell.get("activity", {})}
     known(activity, {"what", "note"}, "activity")
@@ -128,7 +144,7 @@ def build(forms, shell):
     for value in [key, *wide, *activity.values(), *shell.get("pills", []), *shell.get("narrow", [])]:
         if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", value):
             fail(f"{value} is not a property name.")
-    options = dict(forms=names, mark=mark, header=header, links=links, pages=pages, views=result, task=task,
+    options = dict(**layout, key=key, forms=names, mark=mark, header=header, links=links, pages=pages, views=result, task=task,
                    tones=shell.get("tones", {}), pills=shell.get("pills", PILLS), wide=wide,
                    narrow=shell.get("narrow", ["TimeLeft"]), weights=shell.get("weights", {}))
     css = {"__KEY__": key, "__WHAT__": activity["what"], "__NOTE__": activity["note"],
