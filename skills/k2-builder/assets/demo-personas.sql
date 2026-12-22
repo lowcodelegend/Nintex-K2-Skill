@@ -1,7 +1,7 @@
 -- Generated from k2-data-access.json by New-K2PersonaSql.ps1. Demonstrations with synthetic data only.
 -- Personas start disabled. Deny every procedure here to ordinary SQL users and publish only guarded wrappers.
 CREATE TABLE {{p}}DemoSetting(
-  Id int NOT NULL PRIMARY KEY CHECK(Id=1), Enabled bit NOT NULL, TaskOperator nvarchar(256) NULL, DefaultPersona nvarchar(40) NULL,
+  Id int NOT NULL PRIMARY KEY CHECK(Id=1), Enabled bit NOT NULL, TaskOperator nvarchar(256) NULL, DefaultPersona nvarchar(40) NOT NULL, AllowSelf bit NOT NULL,
   CHECK(Enabled=0 OR TaskOperator IS NOT NULL));
 CREATE TABLE {{p}}DemoPersona(
   Persona nvarchar(40) NOT NULL PRIMARY KEY, Position int NOT NULL, Name nvarchar(80) NOT NULL, Title nvarchar(80) NOT NULL);
@@ -54,7 +54,7 @@ BEGIN
       JOIN {{p}}DemoPersona p ON p.Persona=r.Persona WHERE r.Role=@Role ORDER BY p.Position FOR XML PATH('')),N'')+N'</values>';
 END
 GO
--- @Persona blank returns to the operator's own identity.
+-- @Persona blank returns to the operator's own identity where the contract allows it.
 CREATE PROCEDURE {{p}}SelectPersona @Caller nvarchar(max), @Operators nvarchar(max), @Persona nvarchar(max)=NULL AS
 BEGIN
   SET NOCOUNT ON;
@@ -62,6 +62,7 @@ BEGIN
   EXEC {{p}}ResolveActor @Caller,@Operators,NULL,@Actor OUTPUT,@Old OUTPUT,@IsOperator OUTPUT;
   IF @IsOperator=0 THROW 51024,'Demo personas are not available to this user',1;
   SET @Persona=NULLIF(@Persona,N'');
+  IF @Persona IS NULL AND NOT EXISTS(SELECT 1 FROM {{p}}DemoSetting WHERE Id=1 AND AllowSelf=1) THROW 51022,'Choose a demo role',1;
   IF @Persona IS NOT NULL AND NOT EXISTS(SELECT 1 FROM {{p}}DemoPersona WHERE Persona=@Persona) THROW 51022,'Unknown demo persona',1;
   UPDATE {{p}}DemoChoice WITH(UPDLOCK,SERIALIZABLE) SET Persona=@Persona,ChangedUtc=SYSUTCDATETIME() WHERE Operator=@Caller;
   IF @@ROWCOUNT=0 INSERT {{p}}DemoChoice VALUES(@Caller,@Persona,SYSUTCDATETIME());
@@ -74,7 +75,7 @@ BEGIN
   DECLARE @Actor nvarchar(256),@Chosen nvarchar(40),@IsOperator bit;
   EXEC {{p}}ResolveActor @Caller,@Operators,NULL,@Actor OUTPUT,@Chosen OUTPUT,@IsOperator OUTPUT;
   SELECT Persona,Name,Title,Actor,CONVERT(bit,CASE WHEN Actor=@Actor THEN 1 ELSE 0 END) AS Selected FROM(
-    SELECT N'' AS Persona,N'Myself' AS Name,N'Signed-in user' AS Title,CONVERT(nvarchar(256),@Caller) AS Actor,-1 AS Position
+    SELECT N'' AS Persona,N'Myself' AS Name,N'Signed-in user' AS Title,CONVERT(nvarchar(256),@Caller) AS Actor,-1 AS Position FROM {{p}}DemoSetting WHERE Id=1 AND AllowSelf=1
     UNION ALL SELECT Persona,Name,Title,N'DEMO:'+Persona,Position FROM {{p}}DemoPersona) p
   WHERE @IsOperator=1 ORDER BY Position;
 END

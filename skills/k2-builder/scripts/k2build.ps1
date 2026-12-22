@@ -779,8 +779,8 @@ if($design -and $Command -ne 'cleanup'){
 }
 if($Command -ne 'cleanup'){
     $demoContract=if($accessPaths.Count -and $accessPaths[0]){Get-PropertyValue (Read-JsonFile $accessPaths[0] 'Access') 'demoPersonas'}
-    $wantsPersonas=$resolvedDesign -and $resolvedDesign.roleSwitcher -eq 'personas'
-    if([bool]$demoContract -ne [bool]$wantsPersonas){Add-Issue 'Demo personas need both roleSwitcher personas in a demo applicationDesign and demoPersonas in the access contract. Remove both outside demonstrations.'}
+    $wantsPersonas=$resolvedDesign -and $resolvedDesign.roleSwitcher -eq 'roles'
+    if([bool]$demoContract -ne [bool]$wantsPersonas){Add-Issue 'Demo role switching needs both roleSwitcher roles in a demo applicationDesign and demoPersonas in the access contract. Remove both outside demonstrations.'}
 }
 $result = [pscustomobject]@{
     applicationDesign = $resolvedDesign

@@ -8,6 +8,7 @@ param(
 )
 $ErrorActionPreference='Stop'
 Set-StrictMode -Off
+. "$PSScriptRoot/demo-personas.ps1"
 & "$PSScriptRoot/Test-K2DataAccess.ps1" $Access -Quiet
 $contract=Get-Content -LiteralPath $Access -Raw -Encoding UTF8|ConvertFrom-Json
 $demo=$contract.demoPersonas
@@ -16,10 +17,11 @@ if(!@($contract.objects|Where-Object boundary -ceq 'ProtectedService').Count){th
 if(!$Prefix){$Prefix="[$($contract.code)]."}
 function Quote($value){"N'"+([string]$value).Replace("'","''")+"'"}
 $rows=[Collections.Generic.List[string]]::new()
-$start=if($demo.startAs){Quote $demo.startAs}else{'NULL'}
-$rows.Add("INSERT {{p}}DemoSetting VALUES(1,0,NULL,$start);")
+$choices=@(Get-K2DemoChoices $contract)
+$start=Quote (Get-K2DemoStart $contract $choices).key
+$rows.Add("INSERT {{p}}DemoSetting VALUES(1,0,NULL,$start,$([int][bool]$demo.includeSelf));")
 $i=0
-foreach($person in $demo.people){
+foreach($person in $choices){
  $i++
  $rows.Add("INSERT {{p}}DemoPersona VALUES($(Quote $person.key),$i,$(Quote $person.name),$(Quote $person.title));")
  foreach($role in $person.roles){$rows.Add("INSERT {{p}}DemoPersonaRole VALUES($(Quote $person.key),$(Quote $role));")}
@@ -29,5 +31,5 @@ $sql=($core+($rows -join "`n")+"`nGO`n").Replace('{{p}}',$Prefix)
 if($OutFile){
  if(Test-Path -LiteralPath $OutFile){throw 'Choose a new output file.'}
  [IO.File]::WriteAllText([IO.Path]::GetFullPath($OutFile,$PWD.Path),$sql)
- "Wrote $i demo personas, disabled"
+ "Wrote $i switcher choices, disabled"
 }else{$sql}

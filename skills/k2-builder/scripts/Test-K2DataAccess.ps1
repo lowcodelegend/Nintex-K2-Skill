@@ -6,6 +6,7 @@ param(
  [string]$Manifest,[switch]$RequireResolved,[switch]$Quiet
 )
 $ErrorActionPreference='Stop'
+. "$PSScriptRoot/demo-personas.ps1"
 # Input documents use optional JSON members, including on Windows PowerShell 5.1.
 Set-StrictMode -Off
 function Read-Document($file){Get-Content -LiteralPath $file -Raw -Encoding UTF8|ConvertFrom-Json -ErrorAction Stop}
@@ -25,7 +26,7 @@ $noneEligible = @("hold","fallback")
 # @schema {"properties":{"reports":{"type":"array","items":{"type":"object","required":["name","method","source","sourceMethod"],"properties":{"name":{"type":"string"},"source":{"type":"string"},"method":{"type":"string"},"sourceMethod":{"type":"string"}}}}}}
 # @schema {"properties":{"objects":{"items":{"properties":{"boundary":{"description":"SmartBoxMethods grants whole-object access per method. Requires singleClaimantPilot=true and scope=all."},"scope":{"description":"Row access. Use parent and foreignKey only for inherited row authorization."},"parent":{"description":"Required only with scope=parent. Keep ordinary relationships in the data model."},"foreignKey":{"description":"Access inheritance only. Omit unless scope=parent."}}}}}}
 # @schema {"properties":{"participation":{"type":"array","description":"Optional rules on who may view, receive or act on work for a protected record.","items":{"type":"object","required":["object","steps","rules"],"properties":{"object":{"type":"string"},"steps":{"type":"array","minItems":1,"uniqueItems":true,"items":{"type":"string"}},"relations":{"type":"object","description":"Named links from a record to people. Each value is Object.Field maintained by the server.","additionalProperties":{"type":"string"}},"whenNoneEligible":{"enum":{"$ps":"noneEligible"},"description":"Default hold."},"fallback":{"type":"string","description":"Declared role to try when whenNoneEligible=fallback."},"rules":{"type":"array","minItems":1,"items":{"type":"object","required":["name","kind"],"properties":{"name":{"type":"string"},"kind":{"enum":{"$ps":"ruleKinds"}},"steps":{"type":"array","items":{"type":"string"}},"relations":{"type":"array","items":{"type":"string"}},"applies":{"type":"array","uniqueItems":true,"description":"Default assign and act. Use view only with exclude.","items":{"enum":{"$ps":"ruleUses"}}},"span":{"enum":{"$ps":"ruleSpans"},"description":"Compare across the whole record or only the current round. Default record."},"repeat":{"enum":{"$ps":"ruleRepeats"},"description":"Whether one person may do the same step in a later round. Default allow."}}}}}}}}}
-# @schema {"properties":{"demoPersonas":{"type":"object","description":"Demo only. Let named operators act as synthetic people through the server.","required":["operators","people"],"properties":{"operators":{"type":"string","description":"Declared K2 role whose members may switch. It grants no business access."},"startAs":{"type":"string","description":"Persona selected at first. Omit to start as the signed-in user."},"filterBy":{"type":"object","description":"Native SmartBox only. Object name to the Text field holding the persona name. Screens filter on it.","additionalProperties":{"type":"string"}},"people":{"type":"array","minItems":1,"items":{"type":"object","required":["key","name","title","roles"],"properties":{"key":{"type":"string"},"name":{"type":"string"},"title":{"type":"string"},"roles":{"type":"array","items":{"type":"string"}}}}}}}}}
+# @schema {"properties":{"demoPersonas":{"type":"object","description":"Demo only. Let named operators switch role. Omit people for one stand-in per business role.","required":["operators"],"properties":{"operators":{"type":"string","description":"Declared K2 role whose members may switch. It grants no business access."},"startAs":{"type":"string","description":"First choice, as a shown role name or a persona key. Default is the first one."},"labels":{"type":"object","description":"Optional shown name per role.","additionalProperties":{"type":"string"}},"second":{"type":"array","uniqueItems":true,"description":"Roles that need a second stand-in, such as another reviewer.","items":{"type":"string"}},"includeSelf":{"type":"boolean","description":"Also offer the signed-in user, who holds every role. Default false."},"filterBy":{"type":"object","description":"Native SmartBox only. Object name to the Text field holding the shown role or persona name. Screens filter on it.","additionalProperties":{"type":"string"}},"people":{"type":"array","minItems":1,"description":"Optional named characters in place of roles.","items":{"type":"object","required":["key","name","title","roles"],"properties":{"key":{"type":"string"},"name":{"type":"string"},"title":{"type":"string"},"roles":{"type":"array","items":{"type":"string"}}}}}}}}}
 $c=Read-Document $Path
 if($c.schemaVersion -ne 1 -or $c.code -cnotmatch '^[A-Z]{3,4}$' -or $c.objects -isnot [array] -or !$c.objects.Count -or $c.roles -isnot [array]){
  throw 'Expected v1 data access contract with project code, roles array and objects.'
@@ -130,10 +131,20 @@ foreach($report in $c.reports){
 if($c.PSObject.Properties['demoPersonas']){
  $demo=$c.demoPersonas
  if($demo -isnot [pscustomobject] -or $demo.operators -cnotin $c.roles -or $demo.operators -cin 'Engine','Workflow'){throw 'demoPersonas needs a declared operators role.'}
- if($demo.people -isnot [array] -or !$demo.people.Count){throw 'Add people to demoPersonas.'}
+ if($demo.PSObject.Properties['people']){
+  if($demo.people -isnot [array] -or !$demo.people.Count){throw 'Add people to demoPersonas, or omit people to switch by role.'}
+  if($demo.labels -or $demo.second){throw 'labels and second apply only when switching by role. Omit them with people.'}
+ }else{
+  $business=@($c.roles|Where-Object {$_ -cne $demo.operators -and $_ -cnotin 'Engine','Workflow'})
+  if(!$business.Count){throw 'Declare at least one business role to switch by role.'}
+  if($null -ne $demo.labels -and ($demo.labels -isnot [pscustomobject] -or @($demo.labels.PSObject.Properties|Where-Object {$_.Name -cnotin $business -or $_.Value -isnot [string]}).Count)){throw 'Map labels from declared business roles to shown names.'}
+  if($null -ne $demo.second -and ($demo.second -isnot [array] -or @($demo.second|Where-Object {$_ -cnotin $business}).Count -or @($demo.second|Sort-Object -Unique).Count -ne $demo.second.Count)){throw 'List each role that needs a second stand-in once.'}
+ }
+ if($null -ne $demo.includeSelf -and $demo.includeSelf -isnot [bool]){throw 'Use true or false for includeSelf.'}
+ $choices=@(Get-K2DemoChoices $c)
  $personKeys=@()
  $personNames=@()
- foreach($person in $demo.people){
+ foreach($person in $choices){
   if($person.key -isnot [string] -or $person.key -cnotmatch '^[a-z][a-z0-9-]{0,39}\z' -or $person.key -cin $personKeys){throw 'Use unique lowercase demo persona keys.'}
   $personKeys+=$person.key
   foreach($text in $person.name,$person.title){if($text -isnot [string] -or !$text.Trim() -or $text.Length -gt 80){throw "Add a short name and title for demo persona $($person.key)"}}
@@ -142,7 +153,7 @@ if($c.PSObject.Properties['demoPersonas']){
   if($person.roles -isnot [array] -or @($person.roles|Where-Object {$_ -cnotin $c.roles -or $_ -ceq $demo.operators -or $_ -cin 'Engine','Workflow'}).Count -or
      @($person.roles|Sort-Object -Unique).Count -ne $person.roles.Count){throw "Give demo persona $($person.key) distinct business roles only. Operator and workflow rights stay with real accounts."}
  }
- if($demo.PSObject.Properties['startAs'] -and $demo.startAs -cnotin $personKeys){throw 'startAs must name a demo persona.'}
+ if($demo.PSObject.Properties['startAs'] -and !(Get-K2DemoStart $c $choices)){throw 'startAs must name a role or persona in the switcher.'}
  # Native SmartBox grants follow the signed-in operator. Screens filter by persona there, which is allowed and reported.
  $native=@($c.objects|Where-Object {$_.boundary -cnotin 'ProtectedService','Shared'})
  $filterNames=@()
@@ -155,8 +166,8 @@ if($c.PSObject.Properties['demoPersonas']){
  }
  if($native.Count){
   $open=@($native.name|Where-Object {$_ -cnotin $filterNames})
-  $note="Demo personas on native SmartBox are screen filters. K2 permissions follow the signed-in operator for $($native.name -join ', ')."
-  if($open.Count){$note+=" Every persona sees all rows of $($open -join ', '). Add filterBy for personal records."}
+  $note="The demo switcher on native SmartBox filters screens. K2 permissions follow the signed-in operator for $($native.name -join ', ')."
+  if($open.Count){$note+=" Every role sees all rows of $($open -join ', '). Add filterBy for role or personal records."}
   Write-Warning $note
  }
 }

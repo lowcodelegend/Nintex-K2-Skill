@@ -131,12 +131,12 @@ $workspace=Choice workspace @('auto','personal','operations','pipeline') auto
 if($workspace -eq 'auto'){
  $workspace=if('dashboard' -in $cap -and ('admin' -in $cap -or 'reports' -in $cap)){'operations'}elseif('stages' -in $cap -or 'worklist' -in $cap){'pipeline'}else{'personal'}
 }
-$switcher=Choice roleSwitcher @('off','superusers','personas') off
+$switcher=Choice roleSwitcher @('off','superusers','roles') off
 $languages=Choice languages @('en','en-ar') en
 if($switcher -eq 'superusers' -and ($purpose -ne 'demo' -or $access -ne 'roles')){$checks+='Role preview requires an explicitly scoped role-based demo.'}
-if($switcher -eq 'personas' -and ($purpose -ne 'demo' -or $access -ne 'roles' -or $storage -eq 'existing')){$checks+='Demo personas require a role-based demo with SmartBox or application-owned SQL records.'}
-if($switcher -eq 'personas'){$deps+='Demo personas in the data access contract, one operator account and a second real user for native access checks'}
-if($switcher -eq 'personas' -and $storage -like 'smartbox*'){$deps+='SmartBox personas filter the screens. Give the operator every business role and report native permissions separately.'}
+if($switcher -eq 'roles' -and ($purpose -ne 'demo' -or $access -ne 'roles' -or $storage -eq 'existing')){$checks+='Demo role switching requires a role-based demo with SmartBox or application-owned SQL records.'}
+if($switcher -eq 'roles'){$deps+='demoPersonas in the data access contract, one operator account and a second real user for native access checks'}
+if($switcher -eq 'roles' -and $storage -like 'smartbox*'){$deps+='The SmartBox role switcher filters the screens. Give the operator every business role and report native permissions separately.'}
 if(($switcher -eq 'superusers' -or $languages -ne 'en') -and (!$styled -or $d.customCode -ne $true -or $portability -eq 'definitions-only')){$checks+='Interactive demo tools require approved packaged profile scripts.'}
 $examples=@()
 if($full){
@@ -151,7 +151,7 @@ $suggestions=@()
 if($full -and $mode -eq 'guided'){
  if(!$d.workspace){$suggestions+="Who opens the app most often? Compare the $workspace concept with one other relevant layout."}
  if(!$d.languages){$suggestions+='Which languages and text directions are needed?'}
- if($purpose -eq 'demo' -and $access -eq 'roles' -and !$d.roleSwitcher){$suggestions+='Offer a Superusers-only layout selector, or personas to run every role from one account.'}
+ if($purpose -eq 'demo' -and $access -eq 'roles' -and !$d.roleSwitcher){$suggestions+='Offer a Superusers-only layout selector, or roles to run every role from one account.'}
 }
 $wave=Choice wave $waves native
 if($wave -ne 'native' -and !$d.nativeVerified){$checks+='Verify native wave first'}

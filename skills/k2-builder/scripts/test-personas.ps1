@@ -21,7 +21,7 @@ $source=@'
   "operations":[{"method":"List","action":"read","allow":["Officers"],"caller":"Caller"}]}],
  "participation":[{"object":"DEMO_Permit","steps":["Survey","Decide"],"rules":[
   {"name":"survey-not-decide","kind":"different","steps":["Survey","Decide"]}]}],
- "demoPersonas":{"operators":"Presenters","startAs":"ann","people":[
+ "demoPersonas":{"operators":"Presenters","startAs":"ann","includeSelf":true,"people":[
   {"key":"ann","name":"Ann O'Dell","title":"Officer","roles":["Officers"]},
   {"key":"bo","name":"Bo Lind","title":"Lead","roles":["Leads","Officers"]},
   {"key":"cy","name":"Cy Moss","title":"Applicant","roles":[]}]}}
@@ -34,6 +34,8 @@ try{
   @({param($x) $x.demoPersonas.operators='Nobody'},'operators role'),
   @({param($x) $x.demoPersonas.operators='Engine'},'operators role'),
   @({param($x) $x.demoPersonas.people=@()},'Add people'),
+  @({param($x) $x.demoPersonas|Add-Member second @('Leads')},'only when switching by role'),
+  @({param($x) $x.demoPersonas.includeSelf='yes'},'includeSelf'),
   @({param($x) $x.demoPersonas.people[1].key='ann'},'unique lowercase'),
   @({param($x) $x.demoPersonas.people[1].key='B:o'},'unique lowercase'),
   @({param($x) $x.demoPersonas.people[1].title=' '},'name and title'),
@@ -56,16 +58,16 @@ try{
  Save $x
  & $check $path -Quiet
  Reject {& $render $path} 'no demoPersonas'
- $design=@{scope='application';purpose='demo';access='roles';storage='sql';roleSwitcher='personas'}
+ $design=@{scope='application';purpose='demo';access='roles';storage='sql';roleSwitcher='roles'}
  $r=& $resolve $design
- if($r.roleSwitcher -cne 'personas' -or @($r.pending|Where-Object {$_ -match 'personas|profile scripts'}).Count){throw 'Personas should need no profile script.'}
+ if($r.roleSwitcher -cne 'roles' -or @($r.pending|Where-Object {$_ -match 'role switching|profile scripts'}).Count){throw 'Personas should need no profile script.'}
  foreach($change in @{purpose='production'},@{access='shared'},@{storage='existing'}){
   $bad=$design.Clone()
   foreach($key in $change.Keys){$bad[$key]=$change[$key]}
-  if(!@((& $resolve $bad).pending|Where-Object {$_ -match 'Demo personas'}).Count){throw "Accepted personas with $($change.Values)"}
+  if(!@((& $resolve $bad).pending|Where-Object {$_ -match 'Demo role switching'}).Count){throw "Accepted personas with $($change.Values)"}
  }
  # Native SmartBox is allowed. It reports filtered and open objects and checks the field.
- if(@((& $resolve (@{scope='application';purpose='demo';access='roles';storage='smartbox';roleSwitcher='personas'})).pending|Where-Object {$_ -match 'personas'}).Count){throw 'SmartBox personas should be allowed.'}
+ if(@((& $resolve (@{scope='application';purpose='demo';access='roles';storage='smartbox';roleSwitcher='roles'})).pending|Where-Object {$_ -match 'role switching'}).Count){throw 'SmartBox personas should be allowed.'}
  $box=$source|ConvertFrom-Json
  $box.PSObject.Properties.Remove('participation')
  $box|Add-Member singleClaimantPilot $true
@@ -73,7 +75,7 @@ try{
  $box.demoPersonas|Add-Member filterBy ([pscustomobject]@{DEMO_Job='AssignedTo'})
  Save $box
  $note=& $check $path -Quiet 3>&1|Out-String
- if($note -notmatch 'screen filters' -or $note -notmatch 'all rows of DEMO_Topic\.'){throw "Expected a SmartBox notice. $note"}
+ if($note -notmatch 'filters screens' -or $note -notmatch 'all rows of DEMO_Topic\.'){throw "Expected a SmartBox notice. $note"}
  Reject {& $render $path 3>$null} 'needs no persona SQL'
  $boxFile=Join-Path $dir 'box.json'
  $model=@{smartObjects=@('Job','Topic'|ForEach-Object {@{systemName="DEMO_$_";properties=@(@{name='Id';key=$true},@{name='AssignedTo'})}})}
@@ -82,6 +84,30 @@ try{
  $model.smartObjects[0].properties[1].name='Other'
  $model|ConvertTo-Json -Depth 9|Set-Content $boxFile
  Reject {& $check $path -Stage SmartBox -Manifest $boxFile -Quiet 3>$null} 'Missing SmartBox field AssignedTo'
+ # Roles are the default. Stand-ins follow the contract order and never include operator or engine rights.
+ $byRole=$source|ConvertFrom-Json
+ $byRole.demoPersonas=[pscustomobject]@{operators='Presenters';second=@('Officers');labels=[pscustomobject]@{Officers='Site officer'}}
+ Save $byRole
+ & $check $path -Quiet
+ $roleSql=& $render $path -Prefix '#'
+ $names=[regex]::Matches($roleSql,"DemoPersona VALUES\(N'([^']+)',\d+,N'([^']+)'")|ForEach-Object {$_.Groups[1].Value+'='+$_.Groups[2].Value}
+ if(($names -join ',') -cne 'officers=Site officer,officers-2=Site officer 2,leads=Leads' -or $roleSql -notmatch "VALUES\(1,0,NULL,N'officers',0\)"){throw "Unexpected role choices $names"}
+ $roleCases=@(
+  @({param($d) $d.second=@('Engine')},'second stand-in'),
+  @({param($d) $d.labels=[pscustomobject]@{Nobody='X'}},'labels'),
+  @({param($d) $d.labels=[pscustomobject]@{Officers='Leads'}},'different names'),
+  @({param($d) $d|Add-Member startAs 'Presenters'},'startAs')
+ )
+ foreach($case in $roleCases){
+  $x=$byRole|ConvertTo-Json -Depth 30|ConvertFrom-Json
+  & $case[0] $x.demoPersonas
+  Save $x
+  Reject {& $check $path -Quiet} $case[1]
+ }
+ $x=$byRole|ConvertTo-Json -Depth 30|ConvertFrom-Json
+ $x.demoPersonas|Add-Member startAs 'Site officer 2'
+ Save $x
+ if((& $render $path) -notmatch "NULL,N'officers-2',0"){throw 'Expected the chosen starting role.'}
  # A solution must state personas in both its design and its contract. Uses the shipped SQL example, data only.
  $app=Join-Path $dir 'app'
  Copy-Item "$PSScriptRoot/../assets/examples/expense-claim" $app -Recurse
@@ -100,17 +126,17 @@ try{
   $contract=[ordered]@{schemaVersion=1;code='EXP';roles=@('Officers','Presenters');objects=$objects}
   if($mode -in 'both','contract'){$contract.demoPersonas=@{operators='Presenters';people=@(@{key='ann';name='Ann';title='Officer';roles=@('Officers')})}}
   $contract|ConvertTo-Json -Depth 30|Set-Content "$app/k2-data-access.json" -Encoding UTF8
-  $solution|Add-Member applicationDesign @{scope='data';futureApp='no';purpose='demo';access='roles';storage='sql';roleSwitcher=$(if($mode -in 'both','design'){'personas'}else{'off'})} -Force
+  $solution|Add-Member applicationDesign @{scope='data';futureApp='no';purpose='demo';access='roles';storage='sql';roleSwitcher=$(if($mode -in 'both','design'){'roles'}else{'off'})} -Force
   $solution|ConvertTo-Json -Depth 30|Set-Content "$app/solution-manifest.json" -Encoding UTF8
   $lines=[Collections.Generic.List[string]]::new()
   $ok=$true
   try{& "$PSScriptRoot/k2build.ps1" validate -Manifest "$app/solution-manifest.json" *>&1|ForEach-Object {$lines.Add([string]$_)}}catch{$ok=$false;$lines.Add($_.Exception.Message)}
-  $flagged=($lines -join ' ') -match 'Demo personas need both'
+  $flagged=($lines -join ' ') -match 'Demo role switching needs both'
   if($ok -ne ($mode -in 'both','neither') -or $flagged -eq $ok){throw "Unexpected solution result for $mode. $($lines -join ' ')"}
  }
  Save $valid
  $text=& $render $path
- if($text -notmatch 'CREATE PROCEDURE \[DEMO\]\.ResolveActor' -or $text -notmatch 'DemoSetting VALUES\(1,0,NULL'){throw 'Expected a disabled project module.'}
+ if($text -notmatch 'CREATE PROCEDURE \[DEMO\]\.ResolveActor' -or $text -notmatch 'DemoSetting VALUES\(1,0,NULL,N''ann'',1\)'){throw 'Expected a disabled project module.'}
  $live='SQL not run'
  if($SqlServer){
   $sql=$text.Replace('[DEMO].','#')+(& "$PSScriptRoot/New-K2ParticipationSql.ps1" $path -Prefix '#')+@'
@@ -182,7 +208,25 @@ PRINT 'SQL PASS';
   [IO.File]::WriteAllText($sqlFile,$sql)
   $out=& sqlcmd -E -C -S $SqlServer -d tempdb -b -I -i $sqlFile 2>&1
   if($LASTEXITCODE -or "$out" -notlike '*SQL PASS*'){throw "SQL persona checks failed. $out"}
+  $roleTest=$roleSql+@'
+SET NOCOUNT ON;
+DECLARE @Ops nvarchar(100)=N'<values><value>K2:Pat</value></values>',@A nvarchar(256),@P nvarchar(40),@I bit,@R nvarchar(max),@Seen int=0;
+EXEC #SetDemoPersonas 1,'K2:Pat';
+CREATE TABLE #Header(Persona nvarchar(40),Name nvarchar(80),Title nvarchar(80),Actor nvarchar(256),Selected bit);
+INSERT #Header EXEC #ListPersonas 'K2:Pat',@Ops;
+IF (SELECT COUNT(*) FROM #Header)<>3 OR EXISTS(SELECT 1 FROM #Header WHERE Persona='') OR (SELECT Name FROM #Header WHERE Selected=1)<>'Site officer' THROW 51999,'Role choices',1;
+BEGIN TRY EXEC #SelectPersona 'K2:Pat',@Ops,''; END TRY BEGIN CATCH SET @Seen=ERROR_NUMBER(); END CATCH
+IF @Seen<>51022 THROW 51999,'All roles view was offered',1;
+EXEC #SelectPersona 'K2:Pat',@Ops,'leads';
+EXEC #ResolveActor 'K2:Pat',@Ops,NULL,@A OUTPUT,@P OUTPUT,@I OUTPUT;
+EXEC #EffectiveRoster @P,'Officers',@Ops,@R OUTPUT;
+IF @A<>'DEMO:leads' OR @R LIKE '%leads%' OR @R NOT LIKE '%DEMO:officers</value><value>DEMO:officers-2%' THROW 51999,'Role rights',1;
+PRINT 'ROLE PASS';
+'@
+  [IO.File]::WriteAllText($sqlFile,$roleTest)
+  $out=& sqlcmd -E -C -S $SqlServer -d tempdb -b -I -i $sqlFile 2>&1
+  if($LASTEXITCODE -or "$out" -notlike '*ROLE PASS*'){throw "SQL role checks failed. $out"}
   $live='SQL rules passed'
  }
- "PASS demo persona defaults, design limits, SmartBox filters, solution agreement, $($cases.Count) invalid contracts and rendering. $live"
+ "PASS role switching, named personas, design limits, SmartBox filters, solution agreement, $($cases.Count+$roleCases.Count) invalid contracts and rendering. $live"
 }finally{Remove-Item -LiteralPath $dir -Recurse}
