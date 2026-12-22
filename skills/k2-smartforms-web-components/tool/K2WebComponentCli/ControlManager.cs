@@ -90,7 +90,7 @@ namespace K2WebComponentCli
         // can reference an unplaced control without adding any dependency row.
         private void CheckProfileLinks(string tag, bool changing)
         {
-            var matches = 0;
+            var matches = 0; var approved = 0;
             var query = new System.Text.RegularExpressions.Regex(@"(?:[?&]|&amp;)controlName=" +
                 System.Text.RegularExpressions.Regex.Escape(tag) + @"(?:[&#]|$)",
                 System.Text.RegularExpressions.RegexOptions.IgnoreCase |
@@ -111,6 +111,10 @@ namespace K2WebComponentCli
                             .Count(file => query.IsMatch(Uri.UnescapeDataString(file.Url ?? string.Empty)));
                         if (links == 0) continue;
                         matches += links;
+                        // Only the unplaced asset carrier of the same project may be revised under its own live profile.
+                        if (changing && _options.LinkedProfile == item.Guid && !item.IsCheckedOut && tag.EndsWith("-profile-assets", StringComparison.Ordinal) &&
+                            string.Equals(item.Name, tag.Substring(0, tag.Length - "-profile-assets".Length) + ".Workspace", StringComparison.OrdinalIgnoreCase))
+                            approved += links;
                         Console.WriteLine("StyleProfile [{0}] v{1} checkout={2} links={3}", item.Guid, item.Version, item.IsCheckedOut, links);
                     }
                 }
@@ -120,8 +124,10 @@ namespace K2WebComponentCli
                 }
             }
             Console.WriteLine("Visible Style Profile links={0}", matches);
-            if (changing && matches != 0)
-                throw new CliException("Style Profiles reference this control. Switch or detach every link before replacing or removing its files.");
+            if (changing && _options.LinkedProfile.HasValue && approved == 0)
+                throw new CliException("--linked-profile must be the checked-in Style Profile of the same project that uses this asset carrier.");
+            if (changing && matches != approved)
+                throw new CliException("Style Profiles reference this control. Switch or detach every link before replacing or removing its files. To revise a project asset carrier, name its own profile with --linked-profile.");
         }
 
         private void CheckDependencies(SmartObjectClientServer server, DataRow row, bool updating)

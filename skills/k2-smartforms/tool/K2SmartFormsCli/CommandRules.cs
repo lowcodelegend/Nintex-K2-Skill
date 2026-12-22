@@ -32,6 +32,7 @@ namespace K2SmartFormsCli
                 throw new CliException("Check command panels, data boundaries, outputs and unique triggers on "+f.Name);
             panels.AddRange(views.Where(v=>names.Contains(v.Name) && v.CommandPanel!=null && v.CommandPanel.Method=="Toolbar"));
             var buttons=panels.SelectMany(v=>PanelControls(v)).Where(c=>c.Kind=="Button").Select(c=>c.Name).ToList();
+            var pickers=panels.SelectMany(v=>PanelControls(v)).Where(c=>c.Kind=="DropDown").Select(c=>c.Name).ToList();
             var missing=buttons.Where(n=>!flow.Rules.Any(r=>r.Source==n)).ToList();
             if(missing.Count>0)
                 throw new CliException(f.Name+" commandFlow.rules missing button sources "+String.Join(", ",missing.Take(12))+".");
@@ -82,6 +83,11 @@ namespace K2SmartFormsCli
                widgets.Any(c=>(c.VisibleWhen!=null&&!targets.Contains(c.VisibleWhen))||(c.EnabledWhen!=null&&!targets.Contains(c.EnabledWhen))))
                 throw new CliException(f.Name+" must bind outputs, visibleWhen and enabledWhen to existing controls or variables.");
             CheckDeferred(f,views,panels);
+            var texts=panels.SelectMany(v=>v.HiddenVariables).Where(h=>h.DataType=="Text").Select(h=>h.Name).ToList();
+            foreach(var rule in flow.Rules.Where(r=>r.Current!=null || pickers.Contains(r.Source)))
+                if(!pickers.Contains(rule.Source) || !texts.Contains(rule.Current??"") || flow.Outputs.ContainsValue(rule.Current))
+                    throw new CliException(f.Name+" commandFlow.rules["+rule.Source+"] "+(pickers.Contains(rule.Source)?
+                        "needs current, a Text hidden variable that no output fills directly. Without it the rule repeats each time a rule fills the DropDown.":"accepts current only for a DropDown."));
             foreach(var rule in flow.Rules)
             {
                 var list=views.FirstOrDefault(v=>v.Name==rule.Source && names.Contains(v.Name) && v.Type=="list");
@@ -109,8 +115,9 @@ namespace K2SmartFormsCli
                 CheckSmartBoxRule(f,views,rule,panels,targets,buttons,valid);
                 if(!string.IsNullOrEmpty(rule.Verb) && !System.Text.RegularExpressions.Regex.IsMatch(rule.Verb,@"\A[A-Za-z]{2,24}\z"))
                     throw new CliException("Use a fixed command verb on "+f.Name);
-                if(rule.Navigate!=null && (rule.Source=="Init" || !buttons.Contains(rule.Source) || rule.Verb!=null ||
-                   rule.Start || rule.Confirm || rule.ShowTab!=null || rule.Navigate==f.Name ||
+                // The page is replaced, so nothing else on it may be left to show or refresh.
+                if(rule.Navigate!=null && (!(buttons.Contains(rule.Source) || pickers.Contains(rule.Source)) ||
+                   rule.ShowTab!=null || rule.Refresh.Count!=0 ||
                    !rule.Navigate.StartsWith(f.Name.Split('.')[0]+".",StringComparison.Ordinal) ||
                    !forms.Any(g=>g.Name==rule.Navigate)))throw new CliException("Link only to a declared local Form.");
                 if(rule.HideTabs==null || rule.RevealTabs==null || rule.HideTabs.Intersect(rule.RevealTabs).Any() ||
@@ -123,7 +130,7 @@ namespace K2SmartFormsCli
                    (rule.Confirm && (!flow.Task||!new[]{"Approve","Reject","Return","Complete",null}.Contains(rule.Verb))) ||
                    ((rule.Start || flow.Task)&&string.IsNullOrWhiteSpace(flow.Process)) ||
                    (flow.Task && string.IsNullOrWhiteSpace(flow.Activity)) ||
-                   !(buttons.Contains(rule.Source) || rule.Source=="Init" ||
+                   !(buttons.Contains(rule.Source) || pickers.Contains(rule.Source) || rule.Source=="Init" ||
                       views.Any(v=>names.Contains(v.Name)&&v.Name==rule.Source&&v.Type=="list")))
                     throw new CliException("Unexpected command, workflow or trigger on "+f.Name+"/"+rule.Source);
                 CheckPanelAction(rule,f.Name);
@@ -155,6 +162,41 @@ namespace K2SmartFormsCli
                 catch(CliException e) {if(e.Message.Contains("T.Home/"+trigger))continue;throw;}
                 throw new Exception("Validation accepted an empty panel rule for "+trigger);
             }
+        }
+
+        internal static void TestPanelSources()
+        {
+            var bar=new ViewDefinition{Name="T.Bar",Type="capture",SmartObject="T_Command",Responsive=true,CommandPanel=new CommandPanel{Method="Execute"}};
+            bar.CommandPanel.Rows.Add(new PanelRow{Cells=new List<PanelControl>{
+                new PanelControl{Name="ddlRole",Kind="DropDown",Label="View as",Choices=new List<string>{"One","Two"}},
+                new PanelControl{Name="txtNote",Kind="TextBox",Label="Note"},new PanelControl{Name="btnHome",Kind="Button",Label="Home"}}});
+            bar.HiddenVariables.Add(new HiddenVariableDefinition{Name="dlbRole",DataType="Text"});
+            var form=new FormDefinition{Name="T.Home",Views=new List<string>{"T.Bar"},CommandFlow=new CommandFlow{View="T.Bar"}};
+            form.CommandFlow.Outputs["RoleName"]="ddlRole";
+            var change=new CommandRule{Source="ddlRole",Verb="SwitchRole",Navigate="T.Home",Current="dlbRole"};
+            change.Inputs["TextIn"]="ddlRole";
+            form.CommandFlow.Rules.Add(new CommandRule{Source="Init",Verb="New"});
+            form.CommandFlow.Rules.Add(change);
+            form.CommandFlow.Rules.Add(new CommandRule{Source="btnHome",Navigate="T.Home"});
+            Action check=()=>CheckCommands(form,new[]{bar},new[]{form});
+            check();
+            foreach(var bad in new Action[]{()=>change.Source="txtNote",()=>change.Current=null,()=>change.Current="txtNote",()=>form.CommandFlow.Rules[2].Current="dlbRole",()=>change.Navigate="X.Home",()=>change.Refresh["T.Bar"]=""})
+            {
+                bad();
+                var refused=false;
+                try{check();}catch(CliException){refused=true;}
+                if(!refused)throw new Exception("Validation accepted a bad DropDown rule.");
+                change.Source="ddlRole";change.Current="dlbRole";form.CommandFlow.Rules[2].Current=null;change.Navigate="T.Home";change.Refresh.Clear();
+            }
+            var picker=new PanelReference{Id=Id(),Instance=Id(),Name="ddlRole"};
+            var known=new PanelReference{Id=Id(),Instance=Id(),Name="dlbRole"};
+            var handler=new XElement("Handler",new XElement("Actions"));
+            ChangedOnly(handler.Element("Actions"),picker,known,false,"ddlRole");
+            ChangedOnly(handler.Element("Actions"),picker,known,true,"ddlRole");
+            handler.Element("Conditions").Remove();
+            var missed=false;
+            try{ChangedOnly(handler.Element("Actions"),picker,known,true,"ddlRole");}catch(CliException){missed=true;}
+            if(!missed)throw new Exception("Verification missed an unguarded DropDown rule.");
         }
 
         // Advanced SmartObjects can map an underlying string parameter to a File property.
@@ -258,6 +300,16 @@ namespace K2SmartFormsCli
             }
             return action;
         }
+        static XElement OpenForm(string runtime,string form)
+        {
+            var path=new Uri(runtime.TrimEnd('/')+"/Form/"+Uri.EscapeDataString(form)+"/").AbsoluteUri;
+            if(new Uri(path).Scheme!=Uri.UriSchemeHttps || !string.IsNullOrEmpty(new Uri(path).UserInfo))throw new CliException("Expected the trusted HTTPS Runtime.");
+            var url=new XElement("Parameter",A("SourceID","Sources"),A("SourceType","Value"),A("TargetID","BaseURL"),
+                A("TargetName","BaseURL"),A("TargetType","Value"),new XElement("SourceValue",new XAttribute(XNamespace.Xml+"space","preserve"),
+                new XElement("Source",A("SourceType","Value"),path)));
+            return CommandAction("Navigate",null,new XElement("Properties",P("Url","baseURL"),P("Target","_self"),P("Location","State")),
+                new XElement("Parameters",url));
+        }
         static string CommandAttr(XElement el,string key)
         {
             return el.Elements("Properties").Elements("Property").Where(p=>(string)p.Element("Name")==key).Select(p=>(string)p.Element("Value")).FirstOrDefault();
@@ -285,6 +337,21 @@ namespace K2SmartFormsCli
                 }
             }
             if(!init && live.Count!=expected.Count)throw new CliException("Unexpected additional action on "+label);
+        }
+        static void ChangedOnly(XElement actions,PanelReference picker,PanelReference known,bool verify,string label)
+        {
+            Func<PanelReference,XElement> item=c=>new XElement("Item",A("SourceType","Control"),A("SourceID",c.Id),A("SourceInstanceID",c.Instance),
+                A("SourceName",c.Name),A("SourceDisplayName",c.Name),A("DataType","Text"));
+            var test=new XElement("And",new XElement("IsNotBlank",item(known)),new XElement("NotEquals",item(picker),item(known)));
+            if(!verify)
+            {
+                actions.AddBeforeSelf(new XElement("Conditions",Rule("Condition",new XElement("Properties",P("Location","Form"),
+                    P("Name","AdvancedCondition")),new XElement("Expressions",test))));
+                return;
+            }
+            Func<XElement,IEnumerable<string>> shape=x=>x.Descendants("Item").Select(i=>i.Parent.Name.LocalName+" "+(string)i.Attribute("SourceID")+" "+(string)i.Attribute("SourceInstanceID"));
+            var live=actions.Parent.Element("Conditions");
+            if(live==null || !shape(live).SequenceEqual(shape(test)))throw new CliException("Missing check for a real change on "+label+".");
         }
         internal static string Commands(string xml,FormDefinition spec,IEnumerable<ViewDefinition> all,FormsManager manager,string runtime,bool verify)
         {
@@ -351,7 +418,8 @@ namespace K2SmartFormsCli
                 }
                 else
                 {
-                    var type=list?"View":"Control";var trigger=list?"ListClick":"OnClick";
+                    var type=list?"View":"Control";
+                    var trigger=list?"ListClick":panels.Any(c=>c.Name==entry.Source && c.Kind=="DropDown")?"OnChange":"OnClick";
                     var ev=events.Elements("Event").SingleOrDefault(e=>(string)e.Attribute("Type")=="User" &&
                         (string)e.Attribute("SourceType")==type && (string)e.Attribute("InstanceID")==source.Instance &&
                         (string)e.Attribute("SourceID")==source.Id && (string)e.Element("Name")==trigger);
@@ -360,7 +428,7 @@ namespace K2SmartFormsCli
                         ev=Rule("Event",A("Type","User"),A("SourceID",source.Id),A("SourceType",type),A("InstanceID",source.Instance),
                             A("SourceName",source.Name),A("SourceDisplayName",source.Name),new XElement("Name",trigger),
                             new XElement("Properties",P("ViewID",source.View),P("Location",spec.Name),
-                              P("RuleFriendlyName","When "+source.Name+" is selected")),
+                              P("RuleFriendlyName","When "+source.Name+(trigger=="OnChange"?" is changed":" is selected"))),
                             new XElement("Handlers",Rule("Handler",new XElement("Properties",
                                 P("HandlerName","IfLogicalHandler"),P("Location","form")),new XElement("Actions"))));
                         events.Add(ev);
@@ -371,6 +439,7 @@ namespace K2SmartFormsCli
                     actions=handlers[0].Element("Actions");
                     if(!verify && actions.HasElements)throw new CliException("Command would replace a live event on "+entry.Source);
                 }
+                if(entry.Current!=null)ChangedOnly(actions,source,field(entry.Current),verify,entry.Source);
                 var plan=new List<XElement>();
                 Func<string,XElement> input=value=>{
                     if(value.StartsWith("#"))return Literal(value.Substring(1));
@@ -413,6 +482,10 @@ namespace K2SmartFormsCli
                     foreach(var pair in flow.Outputs)
                     {
                         var target=field(pair.Value);
+                        // Fill the known value first, so the change event that follows finds nothing to do.
+                        foreach(var known in flow.Rules.Where(r=>r.Current!=null && r.Source==pair.Value).Select(r=>field(r.Current)))
+                            results.Add(new XElement("Result",A("SourceType","ObjectProperty"),A("SourceID",pair.Key),A("SourceName",pair.Key),
+                                A("TargetInstanceID",known.Instance),A("TargetType","Control"),A("TargetID",known.Id)));
                         results.Add(new XElement("Result",A("SourceType","ObjectProperty"),A("SourceID",pair.Key),A("SourceName",pair.Key),
                             A("TargetInstanceID",target.Instance),A("TargetType","Control"),A("TargetID",target.Id)));
                     }
@@ -514,16 +587,7 @@ namespace K2SmartFormsCli
                     var panel=form.Element("Panels").Elements("Panel").Single(p=>(string)p.Element("Name")==entry.ShowTab);
                     plan.Add(FormLayoutDefinition.BuildTabFocusAction(XNamespace.None,(string)panel.Attribute("ID"),entry.ShowTab));
                 }
-                if(entry.Navigate!=null)
-                {
-                    var path=new Uri(runtime.TrimEnd('/')+"/Form/"+Uri.EscapeDataString(entry.Navigate)+"/").AbsoluteUri;
-                    if(new Uri(path).Scheme!=Uri.UriSchemeHttps || !string.IsNullOrEmpty(new Uri(path).UserInfo))throw new CliException("Expected the trusted HTTPS Runtime.");
-                    var url=new XElement("Parameter",A("SourceID","Sources"),A("SourceType","Value"),A("TargetID","BaseURL"),
-                        A("TargetName","BaseURL"),A("TargetType","Value"),new XElement("SourceValue",new XAttribute(XNamespace.Xml+"space","preserve"),
-                        new XElement("Source",A("SourceType","Value"),path)));
-                    plan.Add(CommandAction("Navigate",null,new XElement("Properties",P("Url","baseURL"),P("Target","_self"),P("Location","State")),
-                        new XElement("Parameters",url)));
-                }
+                if(entry.Navigate!=null)plan.Add(OpenForm(runtime,entry.Navigate));
                 if(plan.Count==0)
                 {
                     if(init && flow.SmartBox && !flow.Task)continue;

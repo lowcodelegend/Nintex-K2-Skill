@@ -1707,3 +1707,43 @@ Reviewed the open items K2L-0005, K2L-0008, K2L-0011, K2L-0013, K2L-0113, K2L-01
 - Disposition: upstream-docs-pr
 - Evidence: A signed-in expense claimant saw the app title twice and a selection action on a separate tab from the draft list. A reviewer saw the Worklist label repeated and a generic empty message. Both Forms loaded before the workflow passed deployment.
 - Acceptance: Start with one app identity, put row actions near the rows, and check empty states and selection context on desktop and phone. Use the app brief to choose a layout. Ask consequential design questions interactively and record chosen defaults for unattended runs.
+
+### K2L-0152 - Review rendered pages before handover
+
+- Owner: $k2-builder
+- Status: proposed
+- Disposition: upstream-docs-pr
+- Evidence: A demo app passed its functional checks but was rejected on sight. Screenshots then exposed cut-off text, empty cards, contradictory figures, misaligned numbers and a thin About page. The existing About guidance had not been opened.
+- Acceptance: Before handover capture every page for every role at desktop and phone width, including an empty list, a new record, an overdue record and a refused page. Follow the About path literally against the sample data.
+
+### K2L-0153 - Keep demo identity out of business records
+
+- Owner: $k2-builder and $k2-smartforms
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: The persona guidance told builders to print the demo identity in history. The owner wanted the header switcher as the only sign. K2 also fired the drop-down change when the page filled it, which changed role again.
+- Acceptance: Show only the actor on screen. Accept a DropDown rule source only with a current-value guard. Check one page load, one reload after a change and no write on opening.
+
+### K2L-0154 - Generic layout for apps with several pages
+
+- Owner: $k2-style-profiles
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: Styling was tied to one generated workspace. Moving native rows into columns left lists hidden, because K2 sizes Views through their original parents. Chart text is sized against a small root.
+- Acceptance: Derive the layout from the Forms manifest with optional choices. Keep native rows in place. Refuse unknown names. Pass on a second app with different forms before calling it general.
+
+### K2L-0155 - Revise live profile assets safely
+
+- Owner: $k2-smartforms-web-components and $k2-style-profiles
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: The control tool refused every update while a Style Profile linked to the carrier, so a small CSS correction needed a detach. Five live revisions then succeeded with a named profile.
+- Acceptance: Allow a revision only for an unplaced project carrier, its own checked-in profile, an exact control ID and a backup. Keep any other linked profile blocking. Pages are unstyled between the two updates. Test refusal with a wrong profile.
+
+### K2L-0156 - Read the test account from its session and grant start rights to roles
+
+- Owner: $k2-builder and $k2-workflows
+- Status: proposed
+- Disposition: upstream-code-pr
+- Evidence: A tester's account name was assumed and a role went briefly to the wrong user before being removed. The same trial showed that the rights file names one start user, so other employees could save but not submit.
+- Acceptance: Read the signed-in FQN from the session before any grant and refuse any other account. Let start rights name a K2 role. Prove submission by a second user who holds only that role.

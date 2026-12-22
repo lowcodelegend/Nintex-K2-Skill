@@ -1,0 +1,283 @@
+/* k2style: designer-guard */
+(function () {
+  "use strict";
+  var html = document.documentElement;
+  var application = "__CODE__";
+  var options = __OPTIONS__;
+  if (html.matches(".designer,[data-designer=true]") || window.self !== window.top) return;
+  var route = /^\/Runtime\/(?:Runtime\/)?Form\/([^/]+)\/?$/i.exec(location.pathname);
+  var page = route && decodeURIComponent(route[1]).toLowerCase();
+  page = options.forms.find(function (name) { return name.toLowerCase() === page; });
+  if (!page) return;
+  page = page.toLowerCase();
+  var once = "k2Shell" + application;
+  if (Object.prototype.hasOwnProperty.call(window, once)) return;
+  Object.defineProperty(window, once, { value: true });
+  var stop = Date.now() + 20000;
+
+  function start() {
+    if (html.matches(".designer,[data-designer=true]")) return;
+    var found = document.querySelectorAll(".runtime-content > .runtime-form");
+    if (found.length !== 1) {
+      if (Date.now() < stop) setTimeout(start, 100);
+      return;
+    }
+    var form = found[0], queued = false;
+    var sizes = new ResizeObserver(function (entries) { entries.forEach(function (entry) { span(entry.target); }); });
+    // Native K2 controls keep their events, bindings and visibility. This script labels them
+    // for the stylesheet, lifts the header above the tabs and hides Views that have nothing to show.
+    function set(el, key, value) { if (el && el.dataset[key] !== value) el.dataset[key] = value; }
+    function flag(el, key, on) { if (el && el.hasAttribute("data-" + key) !== on) el.toggleAttribute("data-" + key, on); }
+    function text(el) { return el ? el.textContent.trim() : ""; }
+    function make(tag, name, parent, value) {
+      var el = document.createElement(tag);
+      el.dataset.shell = name;
+      if (value) el.textContent = value;
+      if (parent) parent.appendChild(el);
+      return el;
+    }
+
+    function shellHeader() {
+      var title = form.querySelector('[name="dlbApplicationTitle"]');
+      var view = title && title.closest(".view");
+      if (!view) return;
+      if (view.parentElement !== form) {
+        var origin = view.closest(".row");
+        if (!origin || origin.querySelectorAll(".view").length !== 1) return;
+        set(origin, "shellOrigin", "");
+        form.prepend(view);
+      }
+      set(view, "shellHeader", application);
+      set(title, "mark", options.mark);
+      if (!title.hasAttribute("role")) title.setAttribute("role", "banner");
+      view.querySelectorAll(".root-table > .editor-cell").forEach(function (cell) {
+        var control = cell.querySelector(":scope > .SFC:not([name$=' caption']), :scope > .input-control");
+        var name = control && control.getAttribute("name");
+        if (control === title) set(cell, "part", "title");
+        else if (control && control.matches("a")) {
+          set(cell, "part", "nav");
+          var here = options.links[name] === page;
+          if (here && !control.hasAttribute("aria-current")) control.setAttribute("aria-current", "page");
+        } else if (cell.querySelector(":scope > .select-box")) set(cell, "part", "switch");
+        else if (control && control.matches("[class*=DataLabel]")) set(cell, "part", "person");
+      });
+    }
+
+    function heading() {
+      var words = options.pages[page];
+      if (!words || form.querySelector('[data-shell="heading"]')) return;
+      var box = make("div", "heading");
+      var title = make("h1", "title", box, words.title);
+      title.tabIndex = -1;
+      if (words.intro) make("p", "intro", box, words.intro);
+      var header = form.querySelector("[data-shell-header]");
+      if (header) header.after(box); else form.prepend(box);
+    }
+
+    function rowsOf(grid) {
+      return Array.from(grid.querySelectorAll(".grid-content-table tr")).filter(function (tr) {
+        return tr.querySelector(".runtime-list-item") && !tr.classList.contains("empty-grid") && !tr.classList.contains("action-row");
+      });
+    }
+
+    function tone(property, value) {
+      var custom = options.tones[property] && options.tones[property][value];
+      if (custom) return custom;
+      if (/^(0|)$/.test(value)) return "quiet";
+      if (/overdue|late|missed|reject|fail|alerted/i.test(value)) return "bad";
+      if (/return|changes requested|waiting|on hold|due soon/i.test(value)) return "warn";
+      if (/^(on time|met|complete|completed|closed|decided|approved|delivered|resolved|done)$/i.test(value)) return "good";
+      if (/progress|active|submitted|review|open|planned/i.test(value)) return "live";
+      return "quiet";
+    }
+
+    function list(grid, spec, view) {
+      var heads = Array.from(grid.querySelectorAll(".grid-column-header-table tr:first-child > td"));
+      var visible = heads.map(function (td) { return text(td.querySelector(".grid-column-header-text")); });
+      var names = visible.map(function (caption) { return spec.columns[caption] || ""; });
+      var weights = names.map(function (n, i) {
+        return heads[i].classList.contains("hidden") ? 0 : options.weights[n] || (options.wide.indexOf(n) >= 0 ? 30 : options.narrow.indexOf(n) >= 0 ? 10 : 15);
+      });
+      var total = weights.reduce(function (a, b) { return a + b; }, 0);
+      grid.querySelectorAll(".grid-column-header-table colgroup,.grid-content-table colgroup").forEach(function (group) {
+        Array.from(group.children).forEach(function (col, i) {
+          var width = weights[i] ? (100 * weights[i] / total).toFixed(2) + "%" : "";
+          if (width && col.dataset.w !== width) { col.style.width = width; col.dataset.w = width; }
+        });
+      });
+      var rows = rowsOf(grid);
+      rows.forEach(function (tr) {
+        Array.from(tr.children).forEach(function (td, i) {
+          if (td.querySelector(".grid-content-cell.numeric")) flag(heads[i], "number", true);
+          if (weights[i] === 0) { flag(td, "gone", true); if (names[i]) set(td, "col", names[i]); return; }
+          if (!names[i]) return;
+          set(td, "col", names[i]);
+          set(td, "label", visible[i]);
+          if (options.pills.indexOf(names[i]) >= 0) {
+            var item = td.querySelector(".runtime-list-item"), value = text(item);
+            set(td, "tone", value ? tone(names[i], value) : "none");
+          }
+        });
+        if (view.dataset.kind === "steps") {
+          var state = tr.querySelector('[data-col="' + spec.status + '"]');
+          set(tr, "tone", state ? state.dataset.tone : "quiet");
+        }
+      });
+      var loaded = grid.querySelector(".grid-content-table") && !grid.querySelector(".grid-body .loader");
+      flag(view, "no-rows", !!loaded && !rows.length);
+      // A single page needs no pager.
+      var page = grid.querySelector(".grid-paging-control input");
+      flag(view, "one-page", rows.length < spec.size && (!page || Number(page.value) <= 1));
+      if (spec.empty) {
+        var note = view.querySelector('[data-shell="empty"]');
+        if (!note) { note = make("p", "empty", null, spec.empty); grid.after(note); }
+      }
+    }
+
+    // A K2 grid cell keeps its place even when its control is hidden. Flow the cells instead.
+    function panel(view) {
+      var shown = false, leads = 0;
+      view.querySelectorAll(".root-table").forEach(function (table) {
+        var columns = (table.style.gridTemplateColumns || "").trim().split(/\s+/).length || 1;
+        table.querySelectorAll(":scope > .editor-cell").forEach(function (cell) {
+          if (cell.querySelector(':scope > [name="tblDebug"]')) { set(cell, "cell", "debug"); return; }
+          var caption = cell.querySelector(':scope > [name$=" caption"]');
+          var control = cell.querySelector(":scope > .SFC:not([name$=' caption']), :scope > .input-control, :scope > .file-wrapper");
+          var kind = !control ? "other" : control.matches("a") ? "action" : control.matches("[class*=DataLabel]") ? "value" : control.matches("[class*=-Label]") ? "words" : "input";
+          set(cell, "cell", kind);
+          var span = (Number(cell.style.gridColumnEnd) - Number(cell.style.gridColumnStart)) / columns;
+          set(cell, "span", span > 0.9 ? "full" : span > 0.4 ? "half" : "part");
+          var off = kind === "value" ? control.matches(".hidden,.empty") || !text(control) :
+            kind === "action" || kind === "words" ? control.classList.contains("hidden") : !!(caption && caption.classList.contains("hidden"));
+          flag(cell, "off", off);
+          if (kind === "words") flag(cell, "step", /^\d+\.\s/.test(text(control)));
+          if (kind === "value" && options.pills.indexOf((control.getAttribute("name") || "").replace(/^(lbl|dlb|out)/, "")) >= 0)
+            set(cell, "tone", tone("", text(control)));
+          if (!off) shown = true;
+          if (view.dataset.kind === "record" && kind === "value" && span > 0.9 && leads < 2) { if (cell.dataset.lead !== String(++leads)) cell.dataset.lead = leads; }
+        });
+      });
+      // Buttons that K2 keeps on their own row start a new line here too.
+      view.querySelectorAll('[data-cell="input"] + .editor-cell[data-cell="action"], [data-cell="input"] ~ .editor-cell[data-cell="action"]').forEach(function (cell) {
+        var before = cell.previousElementSibling;
+        while (before && before.hasAttribute("data-off")) before = before.previousElementSibling;
+        if (!before || before.dataset.cell !== "input" || before.style.gridRowStart === cell.style.gridRowStart || cell.hasAttribute("data-off")) return;
+        var gap = before.nextElementSibling;
+        if (!gap.matches('[data-shell="break"]')) { gap = make("span", "break"); gap.setAttribute("aria-hidden", "true"); before.after(gap); }
+      });
+      return shown;
+    }
+
+    function cards(view) {
+      view.querySelectorAll(".root-table > .editor-cell").forEach(function (cell) {
+        var control = cell.querySelector(":scope > .SFC");
+        var name = control && control.getAttribute("name") || "";
+        set(cell, "card", /^dlb(?!Debug)/.test(name) ? "value" : /^lbl/.test(name) ? "name" : "other");
+        if (/^dlb/.test(name)) flag(cell, "zero", /^(0|)$/.test(text(control)));
+      });
+    }
+
+    // K2 sizes chart text in rem against a small root size. Use the public Kendo options for
+    // readable labels, the palette colour and whole steps for small counts. Drill events remain.
+    function chart(view, spec) {
+      var el = view.querySelector('[data-role="chart"]'), $ = window.jQuery;
+      var widget = el && $ && $(el).data("kendoChart");
+      if (!widget || !widget.options.series || !widget.options.series.length || (el.dataset.drawn && el.dataset.drawn === widget.options.uid)) return;
+      var css = getComputedStyle(form), ink = css.getPropertyValue("--k2sp-text").trim(), font = '13px "Segoe UI",system-ui,sans-serif';
+      var data = widget.dataSource && widget.dataSource.view ? widget.dataSource.view() : [];
+      var top = 0;
+      widget.options.series.forEach(function (s) {
+        (s.data || data).forEach(function (d) { var v = Number(d && typeof d === "object" ? d[s.field] : d); if (v > top) top = v; });
+      });
+      var axis = { labels: { font: font, color: ink } };
+      var change = { transitions: false, chartArea: { height: spec.height ? spec.height - 50 : undefined }, categoryAxis: axis,
+        valueAxis: { labels: { font: font, color: ink }, minorGridLines: { visible: false } },
+        series: widget.options.series.map(function (s) {
+          return Object.assign({}, s, { color: css.getPropertyValue("--k2sp-accent").trim(), border: { width: 0 }, gap: 0.7,
+            labels: Object.assign({}, s.labels, { font: '600 ' + font, color: ink, opacity: 1, position: "outsideEnd" }) });
+        }) };
+      if (top > 0 && top <= 6) { change.valueAxis.majorUnit = 1; change.valueAxis.max = top + 1; }
+      var uid = application + Date.now();
+      change.uid = uid;
+      el.dataset.drawn = uid;
+      try { widget.setOptions(change); } catch (e) { /* The native chart stays as K2 drew it. */ }
+    }
+
+    function views() {
+      form.querySelectorAll(".panel[name],.grid[name]").forEach(function (el) {
+        var name = el.getAttribute("name"), spec = options.views[name];
+        if (!spec) return;
+        var view = el.closest(".view"), row = view && view.closest(".row"), shown = true;
+        if (!view || view.hasAttribute("data-shell-header")) return;
+        set(view, "kind", spec.kind);
+        if (spec.kind === "cards") cards(view);
+        else if (el.matches(".grid")) {
+          list(el, spec, view);
+          shown = !(spec.hideEmpty && view.hasAttribute("data-no-rows"));
+        } else if (spec.kind === "chart") chart(view, spec);
+        else shown = panel(view);
+        if (row) {
+          flag(row, "off", !shown);
+          set(row, "area", spec.area || "main");
+        }
+      });
+      // K2 sizes and shows Views through .form > .row > .view, so rows are never moved.
+      // The stylesheet places them in two columns and these spans let each column flow on its own.
+      form.querySelectorAll(".form").forEach(function (host) {
+        var own = Array.from(host.children).filter(function (el) { return el.matches(".row[data-area]"); });
+        flag(host, "columns", own.some(function (r) { return r.dataset.area === "aside" && !r.hasAttribute("data-off"); }));
+        own.forEach(function (r) { if (!r.dataset.seen) { r.dataset.seen = "1"; sizes.observe(r.querySelector(".view")); } });
+      });
+      form.querySelectorAll(".form-tabs").forEach(function (box) {
+        var tabs = Array.from(box.querySelectorAll(":scope > ul.tab-box-tabs > li")).filter(function (li) {
+          return [li, li.firstElementChild].every(function (el) { return el && getComputedStyle(el).display !== "none"; });
+        });
+        flag(box, "one-tab", tabs.length < 2);
+      });
+    }
+    function span(view) {
+      var row = view.closest(".row"), height = view.offsetHeight;
+      if (row && height) row.style.setProperty("--span", Math.ceil((height + 20) / 4));
+    }
+
+    // The native worklist remains the way to open a task. Match its title, then use its own link.
+    function openTask(event) {
+      var spec = options.task;
+      if (!spec || (event.type === "keydown" && event.key !== "Enter")) return;
+      var tr = event.target.closest && event.target.closest('.grid[name="' + spec.view + '"] .grid-content-table tr');
+      if (!tr) return;
+      var cell = tr.querySelector('[data-col="' + spec.title + '"]'), wanted = text(cell);
+      var match = wanted && Array.from(form.querySelectorAll("tr.WorklistItemGridRow")).filter(function (row) {
+        return Array.from(row.querySelectorAll("td[title]")).some(function (td) { return td.title === wanted; });
+      });
+      if (!match || match.length !== 1) return;
+      var link = match[0].querySelector(".WorklistItemFirstCell span");
+      if (!link) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      set(tr, "opening", "");
+      link.click();
+    }
+
+    function apply() {
+      queued = false;
+      if (!form.isConnected || html.matches(".designer,[data-designer=true]")) { observer.disconnect(); sizes.disconnect(); return; }
+      shellHeader();
+      heading();
+      views();
+      form.querySelectorAll('[name="lblMessage"]').forEach(function (el) {
+        if (!el.hasAttribute("aria-live")) el.setAttribute("aria-live", "polite");
+      });
+      flag(form, "refused", !!form.querySelector('[name="lblAccessNotice"]:not(.hidden)'));
+      if (form.getAttribute("data-k2-workspace") !== application) form.setAttribute("data-k2-workspace", application);
+    }
+    function queue() { if (!queued) { queued = true; requestAnimationFrame(apply); } }
+    ["click", "keydown"].forEach(function (type) { form.addEventListener(type, openTask, true); });
+    var observer = new MutationObserver(queue);
+    observer.observe(form, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+    window.addEventListener("pagehide", function () { observer.disconnect(); sizes.disconnect(); }, { once: true });
+    apply();
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });
+  else start();
+}());

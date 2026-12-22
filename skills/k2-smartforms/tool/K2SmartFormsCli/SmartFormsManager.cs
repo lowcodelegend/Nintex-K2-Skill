@@ -1227,7 +1227,7 @@ namespace K2SmartFormsCli
                             definition = FormPreFillRules.Navigation(definition,form,_manifest.Application.Forms,_manifest.Verification.RuntimeBaseUrl,false);
                             definition = RuntimeState.Form(definition, form, masterDetail, _manifest.Application.DebugTables);
                             definition = RuntimeState.ServerLoad(definition, _manifest.Application, null, id=>deploymentManager.GetViewDefinition(id));
-                            definition = RuntimeState.RoleGate(definition, form, _manifest.Application, LoadRoleSource());
+                            definition = RuntimeState.RoleGate(definition, form, _manifest.Application, LoadRoleSource(), _manifest.Verification.RuntimeBaseUrl);
                             definition = LabelWrappingDefinition.Apply(definition);
                             FormRuleReferenceDefinition.Verify(definition, form.Name);
                             deploymentManager.DeployForms(definition, _manifest.Application.GetFormCategoryPath(form), _manifest.Application.CheckIn);
@@ -1352,7 +1352,7 @@ namespace K2SmartFormsCli
                         throw new CliException("K2 Form has style profile '" + actualStyleProfile.Name + "' but the manifest expects none: " + expected);
                     if (formStyleProfile != null && (actualStyleProfile == null || actualStyleProfile.Guid != formStyleProfile.Guid))
                         throw new CliException("K2 Form style profile does not match '" + formStyleProfile.DisplayName + "' [" + formStyleProfile.Name + "]: " + expected);
-                    definition = RuntimeState.VerifyRoleGate(definition,declaredForm,_manifest.Application,LoadRoleSource());
+                    definition = RuntimeState.VerifyRoleGate(definition,declaredForm,_manifest.Application,LoadRoleSource(),_manifest.Verification.RuntimeBaseUrl);
                     RuntimeState.VerifyServerCalls(definition,_manifest.Application);
                     RuntimeState.Verify(definition, "Form", _manifest.Application.DebugTables || declaredForm.HiddenVariables.Count > 0);
                     FormLayoutDefinition.Verify(definition, declaredForm, formCommonHeader, ResolveHeaderParameters(formCommonHeader, declaredForm), ResolveHeaderControlTransfers(formCommonHeader, declaredForm));

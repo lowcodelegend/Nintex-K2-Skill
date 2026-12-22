@@ -2,8 +2,11 @@
 # Generate reviewable, content-addressed Style Profile assets. No deployment or network download.
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$Forms,[Parameter(Mandatory)][string]$Output,
- [object]$Presentation,[string]$Palette,[ValidateSet('Package','Iis')][string]$Delivery='Package',[string]$SiteName='K2',[string]$AssetRoot='C:\inetpub')
+ [object]$Presentation,[string]$Palette,[ValidateSet('Package','Iis')][string]$Delivery='Package',[string]$SiteName='K2',[string]$AssetRoot='C:\inetpub',
+ [ValidateSet('Workspace','Shell')][string]$Layout='Workspace',[string]$Shell)
 $ErrorActionPreference='Stop'
+if($Shell -and $Layout -ne 'Shell'){throw 'Choose -Layout Shell to use a shell file.'}
+if($Layout -eq 'Shell' -and $Presentation){throw 'The shell reads its choices from -Shell. Leave out -Presentation.'}
 $formsSpec=Get-Content -LiteralPath $Forms -Raw -Encoding utf8|ConvertFrom-Json
 $code=$formsSpec.application.solutionCode
 $root=$formsSpec.application.rootCategoryPath
@@ -37,8 +40,13 @@ if(!$verified.passed -or $audit.expectedColourVariables -ne $verified.coveredCol
    $audit.expectedContextualDeclarations -ne $verified.coveredContextualDeclarations){throw 'Minified CSS changed the native color contract.'}
 $manifestName="$code.Workspace"
 $files=@()
+if($Layout -eq 'Shell'){
+ $choices=if($Shell){(Resolve-Path -LiteralPath $Shell).Path}else{'-'}
+ & python.exe -I -B -S -X utf8 "$PSScriptRoot/shell_options.py" (Resolve-Path -LiteralPath $Forms).Path $choices (Resolve-Path "$PSScriptRoot/../assets/shell").Path $dest
+ if($LASTEXITCODE){throw 'Check the shell file against forms.json.'}
+}
 foreach($file in 'colours.min.css','workspace.css','workspace.js'){
- if($file -ne 'colours.min.css'){
+ if($file -ne 'colours.min.css' -and $Layout -eq 'Workspace'){
    $template=[IO.File]::ReadAllText("$templates/$file")
    if($Presentation -and $Presentation.workspace -and $formsSpec.application.forms.commandFlow.outputs.SessionLabel){
     $options=[ordered]@{landing=$Presentation.workspace;preview=$Presentation.roleSwitcher -eq 'superusers';arabic=$Presentation.languages -eq 'en-ar'}

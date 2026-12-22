@@ -33,7 +33,7 @@ For production, heed Nintex's warning about editing a control with live instance
 
 ## Profile links
 
-`inspect` checks visible Style Profiles for named resource links even with zero dependency rows. Use `check-removal --tag TAG --expected-id GUID` for a read-only test. A control can serve CSS or JavaScript without appearing on a Form. Switch or detach all such links before replacing or deleting it, then recheck. Also inspect consumers outside the visible K2 inventory. [Packaged profiles](../../k2-style-profiles/references/packaged-assets.md) use a generated contract and exact filename URLs.
+`inspect` checks visible Style Profiles for named resource links even with zero dependency rows. Use `check-removal --tag TAG --expected-id GUID` for a read-only test. A control can serve CSS or JavaScript without appearing on a Form. Switch or detach all such links before replacing or deleting it, then recheck. The one exception is a revision of a `code-profile-assets` carrier under its own `CODE.Workspace` profile, named with `--linked-profile GUID`. Also inspect consumers outside the visible K2 inventory. [Packaged profiles](../../k2-style-profiles/references/packaged-assets.md) use a generated contract and exact filename URLs.
 
 ## Verification and recovery
 

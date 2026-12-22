@@ -36,7 +36,7 @@ Run scripts/New-K2PersonaSql.ps1 -Access k2-data-access.json -OutFile personas.s
 1. Bind Caller to ConnectedUserFQN and Operators to the native K2 role result, as in [role methods](../../k2-sql-smartobjects/references/native-role-methods.md). Call ResolveActor first in every read and write. Keep the raw procedures private.
 2. Pass each native role result through EffectiveRoster. Use Actor and the effective rosters for every owner, role, participation, list, count, export and file check. One path that still uses Caller shows the wrong person's data.
 3. Load the actor with the page and return it as Expected on every write. Another tab may have switched role.
-4. Store both Actor and Caller in history. Show them as "Department manager (demo), signed in as User".
+4. Store both Actor and Caller in history. Show only the Actor on screen, exactly as a real user would appear. Keep Caller for audit reads.
 5. Assign business work to a persona, then use ResolveTaskUser for the K2 task destination. Store the persona with the task. On completion compare the stored persona with Actor and the K2 task owner with Caller.
 6. Keep workflow service calls on their real identity. Do not apply personas to them.
 
@@ -76,7 +76,9 @@ Changing the role answer alone is not enough. Ownership and self-approval rules 
 
 ## Screens
 
-For server personas put a native drop-down bound to ListPersonas in the shared header. On change call SelectPersona, then reload the landing page so no earlier rows, files or flags remain. Hide it when the list is empty. Label it "View as" and mark it as a demo control. Give an application administrator role its own Settings page. Grant the operator Execute on every Form that a persona needs.
+The switcher in the shared header is the only sign of a demo. Never put "viewing as", "demo" or "signed in as" text in records, history, panels or messages.
+
+For server personas bind a header drop-down labelled "View as" to ListPersonas. Its `onChange` [panel rule](../../k2-smartforms/references/smartbox-panels.md) calls SelectPersona, then navigates to the landing page so no earlier rows, files or flags remain. Set `current` on the rule, because K2 also fires a change when the page fills the list. Hide it when the list is empty. Give an application administrator role its own Settings page. Grant the operator Execute on every Form that a persona needs.
 
 Show an application task list filtered by persona. The native K2 Worklist shows tasks for all personas. Opening one in the wrong role is refused by the Form role check. Keep task names neutral, because they are always visible.
 

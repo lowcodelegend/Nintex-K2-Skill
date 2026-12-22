@@ -61,7 +61,8 @@ namespace K2SmartFormsCli
     public sealed class CommandRule
     {
         internal const string Decisions="Approve|Query|Decline|Respond|Withdraw";
-        [ManifestField(Required=true,Help="Init, button name or list View name.")] public string Source { get; set; }
+        [ManifestField(Required=true,Help="Init, a button, a DropDown or a list View name. A DropDown also needs current.")] public string Source { get; set; }
+        [ManifestField(Help="DropDown sources only. Text hidden variable holding the value already in force. K2 raises the change event when a rule fills the control too, so the rule runs only when the choice differs from this value. A command output bound to the DropDown fills it as well.")] public string Current { get; set; }
         public string Verb { get; set; }
         public Dictionary<string,string> Inputs { get; set; }
         public Dictionary<string,string> Transfers { get; set; }
@@ -69,7 +70,7 @@ namespace K2SmartFormsCli
         public string ShowTab { get; set; }
         public List<string> RevealTabs { get; set; }
         public List<string> HideTabs { get; set; }
-        public string Navigate { get; set; }
+        [ManifestField(Help="Full Form name opened last, after any verb, start or confirm. Naming the same Form reloads it. Buttons and DropDowns only.")] public string Navigate { get; set; }
         public bool Start { get; set; }
         [ManifestField(Help="For SmartBox, set true only on a workflow task button with decision. Omit for ordinary edits and deletes.")] public bool Confirm { get; set; }
         [ManifestField(Help="SmartBox only. Use ordered steps instead of verb and inputs.")] public List<SmartBoxStep> Steps { get; set; }

@@ -1,0 +1,36 @@
+# Give an app one consistent layout
+
+Use `-Layout Shell` for an app with several pages. It keeps native K2 Forms, Views, rules, lists, charts and the Worklist, and gives them a header with navigation, page headings, cards, aligned columns, status words and a phone layout. Without it the Forms still work.
+
+Defaults come from forms.json. Views named as lists, charts, panels and headers are recognised. Add shell.json only for choices the manifest cannot express. Unknown names stop the build.
+
+| Key | Use |
+|---|---|
+| mark | One to three letters beside the app name |
+| pages | Title and one-line intro per Form |
+| views | Per View: `kind`, `area` (top, main or aside), `empty` text, `hideEmpty`, `status` |
+| tones, pills | Words that need another colour, and the fields shown as status words |
+| weights, wide, narrow | Column widths by property |
+| task | List `view` and the property with the K2 task title. A click on a row then opens the native task |
+| activity | The `what` and `note` properties of a history list |
+
+| Kind | Shows |
+|---|---|
+| hero | One welcome message and the main action |
+| cards | Two to four figures |
+| record | Reference, title and facts of the open record |
+| steps | Stages in order with their state |
+| activity | History as a timeline |
+| list, panel, chart, plain | The native View in a card, or as it is |
+
+## Rules learned on K2 5.1
+
+- Never move or wrap native rows. K2 shows and sizes a View through its original parents, and a moved list stays hidden. Place rows with CSS grid.
+- K2 sizes chart text against a small root. Change labels through the chart's own options, not CSS, or the text overlaps.
+- K2 hides a control but keeps its cell. Check for gaps when a panel shows fewer fields.
+- Override borders only together with a visible invalid state.
+- Match a figure to the list below it by using the same filter in both.
+
+## Check
+
+Take full-page pictures of every page, for every role, at 1440 and 390 pixels. Look at an empty list, a long title, one overdue record, a refused page and a new record. Check that nothing is cut off, repeated or empty. Then open each task from the list and from the native Worklist. Check Designer as in [packaged assets](packaged-assets.md).

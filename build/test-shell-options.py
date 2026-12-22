@@ -1,0 +1,48 @@
+"""Offline checks for the generic app shell. Synthetic names only."""
+import copy
+import pathlib
+import re
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parents[1] / "skills/k2-style-profiles"
+sys.path.insert(0, str(ROOT / "scripts"))
+import shell_options as shell  # noqa: E402
+
+FORMS = {"application": {"solutionCode": "LAB", "forms": [
+    {"name": "LAB.Home", "commandFlow": {"rules": [{"source": "btnJobs", "navigate": "LAB.Jobs"}]}}, {"name": "LAB.Jobs"}],
+    "views": [
+        {"name": "LAB.Header", "kind": "capture", "type": "capture", "properties": [], "commandPanel": {"rows": [
+            {"cells": [{"name": "dlbApplicationTitle", "kind": "Label", "label": "Lab jobs"}, {"name": "btnJobs", "kind": "Button", "label": "Jobs"}]}]}},
+        {"name": "LAB.Work", "kind": "list", "type": "list", "properties": ["JobId", "Folio", "Title", "Status"], "listSettings": {"pageSize": 8}}]}}
+
+
+def refused(change, words):
+    value = {"views": {}}
+    change(value)
+    try:
+        shell.build(copy.deepcopy(FORMS), value)
+    except SystemExit as error:
+        assert words in str(error), error
+        return
+    raise AssertionError("accepted: " + words)
+
+
+options, css = shell.build(copy.deepcopy(FORMS), {"task": {"view": "Work", "title": "Folio"}, "pages": {"Jobs": {"title": "Jobs"}}})
+assert options["views"]["LAB.Work"]["kind"] == "list" and options["views"]["LAB.Work"]["size"] == 8, options["views"]
+assert options["links"] == {"btnJobs": "lab.jobs"} and options["task"] == {"view": "LAB.Work", "title": "Folio"}
+refused(lambda s: s.update(colour="red"), "unknown colour")
+refused(lambda s: s["views"].update(Missing={"kind": "list"}), "does not declare")
+refused(lambda s: s["views"].update(Work={"kind": "poster"}), "needs kind")
+refused(lambda s: s["views"].update(Work={"kind": "record"}), "cannot be shown")
+refused(lambda s: s.update(task={"view": "Work", "title": "Nope"}), "K2 task title")
+refused(lambda s: s.update(pills=['x"] {}']), "not a property name")
+refused(lambda s: s.update(mark="<b>"), "one to three letters")
+for file in ("shell.js", "shell.css"):
+    text = (ROOT / "assets/shell" / file).read_text("utf-8")
+    assert not re.search(r"NHRC|Orrin|grievance|Investigat", text, re.I), file + " names an application"
+# Every selector stays outside Designer, including inside media queries.
+sheet = re.sub(r"/\*.*?\*/", "", (ROOT / "assets/shell/shell.css").read_text("utf-8"), flags=re.S)
+for line in sheet.splitlines():
+    if "{" in line and not line.strip().startswith("@") and line.strip() != "}":
+        assert "html:not(.designer)" in line, line[:120]
+print("PASS shell defaults, refused choices, generic assets and Designer scope")

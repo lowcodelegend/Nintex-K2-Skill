@@ -23,6 +23,7 @@ namespace K2WebComponentCli
         public string Backup;
         public string Tag;
         public Guid? ExpectedId;
+        public Guid? LinkedProfile;
         public bool Confirm;
     }
 
@@ -114,10 +115,17 @@ namespace K2WebComponentCli
                         if (!Guid.TryParse(value, out controlId) || controlId == Guid.Empty) throw new CliException("Expected an exact control GUID.");
                         result.ExpectedId = controlId;
                         break;
+                    case "--linked-profile":
+                        Guid profileId;
+                        if (!Guid.TryParse(value, out profileId) || profileId == Guid.Empty) throw new CliException("Expected an exact Style Profile GUID.");
+                        result.LinkedProfile = profileId;
+                        break;
                     case "--tag": result.Tag = value; break;
                     default: throw new CliException("Unknown option '" + key + "'.");
                 }
             }
+            if (result.LinkedProfile.HasValue && (result.Command != "deploy" || !result.ExpectedId.HasValue))
+                throw new CliException("Use --linked-profile only to deploy a revision with --expected-id.");
             if (result.Port < 1 || result.Port > 65535) throw new CliException("--port must be between 1 and 65535.");
             return result;
         }
@@ -134,7 +142,7 @@ namespace K2WebComponentCli
             Console.WriteLine("Offline: check-package --package control.zip --tag element-name");
             Console.WriteLine("Read: doctor | list | inspect --tag TAG | verify --tag TAG [--package control.zip] | backup --tag TAG [--backup new.zip]");
             Console.WriteLine("Read only: check-removal --tag TAG --expected-id GUID");
-            Console.WriteLine("Register: deploy --package control.zip --tag TAG [--expected-id GUID] [--backup new.zip] --confirm");
+            Console.WriteLine("Register: deploy --package control.zip --tag TAG [--expected-id GUID [--linked-profile GUID]] [--backup new.zip] --confirm");
             Console.WriteLine("Delete: cleanup --tag TAG --expected-id GUID [--backup new.zip] --confirm");
             Console.WriteLine("Updates and deletes save the current ZIP and checksum automatically.");
             Console.WriteLine("Connection: --host localhost --port 5555 --integrated");

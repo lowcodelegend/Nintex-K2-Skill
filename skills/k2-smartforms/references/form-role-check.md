@@ -11,12 +11,12 @@ Use in every application with business roles. The Form asks which roles the call
   ]}
 ```
 
-Once roleAccess is present every Form must declare allowedRoles. Use `["*"]` only for a page open to everyone, such as a landing page or role switcher. Include task Forms. Names must match what the lookup returns.
+Once roleAccess is present every Form must declare allowedRoles. Use `["*"]` only for a page open to everyone, such as a landing page or role switcher. Include task Forms. Names must match what the lookup returns. Set `roleAccess.homeForm` to an open Form, so a refused page offers a way back. The refusal names roles without the app prefix.
 
 | Lookup | Use | Settings |
 |---|---|---|
 | CODE_CurrentRoles | Real users with [K2 roles](../../k2-builder/references/native-access.md) | smartObject only |
-| Generated EffectiveRoles | SQL app with the [demo role switcher](../../k2-builder/references/demo-personas.md) | showCurrent true |
+| Generated EffectiveRoles | SQL app with the [demo role switcher](../../k2-builder/references/demo-personas.md) | smartObject only. The header shows the role |
 | CODE_DemoRole | SmartBox app with the demo role switcher | method GetList, userProperty Operator, showCurrent true |
 
 The lookup needs one row per role and no required inputs. Set userProperty only if the object holds rows for several users.

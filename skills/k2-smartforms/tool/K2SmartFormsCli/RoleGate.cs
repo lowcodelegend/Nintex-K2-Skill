@@ -12,6 +12,7 @@ namespace K2SmartFormsCli
         [ManifestField(Help="Property holding the role name. Default Name.")] public string RoleProperty { get; set; }
         [ManifestField(Help="Only when the object holds rows for several users. K2 supplies the signed-in user. Omit when the method already resolves the caller.")] public string UserProperty { get; set; }
         [ManifestField(Help="Also show the caller's first role when access is refused. Use for a demo role switcher.")] public bool ShowCurrent { get; set; }
+        [ManifestField(Help="Form offered as a button when access is refused. Use an open landing page, allowedRoles [\"*\"].")] public string HomeForm { get; set; }
         public RoleAccess(){Method="List";RoleProperty="Name";}
     }
 
@@ -22,7 +23,7 @@ namespace K2SmartFormsCli
 
     internal static partial class RuntimeState
     {
-        const string GateRole="dlbAccessRole",GateNotice="lblAccessNotice",GateCurrent="lblAccessCurrent",GateCaption="lblAccessCaption",Checking="Checking access";
+        const string GateRole="dlbAccessRole",GateNotice="lblAccessNotice",GateCurrent="lblAccessCurrent",GateCaption="lblAccessCaption",GateHome="btnAccessHome",Checking="Checking access";
         internal static bool Gated(FormDefinition form)
         {
             return form.AllowedRoles!=null && form.AllowedRoles.Count>0 && !form.AllowedRoles.Contains("*");
@@ -40,6 +41,8 @@ namespace K2SmartFormsCli
             if(string.IsNullOrWhiteSpace(access.SmartObject)||string.IsNullOrWhiteSpace(access.Method)||string.IsNullOrWhiteSpace(access.RoleProperty)||
                access.UserProperty!=null&&string.IsNullOrWhiteSpace(access.UserProperty))
                 throw new CliException("application.roleAccess needs smartObject. Omit method, roleProperty and userProperty to use defaults.");
+            if(access.HomeForm!=null&&!app.Forms.Any(f=>f.Name==access.HomeForm&&f.AllowedRoles!=null&&f.AllowedRoles.Contains("*")))
+                throw new CliException("application.roleAccess.homeForm needs a declared Form with allowedRoles [\"*\"].");
             foreach(var form in app.Forms)
             {
                 var roles=form.AllowedRoles;
@@ -51,10 +54,11 @@ namespace K2SmartFormsCli
             }
         }
 
-        // K2 role names carry the solution code. People do not need to see it.
+        // K2 role names carry the solution code and often join words. People see "Letter handlers".
         static string RoleLabel(string role,string code)
         {
-            return !string.IsNullOrEmpty(code)&&role.StartsWith(code+".",StringComparison.Ordinal)?role.Substring(code.Length+1):role;
+            var name=!string.IsNullOrEmpty(code)&&role.StartsWith(code+".",StringComparison.Ordinal)?role.Substring(code.Length+1):role;
+            return System.Text.RegularExpressions.Regex.Replace(name,"(?<=[a-z])[A-Z](?=[a-z])",m=>" "+m.Value.ToLowerInvariant());
         }
 
         static string Refusal(FormDefinition form,string code)
@@ -136,6 +140,7 @@ namespace K2SmartFormsCli
                 denied.Add(ShowControl(form,(string)FindControl(form,GateCaption).Attribute("ID"),true));
                 denied.Add(ShowControl(form,current,true));
             }
+            if(app.RoleAccess.HomeForm!=null)denied.Add(ShowControl(form,(string)FindControl(form,GateHome).Attribute("ID"),true));
             denied.Add(Rule("Action",A("Type","Exit"),A("ExecutionType","Synchronous"),new XElement("Properties",P("Location","Form"))));
             var blank=new XElement("Conditions",Rule("Condition",new XElement("Properties",P("Location","Form"),P("Name","AdvancedCondition")),
                 new XElement("Expressions",new XElement("IsBlank",new XElement("Item",A("SourceType","Control"),A("SourceID",role),
@@ -149,7 +154,7 @@ namespace K2SmartFormsCli
 
         // Runs last, so nothing that another feature adds to Init can load before the role is known.
         // Content starts hidden. A failed lookup therefore leaves the page closed.
-        internal static string RoleGate(string xml,FormDefinition spec,ApplicationOptions app,RoleSource source)
+        internal static string RoleGate(string xml,FormDefinition spec,ApplicationOptions app,RoleSource source,string runtime)
         {
             if(app.RoleAccess==null||!Gated(spec))return xml;
             var doc=XDocument.Parse(xml);
@@ -163,18 +168,43 @@ namespace K2SmartFormsCli
                 properties.Add(P("IsVisible","false"));
             }
             var table=Grid(Add(form,"Table","Access Table",P("IsResponsive","true")));
-            Action<string,object[]> label=(name,props)=>Row(form,table,name,new XElement("Control",A("ID",Add(form,"DataLabel",name,props))));
-            label(GateNotice,new object[]{P("Text",Checking),P("LiteralVal","false")});
-            label(GateCurrent,new object[]{P("LiteralVal","false"),P("IsVisible","false")});
+            Action<string,string,object[]> label=(name,type,props)=>Row(form,table,name,new XElement("Control",A("ID",Add(form,type,name,props))));
+            label(GateNotice,"DataLabel",new object[]{P("Text",Checking),P("LiteralVal","false")});
+            label(GateCurrent,"DataLabel",new object[]{P("LiteralVal","false"),P("IsVisible","false")});
             // Keep the caption and the role on one line.
             var caption=new XElement("Control",A("ID",Add(form,"Label",GateCaption,P("Text","Your current role: "),P("LiteralVal","false"),P("IsVisible","false"))));
             table.Descendants("Cell").Last().AddFirst(caption);
-            label(GateRole,new object[]{P("LiteralVal","false"),P("IsVisible","false")});
+            var home=app.RoleAccess.HomeForm;
+            if(home!=null)
+            {
+                label(GateHome,"Button",new object[]{P("Text",HomeText(home)),P("ButtonStyle","mainaction"),P("IsVisible","false")});
+                var id=(string)FindControl(form,GateHome).Attribute("ID");
+                var events=FormPreFillRules.BaseState(form).Element("Events");
+                events.Add(ControlRuleDefinition.BuildSystemEvent(XNamespace.None,id,"OnClick"),
+                    Rule("Event",A("Type","User"),A("SourceID",id),A("SourceType","Control"),A("SourceName",GateHome),A("SourceDisplayName",GateHome),new XElement("Name","OnClick"),
+                        new XElement("Properties",P("RuleFriendlyName","When "+HomeText(home)+" is Clicked"),P("Location",spec.Name)),
+                        new XElement("Handlers",Rule("Handler",new XElement("Properties",P("HandlerName","IfLogicalHandler"),P("Location","form")),
+                            new XElement("Actions",OpenForm(runtime,home))))));
+            }
+            label(GateRole,"DataLabel",new object[]{P("LiteralVal","false"),P("IsVisible","false")});
             form.Descendants("Panel").First().Element("Areas").AddFirst(new XElement("Area",A("ID",Add(form,"Area","Access Area")),
                 new XElement("Items",new XElement("Item",A("ID",Add(form,"AreaItem","Access Area Item")),new XElement("Canvas",table)))));
             Init(form);
             GateEvent(form).Element("Handlers").AddFirst(GateHandlers(form,spec,app,source));
             return doc.ToString(SaveOptions.DisableFormatting);
+        }
+
+        static string HomeText(string form)
+        {
+            return "Go to "+form.Substring(form.IndexOf('.')+1);
+        }
+
+        // Returns the way out of a refused page, or null.
+        static XElement HomeEvent(XElement form)
+        {
+            var button=form.Element("Controls").Elements("Control").SingleOrDefault(c=>(string)c.Element("Name")==GateHome);
+            return button==null?null:form.Descendants("Event").SingleOrDefault(e=>(string)e.Attribute("Type")=="User"&&
+                (string)e.Attribute("SourceID")==(string)button.Attribute("ID")&&(string)e.Element("Name")=="OnClick");
         }
 
         static XElement GateEvent(XElement form)
@@ -183,7 +213,7 @@ namespace K2SmartFormsCli
         }
 
         // Checks the saved gate, then returns the definition without it for the other verifiers.
-        internal static string VerifyRoleGate(string xml,FormDefinition spec,ApplicationOptions app,RoleSource source)
+        internal static string VerifyRoleGate(string xml,FormDefinition spec,ApplicationOptions app,RoleSource source,string runtime)
         {
             var doc=XDocument.Parse(xml);
             var form=doc.Descendants("Form").Single();
@@ -204,6 +234,12 @@ namespace K2SmartFormsCli
             for(int i=0;i<expected.Count;i++)
                 if(!GateShape(expected[i]).SequenceEqual(GateShape(actual[i])))throw new CliException(spec.Name+" role check changed at step "+(i+1)+".");
             foreach(var handler in actual)handler.Remove();
+            var home=app.RoleAccess.HomeForm;
+            var way=HomeEvent(form);
+            if((home==null)!=(way==null) || way!=null && (way.Descendants("Action").Count()!=1 ||
+               way.Descendants("Parameter").Single(x=>(string)x.Attribute("TargetID")=="BaseURL").Value!=OpenForm(runtime,home).Descendants("SourceValue").Single().Value))
+                throw new CliException(spec.Name+" role check has the wrong way back to the landing page.");
+            if(way!=null)way.Remove();
             return doc.ToString(SaveOptions.DisableFormatting);
         }
 

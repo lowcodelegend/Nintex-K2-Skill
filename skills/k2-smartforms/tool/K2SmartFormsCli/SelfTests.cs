@@ -61,9 +61,11 @@ namespace K2SmartFormsCli
 
         static void TestRoleGate()
         {
-            var form=new FormDefinition{Name="LAB.Approvals",Views=new List<string>{"LAB.Edit","LAB.List"},AllowedRoles=new List<string>{"LAB.Managers","LAB.Auditors"}};
-            var app=new ApplicationOptions{SolutionCode="LAB",Forms=new List<FormDefinition>{form},
-                RoleAccess=new RoleAccess{SmartObject="LAB_CurrentRoles",UserProperty="Operator",ShowCurrent=true}};
+            const string root="https://example.invalid/Runtime";
+            var form=new FormDefinition{Name="LAB.Approvals",Views=new List<string>{"LAB.Edit","LAB.List"},AllowedRoles=new List<string>{"LAB.Managers","LAB.SiteAuditors"}};
+            var landing=new FormDefinition{Name="LAB.Home",AllowedRoles=new List<string>{"*"}};
+            var app=new ApplicationOptions{SolutionCode="LAB",Forms=new List<FormDefinition>{form,landing},
+                RoleAccess=new RoleAccess{SmartObject="LAB_CurrentRoles",UserProperty="Operator",ShowCurrent=true,HomeForm="LAB.Home"}};
             var source=new RoleSource{Id=Guid.NewGuid().ToString(),Name="LAB_CurrentRoles",Display="Roles",Method="List",RoleType="Text"};
             RuntimeState.CheckRoles(app);
             string a=Guid.NewGuid().ToString(),b=Guid.NewGuid().ToString(),load="<Action Type='Execute' InstanceID='"+a+"'/>";
@@ -71,24 +73,28 @@ namespace K2SmartFormsCli
                 "<Control ID='"+a+"' Type='AreaItem'><Name>one</Name><Properties/></Control><Control ID='"+b+"' Type='AreaItem'><Name>two</Name></Control></Controls>"+
                 "<Panels><Panel><Areas><Area><Items><Item ID='"+a+"' ViewID='"+Guid.NewGuid()+"' ViewName='LAB.Edit'/><Item ID='"+b+"' ViewID='"+Guid.NewGuid()+"' ViewName='LAB.List'/></Items></Area></Areas></Panel></Panels>"+
                 "<States><State IsBase='True'><Events><Event Type='User' SourceType='Form'><Name>Init</Name><Handlers><Handler><Actions>"+load+"</Actions></Handler></Handlers></Event></Events></State></States></Form></Root>";
-            var gated=RuntimeState.RoleGate(xml,form,app,source);
+            var gated=RuntimeState.RoleGate(xml,form,app,source,root);
             var handlers=XDocument.Parse(gated).Descendants("Handler").ToList();
-            Assert(handlers.Count==4 && (string)handlers[1].Descendants("Action").Last().Attribute("Type")=="Exit" && handlers[1].Descendants("IsBlank").Any() &&
+            Assert(handlers.Count==6 && handlers[5].Value.Contains(root+"/Form/LAB.Home/") && (string)handlers[1].Descendants("Action").Last().Attribute("Type")=="Exit" && handlers[1].Descendants("IsBlank").Any() &&
                 handlers[3].Descendants("Action").Count()==1,"The role check runs and stops before any load");
-            Assert(gated.Contains("It is for Managers or Auditors.") && gated.Contains("CurrentUserFQN"),"Refusal text and signed-in user");
-            var plain=XDocument.Parse(RuntimeState.VerifyRoleGate(gated,form,app,source));
-            Assert(plain.Descendants("Handler").Count()==1,"Other verifiers see the original rules");
+            Assert(gated.Contains("It is for Managers or Site auditors.") && gated.Contains("CurrentUserFQN"),"Refusal text and signed-in user");
+            var plain=XDocument.Parse(RuntimeState.VerifyRoleGate(gated,form,app,source,root));
+            Assert(plain.Descendants("Action").Count(x=>(string)x.Attribute("Type")!="ApplyStyle")==1,"Other verifiers see the original rules");
             Action<Action<XDocument>,string> tamper=(change,message)=>{
-                var d=XDocument.Parse(gated);change(d);AssertThrows(()=>RuntimeState.VerifyRoleGate(d.ToString(SaveOptions.DisableFormatting),form,app,source),message);
+                var d=XDocument.Parse(gated);change(d);AssertThrows(()=>RuntimeState.VerifyRoleGate(d.ToString(SaveOptions.DisableFormatting),form,app,source,root),message);
             };
             tamper(d=>d.Descendants("Action").Single(x=>(string)x.Attribute("Type")=="Exit").Remove(),"changed at step 2");
-            tamper(d=>{var f=d.Descendants("Property").First(p=>(string)p.Element("Name")=="Filter").Element("Value");f.Value=f.Value.Replace("LAB.Auditors","LAB.Everyone");},"changed at step 1");
+            tamper(d=>{var f=d.Descendants("Property").First(p=>(string)p.Element("Name")=="Filter").Element("Value");f.Value=f.Value.Replace("LAB.SiteAuditors","LAB.Everyone");},"changed at step 1");
             tamper(d=>d.Descendants("Property").Where(p=>(string)p.Element("Name")=="IsVisible" && p.Ancestors("Control").Any(c=>(string)c.Attribute("ID")==b)).Remove(),"hidden until");
-            tamper(d=>{var first=d.Descendants("Handler").First();first.Remove();d.Descendants("Handlers").Single().Add(first);},"changed at step");
+            tamper(d=>{var first=d.Descendants("Handler").First();first.Remove();d.Descendants("Handlers").First().Add(first);},"changed at step");
+            tamper(d=>{var v=d.Descendants("SourceValue").Single(x=>x.Value.Contains("/Form/LAB.Home/"));v.Element("Source").Value=root+"/Form/LAB.Other/";},"wrong way back");
+            landing.AllowedRoles=new List<string>{"LAB.Managers"};
+            AssertThrows(()=>RuntimeState.CheckRoles(app),"homeForm");
+            landing.AllowedRoles=new List<string>{"*"};
             form.AllowedRoles=new List<string>{"*"};
             RuntimeState.CheckRoles(app);
-            Assert(RuntimeState.RoleGate(xml,form,app,source)==xml,"An open page is unchanged");
-            AssertThrows(()=>RuntimeState.VerifyRoleGate(gated,form,app,source),"undeclared");
+            Assert(RuntimeState.RoleGate(xml,form,app,source,root)==xml,"An open page is unchanged");
+            AssertThrows(()=>RuntimeState.VerifyRoleGate(gated,form,app,source,root),"undeclared");
             foreach(var bad in new[]{null,new List<string>(),new List<string>{"*","A"},new List<string>{"A","a"},new List<string>{" A"}})
             {
                 form.AllowedRoles=bad;
@@ -102,6 +108,7 @@ namespace K2SmartFormsCli
         {
             RuntimeState.TestChangedPanelFlags();
             RuntimeState.TestPanelActionValidation();
+            RuntimeState.TestPanelSources();
             Assert(decimal.Parse("6.25") == 6.25m,
                 "CLI numeric parsing uses K2 invariant wire format independently of Windows regional settings");
             TestServerLoad();

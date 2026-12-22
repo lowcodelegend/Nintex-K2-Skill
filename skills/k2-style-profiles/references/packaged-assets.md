@@ -6,10 +6,12 @@ Use only public browser assets. Never include identities, credentials, data, pri
 
 ## Generate
 
-The Builder Style step performs the following work after native verification. Use PowerShell 7 and the installed sibling skills. To prepare a workspace locally, choose **one** command with a fresh output directory.
+The Builder Style step performs the following work after native verification. Use PowerShell 7 and the installed sibling skills. To prepare a workspace locally, choose **one** command with a fresh output directory. For a multi-page app read [the shell](shell.md).
 
 ```powershell
 & ./scripts/New-K2WorkspaceProfile.ps1 -Forms $forms -Output $newStyle
+# A complete app layout, with choices in shell.json.
+& ./scripts/New-K2WorkspaceProfile.ps1 -Forms $forms -Output $newStyle -Layout Shell -Shell $shell -Palette $palette
 # Or convert a previously generated three-file workspace without touching live assets.
 & ./scripts/ConvertTo-K2PackagedWorkspace.ps1 -Profile $oldProfile -Output $newStyle
 ```
@@ -39,7 +41,7 @@ An independent custom profile may use its own approved carrier contract. A tag b
 
 ## Changes, packaging and retirement
 
-For a switch, back up the definition and inspect ID, version, category, checkout and consumers. Verify the replacement URLs first. Update the same profile after authorization. Check ID stability, new version, consumer set, Forms and resource traffic. Recheck direct references before retiring old assets. A zero placement count can coexist with live Style Profile links. Use `check-removal --tag TAG --expected-id GUID` before changing a control. Stage a separate reviewed revision or detach old links first. Remove only an owned, unused control after its last profile link is gone.
+For a switch, back up the definition and inspect ID, version, category, checkout and consumers. Verify the replacement URLs first. Update the same profile after authorization. Check ID stability, new version, consumer set, Forms and resource traffic. Recheck direct references before retiring old assets. A zero placement count can coexist with live Style Profile links. Use `check-removal --tag TAG --expected-id GUID` before changing a control. To revise the assets of one live project profile, back up, then deploy the control with `--expected-id GUID --linked-profile GUID` and update the profile straight away with `replaceExisting` true. Pages load unstyled between the two steps. Any other linked profile blocks the change. Remove only an owned, unused control after its last profile link is gone.
 
 Explicitly include both the control and the Style Profile in [Package and Deployment](../../k2-package-deployment/references/manifest.md). Check the native inventory and the actual KSPX with `scripts/inspect_profile_archive.py` in that skill. A plan alone cannot prove inclusion. A local sample on build 5.1021.26324.1 loaded two named assets with no placement and the archive contained the matching ZIP. The three-file generated workspace passed live checks separately. No cross-server import was tested.
 

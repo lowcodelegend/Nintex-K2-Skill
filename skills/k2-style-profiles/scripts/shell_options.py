@@ -1,0 +1,142 @@
+"""Derive the generic application shell from forms.json. Optional choices come from shell.json.
+
+Nothing here names an application, form, view or field. Defaults follow what the
+manifest already declares, so a new application needs a palette and page titles only.
+"""
+import json
+import re
+import sys
+
+KINDS = {"list", "panel", "record", "hero", "cards", "chart", "steps", "activity", "plain"}
+AREAS = {"top", "main", "aside"}
+PILLS = ["Status", "TimeLeft", "Target", "AlertState", "Priority", "Risk"]
+TOP = {"mark", "pages", "views", "tones", "pills", "key", "wide", "narrow", "weights", "task", "activity"}
+
+
+def fail(text):
+    raise SystemExit("shell.json: " + text)
+
+
+def known(value, allowed, where):
+    extra = set(value) - set(allowed)
+    if extra:
+        fail(f"{where} has unknown {', '.join(sorted(extra))}. Use {', '.join(sorted(allowed))}.")
+
+
+def words(name):
+    return re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", name)
+
+
+def build(forms, shell):
+    app = forms["application"]
+    known(shell, TOP, "The file")
+    views = {v["name"]: v for v in app["views"]}
+    names = [f["name"] for f in app["forms"]]
+    prefix = app["solutionCode"] + "."
+
+    def resolve(name, pool, where):
+        full = name if name in pool else prefix + name
+        if full not in pool:
+            fail(f"{where} names {name}, which forms.json does not declare.")
+        return full
+
+    chosen = {}
+    for name, spec in shell.get("views", {}).items():
+        known(spec, {"kind", "area", "empty", "hideEmpty", "status"}, f"views.{name}")
+        if spec.get("kind", "list") not in KINDS or spec.get("area", "main") not in AREAS:
+            fail(f"views.{name} needs kind {'|'.join(sorted(KINDS))} and area {'|'.join(sorted(AREAS))}.")
+        chosen[resolve(name, views, "views")] = spec
+
+    result, header = {}, set()
+    for name, view in views.items():
+        cells = [c for r in view.get("commandPanel", {}).get("rows", []) for c in r["cells"]]
+        if any(c["name"] == "dlbApplicationTitle" for c in cells):
+            header |= {c["name"] for c in cells}
+            continue
+        spec = chosen.get(name, {})
+        listing = view.get("type") == "list"
+        kind = spec.get("kind") or ("list" if listing else "cards" if view.get("metricCards") else
+                                    "chart" if view.get("charts") else "panel" if cells else "plain")
+        if listing != (kind in {"list", "steps", "activity"}):
+            fail(f"views.{name} cannot be shown as {kind}.")
+        item = {"kind": kind, "area": spec.get("area", "main")}
+        if listing:
+            labels = view.get("propertyLabels") or {}
+            columns = {}
+            for key in view["properties"]:
+                for caption in ((labels[key],) if key in labels else (key, words(key))):
+                    columns[caption] = key
+            settings = view.get("listSettings") or {}
+            item.update(columns=columns, status=spec.get("status", "Status"), hideEmpty=bool(spec.get("hideEmpty")),
+                        size=settings.get("pageSize") or 1000, empty=spec.get("empty", "Nothing to show yet."))
+        if kind == "chart":
+            item["height"] = view["charts"][0].get("height") or 0
+        result[name] = item
+    if not header:
+        fail("No view declares the Label dlbApplicationTitle. The shell needs one shared header view.")
+
+    links = {}
+    for form in app["forms"]:
+        for rule in (form.get("commandFlow") or {}).get("rules", []):
+            if rule.get("navigate") and rule["source"] in header and not rule.get("verb"):
+                links[rule["source"]] = rule["navigate"].lower()
+
+    pages = {}
+    for name, page in shell.get("pages", {}).items():
+        known(page, {"title", "intro"}, f"pages.{name}")
+        if not page.get("title"):
+            fail(f"pages.{name} needs a title.")
+        pages[resolve(name, names, "pages").lower()] = page
+
+    task = shell.get("task")
+    if task:
+        known(task, {"view", "title"}, "task")
+        view = resolve(task["view"], views, "task")
+        if task["title"] not in views[view]["properties"]:
+            fail("task.title must be a property of the task list, holding the K2 task title.")
+        task = {"view": view, "title": task["title"]}
+    mark = shell.get("mark") or "".join(w[0] for w in prefix.split())[:2]
+    if not re.fullmatch(r"\w{1,3}", mark):
+        fail("mark needs one to three letters.")
+    fields = {p for v in views.values() for p in v.get("properties", [])}
+    activity = {"what": "Action", "note": "Note", **shell.get("activity", {})}
+    known(activity, {"what", "note"}, "activity")
+    key = shell.get("key", "Reference")
+    wide = shell.get("wide", ["Subject", "Title", "Message", "FileName"])
+    # These names become stylesheet selectors.
+    for value in [key, *wide, *activity.values(), *shell.get("pills", []), *shell.get("narrow", [])]:
+        if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", value):
+            fail(f"{value} is not a property name.")
+    options = dict(forms=names, mark=mark, links=links, pages=pages, views=result, task=task,
+                   tones=shell.get("tones", {}), pills=shell.get("pills", PILLS), wide=wide,
+                   narrow=shell.get("narrow", ["TimeLeft"]), weights=shell.get("weights", {}))
+    css = {"__KEY__": key, "__WHAT__": activity["what"], "__NOTE__": activity["note"],
+           "__WIDE__": ",".join(f'[data-col="{w}"]' for w in wide)}
+    unused = [w for w in shell.get("wide", []) if w not in fields]
+    if unused:
+        fail(f"wide names {', '.join(unused)}, which no view shows.")
+    return options, css
+
+
+def render(forms_path, shell_path, templates, output):
+    from pathlib import Path
+    forms = json.loads(Path(forms_path).read_text("utf-8-sig"))
+    shell = json.loads(Path(shell_path).read_text("utf-8-sig")) if shell_path else {}
+    options, css = build(forms, shell)
+    code = forms["application"]["solutionCode"]
+    # Escaped so no value can close a script element or start a new statement.
+    text = json.dumps(options, ensure_ascii=True, separators=(",", ":")).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+    script = (Path(templates) / "shell.js").read_text("utf-8").replace("__CODE__", code).replace("__OPTIONS__", text)
+    sheet = (Path(templates) / "shell.css").read_text("utf-8").replace("__CODE__", code)
+    for token, value in css.items():
+        sheet = sheet.replace(token, value)
+    out = Path(output)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "workspace.js").write_text(script, "utf-8", newline="\n")
+    (out / "workspace.css").write_text(sheet, "utf-8", newline="\n")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 5:
+        raise SystemExit("shell_options.py FORMS SHELL|- TEMPLATES OUTPUT")
+    render(sys.argv[1], None if sys.argv[2] == "-" else sys.argv[2], sys.argv[3], sys.argv[4])
