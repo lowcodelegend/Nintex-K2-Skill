@@ -221,6 +221,19 @@ EXEC #SelectPersona 'K2:Pat',@Ops,'leads';
 EXEC #ResolveActor 'K2:Pat',@Ops,NULL,@A OUTPUT,@P OUTPUT,@I OUTPUT;
 EXEC #EffectiveRoster @P,'Officers',@Ops,@R OUTPUT;
 IF @A<>'DEMO:leads' OR @R LIKE '%leads%' OR @R NOT LIKE '%DEMO:officers</value><value>DEMO:officers-2%' THROW 51999,'Role rights',1;
+CREATE TABLE #Roles(Name nvarchar(100),M0 nvarchar(16),M1 nvarchar(16),M2 nvarchar(16),M3 nvarchar(16));
+DECLARE @Pat nvarchar(100)=N'<values><value>K2:Pat</value></values>',@Kim nvarchar(100)=N'<values><value>K2:Kim</value></values>',@None nvarchar(20)=N'<values/>';
+-- Pat holds every native role but is switched to Leads.
+INSERT #Roles EXEC #EffectiveRoles 'K2:Pat',@Ops,@AccessOfficers=@Pat,@AccessLeads=@Pat,@AccessEngine=@Pat;
+IF (SELECT COUNT(*) FROM #Roles)<>1 OR (SELECT Name FROM #Roles)<>'Leads' OR EXISTS(SELECT 1 FROM #Roles WHERE M0<>'<values/>' OR M2<>'<values/>') THROW 51999,'Switched role lookup',1;
+DELETE #Roles;
+-- Kim is an ordinary user and keeps native membership.
+INSERT #Roles EXEC #EffectiveRoles 'K2:Kim',@Ops,@AccessOfficers=@Kim,@AccessLeads=@Pat,@AccessEngine=@None;
+IF (SELECT COUNT(*) FROM #Roles)<>1 OR (SELECT Name FROM #Roles)<>'Officers' THROW 51999,'Native role lookup',1;
+DELETE #Roles;
+EXEC #SetDemoPersonas 0;
+INSERT #Roles EXEC #EffectiveRoles 'K2:Pat',@Ops,@AccessOfficers=@Pat,@AccessLeads=@Pat,@AccessEngine=NULL;
+IF (SELECT COUNT(*) FROM #Roles)<>2 THROW 51999,'Disabled switch must return native roles',1;
 PRINT 'ROLE PASS';
 '@
   [IO.File]::WriteAllText($sqlFile,$roleTest)

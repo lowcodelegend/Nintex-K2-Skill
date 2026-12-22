@@ -26,6 +26,26 @@ foreach($person in $choices){
  $rows.Add("INSERT {{p}}DemoPersona VALUES($(Quote $person.key),$i,$(Quote $person.name),$(Quote $person.title));")
  foreach($role in $person.roles){$rows.Add("INSERT {{p}}DemoPersonaRole VALUES($(Quote $person.key),$(Quote $role));")}
 }
+# One native roster per role goes in. The current role names come out, in the same shape as CODE_CurrentRoles.
+$inputs=[ordered]@{}
+foreach($role in $contract.roles){
+ if($role -ceq $demo.operators){continue}
+ $name='Access'+($role -replace '[^A-Za-z0-9]','')
+ if($name -eq 'Access' -or $name -eq 'AccessOperators' -or $inputs.Contains($name)){throw "Rename role $role. Its letters and digits must be unique."}
+ $inputs[$name]=$role
+}
+$masks=(@('AccessOperators')+@($inputs.Keys)|ForEach-Object {"CAST(N'<values/>' AS nvarchar(16)) AS Mask$_"}) -join ','
+$rows.Add('GO')
+$rows.Add('-- Replaces the native role lookup for menus and buttons. A switched operator gets only the selected role.')
+$rows.Add('CREATE PROCEDURE {{p}}EffectiveRoles @Caller nvarchar(max), @AccessOperators nvarchar(max), '+(($inputs.Keys|ForEach-Object {"@$_ nvarchar(max)"}) -join ', ')+" AS`nBEGIN`n  SET NOCOUNT ON;")
+$rows.Add('  DECLARE @Actor nvarchar(256),@Persona nvarchar(40),@IsOperator bit,@Roster nvarchar(max),@People xml;')
+$rows.Add('  DECLARE @Held TABLE(Name nvarchar(100) NOT NULL);')
+$rows.Add('  EXEC {{p}}ResolveActor @Caller,@AccessOperators,NULL,@Actor OUTPUT,@Persona OUTPUT,@IsOperator OUTPUT;')
+foreach($name in $inputs.Keys){
+ $rows.Add("  EXEC {{p}}EffectiveRoster @Persona,$(Quote $inputs[$name]),@$name,@Roster OUTPUT; SET @People=TRY_CONVERT(xml,@Roster);")
+ $rows.Add("  IF @People.exist('/values/value[text()=sql:variable(`"@Actor`")]')=1 INSERT @Held VALUES($(Quote $inputs[$name]));")
+}
+$rows.Add("  SELECT Name,$masks FROM @Held ORDER BY Name;`nEND")
 $core=[IO.File]::ReadAllText((Join-Path $PSScriptRoot '../assets/demo-personas.sql')).Replace("`r`n","`n")
 $sql=($core+($rows -join "`n")+"`nGO`n").Replace('{{p}}',$Prefix)
 if($OutFile){
