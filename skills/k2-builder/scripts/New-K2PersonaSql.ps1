@@ -43,7 +43,7 @@ $rows.Add('  DECLARE @Held TABLE(Name nvarchar(100) NOT NULL);')
 $rows.Add('  EXEC {{p}}ResolveActor @Caller,@AccessOperators,NULL,@Actor OUTPUT,@Persona OUTPUT,@IsOperator OUTPUT;')
 foreach($name in $inputs.Keys){
  $rows.Add("  EXEC {{p}}EffectiveRoster @Persona,$(Quote $inputs[$name]),@$name,@Roster OUTPUT; SET @People=TRY_CONVERT(xml,@Roster);")
- $rows.Add("  IF @People.exist('/values/value[text()=sql:variable(`"@Actor`")]')=1 INSERT @Held VALUES($(Quote $inputs[$name]));")
+ $rows.Add("  IF @People.exist('/values/value[text()=sql:variable(`"@Actor`")]')=1 INSERT @Held VALUES($(Quote "$($contract.code).$($inputs[$name])"));")
 }
 $rows.Add("  SELECT Name,$masks FROM @Held ORDER BY Name;`nEND")
 $core=[IO.File]::ReadAllText((Join-Path $PSScriptRoot '../assets/demo-personas.sql')).Replace("`r`n","`n")

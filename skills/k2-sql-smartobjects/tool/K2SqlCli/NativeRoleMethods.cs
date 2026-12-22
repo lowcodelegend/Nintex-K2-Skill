@@ -49,7 +49,7 @@ namespace K2SqlCli
             {
                 if(item==null||!Regex.IsMatch(item.SmartObject??"", @"\A"+code+@"_[A-Za-z][A-Za-z0-9_]*\z") ||
                    !Regex.IsMatch(item.ServiceObject??"", @"\A"+code+@"-[A-Za-z][A-Za-z0-9_]*\z") ||
-                   !names.Add(item.SmartObject) || !sources.Add(item.ServiceObject) || item.Roles==null || item.Roles.Count>6 ||
+                   !names.Add(item.SmartObject) || !sources.Add(item.ServiceObject) || item.Roles==null || item.Roles.Count>12 ||
                    item.FileInputs==null||item.FileOutputs==null || (item.Method!="List" && item.Method!="Execute") ||
                    item.Roles.Values.Distinct(StringComparer.OrdinalIgnoreCase).Count()!=item.Roles.Count ||
                    item.Roles.Keys.Distinct(StringComparer.OrdinalIgnoreCase).Count()!=item.Roles.Count ||
@@ -74,6 +74,15 @@ namespace K2SqlCli
         private const string SqlClass="SourceCode.SmartObjects.Services.SQL.SqlServerService";
         private string Receipt { get { return _manifest.ManifestPath+".protected.xml"; } }
         private IList<NativeRoleMethod> ProtectedMethods { get { return _manifest.K2.SmartObjects.NativeRoleMethods; } }
+
+        // The service and database are gone. Keep the receipts for audit without blocking a new deployment.
+        public void RetireReceipts()
+        {
+            if(ProtectedMethods.Count==0)return;
+            var stamp=".removed-"+DateTime.UtcNow.ToString("yyyyMMddHHmmss");
+            foreach(var file in new[]{Receipt,_manifest.ManifestPath+".database-id"})
+                if(File.Exists(file))File.Move(file,file+stamp);
+        }
 
         public void CheckProtectedCreation()
         {

@@ -51,6 +51,17 @@ namespace K2WorkflowCli
     internal static partial class WorkflowJsonBuilder
     {
         // All data decisions use service results inside K2. The start form supplies one reference.
+        private static JObject ActionDecision(StageGraph graph,JObject task,int outcome,int x,int y)
+        {
+            var path=NodeReference((int)task["internalId"]);
+            var action=path+".configuration.outcomes[{\"internalId\":"+outcome+"}]";
+            var step=graph.Decision("Action is "+(string)task["configuration"]["outcomes"][outcome-1]["title"],x,y,1,"");
+            var expression=Obj("outcomeReference",action,"activityReference",path,"directive","k2-task-expression","internalId",1,"componentId",80009);
+            step["configuration"]["outcomeRule"]["statements"][0]["IfExpressions"][0]["expressions"][0]=expression;
+            step["configuration"]["outcomesEventReference"]=path+".children[{\"internalId\":1}]";
+            return step;
+        }
+
         private sealed partial class BoxGraph
         {
             readonly WorkflowSettings settings;
@@ -157,16 +168,7 @@ namespace K2WorkflowCli
                 return node;
             }
 
-            JObject Chosen(JObject task,int outcome,int x)
-            {
-                var path=NodeReference((int)task["internalId"]);
-                var action=path+".configuration.outcomes[{\"internalId\":"+outcome+"}]";
-                var step=graph.Decision("Action is "+(string)task["configuration"]["outcomes"][outcome-1]["title"],x,y+=168,1,"");
-                var expression=Obj("outcomeReference",action,"activityReference",path,"directive","k2-task-expression","internalId",1,"componentId",80009);
-                step["configuration"]["outcomeRule"]["statements"][0]["IfExpressions"][0]["expressions"][0]=expression;
-                step["configuration"]["outcomesEventReference"]=path+".children[{\"internalId\":1}]";
-                return step;
-            }
+            JObject Chosen(JObject task,int outcome,int x) { return ActionDecision(graph,task,outcome,x,y+=168); }
 
             JObject Status(string status,string stage,int x=0)
             {

@@ -81,6 +81,7 @@ namespace K2SqlCli
                     if (HasFlag(options, "drop-database"))
                     {
                         sql.DropDatabase();
+                        k2.RetireReceipts();
                     }
                     Console.WriteLine("CLEANUP SUCCEEDED: " + manifest.Name);
                     return 0;

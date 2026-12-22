@@ -225,11 +225,11 @@ CREATE TABLE #Roles(Name nvarchar(100),M0 nvarchar(16),M1 nvarchar(16),M2 nvarch
 DECLARE @Pat nvarchar(100)=N'<values><value>K2:Pat</value></values>',@Kim nvarchar(100)=N'<values><value>K2:Kim</value></values>',@None nvarchar(20)=N'<values/>';
 -- Pat holds every native role but is switched to Leads.
 INSERT #Roles EXEC #EffectiveRoles 'K2:Pat',@Ops,@AccessOfficers=@Pat,@AccessLeads=@Pat,@AccessEngine=@Pat;
-IF (SELECT COUNT(*) FROM #Roles)<>1 OR (SELECT Name FROM #Roles)<>'Leads' OR EXISTS(SELECT 1 FROM #Roles WHERE M0<>'<values/>' OR M2<>'<values/>') THROW 51999,'Switched role lookup',1;
+IF (SELECT COUNT(*) FROM #Roles)<>1 OR (SELECT Name FROM #Roles)<>'DEMO.Leads' OR EXISTS(SELECT 1 FROM #Roles WHERE M0<>'<values/>' OR M2<>'<values/>') THROW 51999,'Switched role lookup',1;
 DELETE #Roles;
 -- Kim is an ordinary user and keeps native membership.
 INSERT #Roles EXEC #EffectiveRoles 'K2:Kim',@Ops,@AccessOfficers=@Kim,@AccessLeads=@Pat,@AccessEngine=@None;
-IF (SELECT COUNT(*) FROM #Roles)<>1 OR (SELECT Name FROM #Roles)<>'Officers' THROW 51999,'Native role lookup',1;
+IF (SELECT COUNT(*) FROM #Roles)<>1 OR (SELECT Name FROM #Roles)<>'DEMO.Officers' THROW 51999,'Native role lookup',1;
 DELETE #Roles;
 EXEC #SetDemoPersonas 0;
 INSERT #Roles EXEC #EffectiveRoles 'K2:Pat',@Ops,@AccessOfficers=@Pat,@AccessLeads=@Pat,@AccessEngine=NULL;

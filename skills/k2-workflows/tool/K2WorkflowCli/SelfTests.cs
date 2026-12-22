@@ -12,6 +12,7 @@ namespace K2WorkflowCli
         public static void Run()
         {
             TestSmartBoxReview();
+            TestDispatchDeadline();
             TestStageWorkflows();
             TestDesignerIpcFixtures();
             TestImporterAttachment();
@@ -319,6 +320,32 @@ namespace K2WorkflowCli
             workflow.Kind = "call-subworkflow"; settings.WaitFor = "all"; settings.Outputs = new Dictionary<string,string> { { "Dummy", "Return Var" } };
             AssertThrows(delegate { ValidateManifest(manifest); }, "Multiple/All must not expose scalar result mapper hidden by native Designer");
             Console.WriteLine("SELFTEST native Designer fixtures: IPC wizard, activity, folio/result mapping and coupled multiple wait flags passed.");
+        }
+
+        private static void TestDispatchDeadline()
+        {
+            Func<string,List<SmartObjectInputDescriptor>> cols=text=>text.Split(' ')
+                .Select((n,i)=>new SmartObjectInputDescriptor{SystemName=n,DisplayName=n,Type="text",InternalId=i+1}).ToList();
+            Func<string,SmartObjectMethodDescriptor> method=returns=>new SmartObjectMethodDescriptor{SystemName="EXM_Dispatch",DisplayName="EXM Dispatch",
+                MethodSystemName="Execute",MethodDisplayName="Execute",MethodType="list",Inputs=cols("LaunchRef Signal InstanceNo Origin PriorWork"),Returns=cols(returns)};
+            var workflow=new WorkflowSettings{Kind="dispatch",Name="EXM.Route work",Dispatch=new DispatchSettings{SmartObject="EXM_Dispatch",Method="Execute"},
+                UserTask=new UserTaskSettings{Name="EXM.Review work",Assignees=new List<string>{"$resolver"},Actions=new List<string>{"Confirm"},
+                    RequestIdParameter="WorkId",Instructions="Check the work",FormUrl="https://localhost/Runtime/Form/EXM.Task/"}};
+            var plain=JObject.Parse(WorkflowJsonBuilder.BuildDispatch(workflow,method("WorkId Assignee Finished")));
+            WorkflowJsonBuilder.VerifyDispatch(plain,workflow);
+            foreach(var clock in new[]{"elapsed","working"})
+            {
+                workflow.Dispatch.Due=new DispatchDueSettings{Clock=clock};
+                AssertThrows(()=>WorkflowJsonBuilder.BuildDispatch(workflow,method("WorkId Assignee Finished")),"a deadline without DueMinutes");
+                var timed=WorkflowJsonBuilder.ParseAndValidate(WorkflowJsonBuilder.BuildDispatch(workflow,method("WorkId Assignee Finished DueMinutes")),workflow.Name);
+                WorkflowJsonBuilder.VerifyDispatch(timed,workflow);
+                Assert((string)timed["nodes"][4]["systemName"]=="Task 5","task activity name");
+                AssertThrows(()=>WorkflowJsonBuilder.VerifyDispatch(plain,workflow),"missing dispatch deadline");
+                timed["nodes"][4]["configuration"]["deadline"]["expressMinutes"]["smartFields"][0]["dataFieldReference"]="other";
+                AssertThrows(()=>WorkflowJsonBuilder.VerifyDispatch(timed,workflow),"changed dispatch deadline");
+            }
+            workflow.Dispatch.Due=null;
+            Assert(JToken.DeepEquals(plain,JObject.Parse(WorkflowJsonBuilder.BuildDispatch(workflow,method("WorkId Assignee Finished")))),"dispatch without a deadline is unchanged");
         }
 
         private static void TestSmartBoxReview()
