@@ -1820,3 +1820,11 @@ Reviewed the open items K2L-0005, K2L-0008, K2L-0011, K2L-0013, K2L-0113, K2L-01
 - Evidence: A record Form and its panel shared a name. The whole page took the panel's style and was unreadable while every functional check passed.
 - Acceptance: The profile builder refuses the clash. Page pictures are reviewed after adding a Form.
 
+
+### K2L-0166 - The control starter has no list-bound variant
+
+- Owner: $k2-smartforms-web-components
+- Status: candidate
+- Disposition: upstream-code-pr
+- Evidence: A card catalogue needed one list binding. The starter has no Data property or list callback in either script, and the package check refused it until both were added by hand.
+- Acceptance: The scaffold offers a list-bound starter that passes validation unedited.
