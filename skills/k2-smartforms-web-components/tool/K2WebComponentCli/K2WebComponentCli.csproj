@@ -36,6 +36,7 @@
     <Reference Include="SourceCode.SmartObjects.Client"><HintPath>$(K2InstallDir)\Bin\SourceCode.SmartObjects.Client.dll</HintPath><Private>False</Private></Reference>
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\..\..\..\build\ManifestField.cs"><Link>ManifestField.cs</Link></Compile>
     <Compile Include="Program.cs" />
     <Compile Include="PackageValidation.cs" />
     <Compile Include="RegisteredPackage.cs" />

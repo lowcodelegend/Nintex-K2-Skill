@@ -10,7 +10,7 @@ $code=$trial.code
 $access=Read-Project 'k2-data-access'
 $ui=Read-Project forms
 $screens=Read-Project screens
-if($trial.kind -cne 'smartbox-expenses' -or $trial.synthetic -ne $true -or $screens.code -cne $code -or
+if($trial.kind -cnotin 'smartbox-expenses','smartbox-project' -or $trial.synthetic -ne $true -or $screens.code -cne $code -or
  $code -cnotmatch '^[A-Z]{3,4}$' -or $access.code -cne $code -or $ui.application.solutionCode -cne $code){throw 'Expected a scoped SmartBox pilot.'}
 $roles=@()
 foreach($role in $access.roles){
@@ -26,7 +26,7 @@ foreach($kind in 'Form','View'){
  foreach($item in $ui.application.($kind+'s')){
   $allow=@($screens.grants.($item.name))
   if(!$item.name.StartsWith("$code.") -or !$allow.Count){throw 'Unknown screen.'}
-  if($item.name -cin @("$code.Setup","$code.Matrix","$code.Limits","$code.Changes","$code.Rationale") -and ($allow -join ',') -cne 'PolicyAdmins'){throw 'Approval administration must be separate.'}
+  if($trial.kind -ceq 'smartbox-expenses' -and $item.name -cin @("$code.Setup","$code.Matrix","$code.Limits","$code.Changes","$code.Rationale") -and ($allow -join ',') -cne 'PolicyAdmins'){throw 'Approval administration must be separate.'}
   $targets+=@{name=$item.name;kind=$kind;roles=$allow}
  }
 }

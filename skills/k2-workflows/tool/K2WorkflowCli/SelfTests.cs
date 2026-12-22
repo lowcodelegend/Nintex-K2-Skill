@@ -351,6 +351,63 @@ namespace K2WorkflowCli
                     MethodDisplayName=method,MethodType=query?"list":method=="Load"?"read":method=="Save"?"update":"create",
                     Inputs=cols(inputs),Returns=cols(outputs)};
             };
+            var reviewer=task("Dispatch","$role:EXM.Dispatchers");
+            reviewer.Notification=new TaskNotificationSettings{Enabled=false};
+            var flow=new SmartBoxFlowSettings{Code="EXM",Start="fetch",Steps=new List<BoxStep>{
+                new BoxStep{Id="fetch",Call="EXM_Ticket.Load",Inputs=new Dictionary<string,string>{{"ClaimId","LaunchRef"}},
+                    Outputs=new Dictionary<string,string>{{"Purpose","Reason"}},Next="check"},
+                new BoxStep{Id="check",When="Reason",Test="Urgent",Yes="assign",No="end"},
+                new BoxStep{Id="assign",Task=reviewer,Routes=new Dictionary<string,string>{{"Approve","save"},{"Query","fetch"},{"Decline","end"}}},
+                new BoxStep{Id="save",Call="EXM_Review.Create",Inputs=new Dictionary<string,string>{{"ClaimId","LaunchRef"},{"Status","#Assigned"}},Next="end"}}};
+            var custom=new WorkflowSettings{Kind="smartbox-flow",Name="EXM.Dispatch work",SmartBoxFlow=flow};
+            WorkflowManifest.ValidateBoxFlow(custom,"EXM.Work");
+            var assignment=flow.Steps[2];
+            assignment.Label="Dispatch to review";
+            WorkflowManifest.ValidateBoxFlow(custom,"EXM.Work");
+            if(assignment.Title!=reviewer.Name)throw new Exception("The plan label changed the K2 task name.");
+            assignment.Label="Untrusted\ntext";
+            AssertThrows(()=>WorkflowManifest.ValidateBoxFlow(custom,"EXM.Work"),"task label with line break");
+            assignment.Label="Route by policy, then notify";
+            AssertThrows(()=>WorkflowManifest.ValidateBoxFlow(custom,"EXM.Work"),"label punctuation");
+            assignment.Label="Review A-2 (primary)";
+            WorkflowManifest.ValidateBoxFlow(custom,"EXM.Work");
+            assignment.Label="Dispatch to review";
+            reviewer.Notification.Enabled=true;
+            AssertThrows(()=>WorkflowManifest.ValidateBoxFlow(custom,"EXM.Work"),"notifications must remain disabled");
+            reviewer.Notification.Enabled=false;
+            assignment.Routes.Remove("Approve");
+            AssertThrows(()=>WorkflowManifest.ValidateBoxFlow(custom,"EXM.Work"),"missing task outcome route");
+            assignment.Routes.Add("Approve","save");
+            var live=WorkflowJsonBuilder.ParseAndValidate(WorkflowJsonBuilder.BuildBoxFlow(custom,loader),custom.Name);
+            WorkflowJsonBuilder.CheckBoxFlow(live,custom);
+            flow.Steps[1].Yes="unknown";
+            AssertThrows(()=>WorkflowManifest.ValidateBoxFlow(custom,"EXM.Work"),"missing decision destination");
+            flow.Steps[1].Yes="assign";
+            flow.Start="check";
+            AssertThrows(()=>WorkflowManifest.ValidateBoxFlow(custom,"EXM.Work"),"use before definition on initial pass");
+            flow.Start="fetch";
+            var save=flow.Steps[3];
+            save.Inputs["Status"]="MissingStatus";
+            save.Inputs["ClaimId"]="MissingClaim";
+            try
+            {
+                WorkflowManifest.ValidateBoxFlow(custom,"EXM.Work");
+                throw new Exception("Missing variables passed validation.");
+            }
+            catch(CliException ex)
+            {
+                if(!ex.Message.Contains("fetch -> check -> assign -> save") ||
+                    !ex.Message.Contains("MissingClaim") || !ex.Message.Contains("MissingStatus"))
+                    throw new Exception("Show a route and each missing variable.");
+            }
+            save.Inputs["Status"]="#Assigned";
+            save.Inputs["ClaimId"]="LaunchRef";
+            flow.Steps[2].Routes["Approve"]="end";
+            AssertThrows(()=>WorkflowJsonBuilder.CheckBoxFlow(live,custom),"task outcome changed");
+            flow.Steps[2].Routes["Approve"]="save";
+            flow.Steps[1].Test="Ordinary";
+            AssertThrows(()=>WorkflowJsonBuilder.CheckBoxFlow(live,custom),"decision value changed");
+            Console.WriteLine("SELFTEST custom SmartBox workflow, loop, decisions and task route validation passed.");
             var json=WorkflowJsonBuilder.BuildSmartBoxReview(workflow,loader);
             var root=WorkflowJsonBuilder.ParseAndValidate(json,workflow.Name);
             WorkflowJsonBuilder.CheckSmartBoxGraph(root,workflow);

@@ -11,10 +11,11 @@ namespace K2SmartBoxCli
         {
             if (args == null || args.Length == 0 || IsHelp(args[0])) { PrintHelp(); return 0; }
             var command = args[0].ToLowerInvariant();
-            if (command == "version") { Console.WriteLine("k2smartbox 0.4.0"); return 0; }
+            if (command == "version") { Console.WriteLine("k2smartbox 0.5.0"); return 0; }
             if (command == "selftest") { SelfTest(); return 0; }
             var options = ParseOptions(args.Skip(1).ToArray());
             var manifest = DeploymentManifest.Load(GetOption(options, "manifest", true));
+            if (command == "validate") { Console.WriteLine("Validated SmartBox manifest " + manifest.Name); return 0; }
             var manager = new K2Manager(manifest);
             switch (command)
             {
@@ -92,6 +93,18 @@ namespace K2SmartBoxCli
             try { K2Manager.ValidateExisting(definition, actual, true, new[] { "ABC_Request.Amount" }); }
             catch (CliException) { rejected = true; }
             if (!rejected) throw new CliException("Self-test allowed a key change during Decimal widening.");
+            definition.Properties.Add(new PropertyDefinition {Name="EditedBy", DisplayName="Editor", Type="text",
+                SystemValue="ConnectedUserFQN", MaxLength=512});
+            var audit = SmartBoxDefinitionBuilder.Build(definition, Guid.NewGuid(), Guid.NewGuid(),
+                "SmartBoxService", "ABC_Request_12345678", Guid.NewGuid());
+            var audited = LiveObject.FromXml(audit);
+            if (audited.Properties["EditedBy"].SystemValue!="ConnectedUserFQN")
+                throw new CliException("Self-test failed to preserve the caller on Create and Save.");
+            K2Manager.ValidateExisting(definition,audited,true);
+            definition.Properties.Last().SystemValue=null;
+            rejected=false;
+            try { K2Manager.ValidateExisting(definition,audited,true); } catch(CliException) { rejected=true; }
+            if(!rejected) throw new CliException("Caller mapping loss was accepted.");
             Console.WriteLine("SELFTEST SUCCEEDED: native Decimal and explicit non-key Number-to-Decimal widening guards");
         }
 
@@ -132,6 +145,7 @@ namespace K2SmartBoxCli
             Console.WriteLine();
             Console.WriteLine("Usage:");
             Console.WriteLine("  k2smartbox doctor  --manifest <path>");
+            Console.WriteLine("  k2smartbox validate --manifest <path>");
             Console.WriteLine("  k2smartbox plan    --manifest <path>");
             Console.WriteLine("  k2smartbox deploy  --manifest <path> --confirm");
             Console.WriteLine("  k2smartbox verify  --manifest <path>");

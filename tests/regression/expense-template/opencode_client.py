@@ -9,7 +9,7 @@ import time
 
 from measure import REPORTED, since, tokens
 from evidence import bytes_of
-from setup_opencode import MODELS, PROVIDER, AGENT
+from setup_opencode import MODELS, PROVIDER, AGENT, CONTEXT, OUTPUT, PREFERENCES
 
 
 def client():
@@ -50,6 +50,7 @@ def extract(stream):
     steps, tools, final = [], {}, []
     errors = invalid = failures = retries = starts = stops = 0
     running = False
+    truncated = 0
     for line in stream.splitlines():
         if not line.strip():
             continue
@@ -85,6 +86,10 @@ def extract(stream):
             steps.append(usage(part.get("tokens")))
             if part.get("reason") == "stop":
                 stops += 1
+            elif part.get("reason") == "length":
+                # OpenCode can continue a truncated generation inside the same session.
+                # Keep its cost, discard its text and still require one final stop.
+                truncated += 1
             elif part.get("reason") != "tool-calls":
                 errors += 1
         elif kind == "error":
@@ -93,10 +98,17 @@ def extract(stream):
             retries += 1
     counts = {k: sum(t[k] for t in steps) for k in REPORTED if steps and all(k in t for t in steps)}
     meta = dict(usage=counts, tools=tools, toolFailures=failures, reconnects=retries,
-                completedTurns=stops, failedEvents=errors, unparsedLines=invalid)
+                completedTurns=stops, failedEvents=errors, unparsedLines=invalid,
+                steps=len(steps), lengthStops=truncated)
     if starts != len(steps) or stops != 1 or errors or invalid or not final:
         return None, meta
     return "".join(final), meta
+
+
+def command(prefix, provider, model, message):
+    # A fixed title prevents the extra title-generation request missing from CLI usage events.
+    return prefix + ["run", "--standalone", "--archived", "--title", "K2 expense claims",
+                     "--format", "json", "--agent", AGENT, "--model", provider + "/" + model, message]
 
 
 def ask(work, model, effort, timeout, request):
@@ -108,10 +120,10 @@ def ask(work, model, effort, timeout, request):
     label = label.removeprefix("opencode ").removeprefix("v")
     if not re.fullmatch(r"2\.[0-9]+\.[0-9]+(?:[-+][a-zA-Z0-9.-]+)?", label):
         raise ValueError("OpenCode 2 is required.")
-    args = prefix + ["run", "--standalone", "--archived", "--format", "json", "--agent", AGENT,
-                     "--model", PROVIDER + "/" + model, bytes_of(work / request).decode("utf-8-sig")]
+    args = command(prefix, PROVIDER, model, bytes_of(work / request).decode("utf-8-sig"))
     started = time.monotonic()
-    record = dict(provider=PROVIDER, model=model, kind="opencode", client="opencode " + label, timeout=timeout)
+    record = dict(provider=PROVIDER, model=model, kind="opencode", client="opencode " + label, timeout=timeout,
+                  profile=dict(context=CONTEXT, output=OUTPUT, requested=PREFERENCES[model]))
     try:
         result = subprocess.run(args, stdin=subprocess.DEVNULL, cwd=work, capture_output=True,
                                 timeout=timeout, shell=False)

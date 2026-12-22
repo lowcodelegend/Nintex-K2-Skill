@@ -288,6 +288,10 @@ def run_agent(work, info, *, effort, timeout, retries):
                        toolCalls=sum(turn["tools"].values()) if "tools" in turn else None,
                        toolFailures=turn.get("toolFailures"), reconnects=turn.get("reconnects"),
                        failedEvents=turn.get("failedEvents"), unparsedLines=turn.get("unparsedLines"))
+            if turn.get("profile"):
+                meta["requestProfile"] = turn["profile"]
+                meta["effort"] = turn["profile"]["requested"]["reasoning_effort"]
+                row.update(steps=turn.get("steps"), lengthStops=turn.get("lengthStops"))
             row["attempt"] = ordinal
             rows.append(row)
             if message is None:

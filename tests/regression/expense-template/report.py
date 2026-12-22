@@ -19,14 +19,15 @@ TOKEN_NAMES = ("Input", "Cached input", "Output", "Reasoning output", "Uncached 
 
 
 def export_metrics(dest, runs):
-    ids = ["Code", "Model", "Provider", "Suite", "Mode", "Run", "Metric source"]
+    ids = ["Code", "Model", "Provider", "Suite", "Mode", "Run", "Metric source",
+           "Requested effort", "Client context", "Output limit", "Timeout s", "Answer retry limit"]
     files = [("Runs.csv", [*ids, "Elapsed s", "Active s", "Model s", "K2 steps s", "Model attempts",
                            "Task retries", "Failed attempts", "Model retries", "Model failures",
                            "Tool calls", "Failed tools", "Reconnects", *TOKEN_NAMES,
                            *["Observed " + k for k in TOKEN_NAMES], *["Reports for " + k for k in TOKEN_NAMES],
                            "Prior codes", "Linked retries", "Series active s", "Series model s", "Series total tokens"]),
              ("Tasks.csv", [*ids, "Kind", "Task", "Attempt", "Retry", "Status", "Seconds", "Estimated time", "Tool calls",
-                            "Failed tools", "Reconnects", *TOKEN_NAMES])]
+                            "Failed tools", "Reconnects", "OpenCode steps", "Output limit stops", *TOKEN_NAMES])]
     for file, head in files:
         with (dest / file).open("x", encoding="utf-8-sig", newline="") as f:
             output = csv.writer(f)
@@ -35,6 +36,8 @@ def export_metrics(dest, runs):
                 m = run["metadata"]
                 t = m.get("metrics", {})
                 values = [m["code"], m["model"], m["provider"], m.get("suite"), m["mode"], m.get("attempt"), t.get("origin")]
+                profile = m.get("requestProfile", {})
+                values += [m.get("effort"), profile.get("context"), profile.get("output"), m.get("timeout"), m.get("retryLimit")]
                 if file == "Runs.csv":
                     values += [t.get(k) for k in ("wallSeconds", "activeSeconds", "modelSeconds", "k2Seconds",
                                                    "modelAttempts", "retries", "failedAttempts", "modelRetries",
@@ -47,7 +50,7 @@ def export_metrics(dest, runs):
                 else:
                     for row in t.get("tasks", []):
                         fields = [row.get(k) for k in ("kind", "task", "attempt", "retry", "status", "seconds", "estimate",
-                                                       "toolCalls", "toolFailures", "reconnects")]
+                                                       "toolCalls", "toolFailures", "reconnects", "steps", "lengthStops")]
                         counts = [row.get("usage", {}).get(k) for k in COLUMNS]
                         output.writerow([cell(v) for v in values + fields + counts])
 

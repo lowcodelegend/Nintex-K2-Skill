@@ -94,11 +94,11 @@ namespace K2SmartBoxCli
                 new XAttribute("version", ""),
                 new XAttribute("type", "default"),
                 ObjectMetadata(definition, key, serviceObjectGuid),
-                new XElement("properties", definition.Properties.Select(ServiceProperty)),
+                new XElement("properties", definition.Properties.Select(p => ServiceProperty(p, method.Name))),
                 new XElement("methods", ServiceMethod(method, definition.Properties, key)));
         }
 
-        private static XElement ServiceProperty(PropertyDefinition property)
+        private static XElement ServiceProperty(PropertyDefinition property, string method)
         {
             var shape = PropertyShape.For(property);
             var serviceKeys = new List<XElement>
@@ -116,8 +116,9 @@ namespace K2SmartBoxCli
                 new XAttribute("extendtype", shape.ExtendType),
                 new XAttribute("sotype", property.Type),
                 Metadata(property.DisplayName, property.Description, serviceKeys.ToArray()),
-                new XElement("mappings",
-                    new XElement("mapping", new XAttribute("type", "property"),
+                new XElement("mappings", property.SystemValue != null && (method == "Create" || method == "Save")
+                    ? new XElement("mapping", new XAttribute("type", "system"), new XElement("value", property.SystemValue))
+                    : new XElement("mapping", new XAttribute("type", "property"),
                         new XElement("property", new XAttribute("name", property.Name)))));
         }
 

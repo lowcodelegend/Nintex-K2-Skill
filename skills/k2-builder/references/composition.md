@@ -4,6 +4,8 @@ For new work load the existing solution and answers first. Translate the request
 
 ## Discovery
 
+For interactive work ask about unresolved choices that materially affect the app. For a benchmark or explicitly unattended build, choose documented defaults using the brief and audience. Record consequential assumptions in the handoff. Existing authorization still governs deployment, roles, data and integrations.
+
 Open the [example catalogue](gallery.md) for layout selection. Treat prototypes and demonstrations as common starting points. When intent is unclear offer a demo alongside production choices. Never infer permission to create privileged users or load synthetic data into business systems. Use the resolver's gallery suggestions to show one or two relevant pictures when a visual choice matters. Ask which audiences, languages, text directions and demo administrators apply.
 
 - Data first? Unless answered, ask whether a complete app is planned. Offer wider discovery now (futureApp yes), anticipate likely needs (anticipate), data only (no), or existing application (existing). Keep scope data until the user requests further implementation. For existing systems inspect the current model and consumers first.

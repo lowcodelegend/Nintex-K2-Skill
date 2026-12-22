@@ -9,10 +9,12 @@ namespace K2SqlCli
 {
     public sealed class DeploymentManifest
     {
-        public string Name { get; set; }
+        public string DataAccessManifest { get; set; }
+        public int? SchemaVersion { get; set; }
+        [ManifestField(Required=true)] public string Name { get; set; }
         public ApplicationOptions Application { get; set; }
-        public DatabaseOptions Database { get; set; }
-        public K2Options K2 { get; set; }
+        [ManifestField(Required=true)] public DatabaseOptions Database { get; set; }
+        [ManifestField(Required=true)] public K2Options K2 { get; set; }
         public List<ApprovalMatrixDefinition> ApprovalMatrices { get; set; }
         public List<MasterDetailDefinition> MasterDetails { get; set; }
         public List<FormConstraintDefinition> FormConstraints { get; set; }
@@ -148,7 +150,7 @@ namespace K2SqlCli
             if (string.IsNullOrWhiteSpace(K2.ServiceInstance.Database)) K2.ServiceInstance.Database = Database.Name;
             if (string.IsNullOrWhiteSpace(K2.ServiceInstance.AuthenticationMode)) K2.ServiceInstance.AuthenticationMode = "service-account";
             var mode = K2.ServiceInstance.AuthenticationMode.ToLowerInvariant();
-            if (mode != "service-account" && mode != "impersonate" && mode != "static")
+            if (!ServiceInstanceOptions.Modes.Split('|').Contains(mode))
             {
                 throw new CliException("k2.serviceInstance.authenticationMode must be service-account, impersonate, or static.");
             }
@@ -193,7 +195,7 @@ namespace K2SqlCli
                         constraint.SmartObject + "." + constraint.Property);
                 constraint.Format = (constraint.Format ?? string.Empty).Trim().ToLowerInvariant();
                 if (!string.IsNullOrWhiteSpace(constraint.Format) &&
-                    !new[] { "email", "phone", "url", "guid" }.Contains(constraint.Format, StringComparer.OrdinalIgnoreCase))
+                    !FormConstraintDefinition.Formats.Split('|').Contains(constraint.Format, StringComparer.OrdinalIgnoreCase))
                     throw new CliException("formConstraints.format must be email, phone, url, or guid: " +
                         constraint.SmartObject + "." + constraint.Property);
                 if (constraint.MinLength.HasValue && constraint.MinLength.Value < 1)
@@ -266,7 +268,7 @@ namespace K2SqlCli
                 relationship.DeleteBehavior = string.IsNullOrWhiteSpace(relationship.DeleteBehavior)
                     ? "restrict"
                     : relationship.DeleteBehavior.Trim().ToLowerInvariant();
-                if (!new[] { "restrict", "no-action", "cascade" }.Contains(relationship.DeleteBehavior, StringComparer.OrdinalIgnoreCase))
+                if (!MasterDetailDefinition.Behaviors.Split('|').Contains(relationship.DeleteBehavior, StringComparer.OrdinalIgnoreCase))
                     throw new CliException("masterDetails.deleteBehavior must be restrict, no-action, or cascade: " + relationship.Name);
                 AddSqlExpectation("table", relationship.MasterSchema, relationship.MasterTable);
                 AddSqlExpectation("table", relationship.DetailSchema, relationship.DetailTable);
@@ -301,7 +303,7 @@ namespace K2SqlCli
                     if (!dimensionNames.Add(dimension.Name)) throw new CliException("Approval matrix dimension names must be unique: " + dimension.Name);
                     if (string.IsNullOrWhiteSpace(dimension.Type)) dimension.Type = "text";
                     var type = dimension.Type.ToLowerInvariant();
-                    if (type != "text" && type != "number" && type != "decimal" && type != "guid")
+                    if (!ApprovalMatrixDimension.Types.Split('|').Contains(type))
                         throw new CliException("Approval matrix dimension type must be text, number, decimal, or guid: " + dimension.Name);
                     if (type == "text" && dimension.MaxLength <= 0) dimension.MaxLength = 100;
                     if (dimension.MaxLength > 4000) throw new CliException("Approval matrix text dimension maxLength cannot exceed 4000: " + dimension.Name);
@@ -318,7 +320,7 @@ namespace K2SqlCli
                         throw new CliException("Approval matrix rule maxAmount must be greater than minAmount: " + matrix.MatrixCode + "/" + rule.Key);
                     if (rule.Priority <= 0) rule.Priority = 100;
                     if (string.IsNullOrWhiteSpace(rule.ApproverType)) rule.ApproverType = "User";
-                    if (!new[] { "User", "Group", "Role", "K2String" }.Contains(rule.ApproverType, StringComparer.OrdinalIgnoreCase))
+                    if (!ApprovalMatrixRule.ApproverTypes.Split('|').Contains(rule.ApproverType, StringComparer.OrdinalIgnoreCase))
                         throw new CliException("Approval matrix approverType must be User, Group, Role, or K2String: " + matrix.MatrixCode + "/" + rule.Key);
                     if (string.IsNullOrWhiteSpace(rule.Approver)) rule.Approver = "$designer";
                     if (rule.Conditions == null) rule.Conditions = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
@@ -384,7 +386,7 @@ namespace K2SqlCli
     public sealed class DatabaseOptions
     {
         public string Server { get; set; }
-        public string Name { get; set; }
+        [ManifestField(Required=true,Min=1)] public string Name { get; set; }
         public bool IntegratedSecurity { get; set; }
         public string UserName { get; set; }
         public string PasswordEnvironmentVariable { get; set; }
@@ -406,13 +408,13 @@ namespace K2SqlCli
     public sealed class K2Options
     {
         public string Host { get; set; }
-        public int Port { get; set; }
+        [ManifestField(Min=1,Max=65535)] public int Port { get; set; }
         public bool Integrated { get; set; }
         public string SecurityLabel { get; set; }
         public string Domain { get; set; }
         public string UserName { get; set; }
         public string PasswordEnvironmentVariable { get; set; }
-        public ServiceInstanceOptions ServiceInstance { get; set; }
+        [ManifestField(Required=true)] public ServiceInstanceOptions ServiceInstance { get; set; }
         public SmartObjectGenerationOptions SmartObjects { get; set; }
 
         public K2Options()
@@ -428,13 +430,13 @@ namespace K2SqlCli
 
     public sealed class ApprovalMatrixDefinition
     {
-        public string Name { get; set; }
-        public string Schema { get; set; }
+        [ManifestField(Required=true)] public string Name { get; set; }
+        [ManifestField(Required=true)] public string Schema { get; set; }
         public string Table { get; set; }
         public string ResolverProcedure { get; set; }
-        public string MatrixCode { get; set; }
+        [ManifestField(Required=true)] public string MatrixCode { get; set; }
         public List<ApprovalMatrixDimension> Dimensions { get; set; }
-        public List<ApprovalMatrixRule> Rules { get; set; }
+        [ManifestField(Required=true,Min=1)] public List<ApprovalMatrixRule> Rules { get; set; }
 
         public ApprovalMatrixDefinition()
         {
@@ -447,15 +449,16 @@ namespace K2SqlCli
 
     public sealed class MasterDetailDefinition
     {
-        public string Name { get; set; }
-        public string MasterSchema { get; set; }
-        public string MasterTable { get; set; }
-        public string MasterKey { get; set; }
-        public string DetailSchema { get; set; }
-        public string DetailTable { get; set; }
-        public string DetailKey { get; set; }
-        public string DetailForeignKey { get; set; }
-        public string DeleteBehavior { get; set; }
+        internal const string Behaviors = "restrict|no-action|cascade";
+        [ManifestField(Required=true)] public string Name { get; set; }
+        [ManifestField(Required=true)] public string MasterSchema { get; set; }
+        [ManifestField(Required=true)] public string MasterTable { get; set; }
+        [ManifestField(Required=true)] public string MasterKey { get; set; }
+        [ManifestField(Required=true)] public string DetailSchema { get; set; }
+        [ManifestField(Required=true)] public string DetailTable { get; set; }
+        [ManifestField(Required=true)] public string DetailKey { get; set; }
+        [ManifestField(Required=true)] public string DetailForeignKey { get; set; }
+        [ManifestField(Options=Behaviors)] public string DeleteBehavior { get; set; }
         public bool RequireIdentityMasterKey { get; set; }
         public bool RequireForeignKeyIndex { get; set; }
 
@@ -469,9 +472,10 @@ namespace K2SqlCli
 
     public sealed class ApprovalMatrixDimension
     {
-        public string Name { get; set; }
-        public string Type { get; set; }
-        public int MaxLength { get; set; }
+        internal const string Types = "text|number|decimal|guid";
+        [ManifestField(Required=true,Min=1)] public string Name { get; set; }
+        [ManifestField(Options=Types)] public string Type { get; set; }
+        [ManifestField(Max=4000)] public int MaxLength { get; set; }
 
         public ApprovalMatrixDimension()
         {
@@ -482,13 +486,14 @@ namespace K2SqlCli
 
     public sealed class ApprovalMatrixRule
     {
-        public string Key { get; set; }
-        public int Stage { get; set; }
+        internal const string ApproverTypes = "User|Group|Role|K2String";
+        [ManifestField(Required=true,Min=1)] public string Key { get; set; }
+        [ManifestField(Required=true,Min=1)] public int Stage { get; set; }
         public decimal MinAmount { get; set; }
         public decimal? MaxAmount { get; set; }
         public int Priority { get; set; }
         public Dictionary<string, object> Conditions { get; set; }
-        public string ApproverType { get; set; }
+        [ManifestField(Options=ApproverTypes)] public string ApproverType { get; set; }
         public string Approver { get; set; }
         public string ApproverLabel { get; set; }
         public bool IsActive { get; set; }
@@ -505,12 +510,13 @@ namespace K2SqlCli
 
     public sealed class ServiceInstanceOptions
     {
-        public string SystemName { get; set; }
+        internal const string Modes = "service-account|impersonate|static";
+        [ManifestField(Required=true,Min=1)] public string SystemName { get; set; }
         public string DisplayName { get; set; }
         public string Description { get; set; }
         public string SqlServer { get; set; }
         public string Database { get; set; }
-        public string AuthenticationMode { get; set; }
+        [ManifestField(Options=Modes)] public string AuthenticationMode { get; set; }
         public string UserName { get; set; }
         public string PasswordEnvironmentVariable { get; set; }
         public int CommandTimeoutSeconds { get; set; }
@@ -550,9 +556,9 @@ namespace K2SqlCli
 
     public sealed class SmartObjectPropertyTypeOverride
     {
-        public string SmartObject { get; set; }
-        public string Property { get; set; }
-        public string Type { get; set; }
+        [ManifestField(Required=true)] public string SmartObject { get; set; }
+        [ManifestField(Required=true)] public string Property { get; set; }
+        [ManifestField(Options="File")] public string Type { get; set; }
 
         public SmartObjectPropertyTypeOverride()
         {
@@ -562,10 +568,10 @@ namespace K2SqlCli
 
     public sealed class SmartObjectSystemValueMapping
     {
-        public string SmartObject { get; set; }
-        public string Method { get; set; }
-        public string Target { get; set; }
-        public string Value { get; set; }
+        [ManifestField(Required=true)] public string SmartObject { get; set; }
+        [ManifestField(Required=true)] public string Method { get; set; }
+        [ManifestField(Required=true)] public string Target { get; set; }
+        [ManifestField(Options="ConnectedUserFQN")] public string Value { get; set; }
 
         public SmartObjectSystemValueMapping()
         {
@@ -575,15 +581,16 @@ namespace K2SqlCli
 
     public sealed class FormConstraintDefinition
     {
-        public string SmartObject { get; set; }
-        public string Property { get; set; }
-        public string Schema { get; set; }
-        public string Table { get; set; }
-        public string Column { get; set; }
+        internal const string Formats = "email|phone|url|guid";
+        [ManifestField(Required=true)] public string SmartObject { get; set; }
+        [ManifestField(Required=true)] public string Property { get; set; }
+        [ManifestField(Required=true)] public string Schema { get; set; }
+        [ManifestField(Required=true)] public string Table { get; set; }
+        [ManifestField(Required=true)] public string Column { get; set; }
         public bool Required { get; set; }
         public int? MinLength { get; set; }
         public int? MaxLength { get; set; }
-        public string Format { get; set; }
+        [ManifestField(Options=Formats)] public string Format { get; set; }
         public string Pattern { get; set; }
         public bool MustBeTrue { get; set; }
         public decimal? Minimum { get; set; }

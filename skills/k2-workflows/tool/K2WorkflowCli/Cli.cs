@@ -10,7 +10,7 @@ namespace K2WorkflowCli
         {
             if (args.Length == 0 || Has(args, "--help") || Has(args, "-h")) { Help(); return 0; }
             var command = args[0].ToLowerInvariant();
-            if (command == "version") { Console.WriteLine("k2wf 0.24.0"); return 0; }
+            if (command == "version") { Console.WriteLine("k2wf 0.25.0"); return 0; }
             if (command == "selftest") { SelfTests.Run(); return 0; }
             if (command == "doctor")
             {
@@ -19,6 +19,12 @@ namespace K2WorkflowCli
             }
             if (args.Length < 2) throw new CliException("A manifest path is required.");
             var manifest = WorkflowManifest.Load(args[1]);
+            if (command == "validate")
+            {
+                WorkflowImporter.ReportTaskLabels(manifest.Workflow);
+                Console.WriteLine("Validated workflow " + manifest.Workflow.Name);
+                return 0;
+            }
             if (command == "deploy" || command == "import-draft")
             {
                 RequireConfirm(args);
@@ -110,9 +116,10 @@ namespace K2WorkflowCli
         }
         private static void Help()
         {
-            Console.WriteLine("k2wf 0.24.0 - K2 Five HTML5 Workflow Designer JSON CLI");
+            Console.WriteLine("k2wf 0.25.0 - K2 Five HTML5 Workflow Designer JSON CLI");
             Console.WriteLine("Commands:");
             Console.WriteLine("  doctor [manifest.json] [--importer <SmartObject GUID>]");
+            Console.WriteLine("  validate <manifest.json>");
             Console.WriteLine("  plan <manifest.json>");
             Console.WriteLine("  render <manifest.json> --output <workflow.json>");
             Console.WriteLine("  export <manifest.json> --output <workflow.json>");

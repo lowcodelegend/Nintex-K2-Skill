@@ -4,22 +4,27 @@ description: Create and repair self-hosted K2 Five SmartForms Views, native rule
 ---
 
 # SmartForms
-Choose [layouts](../k2-builder/references/gallery.md) and use [workspace defaults](../k2-builder/references/record-experience.md) for native tabs, labels, responsive layouts and toolbar uploads. Verify selection, permissions and Designer mappings separately.
-Before provisioning run `scripts/k2forms.ps1 validate --manifest FILE` for local checks. For [each chart](references/dashboard-design.md) provide matching pointer and keyboard filters or explain why it is informational. See [native translations](references/localization.md).
 
-For new applications use [replaceable Views and native waves](../k2-builder/references/view-waves.md), [native reporting](../k2-builder/references/native-reporting.md) and [host-aware documents](../k2-builder/references/documents-and-hosts.md). Verify the native shell before requested enhancements.
+[Look up k2forms fields](../k2-builder/references/manifest-lookup.md)
+
+Choose [layouts](../k2-builder/references/gallery.md) and [workspace defaults](../k2-builder/references/record-experience.md) for tabs, labels and toolbar uploads. Verify selection, permissions and Designer mappings.
+First run `scripts/k2forms.ps1 validate --manifest FILE`. Match pointer and keyboard filters on [interactive charts](references/dashboard-design.md). Mark informational charts. See [native translations](references/localization.md).
+
+Use [replaceable Views and native waves](../k2-builder/references/view-waves.md), [native reporting](../k2-builder/references/native-reporting.md) and [host-aware documents](../k2-builder/references/documents-and-hosts.md). Verify native UI first.
 
 Reuse the project [data access manifest](../k2-builder/references/data-first.md). Bind only declared endpoints and methods. Keep ownership server-controlled.
 
-Use effective destination rights for navigation. Hidden controls and Form parameters cannot authorize data access.
+Check destination rights. Hidden controls and parameters cannot authorize access.
 
-For atomic draft editors and checked-in definition round trips see [batch and release checks](references/batch-release.md).
+For draft editors and round trips see [batch and release checks](references/batch-release.md).
 
 Apply [project defaults](references/generated-defaults.md). Prefer eligible server-load rules. Use [native role and row checks](../k2-builder/references/native-access.md) on protected operations. Include tblDebug with inherited showDebugTables on every Form and View. Use a shared app header unless embedded. Use section subtitles, conditional guidance and deliberate action placement. Run `scripts/Test-K2Runtime.ps1` for approved UI tests across skills. Reuse dedicated sessions. Support Windows authentication, approved [Edge autofill](references/saved-sign-in.md) and attended OIDC or MFA. Never ask for credentials.
 
-Use the validated builder environment and its feedback initialization for project changes. Keep Runtime sign-in separate from management credentials. Run `scripts/k2forms.ps1 COMMAND --manifest FILE` through `k2env.ps1 invoke` for explicit labels. Use the [CLI](references/cli.md) for inspection and repair options. Use supported APIs, never K2 database writes.
+Follow builder validation and feedback. Separate Runtime and management identities. Run `scripts/k2forms.ps1 COMMAND --manifest FILE` through `k2env.ps1 invoke` for explicit labels. Inspect and repair with the [CLI](references/cli.md) and supported APIs. Never write K2 databases.
 
 ## Read by task
+
+For SmartBox CRUD and tasks use [panels and commands](references/smartbox-panels.md).
 
 [Manifest example](references/manifest.md) and [design](references/design.md) index the available modes. Follow only the relevant links.
 
@@ -38,12 +43,6 @@ Integrate workflows after base check-in. Verify Validate → Create → StartPro
 
 For confirmed cleanup preserve reused Views and patterns. `--manifest-only` skips external dependency discovery and belongs only to a verified owned solution. See [maintenance](references/maintenance.md).
 
-For sequential cross-View quote commands, aggregate conditions and protected line edits use [quote baskets](../k2-builder/references/quote-basket.md).
+For transactional edits see [quote baskets](../k2-builder/references/quote-basket.md). Check [role menus and revocation](../k2-builder/references/adaptive-access.md) and [role access](../k2-builder/references/role-access.md). Test Form, View and method rights independently.
 
-For one native roleMenu with editable fields and warm-session revocation tests see [adaptive access](../k2-builder/references/adaptive-access.md).
-
-For role-specific pages and buttons, use [role access](../k2-builder/references/role-access.md). Secure direct Form, View and method calls separately.
-
-For generated review cycles use `Test-K2Runtime.ps1` with `review-start` then `review-task` per decision. See the sibling k2-builder review-cycle recipe for identity, key and replay checks.
-
-Develop sequentially. Use [native rules and optimization checks](references/native-rules.md) for conditional fields, cascading lookups, button semantics, edit safety and measured tuning.
+Use Test-K2Runtime.ps1 review-start and review-task for each [review cycle](../k2-builder/references/review-cycle.md) decision. Start sequentially. See [native rules and optimization](references/native-rules.md) for conditions, lookups, buttons, edits and tuning.

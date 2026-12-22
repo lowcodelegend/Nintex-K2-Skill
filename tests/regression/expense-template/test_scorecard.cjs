@@ -42,7 +42,9 @@ async function main() {
     assert.equal(await at('.item').count(),5);
     await at('#reset').click();
     await at('#toggle').click();
-    assert.equal(await at('#matrix tbody tr').count(),79);
+    assert.equal(await at('#matrix tbody tr').count(),81);
+    assert.match(await at('#briefChecks').innerText(),/10 of 10 passed/);
+    assert.match(await at('#applicationChecks').innerText(),/39 of 40 passed/);
     assert.match(await at('#matrix').innerText(),/Total tokens\s+1,240/);
     assert.match(await at('#costStats').innerText(),/1,240/);
     assert.match(await at('#tokenSummary').innerText(),/Cached 420/);
@@ -62,6 +64,7 @@ async function main() {
     await at('#toggle').click();
     await at('#attempt').selectOption('1');
     assert.equal(await at('#score').innerText(),'100%');
+    assert.match(await at('#applicationChecks').innerText(),/40 of 40 passed/);
     assert.equal(await at('.item').count(),50);
     assert.equal(await at('#issues').isVisible(),false);
     await at('#filter').selectOption('critical');

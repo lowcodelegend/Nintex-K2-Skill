@@ -26,6 +26,19 @@ namespace K2SmartFormsCli
             reads[0].Remove();
             return doc.ToString(SaveOptions.DisableFormatting);
         }
+        static string MissingInitialLoads(FormDefinition spec,IEnumerable<ViewDefinition> views,List<string> names)
+        {
+            var flow=spec.CommandFlow;
+            var initial=flow.Rules.Single(r=>r.Source=="Init").Refresh;
+            if(initial==null)return spec.Name+" Init.refresh must be a map. Omit it if unused.";
+            var missing=views.Where(v=>v.FormDrivenList && names.Contains(v.Name) &&
+                (flow.DeferredLists==null || !flow.DeferredLists.ContainsKey(v.Name)) && !initial.ContainsKey(v.Name)).Take(12).ToArray();
+            if(missing.Length==0)return null;
+            var labels=missing.Select(v=>v.Name+(String.IsNullOrEmpty(v.FormListParameter)?"":" ("+v.FormListParameter+")"));
+            var example=missing.Select(v=>v.FormListParameter).FirstOrDefault(x=>!String.IsNullOrEmpty(x))??"ParentKey";
+            return spec.Name+" Init.refresh needs a parent load for "+String.Join(", ",labels)+
+                ". With no parent use a proven no-match, e.g. "+example+"=#0 only for positive keys.";
+        }
         static void CheckDeferred(FormDefinition spec,IEnumerable<ViewDefinition> views,List<ViewDefinition> panels)
         {
             var flow=spec.CommandFlow;
@@ -46,9 +59,6 @@ namespace K2SmartFormsCli
                    flow.Rules.Where(r=>r.Verb=="Open"||r.Verb=="New"&&r.Source!="Init").Any(r=>!r.Refresh.ContainsKey(pair.Key)))
                     throw new CliException("Check parent key, invalidation and the secondary tab for "+pair.Key);
             }
-            foreach(var view in owned.Where(v=>!deferred.ContainsKey(v.Name)))
-                if(!flow.Rules.Single(r=>r.Source=="Init").Refresh.ContainsKey(view.Name))
-                    throw new CliException("A Form-driven list needs a parent load on "+spec.Name+": "+view.Name);
         }
         static XElement LoadMarker(PanelReference flag,bool loaded)
         {

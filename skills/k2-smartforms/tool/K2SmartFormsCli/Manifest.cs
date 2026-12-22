@@ -9,9 +9,11 @@ namespace K2SmartFormsCli
 {
     public sealed class SmartFormsManifest
     {
-        public string Name { get; set; }
+        [ManifestField(Min=1,Max=1)] public int? SchemaVersion { get; set; }
+        public string DataAccessManifest { get; set; }
+        [ManifestField(Required=true)] public string Name { get; set; }
         public K2ConnectionOptions K2 { get; set; }
-        public ApplicationOptions Application { get; set; }
+        [ManifestField(Required=true)] public ApplicationOptions Application { get; set; }
         public VerificationOptions Verification { get; set; }
 
         public SmartFormsManifest()
@@ -44,6 +46,19 @@ namespace K2SmartFormsCli
             manifest.ManifestPath = fullPath;
             manifest.NormalizeAndValidate();
             return manifest;
+        }
+
+        // Collect independent local errors. Never proceed to deployment with an invalid item.
+        private static void ValidateManifestItems<T>(IList<T> items,string path,List<string> failures,Action<T> validate)
+        {
+            for(int index=0;index<items.Count && failures.Count<12;index++)
+            {
+                try { validate(items[index]); }
+                catch(CliException e)
+                {
+                    failures.Add(path+"["+index+"] "+e.Message);
+                }
+            }
         }
 
         private void NormalizeAndValidate()
@@ -106,7 +121,9 @@ namespace K2SmartFormsCli
 
             var lookupNames = new HashSet<string>(Application.Lookups.Select(x => x.Name), StringComparer.OrdinalIgnoreCase);
 
-            foreach (var view in Application.Views)
+            var failures=new List<string>();
+            var viewNames=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            ValidateManifestItems(Application.Views,"application.views",failures,view=>
             {
                 if (view == null) throw new CliException("application.views cannot contain null entries.");
                 if (view.Properties == null) view.Properties = new List<string>();
@@ -140,7 +157,7 @@ namespace K2SmartFormsCli
                 if(view.ProjectLinks!=null)
                 {
                     if(string.IsNullOrWhiteSpace(view.ProjectTitle) || view.RoleMenu!=null ||
-                       view.ProjectLinks.Count<1 || view.ProjectLinks.Count>6 || view.ProjectLinks.Values.Distinct(StringComparer.OrdinalIgnoreCase).Count()!=view.ProjectLinks.Count)
+                       view.ProjectLinks.Count<1 || view.ProjectLinks.Count>ViewDefinition.MaxProjectLinks || view.ProjectLinks.Values.Distinct(StringComparer.OrdinalIgnoreCase).Count()!=view.ProjectLinks.Count)
                         throw new CliException("Use 1-6 distinct projectLinks on a shared project header.");
                     foreach(var link in view.ProjectLinks)
                     {
@@ -260,10 +277,12 @@ namespace K2SmartFormsCli
                     Require(chart.Name, "view.charts.name"); Require(chart.Title, "view.charts.title");
                     Require(chart.CategoryProperty, "view.charts.categoryProperty"); Require(chart.ValueProperty, "view.charts.valueProperty");
                     chart.Type = (chart.Type ?? "column").Trim().ToLowerInvariant();
-                    if (chart.ControlType!="GenericChart" && chart.ControlType!="DynamicChart")
+                    if (!ViewChartDefinition.Controls.Split('|').Contains(chart.ControlType))
                         throw new CliException("Use GenericChart or DynamicChart on "+view.Name+".");
-                    if(chart.ValueDecimals.HasValue && (chart.ControlType!="DynamicChart" || chart.ValueDecimals.Value<0 || chart.ValueDecimals.Value>4 || !chart.ShowLabels))
-                        throw new CliException("Use valueDecimals from 0 to 4 with visible DynamicChart labels.");
+                    if(chart.ValueDecimals.HasValue && chart.ControlType!="DynamicChart")
+                        throw new CliException(chart.Name+" uses GenericChart by default. Omit valueDecimals for interactive filtering. Only DynamicChart with showLabels=true supports valueDecimals.");
+                    if(chart.ValueDecimals.HasValue && (chart.ValueDecimals.Value<0 || chart.ValueDecimals.Value>ViewChartDefinition.MaxDecimals || !chart.ShowLabels))
+                        throw new CliException("Use valueDecimals from 0 to "+ViewChartDefinition.MaxDecimals+" with showLabels=true on "+chart.Name+".");
                     if (String.Equals(chart.CategoryProperty,chart.ValueProperty,StringComparison.OrdinalIgnoreCase) || String.IsNullOrWhiteSpace(view.DefaultListMethod) ||
                         (chart.ControlType=="DynamicChart" && (view.Charts.Count!=1 || !new[]{"column","line","bar"}.Contains(chart.Type))))
                         throw new CliException("Use a List method and separate category and metric fields. DynamicChart supports a single column, line or bar visual in this builder.");
@@ -271,7 +290,7 @@ namespace K2SmartFormsCli
                     if (view.Type != "capture") throw new CliException("View '" + view.Name + "' charts require a capture View.");
                     if (!view.Properties.Contains(chart.CategoryProperty, StringComparer.OrdinalIgnoreCase) || !view.Properties.Contains(chart.ValueProperty, StringComparer.OrdinalIgnoreCase))
                         throw new CliException("View '" + view.Name + "' chart properties must be selected in view.properties: " + chart.CategoryProperty + ", " + chart.ValueProperty);
-                    if (chart.Height < 180 || chart.Height > 800) throw new CliException("View '" + view.Name + "' chart height must be between 180 and 800 pixels.");
+                    if (chart.Height < ViewChartDefinition.MinHeight || chart.Height > ViewChartDefinition.MaxHeight) throw new CliException("View '" + view.Name + "' chart height must be between "+ViewChartDefinition.MinHeight+" and "+ViewChartDefinition.MaxHeight+" pixels.");
                 }
                 if (view.MetricCards.Count>0 && (view.Charts.Count>0 || String.IsNullOrEmpty(view.DefaultListMethod)))
                     throw new CliException("Keep metric cards on a separate capture View with a List method.");
@@ -493,14 +512,19 @@ namespace K2SmartFormsCli
                 var defaultedLookups = view.DefaultValues.Keys.Where(lookupProperties.Contains).ToList();
                 if (defaultedLookups.Count > 0)
                     throw new CliException("View '" + view.Name + "' defaultValues cannot initialize lookup controls: " + string.Join(", ", defaultedLookups.ToArray()) + ". Keep the lookup editable; declarative default selection is not supported.");
-            }
+                viewNames.Add(view.Name);
+            });
 
-            var viewNames = new HashSet<string>(Application.Views.Select(x => x.Name), StringComparer.OrdinalIgnoreCase);
-            foreach (var form in Application.Forms)
+            var incomplete=failures.Count!=0;
+            ValidateManifestItems(Application.Forms,"application.forms",failures,form=>
             {
                 if (form == null) throw new CliException("application.forms cannot contain null entries.");
+                // Even if an unrelated View failed, check rules on Forms with all their dependencies.
+                if(incomplete && (form.Views==null || form.Views.Any(n=>!viewNames.Contains(n)) ||
+                    form.Tabs==null || form.Tabs.Any(t=>t==null || t.Views==null || t.Views.Any(n=>!viewNames.Contains(n)))))return;
                 FormPreFillRules.CheckConnections(form, Application.Views);
                 RuntimeState.CheckCommands(form,Application.Views,Application.Forms);
+                if(incomplete)return;
                 if(form.QuoteBasket!=null){
                     var basket=form.QuoteBasket;
                     var required=new[]{basket.Editor,basket.Lines,basket.Summary};
@@ -570,7 +594,8 @@ namespace K2SmartFormsCli
                 ValidateListClickTabNavigation(form, Application.Views);
                 ValidateMasterDetail(form, Application.Views);
                 ValidateGuidedJourney(form);
-            }
+            });
+            if(failures.Count!=0)throw new CliException(String.Join(Environment.NewLine+"- ",failures));
             SubformEditor.Validate(Application);
 
             foreach (var lookup in Application.Lookups.Where(x => !string.IsNullOrWhiteSpace(x.AdminForm)))
@@ -604,13 +629,13 @@ namespace K2SmartFormsCli
                 throw new CliException("verification.runtimeBaseUrl must be an absolute HTTP or HTTPS URL.");
         }
 
-        private static readonly HashSet<string> AllowedViewTypes = NewSet("capture", "list", "content", "capture-list");
-        private static readonly HashSet<string> AllowedViewOptions = NewSet("display-controls", "all-properties", "all-methods", "labels-left", "colon-labels", "toolbar", "editable");
-        private static readonly HashSet<string> AllowedFormOptions = NewSet("no-tabs");
-        private static readonly HashSet<string> AllowedFormBehaviors = NewSet("load-form-list-click", "refresh-list-form-submit", "refresh-list-form-load");
+        private static readonly HashSet<string> AllowedViewTypes = NewSet(ViewDefinition.Kinds.Split('|'));
+        private static readonly HashSet<string> AllowedViewOptions = NewSet(ViewDefinition.Flags.Split('|'));
+        private static readonly HashSet<string> AllowedFormOptions = NewSet(FormDefinition.Flags.Split('|'));
+        private static readonly HashSet<string> AllowedFormBehaviors = NewSet(FormDefinition.BehaviorKinds.Split('|'));
         private static readonly HashSet<string> AllowedAreas = NewSet("application", "admin");
         private static readonly HashSet<string> AllowedWorklistActions = NewSet("viewWorkflow", "sleep", "redirect", "release", "share");
-        private static readonly HashSet<string> AllowedChartTypes = NewSet("column", "bar", "line", "area", "pie", "donut");
+        private static readonly HashSet<string> AllowedChartTypes = NewSet(ViewChartDefinition.Types.Split('|'));
         private static readonly HashSet<string> AllowedMetricTones = NewSet("neutral", "positive", "warning", "critical", "info");
 
         private static void ValidateMasterDetail(FormDefinition form, IEnumerable<ViewDefinition> views)
@@ -979,9 +1004,9 @@ namespace K2SmartFormsCli
 
     public sealed class ApplicationOptions
     {
-        public string RootCategoryPath { get; set; }
+        [ManifestField(Required=true)] public string RootCategoryPath { get; set; }
         public string CategoryPath { get; set; }
-        public string Initialization { get; set; }
+        [ManifestField(Options="server|client")] public string Initialization { get; set; }
         public bool DebugTables { get; set; }
         public string Theme { get; set; }
         public string StyleProfile { get; set; }
@@ -989,8 +1014,8 @@ namespace K2SmartFormsCli
         public CommonHeaderDefinition CommonHeader { get; set; }
         public bool ReplaceExisting { get; set; }
         public bool CheckIn { get; set; }
-        public List<ViewDefinition> Views { get; set; }
-        public List<FormDefinition> Forms { get; set; }
+        [ManifestField(Required=true,Min=1)] public List<ViewDefinition> Views { get; set; }
+        [ManifestField(Required=true,Min=1)] public List<FormDefinition> Forms { get; set; }
         public List<LookupSourceDefinition> Lookups { get; set; }
 
         [ScriptIgnore]
@@ -1053,29 +1078,31 @@ namespace K2SmartFormsCli
 
     public sealed class ViewDefinition
     {
+        internal const string Kinds = "capture|list|content|capture-list";
+        internal const string Flags = "display-controls|all-properties|all-methods|labels-left|colon-labels|toolbar|editable";
         public List<string> SelectionOnly { get; set; }
         public List<CalculationDefinition> CalculatedFields { get; set; }
         public List<ConditionalFieldDefinition> ConditionalFields { get; set; }
         public List<GuidanceDefinition> Guidance { get; set; }
         public string ProjectTitle { get; set; }
-        public string Name { get; set; }
+        [ManifestField(Required=true)] public string Name { get; set; }
         public bool ReuseExisting { get; set; }
-        public string SmartObject { get; set; }
-        public string Type { get; set; }
+        [ManifestField(Required=true)] public string SmartObject { get; set; }
+        [ManifestField(Required=true,Options=Kinds,Help="Use capture for a Load panel, list for a read-only grid.")] public string Type { get; set; }
         public List<string> Properties { get; set; }
-        public List<string> Methods { get; set; }
-        public string DefaultListMethod { get; set; }
-        public bool FormDrivenList { get; set; }
-        public string FormListParameter { get; set; }
+        [ManifestField(Help="Use [] with capture command panels or Query reports.")] public List<string> Methods { get; set; }
+        [ManifestField(Help="Use the declared read method. SmartBox typically uses GetList. Project Queries use List.")] public string DefaultListMethod { get; set; }
+        [ManifestField(Help="Generated read-only list loaded by commandFlow. Map it in Init.refresh unless deferred. Filter child rows on open and parent changes.")] public bool FormDrivenList { get; set; }
+        [ManifestField(Help="Required Query parameter for a Form-driven List. Use the exact parameter in every refresh. Omit for GetList.")] public string FormListParameter { get; set; }
         public ListSearchDefinition ListSearch { get; set; }
         public ListSettings ListSettings { get; set; }
-        public List<string> Options { get; set; }
+        [ManifestField(Options=Flags)] public List<string> Options { get; set; }
         public string Area { get; set; }
         public List<LookupControlDefinition> LookupControls { get; set; }
         public List<string> ReadOnlyProperties { get; set; }
         public List<string> HiddenProperties { get; set; }
         public Dictionary<string, string> PropertyLabels { get; set; }
-        public Dictionary<string, string> DefaultValues { get; set; }
+        [ManifestField(Help="Generated property controls only. On a commandPanel, use explicit step inputs instead.")] public Dictionary<string, string> DefaultValues { get; set; }
         public int? LayoutColumns { get; set; }
         public string RecordEditorKey { get; set; }
         public bool SemanticButtons { get; set; }
@@ -1087,12 +1114,13 @@ namespace K2SmartFormsCli
         public List<string> ValidationMethods { get; set; }
         public List<ViewSectionDefinition> Sections { get; set; }
         public List<ViewHelpDefinition> Help { get; set; }
-        public List<HiddenVariableDefinition> HiddenVariables { get; set; }
+        [ManifestField(Help="Declare commandFlow keys and output variables on hosted panel Views.")] public List<HiddenVariableDefinition> HiddenVariables { get; set; }
         public List<ViewChartDefinition> Charts { get; set; }
         public bool BatchEditor {get;set;}
-        public CommandPanel CommandPanel { get; set; }
+        [ManifestField(Help="SmartBox steps target responsive capture panels with method Load and methods=[]. Put charts in a separate View.")] public CommandPanel CommandPanel { get; set; }
         public bool QuoteSummary { get; set; }
-        public Dictionary<string,string> ProjectLinks { get; set; }
+        internal const int MaxProjectLinks=6;
+        [ManifestField(Min=1,Max=MaxProjectLinks,Help="On a projectTitle header only. Map captions to distinct standalone Forms. Omit with roleMenu.")] public Dictionary<string,string> ProjectLinks { get; set; }
         public Dictionary<string,string> RoleMenu { get; set; }
         public List<ViewMetricCardDefinition> MetricCards { get; set; }
         public List<ViewLifecycleDefinition> LifecycleTrackers { get; set; }
@@ -1212,15 +1240,18 @@ namespace K2SmartFormsCli
 
     public sealed class ViewChartDefinition
     {
+        internal const string Types="column|bar|line|area|pie|donut";
+        internal const string Controls="GenericChart|DynamicChart";
+        internal const int MinHeight=180,MaxHeight=800,MaxDecimals=4;
         public string InformationOnlyReason { get; set; }
-        public int? ValueDecimals { get; set; }
-        public string ControlType { get; set; }
-        public string Name { get; set; }
-        public string Title { get; set; }
-        public string Type { get; set; }
-        public string CategoryProperty { get; set; }
-        public string ValueProperty { get; set; }
-        public int Height { get; set; }
+        [ManifestField(Min=0,Max=MaxDecimals,Help="DynamicChart with showLabels=true only. Omit on GenericChart.")] public int? ValueDecimals { get; set; }
+        [ManifestField(Options=Controls,Help="GenericChart is the default for clickable charts.")] public string ControlType { get; set; }
+        [ManifestField(Required=true)] public string Name { get; set; }
+        [ManifestField(Required=true)] public string Title { get; set; }
+        [ManifestField(Options=Types,Help="DynamicChart supports column, bar and line.")] public string Type { get; set; }
+        [ManifestField(Required=true)] public string CategoryProperty { get; set; }
+        [ManifestField(Required=true)] public string ValueProperty { get; set; }
+        [ManifestField(Min=MinHeight,Max=MaxHeight)] public int Height { get; set; }
         public bool ShowLegend { get; set; }
         public bool ShowLabels { get; set; }
         public string EmptyState { get; set; }
@@ -1252,7 +1283,7 @@ namespace K2SmartFormsCli
 
     public sealed class HiddenVariableDefinition
     {
-        public string Name { get; set; }
+        [ManifestField(Required=true)] public string Name { get; set; }
         public string DataType { get; set; }
         public string DefaultValue { get; set; }
         public HiddenVariableDefinition() { DataType = "Text"; }
@@ -1260,15 +1291,17 @@ namespace K2SmartFormsCli
 
     public sealed class FormDefinition
     {
-        public List<HiddenVariableDefinition> HiddenVariables { get; set; }
-        public string Name { get; set; }
+        internal const string Flags = "no-tabs";
+        internal const string BehaviorKinds = "load-form-list-click|refresh-list-form-submit|refresh-list-form-load";
+        [ManifestField(Help="Form diagnostics. Command rules bind to hiddenVariables on hosted panel Views.")] public List<HiddenVariableDefinition> HiddenVariables { get; set; }
+        [ManifestField(Required=true)] public string Name { get; set; }
         public bool UseLegacyTheme { get; set; }
         public bool? UseStyleProfile { get; set; }
         public bool? UseCommonHeader { get; set; }
         public bool? UseCommonFooter { get; set; }
-        public List<string> Views { get; set; }
-        public List<string> Options { get; set; }
-        public List<string> Behaviors { get; set; }
+        [ManifestField(Required=true,Min=1,Help="List every hosted View. A worklist tab alone does not supply a View.")] public List<string> Views { get; set; }
+        [ManifestField(Options=Flags)] public List<string> Options { get; set; }
+        [ManifestField(Options=BehaviorKinds)] public List<string> Behaviors { get; set; }
         public string Area { get; set; }
         public List<FormTabDefinition> Tabs { get; set; }
         public List<ListClickTabNavigationDefinition> ListClickTabNavigation { get; set; }

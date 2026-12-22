@@ -18,7 +18,7 @@ Use `controlType` on a chart entry. Omit it for `GenericChart`. For one text cat
 {"name":"chtTotals","controlType":"DynamicChart","informationOnlyReason":"Currency totals are reconciled in the adjacent table. This page has no claim detail list.","title":"Claim amounts by status (EUR)","type":"column","categoryProperty":"Status","valueProperty":"Amount","height":280,"showLabels":true,"valueDecimals":2,"emptyState":"No amounts available."}
 ```
 
-`valueDecimals` is optional, 0–4 with visible labels. Test translation, long labels, grouped amounts and empty data. Do not infer a selected category from a click event alone. This builder uses the chart below for interactive filtering. The [spending example](../../k2-builder/assets/records/spending.ps1) supplies four metrics and an equivalent table with no pager because the status vocabulary is bounded.
+Use `valueDecimals` (0–4) only on `DynamicChart` with `showLabels: true`. Omit it on `GenericChart`, including for integer counts. Test translation, long labels, grouped amounts and empty data. Do not infer a selected category from a click event alone. This builder uses the chart below for interactive filtering. The [spending example](../../k2-builder/assets/records/spending.ps1) supplies four metrics and an equivalent table with no pager because the status vocabulary is bounded.
 
 ### Designer compatibility
 
@@ -44,6 +44,8 @@ Use `GenericChart` for drill-through. Pair the chart with a keyboard summary Lis
 ```
 
 Use `clearSearch` only for an existing textbox on this search path. For protected reads, map `CategoryValue` via `"filterParameter":"RegionIn"` with matching summary command refresh `"RegionIn=@Region"`. Apply caller scope independently to totals and detail before filtering or paging. Do not substitute the number, localized label or chart position for the key. Disambiguate blank and duplicate keys upstream. Keep a visible reset back to all permitted records.
+
+For fixed values, SmartBox also supports [panel filters and reset](smartbox-panels.md) on the same chart and list.
 
 For a generated record workspace, a chart read followed by `{"view":"APP.Start","clearSearch":"txtFind","trackSelection":true}` records the source View/control and value in `dlbFilterSource` and `dlbFilterValue`. Mirror these in the summary rule and clear on Search and Reset. Treat them as UI state only. The [optional picker](../../k2-style-profiles/references/list-controls.md) delegates back to the native rule.
 

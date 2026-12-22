@@ -9,11 +9,12 @@ namespace K2WorkflowCli
 {
     internal sealed partial class WorkflowManifest
     {
-        [JsonProperty("schemaVersion")] public int SchemaVersion { get; set; }
+        [JsonProperty("schemaVersion"),ManifestField(Required=true,Min=1,Max=1)] public int SchemaVersion { get; set; }
+        [JsonProperty("dataAccessManifest")] public string DataAccessManifest { get; set; }
         [JsonProperty("name")] public string Name { get; set; }
         [JsonProperty("k2")] public K2Settings K2 { get; set; }
-        [JsonProperty("application")] public ApplicationSettings Application { get; set; }
-        [JsonProperty("workflow")] public WorkflowSettings Workflow { get; set; }
+        [JsonProperty("application"),ManifestField(Required=true)] public ApplicationSettings Application { get; set; }
+        [JsonProperty("workflow"),ManifestField(Required=true)] public WorkflowSettings Workflow { get; set; }
         [JsonIgnore] public string ManifestDirectory { get; private set; }
 
         public static WorkflowManifest Load(string path)
@@ -79,10 +80,10 @@ namespace K2WorkflowCli
                 !string.Equals(Workflow.Kind, "case-lifecycle", StringComparison.OrdinalIgnoreCase) &&
                 !string.Equals(Workflow.Kind, "stage-router", StringComparison.OrdinalIgnoreCase) &&
                 !string.Equals(Workflow.Kind, "dispatch", StringComparison.OrdinalIgnoreCase) &&
-                Workflow.Kind!="smartbox-review" &&
+                Workflow.Kind!="smartbox-review" && Workflow.Kind!="smartbox-flow" &&
                 !string.Equals(Workflow.Kind, "stage-task", StringComparison.OrdinalIgnoreCase) &&
                 !string.Equals(Workflow.Kind, "json-file", StringComparison.OrdinalIgnoreCase))
-                throw new CliException("workflow.kind must be 'start-end', 'request-approval', 'call-subworkflow', 'case-lifecycle', 'stage-router', 'stage-task', 'dispatch', 'smartbox-review', or 'json-file'.");
+                throw new CliException("workflow.kind must be 'start-end', 'request-approval', 'call-subworkflow', 'case-lifecycle', 'stage-router', 'stage-task', 'dispatch', 'smartbox-review', 'smartbox-flow', or 'json-file'.");
             if (string.Equals(Workflow.Kind, "json-file", StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(Workflow.DefinitionFile))
                 throw new CliException("workflow.definitionFile is required when workflow.kind is 'json-file'.");
             if (string.Equals(Workflow.Kind, "request-approval", StringComparison.OrdinalIgnoreCase)) ValidateRequestApproval();
@@ -94,6 +95,8 @@ namespace K2WorkflowCli
             if (string.Equals(Workflow.Kind, "case-lifecycle", StringComparison.OrdinalIgnoreCase)) ValidateCaseLifecycle();
             if (string.Equals(Workflow.Kind, "stage-router", StringComparison.OrdinalIgnoreCase)) ValidateStageRouter();
             if (string.Equals(Workflow.Kind, "stage-task", StringComparison.OrdinalIgnoreCase)) ValidateStageTask();
+            if(Workflow.Kind=="smartbox-flow")ValidateBoxFlow();
+            else if(Workflow.SmartBoxFlow!=null)throw new CliException("smartBoxFlow requires kind smartbox-flow.");
             if(Workflow.Kind=="smartbox-review")ValidateSmartBoxReview();
             else if(Workflow.SmartBoxReview!=null)throw new CliException("smartBoxReview settings require kind smartbox-review.");
             if (string.Equals(Workflow.Kind, "dispatch", StringComparison.OrdinalIgnoreCase)) ValidateDispatch();
@@ -316,7 +319,7 @@ namespace K2WorkflowCli
 
     internal sealed class ApplicationSettings
     {
-        [JsonProperty("rootCategoryPath")] public string RootCategoryPath { get; set; }
+        [JsonProperty("rootCategoryPath"),ManifestField(Required=true)] public string RootCategoryPath { get; set; }
         [JsonProperty("workflowCategoryName")] public string WorkflowCategoryName { get; set; }
         [JsonIgnore] public string RootLeafName { get { return RootCategoryPath.Split(new[] { '\\', '/' }, StringSplitOptions.RemoveEmptyEntries).Last(); } }
         [JsonIgnore] public string WorkflowCategoryPath { get { return RootCategoryPath.TrimEnd('\\', '/') + "\\" + WorkflowCategoryName; } }
@@ -324,8 +327,8 @@ namespace K2WorkflowCli
 
     internal sealed class WorkflowSettings
     {
-        [JsonProperty("name")] public string Name { get; set; }
-        [JsonProperty("kind")] public string Kind { get; set; }
+        [JsonProperty("name"),ManifestField(Required=true)] public string Name { get; set; }
+        [JsonProperty("kind"),ManifestField(Options="start-end|request-approval|call-subworkflow|case-lifecycle|stage-router|dispatch|smartbox-review|smartbox-flow|stage-task|json-file")] public string Kind { get; set; }
         [JsonProperty("definitionFile")] public string DefinitionFile { get; set; }
         [JsonProperty("publish")] public bool Publish { get; set; }
         [JsonProperty("replaceExisting")] public bool ReplaceExisting { get; set; }
@@ -341,6 +344,7 @@ namespace K2WorkflowCli
         [JsonProperty("stageRouter")] public StageRouterSettings StageRouter { get; set; }
         [JsonProperty("reviewCycle")] public ReviewCycleSettings ReviewCycle { get; set; }
         [JsonProperty("smartBoxReview")] public SmartBoxReviewSettings SmartBoxReview { get; set; }
+        [JsonProperty("smartBoxFlow")] public SmartBoxFlowSettings SmartBoxFlow { get; set; }
         [JsonProperty("dispatch")] public DispatchSettings Dispatch { get; set; }
         [JsonProperty("stageTask")] public StageTaskSettings StageTask { get; set; }
         [JsonIgnore] public string ProcessFolderName { get; set; }
@@ -447,13 +451,13 @@ namespace K2WorkflowCli
 
     internal sealed class UserTaskSettings
     {
-        [JsonProperty("name")] public string Name { get; set; }
-        [JsonProperty("assignees")] public List<string> Assignees { get; set; }
-        [JsonProperty("instructions")] public string Instructions { get; set; }
-        [JsonProperty("actions")] public List<string> Actions { get; set; }
-        [JsonProperty("formUrl")] public string FormUrl { get; set; }
-        [JsonProperty("requestIdParameter")] public string RequestIdParameter { get; set; }
-        [JsonProperty("notification")] public TaskNotificationSettings Notification { get; set; }
+        [JsonProperty("name"),ManifestField(Required=true,Min=1)] public string Name { get; set; }
+        [JsonProperty("assignees"),ManifestField(Help="SmartBox flow takes one $role:CODE.Role or $originator. Other tasks use assignees unless using an approval matrix.")] public List<string> Assignees { get; set; }
+        [JsonProperty("instructions"),ManifestField(Required=true,Min=1)] public string Instructions { get; set; }
+        [JsonProperty("actions"),ManifestField(Required=true,Min=1)] public List<string> Actions { get; set; }
+        [JsonProperty("formUrl"),ManifestField(Help="Absolute task Form URL when no SmartForms binding supplies it.")] public string FormUrl { get; set; }
+        [JsonProperty("requestIdParameter"),ManifestField(Help="Use WorkId for a SmartBox flow.")] public string RequestIdParameter { get; set; }
+        [JsonProperty("notification"),ManifestField(Help="SmartBox flow tasks require enabled=false.")] public TaskNotificationSettings Notification { get; set; }
     }
 
     internal sealed class TaskNotificationSettings
@@ -468,11 +472,11 @@ namespace K2WorkflowCli
     internal sealed class ApprovalMatrixSettings
     {
         [JsonProperty("name")] public string Name { get; set; }
-        [JsonProperty("smartObject")] public string SmartObject { get; set; }
+        [JsonProperty("smartObject"),ManifestField(Required=true)] public string SmartObject { get; set; }
         [JsonProperty("method")] public string Method { get; set; }
-        [JsonProperty("matrixCode")] public string MatrixCode { get; set; }
+        [JsonProperty("matrixCode"),ManifestField(Required=true)] public string MatrixCode { get; set; }
         [JsonProperty("matrixCodeInput")] public string MatrixCodeInput { get; set; }
-        [JsonProperty("amountProperty")] public string AmountProperty { get; set; }
+        [JsonProperty("amountProperty"),ManifestField(Required=true)] public string AmountProperty { get; set; }
         [JsonProperty("amountInput")] public string AmountInput { get; set; }
         [JsonProperty("currentStageInput")] public string CurrentStageInput { get; set; }
         [JsonProperty("hasApproverProperty")] public string HasApproverProperty { get; set; }

@@ -1,0 +1,109 @@
+# An authored SmartObject Query has one project-owned SmartBox GetList source.
+# Emit only the query subset below. The command never connects to K2.
+[CmdletBinding()]
+param([Parameter(Mandatory)][string]$Manifest,[string]$QueryFile)
+$ErrorActionPreference='Stop'
+Set-StrictMode -Off
+if(!$QueryFile){$QueryFile=Join-Path (Split-Path (Resolve-Path -LiteralPath $Manifest).Path) 'queries.json'}
+$data=Get-Content -LiteralPath $Manifest -Raw -Encoding UTF8|ConvertFrom-Json
+$bundle=Get-Content -LiteralPath $QueryFile -Raw -Encoding UTF8|ConvertFrom-Json
+$maxQueries = 64
+$maxColumns = 32
+$maxParameters = 20
+$maxExpression = 3000
+$parameterTypes = @("Number","Decimal","Text")
+# @schema queries
+# @schema-read {"members":{"bundle":"","q":"queries"}}
+# @schema {"type":"object","required":["code","queries"],"properties":{"code":{"type":"string","pattern":"^[A-Z]{3,4}$"},"queries":{"type":"array","maxItems":{"$ps":"maxQueries"},"items":{"$ref":"#/$defs/Query"}}}}
+# @schema {"$defs":{"Query":{"type":"object","required":["name","source","parameters","columns"],"additionalProperties":false,"properties":{"name":{"type":"string"},"source":{"type":"string"},"columns":{"type":"object","minProperties":1,"maxProperties":{"$ps":"maxColumns"},"additionalProperties":{"type":"string","maxLength":{"$ps":"maxExpression"}}},"parameters":{"type":"object","description":"Input names must differ from every output column name, ignoring case.","maxProperties":{"$ps":"maxParameters"},"additionalProperties":{"enum":{"$ps":"parameterTypes"}}},"where":{"type":"string","maxLength":{"$ps":"maxExpression"}},"groupBy":{"type":"array","items":{"type":"string"}}}}}}
+$code=$bundle.code
+if($code -cnotmatch '^[A-Z]{3,4}$' -or !$data.name.StartsWith("$code.") -or
+ $bundle.queries -isnot [array]){throw 'Require the project code and a queries array.'}
+if($bundle.queries.Count -gt $maxQueries){throw "Received $($bundle.queries.Count) Queries. This helper accepts at most $maxQueries definitions."}
+function Get-WorkingDate([int]$days){
+ if($days -notin (1..30)){throw 'WORKDAY requires an integer between 1 and 30.'}
+ # Monday through Friday, excluding today. Avoid reliance on DATEFIRST.
+ $cases=foreach($start in 0..6){
+  $n=0;$remaining=$days
+  while($remaining -gt 0){$n++;if((($start+$n)%7) -lt 5){$remaining--}}
+  "WHEN $start THEN $n"
+ }
+ "CAST(DATEADD(day,CASE DATEDIFF(day, CAST('20000103' AS DATE), GETDATE())%7 $($cases -join ' ') END,GETDATE()) AS DATE)"
+}
+function Test-Expression([string]$value,[switch]$Column){
+ if($value.Length -gt $maxExpression -or !$value.Trim() -or $value -match '--|/\*|\*/'){throw "Invalid or oversized expression on $target."}
+ if($Column -and $value -cmatch '^WORKDAY\(([0-9]{1,2})\)$'){return Get-WorkingDate ([int]$Matches[1])}
+ $cursor=0;$depth=0
+ while($cursor -lt $value.Length){
+  $token=$reader.Match($value,$cursor)
+  if(!$token.Success -or $token.Index -ne $cursor){throw "Unsupported expression at position $cursor on $target."}
+  $cursor+=$token.Length
+  $part=$token.Value
+  if($part -ceq '('){$depth++}
+  if($part -ceq ')'){$depth--}
+  if($depth -lt 0 -or $depth -gt 12){throw "Check parentheses on $target."}
+  if($part.StartsWith('[') -and $part.Trim('[',']') -cnotin $object.properties.name){throw "Unknown column $part on $target."}
+  if($part.StartsWith('@')){
+   $paramName=$part.Substring(1)
+   if($paramName -cnotin @($parameters.Keys)){throw "Undeclared query parameter $part on $target."}
+   $used[$paramName]=$true
+  }
+  if($part -cmatch '^[a-zA-Z]' -and $part -notin $words){throw "Unsupported keyword $part on $target. Use [Field] for a property."}
+ }
+ if($depth -ne 0){throw "Unbalanced expression on $target."}
+ return $value
+}
+$words=('AND OR NOT IS NULL IN BETWEEN CASE WHEN THEN ELSE END COALESCE ISNULL NULLIF SUM MIN MAX COUNT AVG ROUND ABS CAST AS DATE GETDATE DATEADD DATEDIFF DAY MONTH YEAR LEN TRIM' -split ' ')
+$reader=[regex]'\G(?:\s+|\[[A-Za-z][A-Za-z0-9_]{0,59}\]|@[A-Za-z][A-Za-z0-9_]{0,47}|[a-zA-Z][a-zA-Z0-9_]*|''[A-Za-z0-9 _./&()-]{0,90}''|[0-9]+(?:\.[0-9]+)?|[+*/%<>=(),-])'
+function Resolve-Definition($q){
+ $target=$q.name
+ $object=@($data.smartObjects|Where-Object systemName -ceq $q.source)
+ if($target -cnotmatch ("^"+$code+'_[A-Za-z][A-Za-z0-9_]{0,55}$') -or $target -in $seen -or
+  $object.Count -ne 1 -or $q.source -cnotmatch ("^"+$code+'_[A-Za-z][A-Za-z0-9_]{0,55}$') -or
+  $q.columns -isnot [pscustomobject] -or $q.parameters -isnot [pscustomobject] -or
+  @($q.PSObject.Properties.Name|Where-Object {$_ -cnotin 'name','source','columns','where','parameters','groupBy'}).Count){
+  throw "Use unique scoped Query and source names, columns and parameters on $target."
+ }
+ $object=$object[0]
+ $parameters=[ordered]@{};$used=@{}
+ foreach($p in $q.parameters.PSObject.Properties){
+  if($p.Name -cnotmatch '^[A-Za-z][A-Za-z0-9_]{0,47}$' -or $p.Name -in @('Ref','Keys','Values','Count')+$words -or
+   $p.Value -isnot [string] -or $p.Value -cnotin $parameterTypes){throw "Invalid parameter $($p.Name) on $target. Use $($parameterTypes -join ', ') and avoid reserved names."}
+  $parameters[$p.Name]=$p.Value
+ }
+ $names=@()
+ $items=@(foreach($p in $q.columns.PSObject.Properties){
+  if($p.Name -in $parameters.psbase.Keys){throw "Query $target uses $($p.Name) as both an input parameter and output column. Rename the input, then update its @reference and calling bindings."}
+  if($p.Name -cnotmatch '^[A-Za-z][A-Za-z0-9_]{0,47}$' -or $p.Value -isnot [string]){throw "Invalid output on $target."}
+  $names+=$p.Name
+  $expr=Test-Expression $p.Value -Column
+  if($expr -ceq "[$($p.Name)]"){$expr}else{"$expr AS [$($p.Name)]"}
+ })
+ if($items.Count -lt 1 -or $items.Count -gt $maxColumns -or $parameters.Count -gt $maxParameters){throw "Use 1 to $maxColumns Query fields and up to $maxParameters parameters."}
+ $text="SELECT $($items -join ', ') FROM $($q.source).GetList"
+ if($q.where){
+  $filter=Test-Expression $q.where
+  $text+=" WHERE $filter"
+ }
+ if($q.groupBy){
+  if($q.groupBy -isnot [array]){throw 'groupBy is a list of source properties.'}
+  $columns=@(foreach($field in $q.groupBy){
+   if($field -isnot [string] -or $field -cnotmatch '^[A-Za-z][A-Za-z0-9_]{0,47}$' -or $field -cnotin $object.properties.name){throw "Unknown group on $target."}
+   "[$field]"
+  })
+  $text+=" GROUP BY $($columns -join ', ')"
+ }
+ if($used.Count -ne $parameters.Count){throw "Unused parameters on $target."}
+ [pscustomobject]@{name=$target;source=$q.source;method='List';parameters=$parameters;fields=$names;query=$text}
+}
+# Collect one precise error per definition before handing anything to the publisher.
+$seen=@($data.smartObjects.systemName)
+$problems=@()
+$definitions=@(for($i=0;$i -lt $bundle.queries.Count;$i++){
+ $q=$bundle.queries[$i]
+ try{Resolve-Definition $q}
+ catch{$problems+="queries[$i] $($q.name) - $($_.Exception.Message)"}
+ $seen+=$q.name
+})
+if($problems.Count){throw ($problems -join [Environment]::NewLine)}
+$definitions

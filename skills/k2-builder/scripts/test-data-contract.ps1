@@ -48,6 +48,9 @@ try{
  $forms.application.views[0].methods=@('RawDelete')
  Save-Document $forms $file
  Expect-Rejection {& $pre Forms $file deploy} 'Undeclared method'
+ $moreViews=$forms.application.views+@{name='Review';type='list';smartObject='EXP_Requests';methods=@('Transition')}
+ Save-Document @{application=@{views=$moreViews}} $file
+ Expect-Rejection {& $pre Forms $file validate} 'Undeclared method*Workflow-only'
  $wf=@{dataAccessManifest='k2-data-access.json';workflow=@{requestStatusUpdate=@{smartObject='EXP_Requests';method='Transition';identifierProperty='RequestId';statusProperty='Status'}}}
  Save-Document $wf $file
  & $pre Workflow $file activate

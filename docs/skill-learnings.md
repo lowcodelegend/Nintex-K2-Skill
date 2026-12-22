@@ -3,8 +3,8 @@
 This project-local log captures reusable evidence for improving the K2 skills that created or maintained this solution. It is a handoff queue, not authorization to edit installed skills.
 
 - Initialized: 2026-10-28
-- Last reviewed: 2026-12-21
-- Next learning ID: `K2L-0112`
+- Last reviewed: 2026-12-22
+- Next learning ID: `K2L-0152`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -870,6 +870,7 @@ Reviewed 0017, 0018, 0024, 0027 and 0036. Priorities are the shared List and tit
 - Disposition: upstream-code-pr
 - Evidence: On this K2 build a native GenericChart column passed CategoryValue to a List read. Enter highlighted the summary row but Space applied the ListClick rule. A SmartBox register with 24 records returned 23 in the chosen category even after an in-place View update. The protected case query cleared an unmatched term when a category was chosen.
 - Acceptance: Validate the summary method, category and metric, restrict resets to search bindings, and check the final page and neighboring editor. Never use a chart property for caller identity.
+- Follow-up evidence: The expense browser runner exercised a pointer selection and reset, while its implementation check looked for a ListClick connection. The separate keyboard helper was not called. Validate the actual keyboard path for the selected design, including a dropdown or buttons where supported.
 
 ### K2L-0066 - Check bindings before provisioning dependent components
 
@@ -1328,3 +1329,381 @@ Recommend K2L-0108 as an upstream code change on the application branch across B
 ## Review history - 2026-12-21 SmartBox expense claims
 
 Recommend K2L-0109 through K2L-0111 together for the native builder and affected CLIs. The disposable calibration project and its scoped permissions were retired. Preserve K2L-0005, K2L-0008, K2L-0011 and K2L-0013 for their existing owners. Multi-claimant isolation, a third reviewer and real ledger delivery are outside this pilot.
+
+### K2L-0112 - Verify local inference settings and separate startup from model work
+
+- Owner: $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: A low output limit interrupted one answer. A title request escaped usage accounting. A large model continued to load after the startup connection closed. The chat endpoint rejected one native effort name and accepted its highest compatible value. A loopback fixture verified all three request bodies and confirmed a single request per test.
+- Acceptance: Set the same client window, step and output limits, timeout and retry policy. Record requested sampling and effort separately from verified server settings. Wait for a completed streaming readiness event. Count all partial steps and grade only one complete final answer. Check both CSV column order and named values.
+- Follow-up evidence: A long response began with about eleven percent of the configured input window. Large cumulative usage included repeatedly processed context. The four selected entry documents totalled 3,651 o200k_base tokens. For local clients compare actual peak inputs, time to first token, response durations, reads of supplied references versus project files, interrupted calls and compaction events. Aggregate locally and omit prompt, response and reasoning text.
+
+### K2L-0113 - Distinguish document provider, data storage and access mode
+
+- Owner: $k2-builder
+- Status: ready
+- Disposition: upstream-docs-pr
+- Evidence: Independent designs supplied the data store for the document provider despite correctly using a File property. One provided role names in place of an access mode. Correcting only the affected fields in memory passed the installed check. The original captures remain unchanged.
+- Acceptance: In the next skill revision describe each field independently. `storage` selects the record store, `documents` selects the document provider and `access` selects a mode. Give the exact scalar type and accepted values for each provider. Keep business role membership in its own mapping. Require a fresh comparison after a packet change.
+
+### K2L-0114 - Separate model decisions from shared K2 generation and deployment
+
+- Owner: $k2-builder, $k2-smartforms, $k2-smartbox-smartobjects, $k2-workflows
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: An offline copy with altered currency, category ceiling, deadline and VAT passed the builder check and failed four business checks. The same contract rejected an extra layout property. A viewport test exercises the shared Forms implementation. A malformed-response retry could never reach a parseable brief rejected by the installed validator.
+- Acceptance: Show model brief and generated application checks separately. For independent builds, let the model author the artifacts being scored. Test observable outcomes and accept different valid layouts and object names. Measure first attempts separately from any revisions using validator feedback. Admit only sanitized errors from non-mutating checks. Keep grading criteria, identities and live writes outside that loop.
+- Follow-up evidence: The generic template now runs under tests/regression. The independent benchmark starts with an empty output folder. An agent corrected a missing parent refresh and then an invalid SmartBox filter using two native CLI diagnostics. In a controlled copy of a delivered application, 13 of 14 deliberate business errors survived validation. Independent checks caught all 14, including a valid-width payment with a reversed posting key. Per-attempt checks show gains and regressions without passing scores to the agent.
+
+## Review history - 2026-12-21 Local inference and benchmark validity
+
+Recommend K2L-0112 for the local client, K2L-0113 for the next documentation revision and K2L-0114 for benchmark design. The existing scorecard now distinguishes brief and application coverage. Preserve original results and the existing owners of K2L-0005, K2L-0008, K2L-0011 and K2L-0013. Keep model results private until a stable release.
+
+### K2L-0115 - Reapply state after a SmartBox action
+
+- Owner: $k2-smartforms
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: The native editor returned a valid draft key but the next action stayed disabled. SmartBox property results and explicit transfers could change the same variable. A caption could also collide with another control name.
+- Acceptance: Apply the final enabled and visible values once to the affected widgets and captions after outputs and transfers. Test unrelated fields and unique visible names. Confirm a real create, add, edit, remove and submit interaction.
+
+### K2L-0116 - Check required SmartBox inputs before publication
+
+- Owner: $k2-builder, $k2-smartbox-smartobjects, $k2-workflows
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: The first workflow persisted a review before a Save omitted required draft properties. The native method rejected the call. The client had treated Save as a partial update.
+- Acceptance: Check Create and Save mappings against required non-generated properties before deployment. Check the engine method permissions and test a renamed schema. Return a precise method and missing property in the non-mutating validation loop.
+
+### K2L-0117 - Associate Runtime observations with the exact process and submitted version
+
+- Owner: $k2-workflows, $k2-smartforms, $k2-builder
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: A task returned a generated activity name alongside its human-readable activity title. A read just before the task appeared captured the previous submission. A horizontal bar chart required a different orientation from a column chart.
+- Acceptance: Use the process, destination, activity title and history together. Wait for work before reading the associated rows. Compare both submitted versions, receipt bytes and decision order. Exercise real chart selection and the separate keyboard path.
+
+### K2L-0118 - Keep native validation and publication consistent on action-only panels
+
+- Owner: $k2-smartforms, $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: A navigation-only panel passed validation but failed publication on its required empty Init after 27 Views and two Forms. The original project then deployed with all 34 UI items and passed SDK readback on the corrected CLI. Both deployments were removed after inventory checks.
+- Acceptance: Permit default initialization on a native SmartBox panel, keep implicit task loading, and reject user triggers without actions during validation. Preserve specific CLI errors. Stop on an uncertain write and verify the remaining inventory before release.
+
+### K2L-0119 - Distinguish the policy editor from the policy role
+
+- Owner: $k2-builder, $k2-smartbox-smartobjects, $k2-smartforms
+- Status: ready
+- Disposition: upstream-code-pr
+- Evidence: A published matrix correctly saved both changed and restored limits and their reasons. Its change record stored the same hard-coded role for every editor. Permissions alone cannot identify an individual change.
+- Acceptance: Verify a supported caller-bound identity or an attributable native audit record for a SmartBox write. Grant the editing role to two test people in turn. Show both changes attributed to the right person and reject a forged identity input. Keep the audit check failing whenever the only identity is a role name.
+
+### K2L-0120 - Give Form-driven child lists a safe first load
+
+- Owner: $k2-smartforms
+- Status: ready
+- Disposition: upstream-docs-pr
+- Evidence: Two independent submissions first mapped the refresh after row selection but omitted the initial parent mapping. A different rule used workflow confirmation on a line deletion. Both mistakes needed separate validation cycles.
+- Acceptance: Show a small example with no selected parent, the declared child filter property, refresh on parent selection and clearing stale rows. Verify that no unrelated children appear on open. Distinguish ordinary destructive actions from task decisions. Check the example with the native CLI and Runtime.
+
+### K2L-0121 - Use one absolute workspace path for local agent file operations
+
+- Owner: $k2-builder
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: Windows supplied a short temporary path. OpenCode denied an absolute write to the correct folder when it used the expanded form of that path. A controlled loopback request reproduced the denial, then passed with a resolved working directory.
+- Acceptance: Resolve the temporary directory before starting each local author. Test relative and absolute writes inside the output folder for all configured profiles and a denied write outside it. Keep application permissions unchanged and exclude interrupted setup runs.
+
+### K2L-0122 - Exercise a workflow Query with an absent child category
+
+- Owner: $k2-workflows, $k2-smartbox-smartobjects, $k2-builder
+- Status: ready
+- Disposition: upstream-docs-pr
+- Evidence: After two CLI corrections a workflow passed structural validation. It iterated over all policies and read a grouped sum for each category. In a synthetic trial a claim with no lines for one category produced zero rows, even with COALESCE around SUM. Four independent scenarios stopped at the same lookup. The workflow requires one row per call. The simulation also exercised typed policy keys, display names and YesNo filters.
+- Acceptance: Document one grouped Query for a list and one ungrouped scalar lookup for a decision. Test zero, one and several matching rows, including a zero limit that applies only to a present category. Exercise both a numeric policy reference and a category caption. Check the results in K2 before relying on the simulation alone.
+
+### K2L-0123 - Distinguish draft and submitted references in the application handoff
+
+- Owner: $k2-builder, $k2-smartbox-smartobjects
+- Status: ready
+- Disposition: local-commit
+- Evidence: One project defined private draft and published claim headers with different access. Its claim locator identified only the engine-created header. A separate overall policy row was also legitimate. The grader now checks the four required category limits individually and names the specific indexed method when access is missing. An initial category-path mismatch returned a confusing instruction to make data.json match itself.
+- Acceptance: In the next version of the shared packet, document how to identify a separate draft header, its editable fields and its link to the submitted reference. Prove both designs with dissimilar keys, correct rights and a reviewer denied draft access. Report the required category path from the declared project name and separate schema-version errors. Preserve the current authoring packet for comparable trials.
+
+### K2L-0124 - Keep validator diagnostics and examples consistent
+
+- Owner: $k2-builder, $k2-smartbox-smartobjects, $k2-workflows
+- Status: ready
+- Disposition: local-commit
+- Evidence: Two submissions followed a SmartBox example that appended “data” to the title. Both failed the benchmark wrapper. One passed the underlying offline checks unchanged. The other found an undocumented 20-Query helper limit after a correction, then a numeric parameter restriction after the next. Another workflow changed a previously valid 20-Query bundle to 21. Its workflow validation succeeded even though a separate offline data check rejected the new bundle. An accounting correction removed only a schemaVersion field.
+- Additional evidence: A capture View used List with an empty methods array. The access validator still requested List because it also checks for a list View, a chart or metric cards. Name the View and the actual failed condition so the agent can repair its layout without changing valid method bindings.
+- Acceptance: Derive the ownership scope independently of a component label. Preserve strict code and path containment. Revalidate changed dependencies and return all safe, independent diagnostics with expected values in a single response. Align versioned-file examples and distinguish helper limits from K2 constraints. Verify a valid alternate display name and reject an unrelated category, unsupported parameter and changed dependency.
+
+### K2L-0125 - Check the intent of a requirement with equivalent alternatives
+
+- Owner: $k2-builder, $k2-smartforms
+- Status: ready
+- Disposition: local-commit
+- Evidence: A guide describing how to send the claim to the manager failed the offline check when it used a synonym for submit. Four labels repeating three keywords passed the same check. The local export contract allows total or per-line rounding. The offline grader accepts only per-line rounding and the live observer uses a different tie rule from the writer. These probes used in-memory copies and left the captured runs untouched.
+- Follow-up: The newer source check accepts a status chart keyed by the relevant claim or review field and rejects unrelated fields and fake measures. A bad retry key still blocks publish, while independent local accounting content can be evaluated safely.
+- Acceptance: Pair a valid alternative and a broken example for each semantic check. Test reachable help, keep text quality separate from navigation, and flag content needing review. Exercise a keyboard filter in the browser and permit any usable control that returns the required records. Declare the VAT basis, payment date cutoff and rounding policy before grading. Exercise two 0.02 lines and a 0.03 tie in both observers with independent expected values. Preserve the original comparison.
+
+## Review history - 2026-12-22 Independent expense applications
+
+Reviewed K2L-0065 and K2L-0110 through K2L-0125 against the standalone benchmark, developer package and archived K2 observations. Keep the scores and private diagnostics outside release documentation. The fixed-template checks now live in tests/regression. The following three actions have the greatest value for the next revision.
+
+1. **Local benchmark commit for $k2-builder, $k2-smartbox-smartobjects and $k2-smartforms.** K2L-0123 through K2L-0125 show two avoidable first-attempt naming failures, an invalid dependency accepted mid-build and a guide check that accepts meaningless keywords. Accept the scoped component label, verify draft and published keys separately and report actionable independent errors together. Test equivalent behavior alongside unsafe and incorrect alternatives.
+2. **Upstream code change for $k2-smartforms and $k2-smartbox-smartobjects.** K2L-0119 records a real policy change attributed only to a role. Bind the trusted editor at the service boundary or use a supported audit source. Demonstrate two distinct authorized editors and refusal of an unrelated identity before claiming attributable history.
+3. **Upstream documentation change for $k2-workflows and $k2-smartbox-smartobjects.** K2L-0122 identifies four simulations blocked by the same empty category lookup. Give one compact example of list versus scalar aggregation. Check absent, present and split categories against native results, including an always-review policy that applies only when a line is present.
+
+### K2L-0126 - Let agents inspect one manifest field at a time
+
+- Owner: $k2-builder and the nine specialist skills
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: A single control-kind lookup used 26 estimated o200k_base tokens. The full Forms schema exceeded 5,000. Six compiled CLIs expose reflected models. Dynamic readers supply templates, field declarations and shared validation constants. Package checks rejected a changed bound and missing or orphaned contracts. All twelve contracts and 42 shipped examples passed.
+- Follow-up: One high-effort trial issued 124 lookups in 80 steps and still read schema files. A later initial data attempt used 15 lookups in six steps plus all three data schemas. The tool-only option now verifies all six contracts first. The packaged control kind lookup used 29 estimated tokens against 5,864 for the full Forms file.
+- Follow-up: Generate the shared CLI catalog from the release commands and the PowerShell reader declarations. Reject duplicate names across skills. A single-skill check must detect an outdated shared catalog. The new package passed offline Draft 2020-12 validation for all twelve contracts, 42 samples and 1,000 root, type and member requests. Its Forms file used 6,002 estimated tokens, with 29 for the control kind.
+- Follow-up: After adding task confirmation, refresh and reset guidance the Forms schema used 6,061 estimated tokens. The same field still used 29. Some agents ask for five to eight fields at once. Bound these requests to eight paths and 200 characters, and return valid siblings for mixed field names. Check the whole package against recorded queries without sending any manifest or user data.
+- Acceptance: Rebuild the tools, check schema drift, validate the installation and query a scalar, collection, map and nested type. Keep the actual validator authoritative. A local stdio client may request registered contracts only. Report lookup overhead and real usage before making it a benchmark default.
+
+### K2L-0127 - Preserve useful diagnostics across authoring attempts
+
+- Owner: $k2-builder, $k2-workflows, $k2-smartforms
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: Rejecting encoded spaces in an otherwise valid scoped task link consumed both workflow corrections. The original file passed the native check and five offline exercises unchanged. A missing SmartBox method obscured an unrelated Start binding, missing task variables and an empty Inbox. A second access rejection emerged on the audit View.
+- Follow-up: The first client parser misclassified an empty continuation as a duplicate finish. Only silent intermediate finishes now qualify for recovery. A later uninterrupted capture exercised a real length limit.
+- Follow-up: A missing Load key suppressed independent workflow and panel diagnostics. After scope checks, report missing required inputs alongside offline results. Keep unsafe targets, untrusted routes and malformed files out of native validation. The captured attempt now shows the missing key and the separate method, chart and panel corrections in one pass.
+- Acceptance: Accept local spaces or %20 only, keep project scope and block external hosts or encoded delimiters. A failed access check still blocks the command. Offline validation reports errors from peer Views or Forms with original fragment positions. Remaining diagnostics follow the files into the next task. No extra attempts or points for passing validation.
+
+### K2L-0128 - Measure context per request and test corrections separately
+
+- Owner: $k2-builder
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: An OpenCode loopback sent 250 synthetic markers per tool step and observed 250, 500 and 750 on successive requests. Optional reasoning settings did not stop replay. One real Forms step used over 40,000 reasoning tokens before a file read. A total over the context limit alone cannot establish compaction.
+- Follow-up: In one high-effort trial the 55 steps calling only the lookup tool carried 2,152,226 input tokens in total. Those include conversation replay. The lookup tool itself took under a second across those steps. Group independent queries when the client allows it.
+- Acceptance: Separate request peaks, time before first edit, observed throughput, retry cost and cached input. Keep reasoning private. Compare supported efforts with one frozen package and preserve earlier captures separately.
+
+### K2L-0129 - Keep chart keyboard alternatives executable
+
+- Owner: $k2-smartforms, $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: The guide allowed a keyboard preset or dropdown while the CLI demanded a summary List. A parameterized read also needed an Init mapping. Offline CLI tests now cover summary navigation, panel presets, applied choices, wrong fields, missing reset, identity parameters and a start action hidden in a filter. The benchmark checks the approval value and the same target read.
+- Acceptance: Exercise both selection paths and resets against live scoped history. Compare returned records and verify an unrelated account cannot see extra rows. Use dynamic summaries for changing category sets. Record the exact alternatives proven in Runtime.
+
+## Review history - 2026-12-22 Manifest authoring and validation
+
+1. **Local benchmark change for $k2-builder.** K2L-0127 shows two retries spent on a valid task URL. Preserve the first capture, then compare diagnostics, first-pass stages and time to repair on fresh projects.
+2. **Upstream code change for all ten skills.** K2L-0126 shows the cost difference between a field and its full schema. Ship the generated contracts and lookup together once the package matches the validators and read-only tool tests pass.
+3. **Upstream verification for $k2-smartforms.** K2L-0129 identifies alternatives once rejected by the compiler. Document the exact keyboard path that passes live selection and reset. Keep other paths marked as offline until tested.
+
+### K2L-0130 - Grant access to SmartBox children explicitly
+
+- Owner: $k2-builder, $k2-smartbox-smartobjects
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: An author switched eight children between broad access, inherited scope and an unavailable protected service. A different draft passed the data CLI while exposing child reads to a reviewer. In-memory replay cleared the first set of access errors by preserving the data keys, removing inherited access fields and retaining independent method grants. The second case remained a real privacy failure.
+- Acceptance: Show the real relationship in the SmartObject model. Name affected children together when a plain method grant claims inherited checks. Demonstrate reviewer denial on the source, child files and Query route. Grant reads on submitted evidence and progress as required. Recheck with two real identities.
+
+### K2L-0131 - Diagnose the workflow step that needs attention
+
+- Owner: $k2-workflows, $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: A graph referenced four variables on paths with no assignment. A separate submission used two unqualified role names. The old message also mentioned notifications although they were correctly disabled. A copy passed offline workflow validation after changing only the two destinations.
+- Acceptance: Identify one short failing path per missing variable. Keep optional task notes separate from the actual K2 activity name. Give the exact task and project-scoped role format and report notifications independently. Verify valid corrections and reject foreign roles, duplicate destinations and enabled notifications.
+
+### K2L-0132 - Bind keys where the native panel uses them
+
+- Owner: $k2-smartforms, $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: A captured Form put six variables on three Forms where hosted panels could not bind them. Two child lists lacked their first filter. The validator and grader required an extra SQL reload output on the SmartBox path. An offline copy passed the Forms CLI after moving the variables, setting the initial filters and resolving chart and access errors.
+- Acceptance: Retain the SQL reload key and Start ticket checks. Accept a SmartBox draft key taken from the actual Create output on a hosted panel. Reject unbound keys and report the affected panels and missing child reads in one pass. Check empty, selected, changed and cleared parents in Runtime before claiming live behavior.
+
+## Review history - 2026-12-22 Local authoring and targeted lookups
+
+Reviewed K2L-0119 through K2L-0132 against frozen attempts, offline replays and the developer installation. Keep deployment proof separate from schema and CLI acceptance.
+
+1. **Local benchmark change for $k2-builder.** K2L-0126 and K2L-0128 show repeated reads when a client has both forms of schema access. Offer tool-only access with a startup check for every exposed contract. Keep normal file packets available. Measure actual calls, retries, time and request sizes, and verify identical business prompts.
+2. **Upstream code change for $k2-workflows and $k2-smartforms.** K2L-0131 and K2L-0132 show that generic messages can conceal several independent errors. Retain the tests for scoped roles, assignments on every path, panel variables and no-match initial filters alongside the CLI changes.
+3. **Upstream verification for $k2-builder and $k2-smartbox-smartobjects.** K2L-0130 shows that a structurally valid data file can expose raw drafts. Use isolated synthetic data to test reviewer denial independently of the screens, then verify reads of the authorized snapshot. Publish the exact supported scope.
+
+### K2L-0133 - Resolve worklist and locator alternatives consistently
+
+- Owner: $k2-builder
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: An author grouped locators as the handoff table did. This produced sixteen redundant errors. The claimant and reviewer both had access to a shared Inbox in the header, but the old source and browser checks expected a claimant worklist on a different page.
+- Acceptance: Accept equivalent flat and grouped locator names with no conflict. Reject duplicate, reserved or unsafe entries. Use one route selection for the source and browser checks. Verify worklist grants and the exact folder for the claimant and reviewer. Exercise both actors on a shared Inbox in Runtime before claiming browser proof.
+
+### K2L-0134 - Calculate a working-day deadline at task assignment
+
+- Owner: $k2-smartbox-smartobjects, $k2-workflows, $k2-builder
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: A Finance step used the sum of both task allowances after manager approval. A fixed synthetic clock could also accept a deadline calculated too early. A copy with the correct duration passed immediate and delayed assignment scenarios. A fixed deadline failed the delayed one.
+- Acceptance: Include a weekend crossing, simulate the same stage starting on two different dates and exercise a month boundary. Keep live checks based on observed assignment dates. Describe when to call WORKDAY in the native Query reference.
+
+### K2L-0135 - Keep chart parameter and property mappings separate
+
+- Owner: $k2-smartforms
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: A chart mixed fields and filterParameter. The summary row tried to send a parameter through ListClick. An unrelated overlong hint hid the chart problem and both missing child refreshes. The revised diagnostic named the independent errors in one validation pass.
+- Acceptance: Demonstrate valid GetList property and List parameter reads. Reject a dual mapping. Explain how a commandFlow summary rule sends the selected category. Continue ignoring checks that would rely on an invalid View and keep publishing blocked until every error is fixed.
+
+## Review history - 2026-12-22 Expense delivery replay
+
+Reviewed K2L-0125 through K2L-0135 against the new source checks, two independent local authoring runs and the compiled tools. The offline copy with corrected permissions, snapshot reads, deadlines and Forms passed all 25 implementation checks. Restoring either draft exposure, missing claimant access, the wrong allowance or a conflicting mapping triggered the expected check. This exercise supplied no live points.
+
+1. **Local benchmark commit for $k2-builder.** K2L-0133 shows locator grouping could consume several attempts. Check identical lookup results for grouped and flat keys, reject duplicates, and preserve the original authored files in the report.
+2. **Upstream code change for $k2-smartforms.** K2L-0135 shows an unrelated hint hid independent mapping issues. Keep the native validation and the source grader aligned and check a project with several intersecting form dependencies.
+3. **Upstream documentation for $k2-smartbox-smartobjects and $k2-workflows.** K2L-0134 shows how to distinguish a cumulative allowance from the time available in the current stage. Retain one short rule about execution time. Verify against the two assignment dates in the benchmark.
+
+### K2L-0136 - Include native value constraints in field lookups
+
+- Owner: $k2-workflows and $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: An otherwise valid workflow needed another authoring pass for punctuation in a step label. The CLI used a regular expression unavailable to the author. A Forms lookup copied the type name ViewCall where the JSON member was actions.
+- Acceptance: Generate the step identifier, project code and label patterns from the same character definitions as the validator. Point to the failing value. Suggest the real member for a known child type, without treating the type as a JSON member.
+- Follow-up: A workflow supplied free text where an input required a variable or fixed literal. Export the same map-value pattern the CLI enforces. Identify the step, property and a reusable lookup such as `BoxStep.inputs`. Strip array indexes, custom dictionary keys and unknown fields from the suggested lookup. Keep the actual input value out of error text.
+
+### K2L-0137 - Explain the specific panel issue before K2 deployment
+
+- Owner: $k2-smartforms and $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: Eight responsive Views with valid cell counts produced a row-size warning. Seven declared methods on panels and one also contained a chart. Secondary writes pointed to three ordinary capture Views. Replaying the files distinguished each issue. A generated panel also declared a default on a control removed during panel composition.
+- Follow-up: An author tried to confirm a line deletion as a task decision and omitted the method on a chart refresh. The lookup now explains both fields. Rechecking the original files identifies the button and the exact list method to use. Keep task and non-task validation separate.
+- Acceptance: Name the View, diagnose methods, charts, defaults, responsiveness and cell counts separately and identify missing hosted Load panels. Require explicit step inputs for persisted defaults. Ordinary capture Views retain their default behavior.
+
+### K2L-0138 - Follow persisted fields into workflow decisions
+
+- Owner: $k2-workflows and $k2-builder
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: Five offline exercises stopped before the first review. A Load returned no initial state. Mapping a literal in the draft Create on an in-memory copy allowed all five paths to run. A locator, caption or property definition is insufficient proof of persistence.
+- Acceptance: Trace real Create and pre-start Save inputs and their key. Show the decision, producing call and empty property on a failed launch without printing business values. Keep early workflow checks possible before any Form exists. Record runtime outcomes separately.
+
+### K2L-0139 - Group nearby manifest questions without fetching a whole contract
+
+- Owner: $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: One correction used 19 lookups. Several asked for individual properties of the same type. The cost of resending a long agent conversation outweighed the field text. The tool-only packet let a fresh data task pass in one attempt without reading a schema file.
+- Follow-up: Some agents asked for five related fields. The initial limit of four rejected the entire group. A wider lookup preserved all previously valid requests in a 487-call replay. Of 22 initial failures, ten resolved and seven more returned valid answers alongside the remaining mistakes.
+- Acceptance: Support up to eight ordered selectors within 200 characters. Keep the same single-field result, report unknown members and reject extra arguments, file paths and unapproved commands. Test through the local tool host and recheck all generated properties. Measure total session usage separately from returned text.
+
+### K2L-0140 - Reproduce an agent correction from the exact failing files
+
+- Owner: $k2-builder and $k2-smartforms
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: A single independent retry received the same nine input files, old tool package, model, requested effort and instruction text. Only the 12 diagnostic messages changed. The original used 867 seconds and 6,129,135 total tokens and left 12 errors. The replay used 262 seconds and 676,769 tokens and cleared the errors in both validator versions. It also reached manager review in the offline exercise. One receipt guard still failed. Neither attempt reached its time cap.
+- Acceptance: Retain original files and scores, compare both results against both validators and report the replay as a single diagnostic observation. Avoid rerunning whole applications to isolate one wording change.
+- Follow-up: In a separate workflow correction a named input and lookup path took 23 seconds to resolve, compared with 46 seconds and an unresolved error initially. The model used fixed question text. Keep the behavioral check for saving actual reviewer input independent of successful validation.
+- Follow-up: Use `tests/benchmark/recheck_attempt.py` to compare a sealed attempt with newer tools offline. Show changes in the diagnostics, both tool fingerprints and the original attempt status. Never change a grade on the basis of this comparison.
+- Follow-up: Two retries after the reset rejection in K2L-0149 consumed 1,675 seconds and 5,973,269 tokens. The first returned all 15 files unchanged and the next reordered keys in a single chart action. The checker now separates formatting, reordered keys, changed values, array order and unclassified edits. Keep the original byte comparisons and verify actual behavior separately.
+
+### K2L-0141 - Accept a qualified type from the manifest index
+
+- Owner: $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: An agent prefixed CommandPanel and PanelRow with the name of the type index. Replaying 365 field requests from three sessions resolved seven earlier failures. The remaining request used a type in place of the actual member. The new diagnostic suggests the valid member and direct type lookup.
+- Acceptance: Equality-test qualified and bare names. Keep exact type casing, disallow missing types and avoid hiding an actual member. An unknown member must never become valid merely because it resembles a type.
+
+### K2L-0142 - Check key progression instead of forbidding every write during iteration
+
+- Owner: $k2-workflows and $k2-builder
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: A candidate advanced a QuestionKey using the minimum key greater than the previous one, exited immediately on zero and saved the current question as answered. The previous preflight rejected the Save just like a Create. Two corrections spent 523 seconds without changing the files. [Nintex's workflow example](https://help.nintex.com/en-us/k2five/userguide/Current/Content/Tutorials/Build/LeaveRequestExtended/06AddRework.htm) uses Save to update an existing item. [SmartBox properties](https://help.nintex.com/en-US/k2Five/userguide/current/Content/Create/SmartObjects/SmartBox.htm) describe the unique key.
+- Acceptance: Retain the exhaustion and strict progression checks. Allow updating only the current sole AutoNumber key in the bounded source loop. Reject inserts, other key mappings, reassigned cursors and late exhaustion checks. Report unchanged corrections from saved file digests. Preserve original scores.
+
+### K2L-0143 - Resolve a workflow Query to its grant in the diagnostic
+
+- Owner: $k2-builder and $k2-smartbox-smartobjects
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: Two steps used a projection of a draft. The engine had Load but lacked GetList on the underlying object. Naming the Query method alone sent the agent to the wrong manifest. Adding just the missing source read to an in-memory copy resolved both failures under the revised scope check.
+- Acceptance: Include the access manifest, actual method, Query and step. List direct and projected method failures together. Reject missing rights without changing them. Keep Query read access independent of screen grants.
+
+### K2L-0144 - Keep useful work at the OpenCode tool limit
+
+- Owner: $k2-builder
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: After a length stop and context compaction an agent saved Forms files but reached the configured 60 tool rounds without a final message. The original runner recorded an interruption. A loopback reproduced the clean exit. A later build hit this condition four times.
+- Acceptance: Require a clean exit with exactly the configured number of completed tool rounds. Reject unexpected events, incomplete calls and missing final approval for deployment. Preserve the files and feedback using only remaining corrections. Record time and session usage including corrected totals.
+
+### K2L-0145 - Keep temporary text out of the submitted application
+
+- Owner: $k2-builder
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: A temporary text note interrupted a data attempt after all five named files were written. Reconstructing the edits in memory and rechecking the result yielded one rejection for the three extra notes. The interrupted trial remained unscored.
+- Acceptance: Only valid artifact names enter CLI checks. Report misnamed text files for removal and deny acceptance while any remain. Refuse executable names, binary temporary content, links, excess data and changes outside the output area.
+
+### K2L-0146 - Match list access checks to the View and its source
+
+- Owner: $k2-builder and $k2-smartforms
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: A pilot rejected all content Views before reaching the native panel check. Three SmartBox lists also defaulted to List where the declared method was GetList. The same app used List legitimately on projected Queries.
+- Acceptance: Leave control compatibility to k2forms. Require the read method for pilot editable lists. Check ordinary, content and editable list reads against method grants. Suggest GetList only when declared. Reject unknown or engine-only methods.
+
+### K2L-0147 - Start with the current manifest guide
+
+- Owner: $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-docs-pr
+- Evidence: With reasoning disabled, a first data task read 68 files and wrote none. In a single replay with explicit guide paths and a request to save early, it made 31 reads and wrote five required files plus three notes. It took longer. The notes triggered K2L-0145. A subsequent low-effort data build passed in one attempt.
+- Acceptance: Name the relevant guides, preserve access to deeper references and request a short final message. Test first-save time, completed files, actual CLI results and total input separately. Avoid treating one replay as proof of model-wide improvement.
+
+### K2L-0148 - Compare explicit screen rights independently of the file layout
+
+- Owner: $k2-builder and $k2-smartforms
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: A correction restructured 35 screen assignments without changing any permission. Rechecking the first attempt with an equivalent reader exposed two native Form errors immediately. An archived project also supplied schemaVersion 1.
+- Acceptance: After fragment assembly, compare explicit assignments supplied by full screen name or grouped under Forms and Views. Preserve the authored files. Reject mixed layouts, duplicate assignments, wrong screen kinds, undeclared screens, missing grants, invalid versions and nonhuman roles. Use the same rights for source checks and deployment. Test both allowed and denied access in Runtime before awarding live credit.
+
+### K2L-0149 - Honor the Query's reset value on a chart filter
+
+- Owner: $k2-smartforms and $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: A parameterized history read used the same literal in Init and Reset. The original Forms CLI and the grader required a blank. With three synthetic statuses the actual expression returned all three for its opening literal, one for an individual status and none for a blank. Rechecking the unchanged capture passed the updated CLI and D5. Substituting a blank failed D5.
+- Acceptance: Accept a blank or a literal matching the opening read on an independent read-only reset. Require a separate keyboard selection. Reject conflicting fields and identity inputs. Exercise simple status predicates on synthetic rows. Keep a separate Runtime check that each reset restores all permitted claims and no others.
+
+### K2L-0150 - Test equality and an absent category together
+
+- Owner: $k2-smartbox-smartobjects and $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-docs-pr
+- Evidence: With a lowered inclusive limit of 120, two rows of 60 bypassed review. Switching to an inclusive comparison alone routed unrelated rows to Finance because the missing category returned zero against a zero limit. An explicit presence test fixed both paths. Separate draft grants still failed the privacy check. An in-memory correction passed 25 source checks and CLI validation without changing the model's score.
+- Acceptance: State whether equality counts. Test split totals at, below and above the boundary after a limit change. Include a zero-limit category with and without a matching row. Check review access back to the underlying store and deny raw draft Load and GetList. Check the candidate separately in Runtime.
+
+## Review history - 2026-12-22 Targeted CLI lookup and local grading
+
+Reviewed the open items K2L-0005, K2L-0008, K2L-0011, K2L-0013, K2L-0113, K2L-0119, K2L-0120 and K2L-0122 through K2L-0125 alongside K2L-0126 through K2L-0150. This work extends the absent-category and equivalent-behavior checks. Live verification of those patterns, separate identities and product support remain distinct from CLI validation. Earlier deployment, integration and workflow design questions stay open where no new evidence applies.
+
+1. **Local benchmark commit for $k2-builder.** K2L-0140 and K2L-0148 show the cost of rejecting equivalent files. Keep immutable original scores and compare one sealed attempt offline before scheduling a new build. Require equal explicit grants after assembly, reject ambiguous roles and retain each original receipt and tool fingerprint.
+2. **Upstream code change for the ten K2 skills.** K2L-0126 and K2L-0149 show how easily generated contracts, field guidance and native validation diverge. Ship the shared lookup with drift checks. Require all 12 schemas, 42 examples and 1,000 field requests to pass on a clean install. Keep actual Query and permission verification in the native and Runtime checks.
+3. **Upstream documentation change for $k2-smartbox-smartobjects and $k2-workflows.** K2L-0122 and K2L-0150 exposed a failure on an absent child category. Show the short scalar and grouped alternatives. Check equality, absent rows and a mid-process limit change in the next eligible Runtime trial. Retain the current application boundary and freeze the clarified brief before comparing providers.
+
+### K2L-0151 - Review task flow and rendered headings in Modern
+
+- Owner: $k2-builder and $k2-smartforms
+- Status: implemented-locally
+- Disposition: upstream-docs-pr
+- Evidence: A signed-in expense claimant saw the app title twice and a selection action on a separate tab from the draft list. A reviewer saw the Worklist label repeated and a generic empty message. Both Forms loaded before the workflow passed deployment.
+- Acceptance: Start with one app identity, put row actions near the rows, and check empty states and selection context on desktop and phone. Use the app brief to choose a layout. Ask consequential design questions interactively and record chosen defaults for unattended runs.

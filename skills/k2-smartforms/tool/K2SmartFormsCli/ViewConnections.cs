@@ -9,22 +9,23 @@ namespace K2SmartFormsCli
     // Form-owned bindings between independently generated Views. Keep the public contract by name.
     public sealed class ViewConnection
     {
-        public string Source { get; set; }
-        public string Event { get; set; }
+        internal const string Writes="Create|Update|Delete|Save";
+        [ManifestField(Required=true)] public string Source { get; set; }
+        [ManifestField(Required=true,Options="ChartClick|ListClick|"+Writes)] public string Event { get; set; }
         public string Chart { get; set; }
-        public List<ViewCall> Actions { get; set; }
+        [ManifestField(Required=true,Min=1)] public List<ViewCall> Actions { get; set; }
     }
 
     public sealed class ViewCall
     {
-        public string View { get; set; }
-        public string Method { get; set; }
+        [ManifestField(Required=true)] public string View { get; set; }
+        [ManifestField(Help="Refresh with the target View's exact defaultListMethod. Omit for panel and clearSearch.")] public string Method { get; set; }
         public string Chart { get; set; }
-        public string Panel { get; set; }
-        public string FilterParameter { get; set; }
+        [ManifestField(Options="expand|collapse")] public string Panel { get; set; }
+        [ManifestField(Help="ChartClick only. Map the category to a list parameter. Omit fields. For a summary row use a commandFlow refresh. With Apply, reset to the Query's blank or opening literal.")] public string FilterParameter { get; set; }
         public string ClearSearch { get; set; }
         public bool TrackSelection { get; set; }
-        public Dictionary<string,string> Fields { get; set; }
+        [ManifestField(Help="Map target property to source property. For a ChartClick filter use the category on both sides. Omit with filterParameter.")] public Dictionary<string,string> Fields { get; set; }
     }
 
     internal static partial class FormPreFillRules
@@ -44,7 +45,7 @@ namespace K2SmartFormsCli
                     (rule.Event=="ChartClick" ? !source.Charts.Any(c=>c.Name==rule.Chart) ||
                        rule.Actions.Count(a=>a!=null && a.Panel==null && a.ClearSearch==null)!=1 :
                     rule.Event=="ListClick"?source.Type!="list":
-                    !new[]{"Create","Update","Delete","Save"}.Contains(rule.Event) || !source.Methods.Contains(rule.Event)))
+                    !ViewConnection.Writes.Split('|').Contains(rule.Event) || !source.Methods.Contains(rule.Event)))
                     throw new CliException("Unexpected connection source event "+rule.Event);
                 var panels=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach(var call in rule.Actions)
@@ -53,7 +54,9 @@ namespace K2SmartFormsCli
                         throw new CliException("A connection must target another embedded View.");
                     var target=embedded[call.View];
                     if(call.FilterParameter!=null && (rule.Chart==null || call.Panel!=null))
-                        throw new CliException("Filter parameters are reserved for chart drill-through.");
+                        throw new CliException(rule.Source+" to "+target.Name+" uses filterParameter outside ChartClick. "+
+                            "For a summary row replace that ListClick connection with a commandFlow rule on the list that refreshes "+target.Name+
+                            " with "+call.FilterParameter+"=@Category using the selected column name.");
                     if(call.TrackSelection && (rule.Chart==null || call.ClearSearch==null ||
                        !rule.Actions.TakeWhile(a=>a!=call).Any(a=>a.Method!=null) ||
                        rule.Actions.Count(a=>a!=null && a.TrackSelection)!=1 ||
@@ -75,9 +78,12 @@ namespace K2SmartFormsCli
                             throw new CliException("Keep a visible expand button for " + call.View);
                         continue;
                     }
-                    if(String.IsNullOrEmpty(call.Method) || target.DefaultListMethod!=call.Method ||
+                    if(String.IsNullOrEmpty(target.DefaultListMethod) ||
                        (call.Chart==null?target.Type!="list":!target.Charts.Any(c=>c.Name==call.Chart)))
-                        throw new CliException("Refresh only the declared List method or chart on "+call.View);
+                        throw new CliException("Refresh a List or named chart with a declared defaultListMethod on "+call.View+".");
+                    if(target.DefaultListMethod!=call.Method)
+                        throw new CliException(rule.Source+" "+rule.Event+" to "+call.View+
+                            ": set connections[].actions[].method to "+target.DefaultListMethod+" to match the target defaultListMethod.");
                     if(rule.Chart!=null)CheckChartFilter(form,rule,call,source,target,embedded);
                     else if(call.Fields!=null && (rule.Event!="ListClick" || call.Chart!=null ||
                        call.Fields.Any(p=>!source.Properties.Contains(p.Value) || !target.Properties.Contains(p.Key))))

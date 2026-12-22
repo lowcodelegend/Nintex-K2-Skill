@@ -1,0 +1,14 @@
+{
+  "data-access": "k2-builder",
+  "k2broker": "k2-dotnet-service-brokers",
+  "k2build": "k2-builder",
+  "k2controls": "k2-smartforms-web-components",
+  "k2forms": "k2-smartforms",
+  "k2jssp": "k2-jssp-service-brokers",
+  "k2package": "k2-package-deployment",
+  "k2smartbox": "k2-smartbox-smartobjects",
+  "k2sql": "k2-sql-smartobjects",
+  "k2style": "k2-style-profiles",
+  "k2wf": "k2-workflows",
+  "queries": "k2-builder"
+}

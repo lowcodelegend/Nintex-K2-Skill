@@ -280,6 +280,8 @@ try {
             }
         }
 
+        & python -B (Join-Path $PSScriptRoot 'generate-cli-schemas.py') --check --skill $skill.name
+        if ($LASTEXITCODE -ne 0) { throw "Manifest schema drift in $($skill.name). Run python build/generate-cli-schemas.py --build --write --skill $($skill.name)." }
         $stagedSkill = Join-Path $stageRoot $skill.name
         Copy-SkillSource $skillDirectory $stagedSkill
         Copy-Item -LiteralPath (Join-Path $repositoryRoot 'LICENSE') -Destination (Join-Path $stagedSkill 'LICENSE') -Force

@@ -18,7 +18,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 if ($Command -eq 'version') {
-    Write-Output 'k2build 0.53.0'
+    Write-Output 'k2build 0.54.0'
     return
 }
 
@@ -143,6 +143,13 @@ if ($null -eq $solution) {
     throw ($issues -join [Environment]::NewLine)
 }
 
+$acceptedComplexity = @("small","complex")
+$acceptedBackends = @("sql","smartbox")
+# @schema k2build solution-manifest.template.json
+# @schema-read {"get":{"solution":"","components":"components","application":"application","policies":"policies","smartObjects":"components.smartObjects","workflowComponent":"components.workflows","policy":"policies.masterDetails","entry":"policies.workflowEntries"}}
+# @schema {"properties":{"policies":{"type":"object","properties":{"masterDetails":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"form":{"type":"string"},"masterView":{"type":"string"},"detailView":{"type":"string"},"masterSmartObject":{"type":"string"},"detailSmartObject":{"type":"string"},"masterKey":{"type":"string"},"detailKey":{"type":"string"},"foreignKey":{"type":"string"}}}}}}}}
+# @schema {"required":["schemaVersion","shortCode","name","application","components","policies"],"properties":{"schemaVersion":{"const":1},"shortCode":{"pattern":"^[A-Z]{3,4}$"},"application":{"required":["rootCategoryPath"]},"policies":{"required":["dataModelComplexity"],"properties":{"dataModelComplexity":{"enum":{"$ps":"acceptedComplexity"}}}}}}
+# @schema {"properties":{"components":{"properties":{"smartObjects":{"required":["manifest","backend"],"properties":{"backend":{"enum":{"$ps":"acceptedBackends"}}}},"forms":{"required":["manifest"]},"workflows":{"items":{"required":["name","manifest"]}},"reports":{"type":"array","items":{"type":"object","required":["manifest"],"properties":{"manifest":{"type":"string"}}}}}},"applicationDesign":{"type":"object"}}}
 if ((Get-PropertyValue $solution 'schemaVersion') -ne 1) {
     Add-Issue 'schemaVersion must be 1.'
 }
@@ -172,7 +179,7 @@ $adminCategoryPath = if ([string]::IsNullOrWhiteSpace($rootCategoryPath)) { $nul
 
 $policies = Get-PropertyValue $solution 'policies'
 $dataModelComplexity = ([string](Get-PropertyValue $policies 'dataModelComplexity')).ToLowerInvariant()
-if ($dataModelComplexity -notin @('small', 'complex')) {
+if ($dataModelComplexity -notin $acceptedComplexity) {
     Add-Issue 'policies.dataModelComplexity is required and must be small or complex.'
 }
 if ((Get-PropertyValue $policies 'versionFreeNames') -ne $false) {
@@ -202,7 +209,7 @@ $sqlFormConstraints = @()
 
 if ($null -ne $smartObjects) {
     $smartObjectBackend = ([string](Get-PropertyValue $smartObjects 'backend')).ToLowerInvariant()
-    if ($smartObjectBackend -notin @('sql', 'smartbox')) {
+    if ($smartObjectBackend -notin $acceptedBackends) {
         Add-Issue 'components.smartObjects.backend is required and must be sql or smartbox.'
     }
     $smartObjectsPath = Resolve-ComponentManifest $smartObjects 'components.smartObjects'

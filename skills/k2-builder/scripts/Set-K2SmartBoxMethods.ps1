@@ -17,8 +17,17 @@ $contract=Read-Definition k2-data-access
 $code=$contract.code
 $trial=Read-Definition trial
 $owned=Read-Definition 'box-ids'
-if($trial.kind -cne 'smartbox-expenses' -or $trial.code -cne $code -or $code -cnotmatch '^[A-Z]{3,4}$' -or $owned.code -cne $code -or
- $contract.singleClaimantPilot -ne $true -or !$trial.synthetic -or $m.application.rootCategoryPath -cne "K2 Skills\$($m.name)" -or
+$project=$m.name
+if($trial.kind -ceq 'smartbox-project' -and $trial.project){
+ $solution=Read-Definition solution
+ $project=$trial.project
+ if($project -cne $solution.name -or $solution.shortCode -cne $code -or
+    $solution.application.rootCategoryPath -cne $m.application.rootCategoryPath -or
+    $project -cnotmatch ('^'+[regex]::Escape($code)+'\.[a-zA-Z][a-zA-Z0-9 _()-]{0,60}$') -or
+    !$m.name.StartsWith("$code.")){throw 'Unexpected solution ownership.'}
+}
+if($trial.kind -cnotin 'smartbox-expenses','smartbox-project' -or $trial.code -cne $code -or $code -cnotmatch '^[A-Z]{3,4}$' -or $owned.code -cne $code -or
+ $contract.singleClaimantPilot -ne $true -or !$trial.synthetic -or $m.application.rootCategoryPath -cne "K2 Skills\$project" -or
  $contract.objects.Count -ne $m.smartObjects.Count -or $owned.objects.Count -ne $contract.objects.Count){throw 'Unexpected grant scope.'}
 & "$PSScriptRoot/Test-K2DataAccess.ps1" -Path "$dir/k2-data-access.json" -Stage SmartBox -Manifest $Manifest -RequireResolved
 foreach($lib in 'SmartObjects.Client','SmartObjects.Management'){[void][Reflection.Assembly]::LoadFrom("$bin/SourceCode.$lib.dll")}
@@ -75,7 +84,7 @@ try{
  foreach($entry in $contract.objects){
   $sys=$entry.name
   $obj=$client.GetSmartObject($sys)
-  if($sys -cnotmatch "^$($code)_[A-Za-z]+$" -or $entry.boundary -cne 'SmartBoxMethods' -or
+  if($sys -cnotmatch "^$($code)_[A-Za-z][A-Za-z0-9_]{0,55}$" -or $entry.boundary -cne 'SmartBoxMethods' -or
     @($owned.objects|Where-Object {$_.name -ceq $sys -and [guid]$_.id -eq $obj.Guid}).Count -ne 1){throw 'Object identity changed.'}
   $expected=@()
   foreach($actor in @($accounts.Values|Sort-Object -Unique)+@($operator)){
@@ -87,7 +96,7 @@ try{
     $permit=@($keys|Where-Object {$_ -in $rights}).Count -gt 0
     if($actor -eq $operator){
      # Inspect every result. Local posting is an explicit operator action after final approval.
-     $permit=($c -in 'GetList','Load' -or ($sys -eq ($code+'_Posting') -and $c -eq 'Create'))
+     $permit=($c -in 'GetList','Load' -or ($trial.kind -eq 'smartbox-expenses' -and $sys -eq ($code+'_Posting') -and $c -eq 'Create'))
     }
     $grant[$c]=$permit
     if($permit){$allowed+=$c}
@@ -123,19 +132,51 @@ try{
  }else{
   # Read back through the public SmartObject, then exercise a forbidden Save with
   # the unchanged row. Permissions on the public alias alone do not enforce it.
-  $category=(Read-Definition trial).matrix.standard
-  $policy=$client.GetSmartObject($code+'_Policy')
-  $policy.MethodToExecute='Load'
-  $policy.Properties['Category'].Value=$category
-  $probe=$client.ExecuteScalar($policy)
-  if($probe.Properties['Category'].Value -cne $category){throw 'No policy record for the read-only operator.'}
-  $probe.MethodToExecute='Save'
-  $denied=$false
-  try{[void]$client.ExecuteScalar($probe)}catch{
-   if($_.Exception.InnerException.GetType().Name -ne 'SecurityException'){throw}
-   $denied=$true
+  $denied=$null
+  $probe=$null
+  if($trial.kind -ceq 'smartbox-project'){
+   # The application's reference data can use any declared object and key, including generated keys.
+   # Never manufacture business data to perform a negative check.
+   $reference=Read-Definition seed
+   foreach($def in $m.smartObjects){
+    $sys=$def.systemName
+    if(!$reference.$sys.Count){continue}
+    $list=$client.GetSmartObject($sys)
+    $list.MethodToExecute='GetList'
+    $rows=$client.ExecuteListDataTable($list)
+    if(!$rows.Rows.Count){throw 'Expected seeded reference rows for the permission probe.'}
+    $source=$client.GetSmartObject($sys)
+    $source.MethodToExecute='Load'
+    $keys=@($def.properties|Where-Object key -eq $true)
+    if(!$keys.Count){throw 'Expected a reference key.'}
+    foreach($key in $keys){
+     $column=if($rows.Columns.Contains($key.name)){$key.name}else{$key.displayName}
+     if(!$rows.Columns.Contains($column)){throw 'Cannot resolve reference key.'}
+     $source.Properties[$key.name].Value=[string]$rows.Rows[0][$column]
+    }
+    $probe=$client.ExecuteScalar($source)
+    foreach($key in $keys){
+     if($probe.Properties[$key.name].Value -ne $source.Properties[$key.name].Value){throw 'Reference key changed.'}
+    }
+    break
+   }
+  }else{
+   $category=(Read-Definition trial).matrix.standard
+   $policy=$client.GetSmartObject($code+'_Policy')
+   $policy.MethodToExecute='Load'
+   $policy.Properties['Category'].Value=$category
+   $probe=$client.ExecuteScalar($policy)
+   if($probe.Properties['Category'].Value -cne $category){throw 'No policy record for the read-only operator.'}
   }
-  if(!$denied){throw 'Policy.Save allowed for the read-only operator.'}
+  if($null -ne $probe){
+   $probe.MethodToExecute='Save'
+   $denied=$false
+   try{[void]$client.ExecuteScalar($probe)}catch{
+    if($_.Exception.InnerException.GetType().Name -ne 'SecurityException'){throw}
+    $denied=$true
+   }
+   if(!$denied){throw 'Reference Save allowed for the read-only operator.'}
+  }
   @{code=$code;entries=$evidence;operatorSaveDenied=$denied;checked=[datetime]::UtcNow.ToString('o')}|ConvertTo-Json -Depth 8|Out-File -LiteralPath "$dir/evidence/permissions.json" -Encoding utf8 -NoClobber
  }
  "Checked $($targets.Count) object-level permission sets."

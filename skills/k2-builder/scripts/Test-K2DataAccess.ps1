@@ -9,6 +9,16 @@ $ErrorActionPreference='Stop'
 # Input documents use optional JSON members, including on Windows PowerShell 5.1.
 Set-StrictMode -Off
 function Read-Document($file){Get-Content -LiteralPath $file -Raw -Encoding UTF8|ConvertFrom-Json -ErrorAction Stop}
+$accessStores = @("SQL","SmartBox")
+$accessScopes = @("all","owner","parent","partition")
+$accessBoundaries = @("ProtectedService","SmartBoxDataAccess","SmartBoxMethods","Shared","OpenDemo")
+$accessActions = @("read","create","update","delete","approve")
+# @schema data-access data-access.example.json
+# @schema-read {"members":{"c":"","o":"objects","op":"objects.operations","report":"reports"}}
+# @schema {"properties":{"syntheticSharedEdits":{"type":"boolean"},"objects":{"type":"array","items":{"type":"object","properties":{"nativeRoles":{"type":"object","additionalProperties":{"type":"string"}}}}}}}
+# @schema {"required":["schemaVersion","code","roles","objects"],"properties":{"schemaVersion":{"const":1},"code":{"pattern":"^[A-Z]{3,4}$"},"roles":{"uniqueItems":true},"singleClaimantPilot":{"type":"boolean"},"objects":{"minItems":1,"items":{"required":["name","key","store","scope","boundary","operations"],"properties":{"store":{"enum":{"$ps":"accessStores"}},"scope":{"enum":{"$ps":"accessScopes"}},"facade":{"type":"string"},"boundary":{"enum":{"$ps":"accessBoundaries"}},"operations":{"minItems":1,"items":{"required":["method","action","allow"],"properties":{"action":{"enum":{"$ps":"accessActions"}},"allow":{"minItems":1}}}}}}}}}
+# @schema {"properties":{"reports":{"type":"array","items":{"type":"object","required":["name","method","source","sourceMethod"],"properties":{"name":{"type":"string"},"source":{"type":"string"},"method":{"type":"string"},"sourceMethod":{"type":"string"}}}}}}
+# @schema {"properties":{"objects":{"items":{"properties":{"boundary":{"description":"SmartBoxMethods grants whole-object access per method. Requires singleClaimantPilot=true and scope=all."},"scope":{"description":"Row access. Use parent and foreignKey only for inherited row authorization."},"parent":{"description":"Required only with scope=parent. Keep ordinary relationships in the data model."},"foreignKey":{"description":"Access inheritance only. Omit unless scope=parent."}}}}}}
 $c=Read-Document $Path
 if($c.schemaVersion -ne 1 -or $c.code -cnotmatch '^[A-Z]{3,4}$' -or $c.objects -isnot [array] -or !$c.objects.Count -or $c.roles -isnot [array]){
  throw 'Expected v1 data access contract with project code, roles array and objects.'
@@ -21,7 +31,7 @@ foreach($role in $c.roles){
 }
 $index=@{}
 foreach($o in $c.objects){
- if($o.name -cnotmatch ('^'+$c.code+'[._].+') -or $index.ContainsKey($o.name) -or $o.store -cnotin 'SQL','SmartBox' -or !$o.key){throw 'Invalid data object, key, store or duplicate name.'}
+ if($o.name -cnotmatch ('^'+$c.code+'[._].+') -or $index.ContainsKey($o.name) -or $o.store -cnotin $accessStores -or !$o.key){throw 'Invalid data object, key, store or duplicate name.'}
  $index[$o.name]=$o
 }
 function Find-Object([string]$name){
@@ -30,7 +40,7 @@ function Find-Object([string]$name){
 }
 function Find-Method($object,[string]$method){
  $matchesForName=@($object.operations|Where-Object {$_.method -ceq $method})
- if($matchesForName.Count -ne 1){throw "Undeclared method $($object.name).$method"}
+ if($matchesForName.Count -ne 1){throw "Undeclared method $($object.name).$method in $([IO.Path]::GetFileName($Path)). Check the binding and limit grants to intended roles."}
  $matchesForName[0]
 }
 function Find-Endpoint([string]$name){
@@ -40,6 +50,20 @@ function Find-Endpoint([string]$name){
  if($o.facade){throw "Raw SmartBox binding on $name"}
  $o
 }
+function Stop-InvalidAccessGroup($objects,[string]$diagnosis){
+ if(!$objects.Count){return}
+ $affected=($objects|Select-Object -First 12 -ExpandProperty name) -join ', '
+ $suffix=if($objects.Count -gt 12){" and $($objects.Count-12) more"}else{''}
+ throw "$([IO.Path]::GetFileName($Path)) objects ($affected$suffix): $diagnosis"
+}
+$methodErrors=@($c.objects|Where-Object {
+ $_.boundary -ceq 'SmartBoxMethods' -and ($_.store -cne 'SmartBox' -or $_.scope -cne 'all' -or
+  $_.owner -or $_.state -or $_.partition -or $_.parent -or $_.foreignKey -or
+  $c.singleClaimantPilot -isnot [bool] -or !$c.singleClaimantPilot)
+})
+Stop-InvalidAccessGroup $methodErrors 'SmartBoxMethods grants whole-object access only. In a singleClaimantPilot=true SmartBox pilot, use scope=all with independent grants per child. Omit parent, foreignKey, owner, state and partition in this file. Keep relationship keys in the data model. For private rows, transitions or inherited authorization (scope=parent), require a protected service.'
+$inheritanceErrors=@($c.objects|Where-Object {$_.scope -cne 'parent' -and ($_.parent -or $_.foreignKey)})
+Stop-InvalidAccessGroup $inheritanceErrors 'Use parent and foreignKey only for inherited row authorization (scope=parent). For ordinary relationships keep the keys in the data model and omit both access fields.'
 $endpoints=@{}
 foreach($o in $c.objects){
  $name=$o.name
@@ -48,11 +72,10 @@ foreach($o in $c.objects){
   $endpoints[$o.facade]=$true
  }elseif($o.facade){throw 'Unexpected facade.'}
  $scope=$o.scope
- if($scope -cnotin 'all','owner','parent','partition' -or $o.operations -isnot [array] -or !$o.operations.Count){throw "Specify scope and allowed operations for $name"}
+ if($scope -cnotin $accessScopes -or $o.operations -isnot [array] -or !$o.operations.Count){throw "Specify scope and allowed operations for $name"}
  if($scope -ceq 'owner' -and !$o.owner){throw "Missing owner field for $name"}
  if($scope -ceq 'partition' -and !$o.partition){throw "Missing partition property for $name"}
  if($scope -ceq 'parent' -and (!$o.parent -or !$o.foreignKey -or $o.owner)){throw "Specify parent and foreignKey without duplicate owner on $name"}
- if($scope -cne 'parent' -and ($o.parent -or $o.foreignKey)){throw "Inconsistent inheritance for $name"}
  if($scope -ceq 'parent' -and $o.store -eq 'SmartBox' -and $o.boundary -ne 'ProtectedService'){throw 'Child SmartBox scope needs protected service.'}
  $root=$o
  $seen=@{}
@@ -61,17 +84,14 @@ foreach($o in $c.objects){
   $seen[$root.name]=$true
   $root=Find-Object $root.parent
  }
- if($o.boundary -cnotin 'ProtectedService','SmartBoxDataAccess','SmartBoxMethods','Shared','OpenDemo'){throw "Missing enforcement boundary for $name"}
+ if($o.boundary -cnotin $accessBoundaries){throw "Missing enforcement boundary for $name"}
  if($o.boundary -ceq 'OpenDemo' -and ($o.store -cne 'SmartBox' -or $scope -cne 'all' -or $c.syntheticSharedEdits -isnot [bool] -or !$c.syntheticSharedEdits -or $o.owner -or $o.state -or $c.roles.Count)){throw 'OpenDemo requires explicit public synthetic SmartBox edits without roles or protected fields.'}
  if($o.boundary -ceq 'Shared' -and $scope -cne 'all'){throw "Shared requires all rows on $name"}
- if($o.boundary -ceq 'SmartBoxMethods' -and ($o.store -cne 'SmartBox' -or $scope -cne 'all' -or $o.owner -or $o.state -or $o.partition -or $o.parent -or $c.singleClaimantPilot -isnot [bool] -or !$c.singleClaimantPilot)){
-  throw "SmartBox method permissions are whole-object grants. Do not use them to claim row or transition protection on $name"
- }
  if($o.boundary -ceq 'SmartBoxDataAccess' -and ($o.store -cne 'SmartBox' -or $scope -cnotin 'partition','all')){throw "Native SmartBox cannot prove this scope on $name"}
  if($o.store -ceq 'SQL' -and !$o.serviceObject){throw "Specify SQL serviceObject on $name"}
  $methods=@()
  foreach($op in $o.operations){
-  if(!$op.method -or $op.method -in $methods -or $op.allow -isnot [array] -or !$op.allow.Count -or $op.action -cnotin 'read','create','update','delete','approve'){throw "Invalid operation for $name"}
+  if(!$op.method -or $op.method -in $methods -or $op.allow -isnot [array] -or !$op.allow.Count -or $op.action -cnotin $accessActions){throw "Invalid operation for $name"}
   $standard=@{List='read';Read='read';GetList='read';Load='read';Save='update';Update='update';Delete='delete';Create='create';Approve='approve'}
   if($standard[$op.method] -and $standard[$op.method] -cne $op.action){throw "Mislabeled standard operation on $name"}
   $methods+=$op.method
@@ -108,6 +128,31 @@ if($Stage -ne 'Design'){
  if(!$Manifest){throw 'Supply the consuming manifest.'}
  $m=Read-Document $Manifest
  if(($m.code -and $m.code -cne $c.code) -or ($m.application.rootCategoryPath -and ($m.application.rootCategoryPath -split '\\')[-1] -cnotmatch ('^'+$c.code+'\.'))){throw 'Access contract project mismatch.'}
+}
+# Where a native SmartBox project has a sibling schema, check required method inputs before deployment.
+$localSchema=@{}
+if($Stage -in 'Workflow','Forms' -and ($m.workflow.kind -ceq 'smartbox-flow' -or $m.application.forms.commandFlow.smartBox -contains $true)){
+ $schemaPath=Join-Path (Split-Path (Resolve-Path -LiteralPath $Path).Path -Parent) 'data.json'
+ if(Test-Path -LiteralPath $schemaPath -PathType Leaf){
+  $s=Read-Document $schemaPath
+  if($s.smartObjects -and $s.application.rootCategoryPath -ceq $m.application.rootCategoryPath){
+   foreach($localObject in $s.smartObjects){$localSchema[$localObject.systemName]=$localObject.properties}
+  }
+ }
+}
+function Test-BoxArguments($name,$method,$values,$label){
+ if(!$localSchema.ContainsKey($name)){return}
+ foreach($property in $localSchema[$name]){
+  if($property.systemValue -and $property.name -cin $values.PSObject.Properties.Name){
+   throw "Omit caller-bound input $($property.name) for $name.$method at $label. K2 supplies the executing identity."
+  }
+  $generated=$property.type -in 'AutoNumber','AutoGuid'
+  $need=($property.key -and ($method -in 'Save','Load','Delete' -or ($method -eq 'Create' -and !$generated))) -or
+   ($method -in 'Create','Save' -and $property.required -and !$generated)
+  if($need -and ($property.name -cnotin $values.PSObject.Properties.Name -or $values.($property.name) -ceq '#')){
+   throw "Missing required input $($property.name) for $name.$method at $label."
+  }
+ }
 }
 switch($Stage){
  'SQL' {
@@ -163,25 +208,37 @@ switch($Stage){
   }
  }
  'Forms' {
+  $formFailures=[Collections.Generic.List[string]]::new()
   foreach($form in $m.application.forms){
    if(!$form.commandFlow.smartBox){continue}
    foreach($step in @($form.commandFlow.rules.steps|Where-Object {$_})){
+    try{
     $v=@($m.application.views|Where-Object name -ceq $step.view)
-    if($v.Count -ne 1 -or $v[0].commandPanel.method -cne 'Load'){throw 'Unknown native command View.'}
+    if($v.Count -ne 1){throw 'Set step.view to one declared View on this Form.'}
+    if($v[0].commandPanel.method -cne 'Load'){
+     throw 'Each SmartBox step needs a hosted responsive capture View with methods=[] and commandPanel.method=Load. Give it a real panel row, even for a secondary write. Check Load and the called method in the access manifest.'
+    }
     $object=Find-Endpoint $v[0].smartObject
     $op=Find-Method $object $step.method
+    Test-BoxArguments $object.name $step.method $step.inputs $step.view
     if($object.boundary -cne 'SmartBoxMethods' -or !@($op.allow|Where-Object {$_ -notin 'Workflow','Engine'}).Count){throw 'Unexpected native write in a consumer Form.'}
+    }catch{$formFailures.Add("$($form.name) / $($step.view) $($_.Exception.Message)")}
    }
   }
   foreach($v in $m.application.views){
+   try{
    if(!$v.smartObject){continue}
    if('all-methods' -in $v.options){throw "Explicit methods required on $($v.name)"}
    if($v.smartObject -ceq ($c.code+'_CurrentRoles') -and $c.roles.Count -and $v.type -eq 'list' -and
        (!$v.defaultListMethod -or $v.defaultListMethod -ceq 'List') -and !@($v.methods|Where-Object {$_ -cne 'List'}).Count){continue}
    if($reports.ContainsKey($v.smartObject)){
     $r=$reports[$v.smartObject]
-    if($r.name -cne $v.smartObject -or $r.method -cne $v.defaultListMethod -or $v.methods.Count -or
-       !($v.charts.Count -or $v.metricCards.Count -or $v.type -eq 'list')){throw 'Report View must use only the declared List method.'}
+    if($r.name -cne $v.smartObject -or $r.method -cne $v.defaultListMethod -or $v.methods.Count){
+     throw "Report View '$($v.name)' must use $($r.name), defaultListMethod '$($r.method)' and methods []."
+    }
+    if(!($v.charts.Count -or $v.metricCards.Count -or $v.type -eq 'list')){
+     throw "Report View '$($v.name)' uses unsupported type '$($v.type)'. Choose a list View or a capture View with charts or metricCards."
+    }
     continue
    }
    $o=Find-Endpoint $v.smartObject
@@ -200,14 +257,55 @@ switch($Stage){
    foreach($component in $v.webComponents){
     if($component.dataBinding.method){$selected+=$component.dataBinding.method}
    }
-   if($v.type -in 'list','content'){$selected+=if($v.defaultListMethod){$v.defaultListMethod}else{'List'}}
+   $viewType=([string]$v.type).Trim()
+   if($viewType -in 'list','content'){
+    $read=if($v.defaultListMethod){$v.defaultListMethod}else{'List'}
+    if($read -ceq 'List' -and $o.boundary -ceq 'SmartBoxMethods' -and
+       'List' -cnotin $o.operations.method -and 'GetList' -cin $o.operations.method){
+     throw "Undeclared method $($o.name).List. Set defaultListMethod to GetList to use its declared SmartBox read."
+    }
+    $selected+=$read
+   }
+   if($viewType -eq 'capture-list' -and $v.defaultListMethod){$selected+=$v.defaultListMethod}
    foreach($method in $selected){
     $op=Find-Method $o $method
-    if(!@($op.allow|Where-Object {$_ -ne 'Workflow'}).Count){throw "Workflow-only method on $($v.name)"}
+    if(!@($op.allow|Where-Object {$_ -ne 'Workflow' -and ($o.boundary -cne 'SmartBoxMethods' -or $_ -ne 'Engine')}).Count){throw "Workflow-only method on $($v.name)"}
    }
+   }catch{$formFailures.Add("$($v.name) $($_.Exception.Message)")}
   }
+  if($formFailures.Count){throw (($formFailures|Select-Object -Unique -First 12) -join ([Environment]::NewLine+'- '))}
  }
  'Workflow' {
+  if($m.workflow.kind -ceq 'smartbox-flow'){
+   if($m.workflow.smartBoxFlow.code -cne $c.code){throw 'Workflow and data access codes disagree.'}
+   $missingEngine=[Collections.Generic.List[string]]::new()
+   foreach($step in $m.workflow.smartBoxFlow.steps){
+    if($step.task){
+     foreach($actor in $step.task.assignees){
+      if($actor -ceq '$originator'){continue}
+      $prefix='$role:'+$c.code+'.'
+      if(!$actor.StartsWith($prefix) -or $actor.Substring($prefix.Length) -cnotin $c.roles){throw "Undeclared workflow role on $($step.id)."}
+     }
+    }
+    if(!$step.call){continue}
+    $objectName,$methodName=$step.call.Split('.')
+    if($reports.ContainsKey($objectName)){
+     $report=$reports[$objectName]
+     if($report.method -cne $methodName){throw "Undeclared Query method on $($step.id)."}
+     $op=Find-Method (Find-Endpoint $report.source) $report.sourceMethod
+    }else{
+     $op=Find-Method (Find-Endpoint $objectName) $methodName
+     Test-BoxArguments $objectName $methodName $step.inputs $step.id
+    }
+    if('Engine' -cnotin $op.allow){
+     $requiredMethod=if($reports.ContainsKey($objectName)){
+      "$($report.source).$($report.sourceMethod) for Query $($step.call)"
+     }else{$step.call}
+     $missingEngine.Add("k2-data-access.json Engine lacks $requiredMethod on $($step.id). Check the method's allow list or change the call.")
+    }
+   }
+   if($missingEngine.Count){throw (($missingEngine|Select-Object -Unique -First 12) -join ([Environment]::NewLine+'- '))}
+  }
   if($m.workflow.smartForms.primarySmartObject){$null=Find-Endpoint $m.workflow.smartForms.primarySmartObject}
   if($m.workflow.dispatch){
    $dispatch=$m.workflow.dispatch

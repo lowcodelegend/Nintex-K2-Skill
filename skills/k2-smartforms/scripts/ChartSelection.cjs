@@ -39,21 +39,23 @@ function plot(t,route){
  const prefix=route?named(route.source)+' '+named(route.control)+' ':'';
  return t.locator(prefix+'.GenericChartContainer:visible');
 }
-// Click the actual rendered column. Do not invoke K2 events from JavaScript.
+// Click the actual bar or column aligned with the chosen axis label. Never invoke K2 events from JS.
 async function clickCategory(t,value,route){
  const chart=plot(t,route);
  check(await chart.count()===1,'Expected one chart. Supply its source View and control when there are several.');
  const column=async()=>chart.evaluate((host,category)=>{
   const labels=[...host.querySelectorAll('svg text')].filter(n=>n.textContent.trim()===category);
   if(labels.length!==1)return null;
-  const label=labels[0].getBoundingClientRect(),middle=label.x+label.width/2;
+  const label=labels[0].getBoundingClientRect(),x=label.left+label.width/2,y=label.top+label.height/2;
   const bars=[...host.querySelectorAll('g[clip-path] path')].map(n=>n.getBoundingClientRect())
-    .filter(r=>r.width>=4&&r.height>=8&&r.left<=middle&&middle<=r.right);
-  if(!bars.length)return null;
-  const bar=bars[0];
+    .filter(r=>r.width>=4&&r.height>=4);
+  const matches=bars.filter(r=>(r.left<=x&&x<=r.right&&(r.bottom<=label.top||r.top>=label.bottom))||
+     (r.top<=y&&y<=r.bottom&&(r.left>=label.right||r.right<=label.left)));
+  if(matches.length!==1)return null;
+  const bar=matches[0];
   return {x:bar.left+bar.width*.48,y:bar.top+bar.height*.72};
  },value);
- await until(async()=>!!await column(),'No visible native column for the selected category');
+ await until(async()=>!!await column(),'No unique native bar or column for the selected category');
  await chart.scrollIntoViewIfNeeded();await wait(480);
  const point=await column();
  check(point&&point.x>0&&point.y>0,'Native category was not positioned');

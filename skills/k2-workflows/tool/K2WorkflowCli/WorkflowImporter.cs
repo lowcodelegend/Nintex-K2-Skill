@@ -38,8 +38,16 @@ namespace K2WorkflowCli
             Console.WriteLine("Workflow: " + workflow.ProcessFullName);
             Console.WriteLine("Category: " + manifest.Application.WorkflowCategoryPath);
             Console.WriteLine("Definition: " + workflow.Kind);
+            ReportTaskLabels(workflow);
             Console.WriteLine("Action: import Designer draft (" + (workflow.ReplaceExisting ? "Overwrite" : "Skip existing") + ")");
             ReportDesignerSteps(manifest);
+        }
+
+        internal static void ReportTaskLabels(WorkflowSettings workflow)
+        {
+            if (!string.Equals(workflow.Kind, "smartbox-flow", StringComparison.OrdinalIgnoreCase) || workflow.SmartBoxFlow == null) return;
+            foreach (var step in workflow.SmartBoxFlow.Steps.Where(p => p.Task != null && p.Label != null))
+                Console.WriteLine("Step " + step.Id + " plan label '" + step.Label + "' uses K2 activity '" + step.Task.Name + "'.");
         }
 
         public static JObject Render(WorkflowManifest manifest)

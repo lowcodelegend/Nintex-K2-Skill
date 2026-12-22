@@ -5,6 +5,9 @@ description: Build and deploy classic K2 ServiceSDK .NET brokers for native inte
 
 # .NET ServiceSDK
 
+[Look up k2broker fields](../k2-builder/references/manifest-lookup.md)
+
+
 Use the validated builder environment and project feedback process. Prefer built-in brokers for supported connectors and JSSP for simple HTTP transformations. Copy [advanced-provider](assets/examples/advanced-provider) into the project. Read [SDK contract](references/sdk-contract.md) before changing schema.
 
 Derive the entry point from ServiceAssemblyBase. Prefer static attributes unless configuration requires dynamic DescribeSchema. Validate object, method and input. Set ServicePackage.IsSuccessful and sanitize ServiceMessages on failure. Treat the DLL as trusted server code. Allowlist paths and destinations, bound time, rows and sizes, and never accept arbitrary commands, assemblies or types. Use least privilege and protected credentials.

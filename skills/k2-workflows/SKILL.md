@@ -4,17 +4,22 @@ description: Author, import, activate and verify K2 Five HTML5 Designer workflow
 ---
 
 # K2 workflows
-Scope native app worklists by workflow folder. Keep stage actions tied to authorized state. See [case actions](../k2-builder/references/record-experience.md#case-actions-and-assignment).
+
+[Look up k2wf fields](../k2-builder/references/manifest-lookup.md)
+
+Scope worklists by folder and actions by authorized state. See [case actions](../k2-builder/references/record-experience.md#case-actions-and-assignment).
 Choose [stage patterns](../k2-builder/references/stage-composition.md) by business need. Clarify runtime insertion before fixing a route. Resolve [document hosting](../k2-builder/references/documents-and-hosts.md) for task links.
 
 Reuse the project [data access manifest](../k2-builder/references/data-first.md). Check workflow execution identity, permitted state transitions and task rights independently.
 
 
-Use the validated builder environment and project feedback process. Run `scripts/k2wf.ps1 COMMAND MANIFEST` through `k2env.ps1 invoke` for non-integrated labels. Use [CLI](references/cli.md) for flags and [manifest](references/manifest.md) for schema. The solution root must exist. Use a unique version-free workflow and application-specific WFs child.
+Follow builder validation and feedback. Run `scripts/k2wf.ps1 COMMAND MANIFEST` through `k2env.ps1 invoke` for non-integrated labels. See [CLI](references/cli.md) and [manifest](references/manifest.md). Create a unique version-free workflow under WFs in an existing project.
 
 ## Select a pattern
 
-- For two sequential approvals and a correction loop use `request-approval` with `reviewCycle`. Follow the sibling k2-builder [review recipe](../k2-builder/references/review-cycle.md). Check three distinct task states, exact role names and every branch.
+- For custom native task and method graphs see [SmartBox flow](references/smartbox-flow.md). Validate offline.
+
+- For sequential approvals with corrections use [request-approval with reviewCycle](../k2-builder/references/review-cycle.md). Verify three task states, roles and branches.
 - `request-approval` uses the exact master SmartObject as primary item reference. Supply live required Update inputs from persisted Read outputs. Match first and second actions to approvedStatusValue and rejectedStatusValue. Provide explicit assignees or [matrix routing](references/approval-matrices.md), never both. For self-testing use `$originator` and disable both email.enabled and userTask.notification.enabled.
 - For one child use call-subworkflow with a deployed target. See [stage routing](references/stage-routing.md) for stage-router and stage-task, [state dispatch](references/state-dispatch.md) for arbitrary transitions, [protected tasks](references/work-dispatch.md) for SQL-backed native work, [design](references/design.md) for case-lifecycle, and [layout](references/workflow-layout.md) for IPC and connector audits. Test each outcome, including rework. Validate native Designer editing separately.
 - For existing compatible HTML5 JSON use json-file. Reserve start-end for smoke tests.

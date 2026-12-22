@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
-<title>SmartBox expense claims · K2 benchmark</title>
+<title>SmartBox expense claims | K2 template regression</title>
 <style>
 :root{font:16px/1.5 "Segoe UI",system-ui,sans-serif;color:#142f3c;background:#f1f5f5;--blue:#153b4d;--ink:#102e39;--faint:#526772;--line:#d7e1e3;--pass:#086655;--broken:#a32832;--missing:#825114;--aqua:#54dbc5}
 *{box-sizing:border-box}body,h1,h2,h3,p{margin:0}main,header>div,footer{width:min(1280px,94%);margin:auto}header{color:white;background:#0c2c3a;padding:1.3rem 0 2.5rem;border-top:5px solid var(--aqua)}.row{display:flex;align-items:center;gap:.85rem;flex-wrap:wrap;justify-content:space-between}.eyebrow,.tag{font-size:.73rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase}.eyebrow{color:#94eadb}.tag{color:var(--faint)}
@@ -31,8 +31,8 @@ main{margin-top:-1.3rem;padding-bottom:1.8rem}section,aside,article{border:1px s
 @media(max-width:480px){#costStats{grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem}#timings th:first-child{min-width:8.1rem;max-width:9.5rem}}
 </style></head>
 <body>
-<header><div><div class="row"><div class="eyebrow">K2 &nbsp; / &nbsp; Application benchmark</div><span class="eyebrow" id="version"></span></div>
-<h1>SmartBox expense claims</h1><p>Two accounts. One approval workflow. <span id="total"></span> checks across the design and the running app.</p>
+<header><div><div class="row"><div class="eyebrow">K2 &nbsp; / &nbsp; Fixed template regression</div><span class="eyebrow" id="version"></span></div>
+<h1>SmartBox expense template</h1><p>Regression test of the shared builder. Two accounts. One approval workflow. <span id="total"></span> checks across the design and the running app.</p>
 <div id="tools"><label>Attempt<select id="attempt"></select></label>
 <button class="secondary" id="toggle" aria-controls="compare" aria-expanded="false">Compare attempts</button></div>
 </div></header>
@@ -40,12 +40,17 @@ main{margin-top:-1.3rem;padding-bottom:1.8rem}section,aside,article{border:1px s
 <section id="hero" aria-label="Score"><div class="dial" id="dial"><div><b id="score"></b><span>verified</span></div></div>
 <div id="identity"><div class="tag" id="provider"></div><h2 id="model"></h2><strong id="verdict"></strong>
 <p id="run"></p><p id="details"></p></div><div id="status"></div></section>
+<section id="ownership" aria-label="What was tested" hidden>
+<div class="row"><strong id="briefChecks"></strong><strong id="applicationChecks"></strong></div>
+<p class="small">The model supplies the brief. A shared builder supplies the layout, Forms and workflow. The overall percentage measures verified requirements across both.</p>
+</section>
 <section id="baseline" aria-label="Baseline comparison" hidden></section>
 <div id="issues" hidden></div>
 <section id="cost" hidden aria-labelledby="costTitle">
 <div class="row"><h2 id="costTitle">Time and usage</h2><span class="tag" id="meter"></span></div>
 <div id="costStats"></div>
 <p id="tokenSummary" class="small"></p>
+<p id="clientProfile" class="small" hidden></p>
 <p id="linked" class="small" hidden></p>
 <details id="tasks"><summary>Task timings, attempts and tokens</summary>
 <div class="scroll" tabindex="0" aria-label="Task usage by attempt"><table id="timings"></table></div>
@@ -78,6 +83,14 @@ const names={pass:'Passed',broken:'Broken',unverified:'Unverified'};
 function tag(name,t,cls){const n=document.createElement(name);if(cls)n.className=cls;if(t!==null)n.textContent=t;return n}
 const badge=s=>tag('span',names[s],'badge '+s);
 const pct=r=>r.percent==null?'—':r.percent+'%';
+function scopeScore(r,brief){
+ const rows=r.checks.filter(x=>/^[AB][1-5]$/.test(x.id)===brief);
+ if(r.percent==null||!rows.length)return 'No score';
+ const passed=rows.filter(x=>x.status==='pass').length;
+ const unknown=rows.filter(x=>x.status==='unverified').length;
+ if(unknown===rows.length)return 'All '+unknown+' unverified';
+ return passed+' of '+rows.length+' passed'+(unknown?', '+unknown+' unverified':'');
+}
 let run=runs[0],group='',difference='';
 function baseline(){
  const el=$('baseline'),b=dataset.baseline,delta=run.comparison;
@@ -131,6 +144,15 @@ function costs(m){
  $('tokenSummary').textContent=['Model '+seconds(t.modelSeconds),'K2 steps '+seconds(t.k2Seconds),
     'Input '+usage(t,'input_tokens'),'Cached '+usage(t,'cached_input_tokens'),'Output '+usage(t,'output_tokens'),
     'Failed tools '+number(t.toolFailures),'Reconnects '+number(t.reconnects)].join(' · ');
+ const profile=m.requestProfile;
+ $('clientProfile').hidden=!profile;
+ if(profile){
+   const steps=t.tasks.filter(x=>x.kind==='model');
+   const stops=steps.reduce((n,x)=>n+(x.lengthStops||0),0);
+   $('clientProfile').textContent='OpenCode requests up to '+number(profile.context)+' context tokens and '+
+     number(profile.output)+' output tokens per step. Output limit stops '+stops+'. '+
+     'Settings describe the request. The server may apply different limits.';
+ }
  $('linked').hidden=!m.series;
  if(m.series){
    const s=m.series;
@@ -170,6 +192,9 @@ function costs(m){
 function render(){
  const r=run,m=r.metadata,counts=r.counts;
  difference='';baseline();$('total').textContent=r.checks.length;
+ $('ownership').hidden=r.rubric!=='smartbox-expenses-1';
+ $('briefChecks').textContent='Model brief — '+scopeScore(r,true);
+ $('applicationChecks').textContent='Generated application — '+scopeScore(r,false);
  $('version').textContent=r.rubric;
  $('score').textContent=pct(r);$('dial').style.setProperty('--part',(100*counts.pass/r.checks.length)+'%');
  $('dial').style.setProperty('--end',(100*(counts.pass+counts.broken)/r.checks.length)+'%');
@@ -177,7 +202,7 @@ function render(){
  $('model').textContent=m.model;$('verdict').textContent=r.verdict;
  $('run').textContent=[m.mode,m.note,m.support&&m.support!=='none'?m.support:'',m.attempt?'Attempt '+m.attempt:''].filter(Boolean).join(' · ');
  costs(m);
- $('details').textContent=[m.effort?'Effort '+m.effort:'','Receipt validation '+r.validation.status].filter(Boolean).join(' · ');
+ $('details').textContent=[m.effort?'Requested effort '+m.effort:'','Receipt validation '+r.validation.status].filter(Boolean).join(' · ');
  $('ids').textContent=['Revision '+(m.revision||'unknown'),'Prompt '+(m.prompt||'unknown'),m.context?'Context '+m.context:'',
     m.client||'',m.started||''].filter(Boolean).join(' · ');
  $('issues').replaceChildren();
@@ -234,8 +259,19 @@ function compare(){
  function row(title,cell){const tr=tag('tr',null);const label=tag('th',title);label.scope='row';tr.append(label);
   runs.forEach(r=>{const td=tag('td',null);td.append(cell(r));tr.append(td)});body.append(tr)}
  row('Verified',pct);row('Verdict',r=>r.verdict);row('Suite',r=>r.metadata.suite||'Unknown');
+   if(runs.every(r=>r.rubric==='smartbox-expenses-1')){
+     row('Model brief',r=>scopeScore(r,true));
+     row('Generated application',r=>scopeScore(r,false));
+   }
  row('Change vs baseline',r=>r.comparison?.comparable?r.comparison.delta+' pp':'—');
  row('Critical failures',r=>r.criticalFailures.join(', ')||'—');
+ if(runs.some(r=>r.metadata.requestProfile)){
+   row('Requested effort',r=>r.metadata.effort||'—');
+   row('Client context',r=>number(r.metadata.requestProfile?.context));
+   row('Output limit',r=>number(r.metadata.requestProfile?.output));
+   row('Time limit',r=>seconds(r.metadata.timeout));
+   row('Answer retries allowed',r=>number(r.metadata.retryLimit));
+ }
  for(const [label,key] of [['Elapsed time','wallSeconds'],['Active time','activeSeconds'],['Model time','modelSeconds'],['K2 steps','k2Seconds']])
    row(label,r=>seconds(r.metadata.metrics?.[key]));
  for(const [label,key] of [['Task retries','retries'],['Failed attempts','failedAttempts'],['Model calls','modelAttempts'],
@@ -251,7 +287,7 @@ function compare(){
  const matching=runs.every(r=>r.gradingId===runs[0].gradingId);
  if(matching)runs[0].checks.forEach((x,i)=>row(x.id+' · '+x.title,r=>badge(r.checks[i].status)));
  table.append(body);
- const conditions=new Set(runs.map(r=>JSON.stringify(['revision','prompt','protocol','context','mode','effort','client','timeout','retryLimit','support','attempt'].map(k=>r.metadata[k]))));
+ const conditions=new Set(runs.map(r=>JSON.stringify(['revision','prompt','protocol','context','mode','effort','requestProfile','client','timeout','retryLimit','support','attempt'].map(k=>r.metadata[k]))));
  $('note').textContent=!matching?'Rubrics differ. Regrade the saved evidence to compare features.':conditions.size>1?'Different releases, prompts, context or run settings. Treat this as a diagnostic comparison.':
   'Matches the recorded release, prompt and settings. Check environment and assistance before ranking models.';
 }

@@ -2,7 +2,7 @@
 # Offline. All inputs are from test_expenses.py in an ephemeral folder.
 param([Parameter(Mandatory)][string]$Project)
 $ErrorActionPreference='Stop'
-$base=(Resolve-Path "$PSScriptRoot/../skills/k2-builder/scripts").Path
+$base=(Resolve-Path "$PSScriptRoot/../../../skills/k2-builder/scripts").Path
 $brief=Get-Content "$Project/brief.json" -Raw -Encoding utf8|ConvertFrom-Json
 function Assert-Check($value,$message){if(!$value){throw $message}}
 function Assert-Rejected([scriptblock]$action){

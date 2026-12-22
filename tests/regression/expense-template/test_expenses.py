@@ -17,7 +17,7 @@ from rubric import working_date
 CODE = "TST"
 BUILD = dict(mode="release", suite="1.12.0", revision="a"*40)
 GOOD = dict(status="passed", local=5, simulated=2)
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 SCRIPTS = ROOT / "skills/k2-builder/scripts"
 
 

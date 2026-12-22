@@ -89,6 +89,7 @@
     <Compile Include="LabelWrappingDefinition.cs" />
     <Compile Include="Manifest.cs" />
     <Compile Include="MasterDetailRules.cs" />
+    <Compile Include="..\..\..\..\build\ManifestField.cs"><Link>ManifestField.cs</Link></Compile>
     <Compile Include="Program.cs" />
     <Compile Include="RuntimeAssemblyResolver.cs" />
     <Compile Include="SelfTests.cs" />

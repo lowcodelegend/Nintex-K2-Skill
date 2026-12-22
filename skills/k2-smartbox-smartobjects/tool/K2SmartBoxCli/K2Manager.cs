@@ -220,6 +220,9 @@ namespace K2SmartBoxCli
                         throw new CliException("SmartObject exists and differs; set deployment.updateExisting=true for additive updates: " + wanted.SystemName);
                     continue;
                 }
+                if (property.SystemValue != live.SystemValue)
+                    throw new CliException("Different caller binding on " + wanted.SystemName + "." + property.Name +
+                        ". Cannot change caller bindings through an additive update.");
                 var allowedWidening = allowAdditions && !property.Key && !live.Key &&
                     string.Equals(property.Type, "decimal", StringComparison.OrdinalIgnoreCase) &&
                     string.Equals(live.Type, "number", StringComparison.OrdinalIgnoreCase) &&
@@ -403,7 +406,7 @@ namespace K2SmartBoxCli
 
     internal sealed class ServiceState { public Guid Guid; public string Name; }
     internal sealed class CategoryLink { public Category Category; }
-    internal sealed class LiveProperty { public string Type; public bool Key; public bool Required; }
+    internal sealed class LiveProperty { public string Type; public bool Key; public bool Required; public string SystemValue; }
     internal sealed class LiveObject
     {
         public Guid Guid;
@@ -438,8 +441,28 @@ namespace K2SmartBoxCli
                     Key = string.Equals((string)property.Attribute("unique"), "true", StringComparison.OrdinalIgnoreCase),
                     Required = string.Equals((string)property.Attribute("required"), "true", StringComparison.OrdinalIgnoreCase)
                 };
+            var mapped = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
             foreach (var method in root.Element("methods").Elements("method"))
-                item.Methods.Add((string)method.Attribute("name"));
+            {
+                var action=(string)method.Attribute("name");
+                item.Methods.Add(action);
+                foreach(var field in method.Descendants("object").Elements("properties").Elements("property"))
+                {
+                    var mappings=field.Elements("mappings").Elements("mapping").ToList();
+                    if(!mappings.Any(x=>(string)x.Attribute("type")=="system")) continue;
+                    string prop=(string)field.Attribute("name");
+                    if ((action!="Create" && action!="Save") || mappings.Count!=1 ||
+                        (string)mappings[0].Element("value")!="ConnectedUserFQN" || !item.Properties.ContainsKey(prop))
+                        throw new CliException("Unrecognized system mapping on "+prop+".");
+                    if(!mapped.ContainsKey(prop))mapped[prop]=new HashSet<string>();
+                    if(!mapped[prop].Add(action))throw new CliException("Ambiguous caller mapping on "+prop+".");
+                }
+            }
+            foreach(var pair in mapped)
+            {
+                if(pair.Value.Count!=2)throw new CliException("Incomplete caller mapping on "+pair.Key+".");
+                item.Properties[pair.Key].SystemValue="ConnectedUserFQN";
+            }
             return item;
         }
     }

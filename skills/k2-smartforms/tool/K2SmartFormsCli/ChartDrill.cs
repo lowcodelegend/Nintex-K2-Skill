@@ -35,7 +35,47 @@ namespace K2SmartFormsCli
             }
         }
 
-        // Bind a chart to the same read path as the keyboard-accessible summary List.
+        // A keyboard alternative must issue the same list read. Never count unrelated
+        // commands, identity parameters, a hidden field or a reset alone as that alternative.
+        private static bool HasPanelFilter(FormDefinition form,ViewDefinition target,string field,
+            IDictionary<string,ViewDefinition> embedded,bool parameter)
+        {
+            var flow=form.CommandFlow;
+            if(flow==null || !flow.SmartBox || flow.Rules==null ||
+               Regex.IsMatch(field,"^(Caller|Access|Mask|Owner|Actor|User|Role)",RegexOptions.IgnoreCase))return false;
+            if(parameter ? target.DefaultListMethod!="List" || !target.FormDrivenList || target.FormListParameter!=field :
+                           target.DefaultListMethod!="GetList")return false;
+            var controls=embedded.Values.Where(v=>v.CommandPanel!=null && v.CommandPanel.Method=="Load")
+                .SelectMany(RuntimeState.PanelControls).ToList();
+            Func<string,bool> button=n=>controls.Any(c=>c.Name==n && c.Kind=="Button");
+            var filters=flow.Rules.Where(r=>r!=null && button(r.Source) && !r.Start && !r.Confirm &&
+                r.Navigate==null && r.Verb==null && r.Steps!=null && r.Steps.Count==0 &&
+                r.Refresh!=null && r.Refresh.ContainsKey(target.Name)).ToList();
+            var prefix=field+"=";
+            // The opening read may use a Query-specific literal for all permitted rows.
+            // Never assume the word "All" has meaning or count Reset itself as Apply.
+            var init=flow.Rules.FirstOrDefault(r=>r!=null && r.Source=="Init");
+            string opening=null;
+            if(parameter && init!=null && init.Refresh!=null) init.Refresh.TryGetValue(target.Name,out opening);
+            Func<string,bool> reset=value=>parameter ?
+                value==prefix+"#" || (value==opening && value!=null &&
+                    value.StartsWith(prefix+"#",StringComparison.Ordinal) &&
+                    !String.IsNullOrWhiteSpace(value.Substring(prefix.Length+1))) :
+                String.IsNullOrEmpty(value);
+            if(!filters.Any(r=>reset(r.Refresh[target.Name])))return false;
+            foreach(var rule in filters)
+            {
+                var value=rule.Refresh[target.Name];
+                if(value==null || reset(value) || !value.StartsWith(prefix,StringComparison.Ordinal))continue;
+                var input=value.Substring(prefix.Length);
+                if(input.StartsWith("#",StringComparison.Ordinal) && !String.IsNullOrWhiteSpace(input.Substring(1)))return true;
+                if(controls.Any(c=>c.Kind=="DropDown" && c.Name==input && !c.ReadOnly &&
+                    c.Choices!=null && c.Choices.Count>=2))return true;
+            }
+            return false;
+        }
+
+        // A summary list also supports dynamic groups where fixed choices would go stale.
         private static void CheckChartFilter(FormDefinition form, ViewConnection rule, ViewCall call,
             ViewDefinition source, ViewDefinition target, IDictionary<string,ViewDefinition> embedded)
         {
@@ -51,17 +91,25 @@ namespace K2SmartFormsCli
             if (call.FilterParameter != null)
             {
                 var key = call.FilterParameter;
-                if (call.Fields != null || !Regex.IsMatch(key, @"\A[A-Za-z][A-Za-z0-9_]{0,100}\z") ||
+                if (call.Fields != null)
+                    throw new CliException(source.Name+" to "+target.Name+" sets both fields and filterParameter. "+
+                        "For a parameterized List keep only filterParameter on ChartClick. For a property filter keep only fields. "+
+                        "For a summary List use commandFlow refresh "+key+"=@"+category+" instead of a ListClick parameter.");
+                if (!Regex.IsMatch(key, @"\A[A-Za-z][A-Za-z0-9_]{0,100}\z") ||
                     Regex.IsMatch(key, "^(Caller|Access|Mask|Owner|Actor|User|Role)", RegexOptions.IgnoreCase) ||
-                    form.CommandFlow == null || !form.CommandFlow.Rules.Any(r => r != null && summaries.Contains(r.Source) &&
-                       r.Refresh != null && r.Refresh.ContainsKey(target.Name) && r.Refresh[target.Name] == key + "=@" + category))
-                    throw new CliException("Use the same non-identity filter parameter as the summary List rule.");
+                    form.CommandFlow == null || form.CommandFlow.Rules==null ||
+                    (!form.CommandFlow.Rules.Any(r => r != null && summaries.Contains(r.Source) &&
+                       r.Refresh != null && r.Refresh.ContainsKey(target.Name) && r.Refresh[target.Name] == key + "=@" + category) &&
+                     !HasPanelFilter(form,target,key,embedded,true)))
+                    throw new CliException(source.Name+" to "+target.Name+": match the non-identity filter parameter to a summary List or SmartBox Apply button. "+
+                        "Use a separate reset button with "+key+"=# or the same literal as Init.refresh when the Query returns all permitted rows for that value.");
             }
             else if (call.Fields == null || call.Fields.Count != 1 || !call.Fields.ContainsKey(category) ||
-                     call.Fields[category] != category || !form.Connections.Any(c => c != null && c.Event == "ListClick" && summaries.Contains(c.Source) &&
+                     call.Fields[category] != category || (!form.Connections.Any(c => c != null && c.Event == "ListClick" && summaries.Contains(c.Source) &&
                        c.Actions != null && c.Actions.Any(a => a != null && a.View == target.Name && a.Method == call.Method &&
-                       a.Fields != null && a.Fields.Count == 1 && a.Fields.ContainsKey(category) && a.Fields[category] == category)))
-                throw new CliException("Keep a ListClick route for the same chart category and list.");
+                       a.Fields != null && a.Fields.Count == 1 && a.Fields.ContainsKey(category) && a.Fields[category] == category)) &&
+                     !HasPanelFilter(form,target,category,embedded,false)))
+                throw new CliException("Keep a ListClick route for the same chart category and list, or bind a SmartBox filter button and reset.");
         }
 
         internal static XElement ChartParameter(string chart, string chartId, string source, string target, ViewCall call)

@@ -19,6 +19,22 @@ Shipped PowerShell is limited to runtime entry points: specialist/`k2env` wrappe
 
 Do not declare or package K2's `SourceCode.*.dll` assemblies. The CLIs resolve those proprietary assemblies from the target K2 installation.
 
+## Update manifest schemas
+
+For PowerShell readers, `# @schema-read` maps variable names to manifest paths. For example, `{"members":{"bundle":"","q":"queries"}}` checks `$bundle.code` and `$q.where` against root and Query fields. Use `get` for literal keys passed to `Get-PropertyValue` or `Get-OptionalValue`. The parser inspects PowerShell syntax without running the reader. New fields or stale mappings fail the build. Map new aliases deliberately and review dynamic keys and conditional rules by hand.
+
+The six .NET tools expose public inputs through their compiled manifest classes. `build/read-cli-models.ps1` reads JSON aliases, properties, lists, dictionaries, nullable types and field constraints. Use `ManifestField` on the model for required inputs, bounds and help. Reuse the validator’s constants for finite choices. For a portable whole-string pattern use the same constant in `PatternBody` and the CLI. For each value of a string map use `ValuePatternBody`, as on `BoxStep.inputs`. The exporter and runtime add their respective anchors. For PowerShell readers the generator infers shapes from shipped examples and merges the `# @schema` declarations beside the reader. Bind a limit or choice list to the variable the validator uses, for example `"maxItems":{"$ps":"maxQueries"}`. The exporter reads one integer or double-quoted string-array assignment without executing the reader. Update the remaining declarations when the reader changes. Arbitrary script validation and cross-file rules still require the specialist CLI.
+
+```powershell
+python -B build/generate-cli-schemas.py --build --write --skill k2-smartforms
+python -B build/generate-cli-schemas.py --check
+python -B build/test-manifest-generation.py
+python -B build/test-manifest-lookup.py
+./build/test-cli-schemas.ps1
+```
+
+Omit `--skill` to rebuild every reflected CLI. The offline tests use PowerShell 7.5. Package creation checks the selected contracts after compilation and fails on drift. `-SkipBuild` checks the existing binaries. The generator also builds the shared `k2-builder/assets/schemas/catalog.json` from release command names and PowerShell declarations. Every package checks that inventory, even for a single skill. Include the updated Builder when adding or moving a CLI. Commit changed schemas and the catalog with their inputs. Run `python build/measure-skills.py --check` to see core, optional references and schemas separately.
+
 ## Build packages
 
 Commit all release changes, then run:

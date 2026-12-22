@@ -9,68 +9,72 @@ namespace K2SmartFormsCli
 {
     public sealed class CommandPanel
     {
-        public string Method { get; set; }
-        public List<PanelRow> Rows { get; set; }
+        [ManifestField(Required=true,Options="Load|List|Execute|Toolbar",Help="For SmartBox use Load on a responsive capture View with methods=[] and no charts.")] public string Method { get; set; }
+        [ManifestField(Required=true,Min=1)] public List<PanelRow> Rows { get; set; }
         public CommandPanel(){Rows=new List<PanelRow>();}
     }
     public sealed class PanelRow
     {
-        public List<PanelControl> Cells { get; set; }
+        [ManifestField(Required=true,Min=1,Max=3)] public List<PanelControl> Cells { get; set; }
         public PanelRow(){Cells=new List<PanelControl>();}
     }
     public sealed class PanelControl
     {
-        public string Name { get; set; }
-        public string Kind { get; set; }
-        public string Label { get; set; }
-        public string Hint { get; set; }
-        public string AccessibleName { get; set; }
-        public string AllowedTypes { get; set; }
-        public int MaxFileKiB { get; set; }
-        public string Style { get; set; }
+        internal const string Kinds="TextBox|TextArea|Button|Label|DataLabel|FilePostBack|DropDown";
+        internal const string Styles="mainaction|destructiveaction|quietaction|normal";
+        [ManifestField(Required=true,Min=2,Max=56)] public string Name { get; set; }
+        [ManifestField(Required=true,Options=Kinds)] public string Kind { get; set; }
+        [ManifestField(Required=true,Min=1)] public string Label { get; set; }
+        [ManifestField(Max=50)] public string Hint { get; set; }
+        [ManifestField(Max=255)] public string AccessibleName { get; set; }
+        [ManifestField(Help="Comma-separated lowercase extensions. Pair with maxFileKiB on editable FilePostBack controls.")] public string AllowedTypes { get; set; }
+        [ManifestField(Min=0,Max=1048576,Help="Use a positive limit with allowedTypes.")] public int MaxFileKiB { get; set; }
+        [ManifestField(Options=Styles)] public string Style { get; set; }
         public string VisibleWhen { get; set; }
         public string EnabledWhen { get; set; }
         public bool ReadOnly { get; set; }
-        public int MaxLength { get; set; }
-        public List<string> Choices { get; set; }
+        [ManifestField(Min=0,Max=4000)] public int MaxLength { get; set; }
+        [ManifestField(Min=2,Max=40,Help="DropDown only. Use distinct visible values up to 90 characters.")] public List<string> Choices { get; set; }
         public PanelVisibility HideWhen { get; set; }
     }
     public sealed class SmartBoxStep
     {
-        public string View { get; set; }
-        public string Method { get; set; }
-        public Dictionary<string,string> Inputs { get; set; }
-        public Dictionary<string,string> Outputs { get; set; }
+        internal const string Methods="Load|Create|Save|Delete";
+        [ManifestField(Required=true,Help="Hosted capture View with commandPanel.method=Load, including secondary write targets.")] public string View { get; set; }
+        [ManifestField(Required=true,Options=Methods)] public string Method { get; set; }
+        [ManifestField(Required=true,Min=1,Help="Property to control, #literal or @selectedColumn. Persist any state the workflow tests.")] public Dictionary<string,string> Inputs { get; set; }
+        [ManifestField(Help="View property to control or hidden variable.")] public Dictionary<string,string> Outputs { get; set; }
         public SmartBoxStep(){Inputs=new Dictionary<string,string>();Outputs=new Dictionary<string,string>();}
     }
     public sealed class CommandFlow
     {
         public bool SmartBox { get; set; }
-        public string View { get; set; }
-        public string Process { get; set; }
-        public string Activity { get; set; }
-        public bool Task { get; set; }
-        public Dictionary<string,string> Outputs { get; set; }
-        public List<CommandRule> Rules { get; set; }
+        [ManifestField(Required=true,Help="Hosted panel View. Use Load for SmartBox or Execute for a command service.")] public string View { get; set; }
+        [ManifestField(Help="Workflow path for starts and task Forms.")] public string Process { get; set; }
+        [ManifestField(Help="Activity name for task Forms.")] public string Activity { get; set; }
+        [ManifestField(Help="Task Forms need process, activity and a Text hidden variable dlbWorkflowWork on a panel View.")] public bool Task { get; set; }
+        [ManifestField(Help="Start maps LaunchTicket to a panel control for LaunchRef. SQL command Start also needs RecordKey for reload.")] public Dictionary<string,string> Outputs { get; set; }
+        [ManifestField(Required=true,Min=1,Help="Exactly one Init rule and a rule for each button.")] public List<CommandRule> Rules { get; set; }
         public Dictionary<string,string> DeferredLists { get; set; }
         public CommandFlow(){DeferredLists=new Dictionary<string,string>();Outputs=new Dictionary<string,string>();Rules=new List<CommandRule>();}
     }
     public sealed class CommandRule
     {
-        public string Source { get; set; }
+        internal const string Decisions="Approve|Query|Decline|Respond|Withdraw";
+        [ManifestField(Required=true,Help="Init, button name or list View name.")] public string Source { get; set; }
         public string Verb { get; set; }
         public Dictionary<string,string> Inputs { get; set; }
         public Dictionary<string,string> Transfers { get; set; }
-        public Dictionary<string,string> Refresh { get; set; }
+        [ManifestField(Help="Map View name to parameter=control or property=#literal. In Init use a proven no-match for child lists with no parent.")] public Dictionary<string,string> Refresh { get; set; }
         public string ShowTab { get; set; }
         public List<string> RevealTabs { get; set; }
         public List<string> HideTabs { get; set; }
         public string Navigate { get; set; }
         public bool Start { get; set; }
-        public bool Confirm { get; set; }
-        public List<SmartBoxStep> Steps { get; set; }
-        public List<string> Required { get; set; }
-        public string Decision { get; set; }
+        [ManifestField(Help="For SmartBox, set true only on a workflow task button with decision. Omit for ordinary edits and deletes.")] public bool Confirm { get; set; }
+        [ManifestField(Help="SmartBox only. Use ordered steps instead of verb and inputs.")] public List<SmartBoxStep> Steps { get; set; }
+        [ManifestField(Help="For a SmartBox write, name controls to validate on this button and supply guidance.")] public List<string> Required { get; set; }
+        [ManifestField(Options=Decisions,Help="Use with confirm on a SmartBox task button.")] public string Decision { get; set; }
         public string Guidance { get; set; }
         public CommandRule(){
             Steps=new List<SmartBoxStep>();Required=new List<string>();
@@ -95,23 +99,48 @@ namespace K2SmartFormsCli
             if(toolbar && (v.Options==null || !v.Options.Contains("toolbar") || panel.Rows==null || panel.Rows.Count!=1 ||
                panel.Rows[0]==null || panel.Rows[0].Cells==null || panel.Rows[0].Cells.Any(x=>x==null || x.Kind!="FilePostBack" || x.ReadOnly || x.AllowedTypes==null)))
                 throw new CliException("The list toolbar requires a restricted upload.");
-            if(!toolbar && (v.Type!="capture" || (panel.Method!="Execute" && panel.Method!="List" && panel.Method!="Load") || !v.Responsive || v.Methods.Count!=0) ||
-               v.QuoteSummary || v.RecordEditorKey!=null || v.Charts.Count>0 || panel.Rows==null || panel.Rows.Count==0 ||
-               panel.Rows.Any(r=>r==null || r.Cells==null || r.Cells.Count==0 || r.Cells.Count>3))
-                throw new CliException("Use a responsive command capture View with one to three controls per row.");
-            var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach(var cell in PanelControls(v))
+            var issues=new List<string>();
+            if(!toolbar)
             {
+                if(v.Type!="capture")issues.Add("Use type capture for a command panel or Toolbar for a list upload.");
+                if(panel.Method!="Execute" && panel.Method!="List" && panel.Method!="Load")
+                    issues.Add("Use commandPanel.method Load for SmartBox, Execute for a service or List for read-only labels.");
+                if(!v.Responsive)issues.Add("Set responsive=true.");
+                if(v.Methods.Count!=0)issues.Add("Set methods=[]. A command panel uses commandPanel.method. SmartBox writes belong in commandFlow.rules[].steps.");
+                // ComposePanel removes the generated property controls. A default on one
+                // of those controls can neither survive verification nor feed a method.
+                if(v.DefaultValues!=null && v.DefaultValues.Count>0)
+                    issues.Add("Remove defaultValues. A panel replaces property controls. Set initial values in Create step inputs using #literal or a control.");
+            }
+            if(v.QuoteSummary || v.RecordEditorKey!=null)issues.Add("Keep quote summaries and record editors separate from command panels.");
+            if(v.Charts.Count>0)issues.Add("Use a separate View for charts. Keep chart actions on the Form and buttons on a panel.");
+            if(panel.Rows==null || panel.Rows.Count==0)issues.Add("Specify commandPanel.rows.");
+            else for(int i=0;i<panel.Rows.Count && issues.Count<8;i++)
+            {
+                var rowSpec=panel.Rows[i];
+                if(rowSpec==null || rowSpec.Cells==null || rowSpec.Cells.Count<1 || rowSpec.Cells.Count>3)
+                    issues.Add("Use one to three controls in commandPanel.rows["+i+"].cells.");
+            }
+            if(issues.Count!=0)throw new CliException(v.Name+" "+String.Join(" ",issues));
+            var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for(int row=0;row<panel.Rows.Count;row++)
+            for(int col=0;col<panel.Rows[row].Cells.Count;col++)
+            {
+                var cell=panel.Rows[row].Cells[col];
+                var at=v.Name+" commandPanel.rows["+row+"].cells["+col+"]";
                 if(cell==null || !Regex.IsMatch(cell.Name??"",@"\A[A-Za-z][a-zA-Z0-9_]{1,55}\z") ||
-                    !names.Add(cell.Name) || string.IsNullOrWhiteSpace(cell.Label) ||
-                    !new[]{"TextBox","TextArea","Button","Label","DataLabel","FilePostBack","DropDown"}.Contains(cell.Kind) ||
-                    (cell.Style!=null && (cell.Kind!="Button" || !new[]{"mainaction","destructiveaction","quietaction","normal"}.Contains(cell.Style))) ||
-                    (cell.AccessibleName!=null && (cell.AccessibleName.Length>255 || string.IsNullOrWhiteSpace(cell.AccessibleName))) ||
-                    (cell.Hint!=null && cell.Hint.Length>50) ||
-                    ((cell.AllowedTypes!=null || cell.MaxFileKiB!=0) && (cell.Kind!="FilePostBack" || cell.ReadOnly ||
-                      cell.MaxFileKiB<1 || cell.MaxFileKiB>1048576 || !Regex.IsMatch(cell.AllowedTypes??"",@"\A[a-z0-9]{1,12}(,[a-z0-9]{1,12}){0,19}\z"))) ||
-                    cell.MaxLength<0 || cell.MaxLength>4000)
-                    throw new CliException("Invalid command panel control on "+v.Name+".");
+                    !names.Add(cell.Name) || string.IsNullOrWhiteSpace(cell.Label))
+                    throw new CliException(at+" needs a label and a unique 2-56 character control name beginning with a letter.");
+                if(!PanelControl.Kinds.Split('|').Contains(cell.Kind))
+                    throw new CliException(at+".kind must be one of "+PanelControl.Kinds+".");
+                if(cell.Style!=null && (cell.Kind!="Button" || !PanelControl.Styles.Split('|').Contains(cell.Style)))
+                    throw new CliException(at+".style applies only to Button. Use "+PanelControl.Styles+".");
+                if((cell.AccessibleName!=null && (cell.AccessibleName.Length>255 || string.IsNullOrWhiteSpace(cell.AccessibleName))) ||
+                   (cell.Hint!=null && cell.Hint.Length>50) || cell.MaxLength<0 || cell.MaxLength>4000)
+                    throw new CliException(at+" accepts accessibleName of 1-255 characters, hint up to 50 and maxLength from 0 to 4000.");
+                if((cell.AllowedTypes!=null || cell.MaxFileKiB!=0) && (cell.Kind!="FilePostBack" || cell.ReadOnly ||
+                   cell.MaxFileKiB<1 || cell.MaxFileKiB>1048576 || !Regex.IsMatch(cell.AllowedTypes??"",@"\A[a-z0-9]{1,12}(,[a-z0-9]{1,12}){0,19}\z")))
+                    throw new CliException(at+" file restrictions require editable FilePostBack, allowedTypes as lowercase extensions separated by commas and positive maxFileKiB.");
             }
             if(panel.Method=="List" && (v.DefaultListMethod!="List" || v.WebComponents.Count!=0 ||
                PanelControls(v).Any(c=>c.Kind!="Label"||c.VisibleWhen!=null||c.EnabledWhen!=null)))

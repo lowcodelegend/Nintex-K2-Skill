@@ -61,6 +61,8 @@ namespace K2SmartFormsCli
 
         public static void Run()
         {
+            RuntimeState.TestChangedPanelFlags();
+            RuntimeState.TestPanelActionValidation();
             Assert(decimal.Parse("6.25") == 6.25m,
                 "CLI numeric parsing uses K2 invariant wire format independently of Windows regional settings");
             TestServerLoad();
@@ -200,6 +202,21 @@ namespace K2SmartFormsCli
                     editor.Methods.Remove(updateMethod);
                     System.IO.File.WriteAllText(path, serializer.Serialize(manifest));
                     AssertThrows(delegate { SmartFormsManifest.Load(path); }, "CRUD capture");
+                    editor.Methods.Add(updateMethod);
+                    var broken=NewView("APP.Unknown","APP_Other","invalid","Name");
+                    manifest.Application.Views.Add(broken);
+                    form.CommandFlow=new CommandFlow{SmartBox=true,View="Missing panel"};
+                    System.IO.File.WriteAllText(path,serializer.Serialize(manifest));
+                    AssertThrows(()=>SmartFormsManifest.Load(path),"application.views[2]");
+                    AssertThrows(()=>SmartFormsManifest.Load(path),"application.forms[0]");
+                    form.Views.Add(broken.Name);
+                    System.IO.File.WriteAllText(path,serializer.Serialize(manifest));
+                    try { SmartFormsManifest.Load(path); throw new Exception("Accepted an invalid View."); }
+                    catch(CliException e)
+                    {
+                        Assert(e.Message.Contains("application.views[2]") && !e.Message.Contains("application.forms[0]"),
+                            "Only validate independent Forms when a View failed.");
+                    }
                 }
                 finally { System.IO.File.Delete(path); }
             }
@@ -1360,6 +1377,137 @@ namespace K2SmartFormsCli
             Assert(!changedAgain && string.Equals(reconciled, secondPass, StringComparison.Ordinal), "master-detail reconciliation is idempotent");
         }
 
+        private static void TestPanelChartPaths(ViewDefinition source,ViewDefinition list,ViewConnection link)
+        {
+            var filter=NewView("Choose period","Options","capture","ID");
+            var select=new PanelControl{Name="selPeriod",Kind="DropDown",Label="Period",Choices=new List<string>{"Jan","Feb"}};
+            var apply=new PanelControl{Name="btnApply",Kind="Button",Label="Apply"};
+            var reset=new PanelControl{Name="btnReset",Kind="Button",Label="Reset"};
+            filter.CommandPanel=new CommandPanel{Method="Load",Rows=new List<PanelRow>{
+                new PanelRow{Cells=new List<PanelControl>{select,apply,reset}}}};
+            filter.Responsive=true;
+            RuntimeState.ValidatePanel(filter);
+            filter.Methods.Add("Load");
+            AssertThrows(()=>RuntimeState.ValidatePanel(filter),"Set methods=[]");
+            filter.Methods.Clear();
+            filter.DefaultValues=new Dictionary<string,string>{{"ID","1"}};
+            AssertThrows(()=>RuntimeState.ValidatePanel(filter),"Remove defaultValues");
+            filter.DefaultValues.Clear();
+            filter.Charts.Add(new ViewChartDefinition());
+            AssertThrows(()=>RuntimeState.ValidatePanel(filter),"separate View for charts");
+            filter.Charts.Clear();
+            filter.CommandPanel.Rows.Add(new PanelRow());
+            AssertThrows(()=>RuntimeState.ValidatePanel(filter),"commandPanel.rows[1].cells");
+            filter.CommandPanel.Rows.RemoveAt(1);
+            var choose=new CommandRule{Source=apply.Name};
+            var clear=new CommandRule{Source=reset.Name};
+            choose.Refresh[list.Name]="Period=selPeriod";
+            clear.Refresh[list.Name]="";
+            var views=new[]{filter,source,list};
+            var form=new FormDefinition{Name="Analysis",Views=views.Select(x=>x.Name).ToList(),
+                Connections=new List<ViewConnection>{link},CommandFlow=new CommandFlow{
+                    SmartBox=true,View=filter.Name,Rules=new List<CommandRule>{new CommandRule{Source="Init"},choose,clear}}};
+            Action validate=()=>{
+                FormPreFillRules.CheckConnections(form,views);
+                RuntimeState.CheckCommands(form,views,new[]{form});
+            };
+            validate();
+            choose.Start=true;
+            choose.Required.Add(select.Name);
+            choose.Guidance="Select a period.";
+            form.CommandFlow.Process="LAB.Jobs WFs\\LAB.Start";
+            Action checkStart=()=>RuntimeState.CheckCommands(form,views,new[]{form});
+            AssertThrows(checkStart,"map LaunchTicket");
+            form.CommandFlow.Outputs["LaunchTicket"]=select.Name;
+            checkStart();
+            form.CommandFlow.SmartBox=false;
+            filter.CommandPanel.Method="Execute";
+            AssertThrows(checkStart,"map RecordKey");
+            form.CommandFlow.SmartBox=true;
+            filter.CommandPanel.Method="Load";
+            form.HiddenVariables=new List<HiddenVariableDefinition>{new HiddenVariableDefinition{Name="dlbKey"}};
+            form.CommandFlow.Outputs["LaunchTicket"]="dlbKey";
+            AssertThrows(checkStart,"Move dlbKey to hiddenVariables");
+            filter.HiddenVariables.Add(form.HiddenVariables[0]);
+            form.HiddenVariables.Clear();
+            choose.Required.Clear();
+            choose.Required.Add("dlbKey");
+            checkStart();
+            choose.Start=false;
+            choose.Required.Clear();
+            choose.Guidance=null;
+            form.CommandFlow.Process=null;
+            form.CommandFlow.Outputs.Clear();
+            filter.HiddenVariables.Clear();
+            choose.Refresh[list.Name]="Period=#Jan";
+            validate();
+            choose.Refresh[list.Name]="Subject=#Jan";
+            AssertThrows(validate,"ListClick route");
+            choose.Refresh[list.Name]="Period=btnReset";
+            AssertThrows(validate,"ListClick route");
+            choose.Refresh[list.Name]="Period=selPeriod";
+            clear.Refresh.Clear();
+            AssertThrows(validate,"ListClick route");
+            clear.Refresh[list.Name]="";
+            choose.Start=true;
+            AssertThrows(validate,"ListClick route");
+            choose.Start=false;
+            var parameterView=NewView("By period","Filtered","list","Period","Subject");
+            parameterView.DefaultListMethod="List";
+            parameterView.FormDrivenList=true;
+            parameterView.FormListParameter="PeriodIn";
+            form.Views.Add(parameterView.Name);
+            views=new[]{filter,source,list,parameterView};
+            var byInput=new ViewConnection{Source=source.Name,Chart=link.Chart,Event="ChartClick",
+                Actions=new List<ViewCall>{new ViewCall{View=parameterView.Name,Method="List",FilterParameter="PeriodIn"}}};
+            form.Connections=new List<ViewConnection>{byInput};
+            var sibling=NewView("Totals","Totals","list","Count");
+            sibling.DefaultListMethod="List";
+            sibling.FormDrivenList=true;
+            sibling.FormListParameter="YearIn";
+            form.Views.Add(sibling.Name);
+            Action checkInitial=()=>RuntimeState.CheckCommands(form,views.Concat(new[]{sibling}),new[]{form});
+            AssertThrows(checkInitial,"By period (PeriodIn), Totals (YearIn)");
+            form.CommandFlow.Rules[0].Refresh[sibling.Name]="YearIn=#0";
+            AssertThrows(checkInitial,"By period (PeriodIn)");
+            form.CommandFlow.Rules[0].Refresh[parameterView.Name]="PeriodIn=#";
+            checkInitial();
+            form.CommandFlow.Rules[0].Refresh=null;
+            AssertThrows(checkInitial,"Init.refresh must be a map");
+            form.CommandFlow.Rules[0].Refresh=new Dictionary<string,string>{{parameterView.Name,"PeriodIn=#"}};
+            form.Views.Remove(sibling.Name);
+            choose.Refresh[parameterView.Name]="PeriodIn=selPeriod";
+            clear.Refresh[parameterView.Name]="PeriodIn=#";
+            validate();
+            var opening=form.CommandFlow.Rules[0].Refresh;
+            clear.Refresh[parameterView.Name]="PeriodIn=#Any";
+            AssertThrows(validate,"same literal as Init.refresh");
+            opening[parameterView.Name]="PeriodIn=#Any";
+            validate();
+            choose.Refresh[parameterView.Name]="PeriodIn=#Any";
+            AssertThrows(validate,"filter parameter");
+            choose.Refresh[parameterView.Name]="PeriodIn=#Jan";
+            validate();
+            clear.Start=true;
+            AssertThrows(validate,"filter parameter");
+            clear.Start=false;
+            clear.Refresh[parameterView.Name]="PeriodIn=selPeriod";
+            opening[parameterView.Name]="PeriodIn=selPeriod";
+            AssertThrows(validate,"filter parameter");
+            choose.Refresh[parameterView.Name]="PeriodIn=selPeriod";
+            clear.Refresh[parameterView.Name]=opening[parameterView.Name]="PeriodIn=#";
+            validate();
+            byInput.Actions[0].Fields=new Dictionary<string,string>{{"Period","Period"}};
+            AssertThrows(validate,"both fields and filterParameter");
+            byInput.Actions[0].Fields=null;
+            var rowClick=new ViewConnection{Source=list.Name,Event="ListClick",Actions=byInput.Actions};
+            form.Connections.Add(rowClick);
+            AssertThrows(validate,"outside ChartClick");
+            form.Connections.Remove(rowClick);
+            byInput.Actions[0].FilterParameter="Caller";
+            AssertThrows(validate,"filter parameter");
+        }
+
         private static void TestNativeChartComposition()
         {
             var view = NewView("Case Trend", "CaseMetrics", "capture", "Period", "Count");
@@ -1380,6 +1528,7 @@ namespace K2SmartFormsCli
             var dashboard=new FormDefinition {Name="Home",Views=new List<string>{summary.Name,list.Name,view.Name},
                 Connections=new List<ViewConnection>{chartLink}};
             var embedded=new[]{summary,view,list};
+            TestPanelChartPaths(view,list,chartLink);
             AssertThrows(()=>FormPreFillRules.CheckConnections(dashboard,embedded),"ListClick route");
             dashboard.Connections.Add(summaryLink);
             summary.DefaultListMethod="List";

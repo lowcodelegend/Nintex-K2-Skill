@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Expense claims | K2 benchmark</title>
+<style>
+:root{font:15px/1.48 'Segoe UI',system-ui,sans-serif;color:#162d37;background:#f5f7f8;--ink:#162d37;--muted:#4b626c;--rule:#d9e2e6;--sea:#066c65}
+*{box-sizing:border-box}body{margin:0}header{background:#102f3a;color:white}main,.mast{max-width:1420px;padding:26px clamp(15px,4vw,58px);margin:auto}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(24px,3.1vw,37px);line-height:1.15;letter-spacing:-.03em;font-weight:640}
+h2{font-size:21px;margin:25px 0 7px;letter-spacing:-.015em}h3{font-size:17px;margin:12px 0 4px}p{color:var(--muted)}
+header p{color:#d3e8ed;margin-top:9px}.mast{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px}
+a{color:#005f64;text-decoration-thickness:1px;text-underline-offset:3px}header a{color:#d0fbf1;margin-right:14px}a:hover{color:#188277}
+header a:hover{color:white}.mast nav{display:flex;gap:6px 0;flex-wrap:wrap;font-size:14px}
+.table{overflow:auto;border:1px solid var(--rule);border-radius:9px;background:white;margin:10px 0}
+table{border-collapse:collapse;min-width:100%;text-align:left;font-size:14px;font-variant-numeric:tabular-nums}
+th{font-size:13px;color:#415a65;background:#edf2f4;font-weight:630}th,td{padding:11px 13px;vertical-align:top;border-bottom:1px solid var(--rule)}
+tr:last-child td{border-bottom:none}#runs th:not(:first-child),#tasks th:nth-child(n+4){text-align:right}.num{text-align:right;white-space:nowrap}.num strong{font-size:17px}
+td small,th small{display:block;font-size:12px;font-weight:400;color:var(--muted)}
+td:first-child{max-width:370px;overflow-wrap:anywhere}table button{max-width:350px;text-align:left;border:none;font-weight:650}
+button,select,input{font:inherit;border:1px solid #9aaeb5;color:var(--ink);background:#fff;border-radius:6px;padding:7px 11px}
+button{cursor:pointer}button:hover{background:#e6f5f2}select,input{max-width:100%}
+button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #cc7625;outline-offset:3px}
+#runs button{padding:0;color:#095c66;background:none}#runs button:after{content:' ↘';font-size:13px}
+#runs tr.chosen td{background:#ebf8f6}#runs tr.chosen td:first-child{box-shadow:inset 4px 0 0 #07776b}
+.pill{display:inline-block;font-weight:600;font-size:12px;border-radius:4px;padding:2px 7px;color:#425763;background:#ebf0f3;white-space:nowrap}
+.pass,.passed{color:#07644d;background:#ddf5ed}.broken,.invalid,.failed,.timeout{color:#98351d;background:#ffede6}.unverified,.unattempted{color:#59646e;background:#ebeff4}
+.bar{background:#e7edf0;display:flex;height:7px;border-radius:2px;width:94px;margin:7px 0 0 auto;overflow:hidden}
+.bar i{background:#1c637b}.bar b{background:#19947e}.total{color:#0c554c;font-weight:650}
+.info{overflow-wrap:anywhere;display:flex;flex-wrap:wrap;gap:6px 24px;font-size:14px;color:#435f69}
+.quiet{font-size:13px;margin:7px 0}.sub{border-top:1px solid var(--rule);margin-top:22px}
+.field{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.filters{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:14px}
+input[type=checkbox]{width:17px;height:17px;vertical-align:middle;accent-color:var(--sea)}
+#model{max-width:min(92vw,500px);font-size:15px}label{color:var(--muted);font-size:14px}
+#criteria tr.section th{padding:8px 14px;background:#e8f0f2;color:var(--ink);font-size:14px}
+#criteria td:first-child{width:62px;font-weight:650}#criteria td:nth-child(2){width:40%;max-width:550px}#criteria td:last-child{min-width:260px}
+#criteria td{overflow-wrap:anywhere}#criteria summary{font-size:12px;color:#446370}details{margin:7px 0}
+summary{font-weight:600;cursor:pointer}code{font-size:12px;white-space:normal;overflow-wrap:anywhere}
+.notice{padding:12px 14px;margin:10px 0;background:#fff8eb;color:#73430d;border-left:3px solid #ca821b}
+.good{background:#e1f4ec;color:#0c5c4b;border-color:#18826b}
+#issues{font-size:14px;overflow-wrap:anywhere}#issues p{color:#7c311f;margin:6px 0}
+#findings button{padding:0;line-height:1.55;border:0;background:none;color:#155e65;text-decoration:underline;text-underline-offset:3px}
+#findings button[data-status=broken]{color:#8c331d}
+#title,.field label,.info span{min-width:0;overflow-wrap:anywhere;max-width:100%}.phone{display:none}
+#ledger{margin-top:22px}footer{border-top:1px solid var(--rule);padding:16px 0;font-size:13px;margin-top:28px;overflow-wrap:anywhere}
+@media(max-width:650px){main,.mast{padding:18px 13px}td,th{padding:9px}#criteria th:nth-child(2){min-width:225px}
+#criteria td:last-child{min-width:200px}.table{border-radius:5px}.filters input{font-size:16px}
+#model{display:block;margin:5px 0;max-width:100%;width:100%}.field label{width:100%}
+#runs table{table-layout:fixed;width:100%;font-size:13px}#runs :is(th,td){padding:10px 6px}
+#runs :is(th,td):nth-child(n+5){display:none}#runs :is(th,td):nth-child(2){width:21%}
+#runs :is(th,td):nth-child(3),#runs :is(th,td):nth-child(4){width:18%;font-size:12px}
+#runs :is(th,td):first-child{padding-left:10px}#runs .bar{width:100%}
+#runs button{font-size:14px;max-width:100%;overflow-wrap:anywhere}#runs small{font-size:11px}
+#runs .wide{display:none}.phone{display:inline}#runs td.num strong{font-size:15px}
+#tasks :is(td,th):first-child:not([colspan]){position:sticky;left:0;background:white}
+#tasks tr.total td:first-child{white-space:normal}}
+@media(max-width:370px){#runs :is(th,td):nth-child(n+3){display:none}#runs :is(th,td):nth-child(2){width:30%}}
+@media print{body{background:white}.table{overflow:visible}main,.mast{padding:0}header,header p{background:white;color:var(--ink)}
+nav,.filters,#model{display:none}th,td,small,table,.pill{font-size:8pt!important;padding:3px}tr{break-inside:avoid}#criteria td:last-child{min-width:initial}}
+</style>
+<header><div class="mast"><div><h1>Expense claims</h1><p>Independent application benchmark for K2 SmartBox</p></div>
+<nav aria-label="Export results"><a href="runs.csv" download>Runs</a><a href="tasks.csv" download>Tasks</a><a href="attempts.csv" download>Attempts</a><a href="checks.csv" download>Checks</a><a href="results.json" download>JSON</a></nav></div></header>
+<main>
+<p>Each of 50 requirements is worth two points. Half test the submitted project. Half need direct evidence from a fresh K2 deployment.</p>
+<div class="table" id="runs" tabindex="0" role="region" aria-label="Model comparison"></div>
+<p class="quiet">Select a model for its evidence. Unverified checks earn zero. A dash in Live K2 means there was no deployment evidence. Interrupted runs have no overall percentage.</p>
+<div class="sub"></div>
+<section id="details">
+<div class="field"><h2 id="title">Run details</h2><label>Inspect <select id="model"></select></label></div>
+<div id="meta" class="info"></div>
+<div id="gate"></div>
+<div id="findings" class="info" aria-live="polite"></div><div id="issues"></div>
+<h2>Authoring effort</h2>
+<div class="table" id="tasks" tabindex="0" role="region" aria-label="Per-task cost"></div>
+<div id="cost" class="info"></div>
+<p class="quiet">Input includes cached tokens. Output includes reported reasoning. The ≥ symbol marks a partial count, and a dash means the count is unavailable. Times include unsuccessful attempts. Deployment, interaction and cleanup contribute to elapsed time separately.</p>
+<details id="ledger"><summary>Attempts, CLI feedback and K2 operations</summary>
+<p class="quiet">The authored subtotal uses only the files present at that attempt, including earlier tasks. Changes compare a correction with its preceding attempt. Only the final project can receive live points.</p>
+<div id="attempts" class="table" tabindex="0"></div></details>
+<h2 id="requirements" tabindex="-1">Requirement results</h2>
+<p id="subtitle"></p>
+<div class="filters"><label>Show <select id="status"><option value="">All outcomes</option><option value="broken">Broken</option><option value="unverified">Unverified</option><option value="pass">Passed</option></select></label>
+<label>Evidence <select id="source"><option value="">All sources</option><option value="implementation">Authored project</option><option value="application">Live K2</option></select></label>
+<label><input type="checkbox" id="critical"> Critical only</label>
+<label id="diffLabel" hidden><input type="checkbox" id="diff"> Different results only</label><input type="search" id="search" aria-label="Find requirements" placeholder="Find a requirement">
+<button id="reset">Reset</button><span id="count" aria-live="polite"></span></div>
+<div class="table" id="criteria" tabindex="0" role="region" aria-label="Requirement results"></div>
+</section>
+<footer><p id="stamp"></p><p>Private test data. One claimant also administers policy. One other account handles both approvals. This does not establish three-person independence, concurrent multi-claimant isolation or atomic updates. Payment files stay local.</p></footer>
+</main>
+<script>
+'use strict';
+const data=/*CAPTURE*/null;
+const el=id=>document.getElementById(id);
+const fmt=new Intl.NumberFormat('en');
+const n=v=>v==null?'—':fmt.format(v);
+const esc=value=>String(value??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const dur=v=>v==null?'—':v<60?v.toFixed(1)+'s':Math.floor(v/60)+'m '+String(Math.floor(v%60)).padStart(2,'0')+'s';
+const pill=s=>'<span class="pill '+esc(s)+'">'+esc(s==='pass'?'Passed':s[0].toUpperCase()+s.slice(1))+'</span>';
+const td=v=>'<td class="num">'+v+'</td>';
+const asNum=v=>td(n(v));
+const small=s=>'<small>'+esc(s)+'</small>';
+const head=labels=>'<table><thead><tr>'+labels.map(k=>'<th scope="col">'+esc(k)+'</th>').join('')+'</tr></thead><tbody>';
+const end='</tbody></table>';
+const info=parts=>parts.map(t=>'<span>'+esc(t)+'</span>').join('');
+const current=()=>data.runs[Number(el('model').value)];
+const shortName=id=>new Map([['gpt-6.3-astra','Astra 6.3'],['qwen/qwen4-35b-a3b','Qwen 4 35B A3B'],
+ ['mistralai/mistral-5-nano-preview','Mistral 5 Nano Preview'],
+ ['unsloth/muse-glimmer-1.5-30b-gguf/muse-glimmer-1.5-30b-nvfp4.gguf','Muse Glimmer 1.5 30B']]).get(id)??id;
+const label=r=>shortName(r.profile.model)+' ('+r.profile.code+')';
+const anchor=data.runs.find(r=>r.profile.code===data.baseline);
+const tokenCell=(total,observed)=>total!=null?asNum(total):observed>0?
+ '<td class="num" title="Partial count from completed steps">≥'+n(observed)+'</td>':asNum(null);
+const usage=g=>['input_tokens','cached_input_tokens','output_tokens','reasoning_output_tokens','total_tokens']
+ .map(key=>tokenCell(g.usage[key],g.observed?.[key])).join('');
+function gate(row){
+ const m=row.metrics;
+ if(row.verified)return 'All critical checks passed and the test application was removed.';
+ if(!row.cliAccepted){
+  const stage=Object.entries(m.byTask).find(([,x])=>x.last==='timeout'||x.last==='failed')?.[0];
+  const end=stage?' during '+stage+' authoring':'';
+  const reason=row.stop==='timeout'||row.stop==='budget exhausted'?'Time expired'+end+'.':
+    row.stop?'The client stopped'+end+'.':'The final delivery did not pass validation.';
+  return reason+' The saved files passed '+row.points.implementation/2+' of 25 implementation checks. No application was deployed.';
+ }
+ if(row.state==='awaiting deployment')return 'The submitted files passed validation. K2 testing is pending.';
+ return (row.stop?'The observer stopped. ':'')+(row.blocked.length?'Critical checks needing evidence or repair include '+row.blocked.join(', ')+'.':'Review the run and cleanup status.');
+}
+function highlight(row){
+ const tests=[['pass',row.earned/2,'passed'],['broken',row.failed.length,'broken'],['unverified',row.unknown.length,'unverified']];
+ const links=tests.map(([key,count,text])=>count?'<button type="button" data-status="'+key+'">'+count+' '+text+'</button>':'<span>0 '+text+'</span>').join('');
+ const causes=new Map();
+ for(const key of row.failed){
+  const reason=row.results[key].reason;
+  if(!causes.has(reason))causes.set(reason,[]);
+  causes.get(reason).push(key);
+ }
+ const lines=[...causes.entries()].map(([why,ids])=>'<p><strong>'+esc(ids.join(', '))+'</strong> &nbsp;'+esc(why)+'</p>');
+ el('issues').innerHTML=lines.length>2?'<details><summary>Review '+lines.length+' distinct failure messages</summary>'+lines.join('')+'</details>':lines.join('');
+ return links;
+}
+function render(){
+ const row=current(),m=row.metrics,p=row.profile;
+ el('runs').innerHTML=head(['Model','Overall','Authored','Live K2','First-pass tasks','Retries','Agent time','Elapsed','Tokens'])+
+ data.runs.map((r,i)=>{
+  const v=r.metrics,pp=r.profile;
+  return '<tr class="'+(row===r?'chosen':'')+'"><td><button data-id="'+i+'" aria-pressed="'+(row===r)+'" title="'+esc(pp.model)+'">'+esc(shortName(pp.model))+'</button>'+
+   small(pp.code+' / '+pp.effort+' / '+(r===anchor?'reference / ':'')+r.state)+'</td>'+
+   td('<strong>'+(r.score==null?'—':r.score+'%')+'</strong><div class="bar"><i style="width:'+r.points.implementation+'%"></i><b style="width:'+r.points.application+'%"></b></div>')+
+   td(r.points.implementation+'<span class="wide"> / 50</span>')+td(r.capture?r.points.application+'<span class="wide"> / 50</span>':'—')+td(r.firstPass.length+' / 4')+asNum(v.modelRetries)+td(dur(v.modelSeconds))+td(dur(v.wallSeconds))+tokenCell(v.usage.total_tokens,v.observed.total_tokens)+'</tr>';
+ }).join('')+end;
+ el('runs').querySelectorAll('button').forEach(b=>b.onclick=()=>{el('model').value=b.dataset.id;render();el('model').focus()});
+ el('title').textContent=label(row);
+ el('meta').innerHTML=info([...(shortName(p.model)!==p.model?[p.model]:[]),p.client,'Suite '+p.suite+(p.development?' development build':''),'Requested effort '+p.effort,p.schemaLookup?'CLI schema lookup enabled':'File-based schema access',
+    p.profile?'Context '+n(p.profile.context)+' / output '+n(p.profile.output):'Client context defaults',
+    ...(row.warmup?.settings?.speculative_draft_mtp!=null?['Host MTP '+(row.warmup.settings.speculative_draft_mtp?'on':'off')]:[]),
+    'Authoring budget '+dur(p.timeout),row.retired?'Cleanup verified':row.cliAccepted?'Cleanup unconfirmed':'No deployment']);
+ const message=gate(row);
+ el('gate').innerHTML='<p class="notice '+(row.verified?'good':'')+'">'+esc(message)+'</p>';
+ el('findings').innerHTML='<span class="phone">'+esc(row.points.implementation+'/50 authored, '+(row.capture?row.points.application+'/50 live, ':'no live capture, ')+row.firstPass.length+'/4 first pass, '+n(m.modelRetries)+' retries, '+dur(m.wallSeconds)+' elapsed')+'</span>'+highlight(row)+info([row.cliAccepted?'Final delivery accepted':'No accepted delivery',...(anchor&&row!==anchor&&row.score!=null?[(row.score-anchor.score)+' percentage points vs reference']:[])]);
+ el('findings').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+  el('reset').click();el('status').value=b.dataset.status;results();el('requirements').focus();el('requirements').scrollIntoView();
+ });
+ el('tasks').innerHTML=head(['Task','First check','Last check','Attempts','Failed','Time','Input','Cached','Output','Reasoning','Total'])+
+  Object.entries(m.byTask).map(([name,t])=>'<tr><td>'+esc(name)+'</td><td>'+pill(t.first)+'</td><td>'+pill(t.last)+'</td>'+asNum(t.tries)+asNum(t.failed)+td(dur(t.seconds))+usage(t)+'</tr>').join('')+
+  '<tr class="total"><td colspan="3">All agent attempts</td>'+asNum(m.modelAttempts)+asNum(m.modelFailures)+td(dur(m.modelSeconds))+usage(m)+'</tr>'+end;
+ el('cost').innerHTML=info(['Agent plus validation '+dur(m.authoringSeconds),'K2 operations '+dur(m.k2Seconds),
+     'Active time '+dur(m.activeSeconds),
+     ...(m.peakInput!=null?['Largest observed input '+n(m.peakInput)]:[]),
+     ...(m.peakReasoning!=null?['Largest observed reasoning response '+n(m.peakReasoning)]:[]),
+     ...(p.schemaLookup&&m.schemaCalls!=null?['Schema lookups '+n(m.schemaCalls)]:[]),
+     ...(m.tasks.some(t=>t.lengthStops>0)?['Responses at the output limit '+n(m.tasks.reduce((sum,t)=>sum+(t.lengthStops||0),0))]:[]),
+     ...(m.tasks.some(t=>t.stepLimit)?['Attempts ending at the tool step limit '+n(m.tasks.filter(t=>t.stepLimit).length)]:[]),
+     ...(m.tasks.some(t=>t.sessionExtraTokens>0)?['Session tokens outside step events, included in total '+n(m.tasks.reduce((sum,t)=>sum+(t.sessionExtraTokens||0),0))]:[]),
+     ...(m.tasks.some(t=>t.usageSource==='steps')?['Some attempts have step counts only. Internal requests may be missing.']:[]),
+     ...(m.tasks.some(t=>t.emptyContinuations>0)?['Automatic continuations after empty responses '+n(m.tasks.reduce((sum,t)=>sum+(t.emptyContinuations||0),0))]:[]),
+     ...(m.usage.total_tokens==null&&m.observed.total_tokens!=null?['Partial count of '+n(m.observed.total_tokens)+' tokens']:[]),
+     'Tool calls '+n(m.toolCalls),'Tool failures '+n(m.toolFailures),'Reconnects '+n(m.reconnects),...(row.warmup?['Warm-up excluded '+dur(row.warmup.warmupSeconds)]:[])]);
+ el('attempts').innerHTML=head(['Source','Task','Try','Status','Duration','Tokens','Authored','Validator feedback'])+m.tasks.map(t=>{
+  const diag=t.kind==='model'?m.byTask[t.task].diagnostics[t.attempt-1]||[]:[];
+  const c=t.checkpoint,changes=c?[c.gained.length?small('Gained '+c.gained.join(', ')):'',c.lost.length?small('Lost '+c.lost.join(', ')):''].join(''):'';
+  return '<tr><td>'+esc(t.kind)+'</td><td>'+esc(t.task)+'</td>'+asNum(t.attempt)+'<td>'+pill(t.status)+'</td>'+td(dur(t.seconds))+(['timeout','failed'].includes(t.status)?tokenCell(null,t.usage?.total_tokens):asNum(t.usage?.total_tokens))+'<td>'+(c?n(c.authored)+' / 50'+changes:'')+'</td><td>'+diag.map(esc).join('<br>')+'</td></tr>';
+ }).join('')+end;
+ el('diffLabel').hidden=data.runs.length<2;
+ el('subtitle').textContent='Critical checks must pass for verification.'+(data.runs.length>1?' Select a model above for its evidence and explanations. Filters apply to the selected model.':'');
+ el('stamp').textContent=data.version+' / '+data.created.slice(0,10)+' / comparison '+row.group.slice(0,12)+' / grader '+row.grader.slice(0,12)+' / tools '+p.tools.slice(0,12);
+ results();
+}
+function results(){
+ const r=current();let count=0,group='';
+ const others=data.runs.filter(x=>x!==r);
+ const labels=['ID','Requirement',others.length?r.profile.code:'Result',...others.map(x=>x.profile.code),'What happened'];
+ let body=head(labels);
+ for(const [id,item] of Object.entries(data.checks)){
+  const result=r.results[id];
+  if(el('diff').checked&&!others.some(x=>x.results[id].status!==result.status)||
+      el('status').value&&result.status!==el('status').value||el('critical').checked&&!item.critical||
+     el('source').value&&item.source!==el('source').value||
+     ![id,item.title,item.group,result.reason].join(' ').toLowerCase().includes(el('search').value.trim().toLowerCase()))continue;
+  if(item.group!==group){
+   group=item.group;body+='<tr class="section"><th colspan="'+labels.length+'">'+esc(group)+'</th></tr>';
+  }
+  const proof=result.evidence.length?'<details><summary>Evidence files</summary><code>'+result.evidence.map(esc).join('<br>')+'</code></details>':'';
+  body+='<tr><td>'+id+(item.critical?small('Critical'):'')+'</td><td>'+esc(item.title)+'</td><td>'+pill(result.status)+(result.status==='pass'?'':small(result.category))+'</td>'+others.map(x=>'<td>'+pill(x.results[id].status)+'</td>').join('')+'<td>'+esc(result.reason)+proof+'</td></tr>';
+  count++;
+ }
+ el('count').textContent=count+' of 50';
+ el('criteria').innerHTML=body+(count?'':'<tr><td colspan="'+labels.length+'">No matching requirements. Clear the search or reset the filters.</td></tr>')+end;
+}
+data.runs.forEach((r,i)=>el('model').add(new Option(label(r),i)));
+el('model').onchange=render;
+for(const key of ['status','source','critical','diff','search'])el(key).oninput=results;
+el('reset').onclick=()=>{for(const k of ['status','source','search'])el(k).value='';el('critical').checked=el('diff').checked=false;results()};
+render();
+</script>
+</html>

@@ -8,6 +8,25 @@ using SourceCode.SmartObjects.Client;
 
 namespace K2WebComponentCli
 {
+    // K2 permits further vendor metadata. Keep the known top-level vocabulary
+    // typed for both preflight and editor schema discovery.
+    public sealed class ComponentManifest
+    {
+        [ManifestField(Required=true)] public string DisplayName { get; set; }
+        [ManifestField(Required=true)] public string TagName { get; set; }
+        public string Description { get; set; }
+        public string Icon { get; set; }
+        public string[] DesigntimeScriptFileNames { get; set; }
+        public string[] RuntimeScriptFileNames { get; set; }
+        public string[] DesigntimeStyleFileNames { get; set; }
+        public string[] RuntimeStyleFileNames { get; set; }
+        public string ValuePropertyID { get; set; }
+        public object[] Datatypes { get; set; }
+        public object[] Events { get; set; }
+        public object[] Supports { get; set; }
+        public object[] Properties { get; set; }
+    }
+
     internal sealed class ControlManager
     {
         private const string ManagementSmartObject = "com_K2_System_CustomControls_SmartObject_CustomControlManagement";
@@ -177,10 +196,12 @@ namespace K2WebComponentCli
                 using (var reader = new StreamReader(entry.Open()))
                 {
                     var json = new System.Web.Script.Serialization.JavaScriptSerializer();
-                    var manifest = json.Deserialize<System.Collections.Generic.Dictionary<string,object>>(reader.ReadToEnd());
+                    var content=reader.ReadToEnd();
+                    var manifest = json.Deserialize<System.Collections.Generic.Dictionary<string,object>>(content);
+                    var component = json.Deserialize<ComponentManifest>(content);
                     object title, name;
                     if (!manifest.TryGetValue("displayName", out title) || !manifest.TryGetValue("tagName", out name) ||
-                        (string)name != tag || !(title is string) ||
+                        component.TagName != tag || (string)name != tag || !(title is string) || component.DisplayName != (string)title ||
                         System.Text.RegularExpressions.Regex.Replace(((string)title).Trim().ToLowerInvariant(), @" +", "-") != tag)
                         throw new CliException("Use matching --tag, manifest.tagName and displayName, e.g. service-case-gantt and Service Case Gantt.");
                 }

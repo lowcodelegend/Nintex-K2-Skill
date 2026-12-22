@@ -119,7 +119,7 @@ class Public(unittest.TestCase):
             write_report(self.home/"empty", [])
 
     def test_packet(self):
-        source = Path(__file__).resolve().parents[1]/"skills"
+        source = Path(__file__).resolve().parents[3]/"skills"
         p = self.home/"packet"
         a = create_packet(p,source,"TST")
         b = create_packet(self.home/"next",source,"TSA")
@@ -301,6 +301,29 @@ class Public(unittest.TestCase):
         self.assertEqual(stats["failedEvents"], 2)
         self.assertEqual(stats["usage"]["input_tokens"], 37)
 
+    def test_local_limits_match_csv_columns(self):
+        card = fake()
+        row = task("model", "brief", 2.75, steps=6, lengthStops=1, usage=tokens(
+            dict(input_tokens=100, cached_input_tokens=40, output_tokens=60, reasoning_output_tokens=35)))
+        card["metadata"].update(mode="opencode", provider="k2-lmstudio", effort="xhigh",
+                                requestProfile=dict(context=256000, output=65536), timeout=3600,
+                                retryLimit=0, metrics=aggregate([row], origin="opencode"))
+        target = self.home/"local"
+        write_report(target, [summarize(card)])
+        common = {"Requested effort": "xhigh", "Client context": "256000", "Output limit": "65536",
+                  "Timeout s": "3600", "Answer retry limit": "0", "Total tokens": "160",
+                  "Cached input": "40", "Reasoning output": "35"}
+        for filename, detail in [("Runs.csv", {"Model s": "2.75", "Model attempts": "1"}),
+                                 ("Tasks.csv", {"Kind": "model", "Task": "brief", "OpenCode steps": "6",
+                                                "Output limit stops": "1"})]:
+            with self.subTest(filename=filename):
+                with (target/filename).open(encoding="utf-8-sig", newline="") as stream:
+                    data, = list(csv.DictReader(stream))
+                self.assertNotIn(None, data)
+                self.assertNotIn(None, data.values())
+                for name, expected in (common | detail).items():
+                    self.assertEqual(data[name], expected, name)
+
     def test_external_usage_and_exports(self):
         from measure import load_tasks
         def external(items):
@@ -336,7 +359,7 @@ class Public(unittest.TestCase):
 
     def test_split_model_and_refusal_to_retry_provider(self):
         from agent import run_agent
-        source = Path(__file__).resolve().parents[1]/"skills"
+        source = Path(__file__).resolve().parents[3]/"skills"
         work = self.home/"packet"
         packet = create_packet(work,source,"TST",split=True)
         self.assertNotEqual(packet["protocol"],create_packet(self.home/"once",source,"TST")["protocol"])
@@ -385,7 +408,7 @@ class Public(unittest.TestCase):
         import io
         from contextlib import redirect_stdout
         release = dict(suite="1.4.0",mode="release",revision="a"*40)
-        source = Path(__file__).resolve().parents[1]/"skills"
+        source = Path(__file__).resolve().parents[3]/"skills"
         def invoke(*args):
             argv = ["k2bench.py","--home",str(self.home),"--skills",str(source),*map(str,args)]
             with patch.object(sys,"argv",argv),patch("k2bench.release_info",return_value=release),redirect_stdout(io.StringIO()):

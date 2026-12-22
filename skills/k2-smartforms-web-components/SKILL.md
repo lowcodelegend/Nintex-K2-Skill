@@ -4,6 +4,9 @@ description: Build, validate, package, register and troubleshoot modern K2 5.9+ 
 ---
 
 # Modern K2 controls
+
+[Look up k2controls fields](../k2-builder/references/manifest-lookup.md)
+
 For new applications follow [build waves](../k2-builder/references/view-waves.md) even for explicit advanced controls. Verify the native alternative first and complete the requested component afterward.
 
 

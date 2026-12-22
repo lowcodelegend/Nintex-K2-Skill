@@ -4,6 +4,9 @@ description: Plan and execute self-hosted K2 Package and Deployment promotions, 
 ---
 
 # K2 Package and Deployment
+
+[Look up k2package fields](../k2-builder/references/manifest-lookup.md)
+
 Review [application dependencies](../k2-builder/references/composition.md), Query sources, [library and host mappings](../k2-builder/references/documents-and-hosts.md), target grants and assets separately from native package contents.
 
 

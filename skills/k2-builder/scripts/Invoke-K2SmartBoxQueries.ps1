@@ -1,4 +1,4 @@
-# Publish only the parameterized, single-source definitions generated for this SmartBox pilot.
+# Publish validated single-source project definitions or the frozen pilot queries.
 param([Parameter(Mandatory)][ValidateSet('Plan','Deploy','Resume','Verify','Cleanup')][string]$Operation,
  [Parameter(Mandatory)][string]$Manifest,[string]$Confirmation)
 $ErrorActionPreference='Stop'
@@ -11,6 +11,22 @@ if($PSVersionTable.PSEdition -eq 'Core'){
 . "$PSScriptRoot/case-connection.ps1"
 $dir=Split-Path $path
 $trial=Get-Content -LiteralPath "$dir/trial.json" -Raw -Encoding UTF8|ConvertFrom-Json
+$authored=$trial.kind -ceq 'smartbox-project'
+if($authored){
+ $code=$trial.code
+ $project=$m.name
+ if($trial.project){
+  $project=$trial.project
+  $solution=Get-Content -LiteralPath "$dir/solution.json" -Raw -Encoding UTF8|ConvertFrom-Json
+  if($project -cne $solution.name -or $solution.shortCode -cne $code -or
+     $solution.application.rootCategoryPath -cne $m.application.rootCategoryPath){throw 'Unexpected solution ownership.'}
+ }
+ if($code -cnotmatch '^[A-Z]{3,4}$' -or $project -cnotmatch ('^'+$code+'\.[a-zA-Z][a-zA-Z0-9 _()-]{0,60}$') -or
+    !$m.name.StartsWith("$code.") -or $trial.synthetic -ne $true -or $m.application.rootCategoryPath -cne "K2 Skills\$project"){throw 'Require the scoped project root.'}
+ $queries=@(& "$PSScriptRoot/Resolve-K2ProjectQueries.ps1" -Manifest $path)
+ $batch=@{code=$code;queries=$queries}
+ if(!$queries.Count){return}
+}else{
 $spec=Get-Content -LiteralPath "$dir/brief.json" -Raw -Encoding UTF8|ConvertFrom-Json
 $code=$spec.shortCode
 $matrix=& "$PSScriptRoot/Get-K2ExpenseMatrix.ps1" -Brief $spec
@@ -22,6 +38,7 @@ if($code -cnotmatch '^[A-Z]{3,4}$' -or $trial.kind -cne 'smartbox-expenses' -or 
 . "$PSScriptRoot/../assets/expenses/queries.ps1"
 $batch=Get-Content -LiteralPath "$dir/queries.json" -Raw -Encoding UTF8|ConvertFrom-Json
 if($batch.code -cne $code -or $batch.queries.Count -ne $queries.Count){throw 'Unexpected query inventory.'}
+}
 [void][Reflection.Assembly]::LoadFrom("$bin/SourceCode.SmartObjects.Authoring.dll")
 [void][Reflection.Assembly]::LoadFrom("$bin/SourceCode.SmartObjects.Client.dll")
 [void][Reflection.Assembly]::LoadFrom("$bin/SourceCode.SmartObjects.Management.dll")
@@ -50,7 +67,7 @@ function New-QueryXml($r,$meta,$id,$serviceId){
  $extended=$doc.SelectSingleNode('//serviceextend/objects/objectdata/methods/methoddata/parameters')
  foreach($key in $r.parameters.Keys){
   $type=$r.parameters[$key].ToLowerInvariant()
-  $dotnet=if($type -eq 'number'){'System.Int32'}else{'System.Decimal'}
+  $dotnet=switch($type){'number'{'System.Int32'} 'decimal'{'System.Decimal'} 'text'{'System.String'} default{throw 'Unexpected Query type.'}}
   $markup='<metadata><display><displayname>'+ $key +'</displayname><description /></display><service><key name="parameterName">@'+ $key +'</key></service></metadata>'
   $public='<parameter name="'+$key+'" type="'+$type+'">'+$markup+'</parameter>'
   $native='<parameter name="'+$key+'" type="'+$dotnet+'" sotype="'+$type+'">'+$markup
@@ -75,6 +92,11 @@ try{
   $file="$dir/$target.query-id"
   $pending=Test-Path -LiteralPath $file
   $exists=$so.CheckSmartObjectExists($target)
+  if($authored -and $Operation -eq 'Cleanup' -and !$exists){
+   Write-Output "Already absent $target."
+   continue
+  }
+  if($Operation -eq 'Cleanup' -and !$pending){throw "Missing Query identity receipt for $target."}
   if($Operation -in 'Plan','Deploy' -or ($Operation -eq 'Resume' -and !$exists)){
    if(($pending -and $Operation -ne 'Resume') -or $exists){throw "Refusing to replace $target."}
    $params=New-Object SourceCode.SmartObjects.Client.SmartObjectQueryUserParameterCollection
@@ -92,7 +114,8 @@ try{
    [Data.Common.DbParameter[]]$argsForQuery=@(foreach($key in $q.parameters.Keys){
     $arg=New-Object System.Data.SqlClient.SqlParameter
     $arg.ParameterName='@'+$key
-    if($q.parameters[$key] -eq 'Number'){$arg.DbType='Int32';$arg.Value=[int]0}
+    if($q.parameters[$key] -eq 'Text'){$arg.DbType='String';$arg.Value='Sample'}
+    elseif($q.parameters[$key] -eq 'Number'){$arg.DbType='Int32';$arg.Value=[int]0}
     else{$arg.DbType='Decimal';$arg.Value=[decimal]1}
     $arg
    })
@@ -124,11 +147,11 @@ try{
   $actual=$obj.ListMethods[$q.method]
   if($actual.Parameters.Count -ne $q.parameters.Count){throw "Changed parameter count on $target."}
   foreach($key in $q.parameters.Keys){
-   $actual.Parameters[$key].Value=if($key -like 'Limit*'){'1.00'}else{'0'}
+   $actual.Parameters[$key].Value=switch($q.parameters[$key]){'Text'{'Sample'} 'Decimal'{'1.00'} 'Number'{'0'} default{throw 'Unexpected Query type.'}}
   }
   $result=$client.ExecuteListDataTable($obj)
   foreach($key in $q.fields){if(!$result.Columns.Contains($key)){throw "Missing $target.$key."}}
-  if($target -ceq ($code+'_Cursor') -and [int]$result.Rows[0].NextId -ne 0){throw 'Unexpected zero-reference result.'}
+  if(!$authored -and $target -ceq ($code+'_Cursor') -and [int]$result.Rows[0].NextId -ne 0){throw 'Unexpected zero-reference result.'}
   $results+=@{name=$target;id=$id.ToString();method=$q.method;source=$q.source;fields=$q.fields;parameters=@($q.parameters.Keys);rows=$result.Rows.Count}
   Write-Output "Verified $target via K2 Query."
  }

@@ -4,6 +4,10 @@ description: Model, publish, verify and clean up native K2 SmartBox SmartObjects
 ---
 
 # SmartBox
+
+[Look up k2smartbox fields](../k2-builder/references/manifest-lookup.md)
+
+Use [native project Queries](references/project-queries.md) for single-object calculations and [method grants](../k2-builder/references/smartbox-methods.md) for a two-account pilot. Run `k2smartbox.ps1 validate --manifest FILE` offline first.
 For data-first work ask about a future app and offer [early discovery](../k2-builder/references/composition.md). Separate [documents and host](../k2-builder/references/documents-and-hosts.md). Prefer [native reporting](../k2-builder/references/native-reporting.md) where feasible.
 
 Start new models with [data-first access](../k2-builder/references/data-first.md). Write and validate k2-data-access.json. Decide whether native grants cover visibility and writes before choosing SmartBox.

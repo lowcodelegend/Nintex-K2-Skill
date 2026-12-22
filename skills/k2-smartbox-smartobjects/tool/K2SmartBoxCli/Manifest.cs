@@ -9,12 +9,13 @@ namespace K2SmartBoxCli
 {
     public sealed class DeploymentManifest
     {
-        public int SchemaVersion { get; set; }
-        public string Name { get; set; }
-        public ApplicationOptions Application { get; set; }
+        [ManifestField(Required=true, Min=1, Max=1)] public int SchemaVersion { get; set; }
+        [ManifestField(Required=true)] public string Name { get; set; }
+        [ManifestField(Required=true)] public ApplicationOptions Application { get; set; }
+        public string DataAccessManifest { get; set; }
         public K2Options K2 { get; set; }
         public DeploymentOptions Deployment { get; set; }
-        public List<SmartObjectDefinition> SmartObjects { get; set; }
+        [ManifestField(Required=true, Min=1)] public List<SmartObjectDefinition> SmartObjects { get; set; }
         public VerificationOptions Verification { get; set; }
         [ScriptIgnore] public string ManifestPath { get; private set; }
 
@@ -81,6 +82,14 @@ namespace K2SmartBoxCli
                         throw new CliException("Property names must start with a letter and contain only letters, digits, and underscore: " + item.SystemName + "." + property.Name);
                     if (!propertyNames.Add(property.Name)) throw new CliException("Duplicate property: " + item.SystemName + "." + property.Name);
                     property.Type = CanonicalType(property.Type, item.SystemName + "." + property.Name);
+                    if (property.SystemValue != null)
+                    {
+                        if (property.SystemValue != "ConnectedUserFQN" || property.Type != "text" ||
+                            property.Key || property.Required || (property.MaxLength != 0 && property.MaxLength < 256))
+                            throw new CliException(item.SystemName + "." + property.Name +
+                                " requires systemValue ConnectedUserFQN on a non-key, optional Text field of at least 256 characters.");
+                        if (property.MaxLength == 0) property.MaxLength = 512;
+                    }
                     if ((property.Type == "autonumber" || property.Type == "autoguid") && (!property.Key || property.Required))
                         throw new CliException(property.Type + " must be the non-required key: " + item.SystemName + "." + property.Name);
                     if (property.Type == "text")
@@ -107,7 +116,7 @@ namespace K2SmartBoxCli
         internal static string CanonicalType(string value, string label)
         {
             var normalized = (value ?? string.Empty).Replace("-", "").ToLowerInvariant();
-            var supported = new[] { "autonumber", "autoguid", "text", "memo", "number", "decimal", "yesno", "date", "datetime", "guid", "file", "image" };
+            var supported = PropertyDefinition.Kinds.ToLowerInvariant().Split('|');
             if (!supported.Contains(normalized))
                 throw new CliException("Unsupported SmartBox type '" + value + "' for " + label + ". Supported: " + string.Join(", ", supported));
             return normalized;
@@ -121,7 +130,7 @@ namespace K2SmartBoxCli
         [ScriptIgnore] public string DataCategoryPath { get { return Application.RootCategoryPath + "\\Data"; } }
     }
 
-    public sealed class ApplicationOptions { public string RootCategoryPath { get; set; } }
+    public sealed class ApplicationOptions { [ManifestField(Required=true)] public string RootCategoryPath { get; set; } }
     public sealed class DeploymentOptions
     {
         public bool UpdateExisting { get; set; }
@@ -141,19 +150,21 @@ namespace K2SmartBoxCli
     }
     public sealed class SmartObjectDefinition
     {
-        public string SystemName { get; set; }
-        public string DisplayName { get; set; }
+        [ManifestField(Required=true)] public string SystemName { get; set; }
+        [ManifestField(Required=true)] public string DisplayName { get; set; }
         public string Description { get; set; }
-        public List<PropertyDefinition> Properties { get; set; }
+        [ManifestField(Required=true, Min=1, Help="Set key=true on exactly one property.")] public List<PropertyDefinition> Properties { get; set; }
     }
     public sealed class PropertyDefinition
     {
-        public string Name { get; set; }
-        public string DisplayName { get; set; }
+        internal const string Kinds="AutoNumber|AutoGuid|Text|Memo|Number|Decimal|YesNo|Date|DateTime|Guid|File|Image";
+        [ManifestField(Required=true)] public string Name { get; set; }
+        [ManifestField(Help="Defaults to the property name.")] public string DisplayName { get; set; }
         public string Description { get; set; }
-        public string Type { get; set; }
-        public bool Key { get; set; }
+        [ManifestField(Required=true, Options=Kinds)] public string Type { get; set; }
+        [ManifestField(Options="ConnectedUserFQN", Help="K2 supplies the caller on Create and Save. Use optional non-key Text of length 256+ and omit from input maps.")] public string SystemValue { get; set; }
+        [ManifestField(Help="AutoNumber and AutoGuid must be keys with required=false.")] public bool Key { get; set; }
         public bool Required { get; set; }
-        public int MaxLength { get; set; }
+        [ManifestField(Min=0, Max=4000, Help="Text only. Zero uses the default, 100 or 512 for ConnectedUserFQN.")] public int MaxLength { get; set; }
     }
 }

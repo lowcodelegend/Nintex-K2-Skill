@@ -21,6 +21,10 @@ if ($Command -eq 'version') { "k2jssp $toolVersion"; return }
 if (-not $Manifest) { throw '-Manifest is required.' }
 $manifestPath = (Resolve-Path -LiteralPath $Manifest).Path
 $projectRoot = Split-Path -Parent $manifestPath
+# @schema k2jssp examples/rest-shaping/broker-manifest.json
+# @schema-read {"members":{"model":"","model.script":"script","model.k2":"k2","model.serviceInstance":"serviceInstance","model.smartObjects":"smartObjects"}}
+# @schema {"properties":{"k2":{"type":"object","properties":{"userName":{"type":"string"}}}}}
+# @schema {"required":["schemaVersion","script","serviceInstance"],"properties":{"schemaVersion":{"const":1}}}
 $model = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
 if ($model.schemaVersion -ne 1) { throw 'Unsupported JSSP manifest schemaVersion.' }
 $bundle = [IO.Path]::GetFullPath((Join-Path $projectRoot $model.script.bundle))

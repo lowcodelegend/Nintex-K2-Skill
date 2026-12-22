@@ -4,6 +4,9 @@ description: Create, deploy and troubleshoot K2 Five Style Profiles, hosted or K
 ---
 
 # K2 Style Profiles
+
+[Look up k2style fields](../k2-builder/references/manifest-lookup.md)
+
 Use [layout examples](../k2-builder/references/gallery.md) to enhance the [native workspace](../k2-builder/references/record-experience.md). Check [native languages](../k2-smartforms/references/localization.md), RTL, focus and script fallback.
 For new applications follow [build waves](../k2-builder/references/view-waves.md). Verify a profile-free native baseline before adding a requested profile and reviewed assets.
 

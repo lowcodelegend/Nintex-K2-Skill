@@ -18,6 +18,9 @@ if ($Command -eq 'version') { 'k2broker 0.1.0'; return }
 if (-not $Manifest) { throw '-Manifest is required.' }
 $manifestPath = (Resolve-Path -LiteralPath $Manifest).Path
 $root = Split-Path -Parent $manifestPath
+# @schema k2broker examples/advanced-provider/broker-manifest.json
+# @schema-read {"members":{"model":"","model.serviceType":"serviceType","model.serviceInstance":"serviceInstance","model.smartObjects":"smartObjects"}}
+# @schema {"required":["schemaVersion","serviceType","serviceInstance"],"properties":{"schemaVersion":{"const":1}}}
 $model = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
 if ($model.schemaVersion -ne 1) { throw 'Unsupported broker manifest schemaVersion.' }
 $typeGuid = [guid]$model.serviceType.guid

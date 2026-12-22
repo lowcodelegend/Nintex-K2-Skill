@@ -51,7 +51,7 @@ namespace K2WorkflowCli
     internal static partial class WorkflowJsonBuilder
     {
         // All data decisions use service results inside K2. The start form supplies one reference.
-        private sealed class BoxGraph
+        private sealed partial class BoxGraph
         {
             readonly WorkflowSettings settings;
             readonly Func<string,string,SmartObjectMethodDescriptor> lookup;
@@ -94,7 +94,7 @@ namespace K2WorkflowCli
                 string key=target+"."+method;
                 if(!methods.ContainsKey(key))
                 {
-                    var obj=settings.SmartBoxReview.Code+"_"+target;
+                    var obj=(settings.SmartBoxFlow==null?settings.SmartBoxReview.Code:settings.SmartBoxFlow.Code)+"_"+target;
                     var descriptor=lookup(obj,method);
                     if(descriptor.MethodSystemName!=method || descriptor.SystemName!=obj)
                         throw new CliException("Unexpected method on "+obj);

@@ -12,6 +12,18 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2.0
 
+# @schema k2package package-manifest.template.json
+# @schema-read {"members":{"package":"package"},"get":{"model":"","context.model":"","context.model.package":"package","settings":["source","deployment.target"],"package":"package","artifact":"package.artifacts","entry":"package.smartObjectData","deployment":"deployment","resolution":"deployment.resolutions","paths.deployment":"deployment"}}
+# @schema {"properties":{"source":{"type":"object","properties":{"domain":{"type":"string"},"userName":{"type":"string"},"passwordEnvironmentVariable":{"type":"string","description":"Name of an environment variable. Keep its value outside the manifest."}}},"deployment":{"type":"object","properties":{"target":{"type":"object","properties":{"domain":{"type":"string"},"userName":{"type":"string"},"passwordEnvironmentVariable":{"type":"string","description":"Name of an environment variable. Keep its value outside the manifest."}}}}}}}
+# @schema {"properties":{"package":{"type":"object","properties":{"catalogScope":{"type":"string","enum":{"$ps":"catalogScopes"}},"artifacts":{"type":"array","items":{"type":"object","required":["name","type"],"properties":{"name":{"type":"string"},"type":{"type":"string","enum":{"$ps":"artifactTypes"}}}}},"excludeTypes":{"type":"array","items":{"type":"string"}}}}}}
+# @schema {"properties":{"package":{"type":"object","properties":{"smartObjectData":{"type":"array","items":{"type":"object","required":["smartObject"],"properties":{"classification":{"enum":{"$ps":"datasetClasses"}},"action":{"enum":{"$ps":"dataActions"}}}}}}}}}
+# @schema {"properties":{"deployment":{"type":"object","properties":{"resolutions":{"type":"array","items":{"type":"object","required":["name","namespace","action"],"properties":{"name":{"type":"string"},"namespace":{"type":"string"},"targetName":{"type":"string"},"targetNamespace":{"type":"string"},"action":{"type":"string","enum":{"$ps":"resolutionActions"}}}}}}}}}
+$catalogScopes = @("environment","project")
+$artifactTypes = @("SmartObject", "View", "Form", "Workflow", "StyleProfile", "Control")
+$datasetClasses = @("reference", "transactional", "environment", "unknown")
+$dataActions = @("auto", "include", "exclude")
+$resolutionActions = @("Default", "Deploy", "Exclude", "UseExisting")
+# @schema {"required":["schemaVersion","name","package"],"properties":{"schemaVersion":{"const":1}}}
 $script:ToolVersion = '0.3.0'
 $script:SmartBoxServiceClass = 'SourceCode.SmartObjects.Services.SmartBox.SBService'
 $script:SqlServiceClass = 'SourceCode.SmartObjects.Services.SQL.SqlServerService'
@@ -264,7 +276,7 @@ function Get-CategoryPath {
 function Get-CatalogScope($Package) {
     if (!$Package.PSObject.Properties['catalogScope']) { return 'environment' }
     $mode = $Package.catalogScope
-    if ($mode -isnot [string] -or $mode -cnotin @('environment','project')) {
+    if ($mode -isnot [string] -or $mode -cnotin $catalogScopes) {
         throw 'Use package.catalogScope project or environment.'
     }
     return $mode
@@ -359,7 +371,7 @@ function Get-ExplicitArtifacts {
         if ($type -eq 'Control' -and ($name -cnotmatch '^[a-z][a-z0-9]*(?:-[a-z0-9]+)+$' -or $name.Length -gt 128)) {
             throw 'Use the registered modern control tag for an explicit Control.'
         }
-        if ([string]::IsNullOrWhiteSpace($name) -or $name -match '[\x00-\x1F]' -or $type -notin @('SmartObject', 'View', 'Form', 'Workflow', 'StyleProfile', 'Control')) {
+        if ([string]::IsNullOrWhiteSpace($name) -or $name -match '[\x00-\x1F]' -or $type -notin $artifactTypes) {
             throw 'Each explicit artifact requires name and type SmartObject, View, Form, Workflow, StyleProfile or Control.'
         }
         $items += [pscustomobject]@{ Type = $type; Name = $name; Guid = $null; Category = 'explicit'; Source = 'explicit' }
@@ -396,10 +408,10 @@ function Get-PackagePlan {
             $classification = ([string](Get-OptionalValue $entry 'classification' 'unknown')).ToLowerInvariant()
             $requested = ([string](Get-OptionalValue $entry 'action' 'auto')).ToLowerInvariant()
             if ([string]::IsNullOrWhiteSpace($name)) { throw 'smartObjectData.smartObject is required.' }
-            if ($classification -notin @('reference', 'transactional', 'environment', 'unknown')) {
+            if ($classification -notin $datasetClasses) {
                 throw "Invalid data classification for ${name}: $classification"
             }
-            if ($requested -notin @('auto', 'include', 'exclude')) { throw "Invalid data action for ${name}: $requested" }
+            if ($requested -notin $dataActions) { throw "Invalid data action for ${name}: $requested" }
             if ($declaredData.ContainsKey($name)) { throw "Duplicate smartObjectData entry: $name" }
             $declaredData[$name] = $entry
             if ($smartObjectNames -notcontains $name) { $smartObjectNames += $name }
@@ -684,7 +696,7 @@ function Set-DeploymentResolutions {
         $namespace = [string](Get-OptionalValue $resolution 'namespace' '')
         $actionValue = [string](Get-OptionalValue $resolution 'action' '')
         if ([string]::IsNullOrWhiteSpace($name) -or [string]::IsNullOrWhiteSpace($namespace) -or
-            $actionValue -notin @('Default', 'Deploy', 'Exclude', 'UseExisting')) {
+            $actionValue -notin $resolutionActions) {
             throw 'Each deployment resolution requires name, namespace, and action Default, Deploy, Exclude, or UseExisting.'
         }
         $node = @($xml.SelectNodes("//*[local-name()='resolve']") | Where-Object {

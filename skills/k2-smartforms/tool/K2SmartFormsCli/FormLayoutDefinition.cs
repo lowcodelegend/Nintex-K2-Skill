@@ -780,7 +780,7 @@ namespace K2SmartFormsCli
             var controlId = NewId();
             var areaId = NewId();
             var itemId = NewId();
-            var controlName = tab.Name + " Worklist";
+            var controlName = tab.Name.EndsWith("Worklist", StringComparison.OrdinalIgnoreCase) ? tab.Name : tab.Name + " Worklist";
 
             controls.Add(new XElement(ns + "Control",
                 new XAttribute("ID", controlId), new XAttribute("Type", "Worklist"),
@@ -924,12 +924,16 @@ namespace K2SmartFormsCli
 
         private static void VerifyWorklist(XElement form, XElement controls, XElement panel, FormDefinition formDefinition, FormTabDefinition tab)
         {
-            var reference = panel.Descendants().FirstOrDefault(x => x.Name.LocalName == "Control" && x.Attribute("ID") != null);
-            if (reference == null) throw new CliException("K2 Form '" + formDefinition.Name + "' tab '" + tab.Name + "' has no Worklist control reference.");
-            var controlId = (string)reference.Attribute("ID");
-            var control = controls.Elements().FirstOrDefault(x => x.Name.LocalName == "Control" && string.Equals((string)x.Attribute("ID"), controlId, StringComparison.OrdinalIgnoreCase));
-            if (control == null || !string.Equals((string)control.Attribute("Type"), "Worklist", StringComparison.OrdinalIgnoreCase))
+            var references = new HashSet<string>(panel.Descendants()
+                .Where(x => x.Name.LocalName == "Control" && x.Attribute("ID") != null)
+                .Select(x => (string)x.Attribute("ID")), StringComparer.OrdinalIgnoreCase);
+            var matches = controls.Elements().Where(x => x.Name.LocalName == "Control" &&
+                string.Equals((string)x.Attribute("Type"), "Worklist", StringComparison.OrdinalIgnoreCase) &&
+                references.Contains((string)x.Attribute("ID"))).ToArray();
+            if (matches.Length != 1)
                 throw new CliException("K2 Form '" + formDefinition.Name + "' tab '" + tab.Name + "' does not contain a native Worklist control.");
+            var control = matches[0];
+            var controlId = (string)control.Attribute("ID");
             AssertProperty(control, "Rows", tab.Worklist.Rows.ToString(), formDefinition, tab);
             if(tab.Worklist.ProcessFolder!=null)AssertProperty(control,"FilterGroupingString",tab.Worklist.FolderFilter(),formDefinition,tab);
             AssertProperty(control, "RefreshInterval", tab.Worklist.RefreshIntervalSeconds.ToString(), formDefinition, tab);

@@ -19,23 +19,66 @@ namespace K2SmartFormsCli
             }
             var names=f.Views.Concat(f.Tabs.SelectMany(t=>t.Views)).Distinct().ToList();
             var panels=views.Where(v=>names.Contains(v.Name)&&v.CommandPanel!=null&&v.CommandPanel.Method==(flow.SmartBox?"Load":"Execute")).ToList();
-            if(!panels.Any(v=>v.Name==flow.View)||!flow.SmartBox&&panels.Select(v=>v.SmartObject).Distinct().Count()!=1||
-               flow.Rules==null || flow.Outputs==null || (!flow.SmartBox&&flow.Outputs.Count==0) ||
-               flow.Rules.Count(x=>x.Source=="Init")!=1 || flow.Rules.GroupBy(x=>x.Source).Any(g=>g.Count()!=1) ||
+            if(!panels.Any(v=>v.Name==flow.View))
+                throw new CliException(f.Name+" commandFlow.view must be a hosted panel with method "+(flow.SmartBox?"Load":"Execute")+".");
+            if(flow.Rules==null || flow.Rules.Any(r=>r==null) || flow.Rules.Count(x=>x.Source=="Init")!=1 ||
+                flow.Rules.GroupBy(x=>x.Source).Any(g=>g.Count()!=1))
+                throw new CliException(f.Name+" commandFlow.rules needs exactly one Init and one rule per unique source.");
+            if(!flow.SmartBox&&panels.Select(v=>v.SmartObject).Distinct().Count()!=1||
+               flow.Outputs==null || (!flow.SmartBox&&flow.Outputs.Count==0) ||
                flow.Outputs.Keys.Any(x=>x=="Caller"||x.StartsWith("Mask")||x.StartsWith("Access")))
                 throw new CliException("Check command panels, data boundaries, outputs and unique triggers on "+f.Name);
             panels.AddRange(views.Where(v=>names.Contains(v.Name) && v.CommandPanel!=null && v.CommandPanel.Method=="Toolbar"));
             var buttons=panels.SelectMany(v=>PanelControls(v)).Where(c=>c.Kind=="Button").Select(c=>c.Name).ToList();
-            if(buttons.Any(n=>!flow.Rules.Any(r=>r.Source==n)))
-                throw new CliException("Every panel button requires a declared command.");
+            var missing=buttons.Where(n=>!flow.Rules.Any(r=>r.Source==n)).ToList();
+            if(missing.Count>0)
+                throw new CliException(f.Name+" commandFlow.rules missing button sources "+String.Join(", ",missing.Take(12))+".");
             var widgets=panels.SelectMany(PanelControls).ToArray();
             var controls=widgets.Select(c=>c.Name).Concat(panels.SelectMany(v=>v.HiddenVariables.Select(h=>h.Name))).ToList();
             var targets=new HashSet<string>(controls,StringComparer.Ordinal);
-            if(targets.Count!=controls.Count || !flow.Outputs.Values.All(targets.Contains) ||
-               widgets.Any(c=>(c.VisibleWhen!=null&&!targets.Contains(c.VisibleWhen))||(c.EnabledWhen!=null&&!targets.Contains(c.EnabledWhen))) ||
-               (flow.Task && !targets.Contains("dlbWorkflowWork")) ||
-               (flow.Rules.Any(r=>r.Start) && (!flow.Outputs.ContainsKey("LaunchTicket") || !flow.Outputs.ContainsKey("RecordKey"))))
-                throw new CliException("Check unique controls, outputs and state bindings before publishing "+f.Name);
+            if(targets.Count!=controls.Count)
+                throw new CliException(f.Name+" repeats panel control or variable "+controls.GroupBy(n=>n).First(g=>g.Count()>1).Key+". Use unique names across panels.");
+            if(flow.Task && !targets.Contains("dlbWorkflowWork"))
+                throw new CliException(f.Name+" needs a dlbWorkflowWork variable on a task panel.");
+            if(flow.Rules.Any(r=>r.Start))
+            {
+                if(!flow.Outputs.ContainsKey("LaunchTicket"))
+                    throw new CliException(f.Name+" commandFlow.outputs must map LaunchTicket to a hosted panel control before Start.");
+                // Only the Execute branch runs Open(KeyIn) after a successful Start.
+                if(!flow.SmartBox && !flow.Outputs.ContainsKey("RecordKey"))
+                    throw new CliException(f.Name+" commandFlow.outputs must map RecordKey to reload the command record after Start.");
+            }
+            var missingLoads=MissingInitialLoads(f,views,names);
+            if(f.HiddenVariables!=null && f.HiddenVariables.Count!=0)
+            {
+                var referenced=new HashSet<string>(flow.Outputs.Values);
+                foreach(var command in flow.Rules)
+                {
+                    if(command.Transfers!=null){
+                        referenced.UnionWith(command.Transfers.Keys);
+                        referenced.UnionWith(command.Transfers.Values);
+                    }
+                    if(command.Required!=null)referenced.UnionWith(command.Required);
+                    if(command.Steps==null)continue;
+                    foreach(var step in command.Steps.Where(s=>s!=null))
+                    {
+                        if(step.Inputs!=null)referenced.UnionWith(step.Inputs.Values);
+                        if(step.Outputs!=null)referenced.UnionWith(step.Outputs.Values);
+                    }
+                }
+                var misplaced=f.HiddenVariables.Where(h=>referenced.Contains(h.Name) && !targets.Contains(h.Name))
+                    .Select(h=>h.Name).Take(12).ToList();
+                if(misplaced.Count>0)
+                    throw new CliException(f.Name+" commandFlow cannot bind Form-only variables. Move "+String.Join(", ",misplaced)+
+                        " to hiddenVariables on a hosted panel View such as "+flow.View+". Keep the same names in rules."+
+                        (missingLoads==null?"":" "+missingLoads));
+            }
+            if(missingLoads!=null)throw new CliException(missingLoads);
+            if(flow.Rules.Any(r=>r.Transfers==null || r.Inputs==null || r.Refresh==null))
+                throw new CliException(f.Name+" needs maps for transfers, inputs and refresh. Omit unused maps.");
+            if(!flow.Outputs.Values.All(targets.Contains) ||
+               widgets.Any(c=>(c.VisibleWhen!=null&&!targets.Contains(c.VisibleWhen))||(c.EnabledWhen!=null&&!targets.Contains(c.EnabledWhen))))
+                throw new CliException(f.Name+" must bind outputs, visibleWhen and enabledWhen to existing controls or variables.");
             CheckDeferred(f,views,panels);
             foreach(var rule in flow.Rules)
             {
@@ -81,6 +124,34 @@ namespace K2SmartFormsCli
                    !(buttons.Contains(rule.Source) || rule.Source=="Init" ||
                       views.Any(v=>names.Contains(v.Name)&&v.Name==rule.Source&&v.Type=="list")))
                     throw new CliException("Unexpected command, workflow or trigger on "+f.Name+"/"+rule.Source);
+                CheckPanelAction(rule,f.Name);
+            }
+        }
+
+        static void CheckPanelAction(CommandRule rule,string form)
+        {
+            // Init attaches to the Form's existing initialization. A link-only panel may
+            // have no extra initial actions. Every user trigger needs an actual action.
+            if(rule.Source!="Init" && String.IsNullOrWhiteSpace(rule.Verb) && rule.Steps.Count==0 &&
+               !rule.Confirm && !rule.Start && rule.Transfers.Count==0 && rule.Refresh.Count==0 &&
+               rule.HideTabs.Count==0 && rule.RevealTabs.Count==0 && String.IsNullOrWhiteSpace(rule.ShowTab) &&
+               rule.Navigate==null)
+                throw new CliException("Empty panel rule on "+form+"/"+rule.Source+". Supply an action for every button or list selection.");
+        }
+
+        internal static void TestPanelActionValidation()
+        {
+            TestSmartBoxDiagnostics();
+            CheckPanelAction(new CommandRule{Source="Init"},"T.Home");
+            CheckPanelAction(new CommandRule{Source="btnNext",Navigate="T.Next"},"T.Home");
+            CheckPanelAction(new CommandRule{Source="btnOpen",ShowTab="Entry"},"T.Home");
+            CheckPanelAction(new CommandRule{Source="btnSend",Start=true},"T.Home");
+            CheckPanelAction(new CommandRule{Source="btnReview",Confirm=true},"T.Home");
+            foreach(var trigger in new[]{"btnNext","T.Items"})
+            {
+                try {CheckPanelAction(new CommandRule{Source=trigger},"T.Home");}
+                catch(CliException e) {if(e.Message.Contains("T.Home/"+trigger))continue;throw;}
+                throw new Exception("Validation accepted an empty panel rule for "+trigger);
             }
         }
 
@@ -119,6 +190,39 @@ namespace K2SmartFormsCli
                 new XElement("Properties",P("Location","View"),P("DesignTemplate","SetControlProperties"),P("ControlID",to.Id),P("ViewID",to.View)),
                 new XElement("Parameters",p));
         }
+        static IEnumerable<XElement> ChangedPanelFlags(IEnumerable<PanelControl> controls,
+            IDictionary<string,PanelReference> fields,IEnumerable<string> changes)
+        {
+            var changed=new HashSet<string>(changes,StringComparer.OrdinalIgnoreCase);
+            foreach(var widget in controls)
+            {
+                if(widget.EnabledWhen!=null && changed.Contains(widget.EnabledWhen))
+                    yield return CommandProperty(fields[widget.Name],fields[widget.EnabledWhen],"IsEnabled");
+                if(widget.VisibleWhen!=null && changed.Contains(widget.VisibleWhen))
+                {
+                    var source=fields[widget.VisibleWhen];
+                    yield return CommandProperty(fields[widget.Name],source,"IsVisible");
+                    if(fields.ContainsKey(widget.Name+" caption"))
+                        yield return CommandProperty(fields[widget.Name+" caption"],source,"IsVisible");
+                }
+            }
+        }
+
+        internal static void TestChangedPanelFlags()
+        {
+            var widgets=new []{new PanelControl{Name="btnGo",EnabledWhen="canGo"},
+                new PanelControl{Name="txtNote",VisibleWhen="canEdit",EnabledWhen="canGo"}};
+            var fields=new[]{"btnGo","canGo","canEdit","txtNote","txtNote caption"}.ToDictionary(
+                n=>n,n=>new PanelReference{Name=n,Id=Id(),Instance=Id(),View=Id()});
+            var enabled=ChangedPanelFlags(widgets,fields,new[]{"canGo"}).Select(x=>x.Descendants("Parameter").Single()).ToList();
+            var shown=ChangedPanelFlags(widgets,fields,new[]{"canEdit"}).Select(x=>x.Descendants("Parameter").Single()).ToList();
+            if(enabled.Count!=2 || shown.Count!=2 || enabled.Any(p=>(string)p.Attribute("SourceID")!=fields["canGo"].Id ||
+               (string)p.Attribute("TargetID")!="IsEnabled") || shown.Any(p=>(string)p.Attribute("TargetID")!="IsVisible") ||
+               !shown.Any(p=>(string)p.Attribute("TargetPath")==fields["txtNote caption"].Id) ||
+               ChangedPanelFlags(widgets,fields,new[]{"other"}).Any())
+                throw new Exception("Changed flags must update only the affected enabled, visible and caption properties.");
+        }
+
         static XElement CommandWorkflow(CommandFlow flow,string method,PanelReference field,PanelReference title=null,string decision=null)
         {
             bool start=method=="StartProcess",load=method=="LoadProcess";
@@ -354,18 +458,12 @@ namespace K2SmartFormsCli
                         transfers.Add(p);
                     }
                     plan.Add(CommandAction("Transfer",null,new XElement("Properties",P("Location","State")),transfers));
-                    // Apply only the properties whose state changed in this selection or local command.
-                    foreach(var widget in panels)
-                    {
-                        if(widget.VisibleWhen!=null && entry.Transfers.ContainsKey(widget.VisibleWhen))
-                        {
-                            var sourceFlag=field(widget.VisibleWhen);
-                            plan.Add(CommandProperty(field(widget.Name),sourceFlag,"IsVisible"));
-                            if(fields.ContainsKey(widget.Name+" caption"))
-                                plan.Add(CommandProperty(field(widget.Name+" caption"),sourceFlag,"IsVisible"));
-                        }
-                    }
                 }
+                // SmartBox outputs and literal transfers can each change the same flag.
+                // Apply the final value once, before lists refresh or navigation changes tab.
+                var changed=entry.Transfers.Keys.AsEnumerable();
+                if(flow.SmartBox)changed=changed.Concat(entry.Steps.SelectMany(step=>step.Outputs.Values));
+                plan.AddRange(ChangedPanelFlags(panels,fields,changed));
                 foreach(var item in entry.Refresh)
                 {
                     var r=references[item.Key];
@@ -423,7 +521,11 @@ namespace K2SmartFormsCli
                     plan.Add(CommandAction("Navigate",null,new XElement("Properties",P("Url","baseURL"),P("Target","_self"),P("Location","State")),
                         new XElement("Parameters",url)));
                 }
-                if(plan.Count==0)throw new CliException("Empty panel rule on "+entry.Source);
+                if(plan.Count==0)
+                {
+                    if(init && flow.SmartBox && !flow.Task)continue;
+                    throw new CliException("Empty panel rule on "+spec.Name+"/"+entry.Source);
+                }
                 if(entry.Required.Count!=0)
                     SmartBoxGuard(entry,field,actions,verify);
                 if(entry.Start && !flow.SmartBox)

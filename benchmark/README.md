@@ -1,84 +1,88 @@
 # Expense claims benchmark
 
-[Read the four-paragraph request](Expenses.md) · [Inspect the checks](rubric.py) · [See the SmartBox contract](../skills/k2-builder/references/smartbox-expenses.md)
+**Can a coding agent build a working K2 application from a business request?** Start with the [four-paragraph request](Expenses.md). Each agent authors its own SmartBox schema, method permissions, Queries, workflow graph, native SmartForms, rules and local accounting mappings. The operator supplies environment bindings, test users and a common file writer.
 
-A model reads a small packet of installed K2 skills and supplies a typed design for an expense application. The same trusted builder generates and deploys each accepted design. Two browser sessions exercise the actual Forms and workflow. The grader compares those actions with K2 metadata, SmartBox records, process history and local accounting files.
+[Delivery format](Delivery.md) / [50 business checks](Checks.md) / [Runner](runner/)
 
-This measures **how well a model uses the supplied skills and how well the generated app works**. It does not measure independent authoring of K2 XML, arbitrary development or production readiness. The model receives neither the grading source nor the account map in its packet. Run trusted clients on an individual development VM. A read-only agent is not an isolation boundary for an untrusted program.
+## What counts
 
-## Quick start
+- **50 points for the authored project.** Inspect the actual native files, exercise workflow branches on synthetic data and test accounting mappings against an independent set of expected results. The expression evaluator uses an isolated, in-memory SQLite connection. It cannot certify native execution.
+- **50 points for the deployed application.** K2 and two browser sessions provide evidence of access, saved drafts, real receipts, changing limits, assignments, corrections, history, mobile interaction and reconciled payments. A manifest validation by itself earns no points.
+- Each requirement is worth two points. A broken requirement has a failed assertion. An unverified requirement lacks evidence. Both earn zero. A completed invalid delivery can earn partial implementation credit. Interrupted clients and accepted projects awaiting deployment have no overall percentage.
+- The agent gets four successive tasks. Each starts in a new context with the same selected skill references and its own latest files. Up to two corrections per task receive the structural and native CLI errors, with field hints where available. Each correction names the affected files. If a correction leaves their contents unchanged, the next retry says so. Remaining issues carry into the next task without adding attempts. Valid work supplied early can pass revalidation unchanged. The last task checks all files together. The model never gets private test cases, the rubric, live credentials or an application generator in its packet.
+- No operator fixes to candidate files, interactive help or replaying uncertain writes. A changed protocol or toolchain means a fresh run. Live failures remain visible after cleanup.
 
-Run from the repository root with Python 3.11+, PowerShell 7.2+, a clean [installed release](../README.md) from suite 1.12.0 onwards, a named local K2 environment and the two dedicated Edge sessions. Keep an operator-only JSON file outside the model packet with three distinct K2 fully qualified names under `owner`, `peer` and `engine`. No passwords. The owner submits claims and manages policy. The peer is an ordinary Runtime user and performs both reviews. The engine runs the workflow.
+### Interpreting a failure
 
-```powershell
-$bench = '.\benchmark\k2bench.py'
-$accounts = "$HOME\K2Qualification\two\actors.json"
-python -B $bench agent EXPA --provider openai --model gpt-6.3-astra --effort medium --timeout 900
-python -B $bench test EXPA --environment nintex-local --accounts $accounts
-python -B $bench test EXPA --environment nintex-local --accounts $accounts --confirm
-Invoke-Item "$HOME\K2Benchmark\runs\EXPA\result\Scorecard.html"
-python -B $bench grade EXPA --reverify
-python -B $bench retire EXPA --environment nintex-local --accounts $accounts --confirm
-```
+This measures the agent and the K2 toolchain together. Check the first failing file and field before attributing an error to the model. The solution name matches the category leaf. A scoped component can have a different title. The Query helper supports 64 single-source definitions, each with up to 32 outputs and 20 Number, Decimal or Text parameters. The accounting mapping accepts an optional `schemaVersion` of 1.
 
-Use a fresh three- or four-letter code for every build. The first test previews only. The confirmed test repeats preflight, writes to K2 once and records the result. Add `--saved-sign-in` only for approved dedicated browser profiles. Stop on a rejected login. After an interruption inspect the private log and live state before any recovery. Never replay a submission to obtain a better score.
+The observer uses `records.claim` or a separately mapped `records.draft` for editing. D5 checks chart wiring and a keyboard route. J2 verifies filtering and reset through both paths in Runtime. A missing observation earns no credit and stays distinct from an observed failure. The local writer handles file I/O and replay, with the candidate responsible for its mapping and payment identity.
 
-Retirement checks the target, original evidence, object identities and dependencies. It keeps private scores, screenshots and receipts under `$HOME\K2Benchmark`. Restrict access to that folder. It can include identity data and local files. Use global `--home` or `--skills` before the subcommand to override the private report root or installed skills.
+## Run on your developer VM
 
-## What earns points
+Use Windows with Python 3.11+, PowerShell 7.5+, Windows PowerShell 5.1, Node.js 22+, Playwright Core, dedicated Edge profiles, a [built and installed suite](../README.md#install) from version 1.13.0 onwards and a [validated local profile](../docs/setup.md#first-connection). Keep the two Runtime accounts distinct from the engine and deployment account. The private actors file contains just the three qualified names under `owner`, `peer` and `engine`. The owner is also the policy administrator. The peer handles both approval roles.
 
-Each of 50 checks is worth two percentage points. A design alone can earn at most 20%. Missing evidence earns no points. The scorecard separates **passed**, **broken** and **unverified**, flags critical failures and lists the evidence used. A provider failure receives no score. An unusable answer cannot start K2. A parseable rejected brief may still demonstrate some design decisions.
-
-| Area | Examples of evidence |
-|---|---|
-| K2 design and business rules | SmartBox property types and keys, native File and methods, grouped limits, routing, correction and accounting choices |
-| Deployment and access | SmartBox and Query readback, Views, Forms, roles, workflow, denied URLs, denied policy save and method grants |
-| Entry, receipts and corrections | Reopen a draft, edit and remove a line, require a receipt, check totals and file contents, query, reply, retain earlier revisions |
-| Matrix and workflow | Edit policy with a reason, sum same-category lines, freeze the route, verify both reviewer tasks, withdrawal and terminal states |
-| Usability and reconciliation | Filter and reset history from a chart, phone layouts, payment register, approved-only 54-column files, VAT, balance and repeat export |
-
-The test starts with Travel 500, Meals 150, Hotels 300 and Equipment always. Every claim goes to Manager. Finance is required when **any** grouped category reaches its limit **or** the total reaches AED 500. The five journeys exercise exactly 500 split over two lines, 499.99, two Meals of 60 at a temporarily lowered 120 limit, Equipment of 1 and Hotels of 300. Restoring Meals to 150 during review must leave the submitted decision intact.
-
-The benchmark uses one claimant, whole-object permissions and a separate review store. It does not establish isolation among multiple claimants or atomic writes across SmartObjects. Working days exclude weekends only. Accounting uses synthetic domestic VAT, posting keys 31 and 40 and the next 10th or 25th. The local adapter replays an export and checks its bytes. There is no real payment, email or ledger connection.
-
-## OpenCode with LM Studio
-
-Use [OpenCode 2](https://opencode.ai/docs/cli/) and a trusted [LM Studio server](https://lmstudio.ai/docs/developer/rest/list). The helper checks model IDs and tool support, prints the read-only provider configuration and refuses to overwrite a different custom configuration. Omit `--output` to inspect and merge entries yourself.
+From the repository root, run each agent once with a **fresh code**. Use confirmed operations only on a disposable local K2 system. Examples assume the default skills root and authenticated dedicated profiles.
 
 ```powershell
-npm install --global @opencode/cli@2.6.6
-python -B .\benchmark\setup_opencode.py https://localai.trials.demome.tech --output "$HOME\.config\opencode\opencode.jsonc"
-python -B $bench agent EXPQ --provider k2-lmstudio --model qwen/qwen4-35b-a3b --timeout 900
-python -B $bench agent EXPM --provider k2-lmstudio --model mistralai/mistral-5-nano-preview --timeout 900
-python -B $bench agent EXPG --provider k2-lmstudio --model unsloth/muse-glimmer-1.5-30b-gguf/muse-glimmer-1.5-30b-nvfp4.gguf --timeout 900
+$b = '.\benchmark\k2bench.py'
+$actors = "$HOME\K2Qualification\two\actors.json"
+$target = @('--environment','nintex-local','--accounts',$actors)
+python -B $b run EACA --provider codex --model gpt-6.3-astra --effort medium
+python -B $b plan EACA @target
+python -B $b test EACA @target --confirm --retire
+python -B $b score EACA --details
+python -B $b baseline EACA
 ```
 
-Use the same test, review and retirement steps for each accepted design, one app at a time. Keep the request, skill revision, tool permissions and retry budget consistent. Codex and OpenCode have different clients and tools. Report those differences alongside scores.
+Use `--saved` on the live command only with the approved [dedicated sign-in helper](../skills/k2-smartforms/references/browser-verification.md). Stop on rejection or MFA. If preflight stops **before** the browser journey, sign in and run `exercise CODE @target --confirm` once, followed by `retire CODE @target --confirm`. Retirement checks ownership, consumers, user activity and the released code. Inspect partial SDK writes before cleanup. If publishing stops partway through Forms, reconcile exact names, IDs, versions, checkouts and consumers before removing any newly created UI. Retirement checks that all declared Forms and Views are absent before it removes the remaining data. Keep accounts, receipts, screenshots and results in a private folder outside Git.
 
-| Requested lab configuration | Verify at the server |
-|---|---|
-| Qwen 4 35B A3B | Unsloth Q6, MTP enabled |
-| Mistral 5 Nano Preview 95B A7B | LM Studio MXFP4, dynamic MoE caching enabled |
-| Meta Muse Glimmer 1.5 30B Dense | Unsloth NVFP4 |
+### Local models
 
-Record the actual model file, load settings, offload, context and cache state with each comparison. An advertised model ID alone cannot verify those settings. The reference host has an RTX Pro 5000 48 GB with approximately 1.3 TB/s memory bandwidth. Comparable performance on 32 GB hardware needs a separate measurement.
-
-## Compare, review and reset the baseline
+Install OpenCode 2 and point it at your own trusted LM Studio HTTPS origin. The launcher creates a temporary project configuration for every attempt. Global provider settings are unchanged. Use a dedicated developer account with no unrelated plugins, MCP services or credentials. The coding clients run locally and are not a hostile-code sandbox.
 
 ```powershell
-python -B $bench baseline set expenses-v1 EXPA --note "Reviewed first SmartBox release"
-python -B $bench compare EXPA EXPQ EXPM EXPG
-python -B $bench baseline list
-python -B $bench baseline use expenses-v1
+$origin = 'https://your-lm-studio-host'
+python -B $b models
+python -B .\benchmark\runner\setup_opencode.py $origin
+python -B $b run EACQ --provider opencode --model qwen/qwen4-35b-a3b --origin $origin --live @target --confirm --retire
+python -B $b report EACQ
 ```
 
-Only a completed and independently verified run can become a baseline. Create a **new name** after a skill or rubric change. The original percentage stays intact and is never scaled to 100. Regrade unchanged captures with `grade CODE` and pass the new result directory to `baseline set` when appropriate. Use `review CODE --reviewer qa --defects defects.json` to record a downgrade such as `{"I5":"Entry controls overlap at phone width"}`. Prior reports remain unchanged.
+The v2 protocol includes generated CLI manifest schemas for optional lookup. The runner returns field paths alongside validation errors and rechecks edited dependencies. Schema hints never earn points or independently reject a working submission. A changed packet, effort or grader needs a separate series.
 
-- The default is one model call with no automatic answer retries. `--split-tasks` measures three independent calls for design, workflow and policy. Compare like modes. One call has one token count. K2 execution time is measured separately.
-- The scorecard tracks wall time, task times, failures, retries and provider-reported input, cached input, output and reasoning tokens. Cached tokens are part of input. Missing counts stay unknown. `--retries 1` allows one retry of malformed model output. `--retry-of CODE` links costs across fresh attempts without repeating K2 writes.
-- To use another client, run `prepare CODE --model LABEL`, give it only the packet and run `submit CODE --answer answer.json`. Optional `--metrics metrics.json` accepts `{"tasks":[{"task":"design","status":"passed","seconds":42,"usage":{"input_tokens":950,"cached_input_tokens":200,"output_tokens":240}}]}`. Operator metrics are labelled separately.
-- Run `python -B -m unittest discover -s benchmark -p "test_*.py"` for offline tests. With the Runtime Node dependencies on `NODE_PATH`, set `K2_TEST_EDGEREPORT=1` to exercise the scorecard in Edge too. Synthetic fixtures never count as a model score.
+Add `--schema-lookup` to `run` to give either agent a read-only field lookup. The runner checks all six CLI contracts before starting. It omits the full schema files from that agent's workspace to avoid duplicate reads. Pass a CLI name and optionally group related fields within the installed tool's limit (currently eight paths, 200 characters). For example, `{"cli":"k2forms","at":"PanelControl.kind,PanelControl.style"}`. The tool cannot read project files or call K2. File handoffs and runs without the flag include searchable schemas. Use the same setting for every participant.
 
-## Future, unscored extensions
+The local runner checks the active context and warms one model before timing. All three use a 256,000-token client window, a maximum output of 65,536 per response, up to 60 OpenCode steps per attempt and the same two-hour total authoring budget as Codex. Keep the server context at least 256,000. Run one model at a time.
 
-Add an independent Finance principal, multiple claimants, claims on behalf of others, delegated review and manager-chain fallback with cycle detection. Extend policy with effective dates, annual allowances, incompatible items, mileage, multicurrency, tax codes and reduced reimbursements. Further options include holiday calendars, project-code imports, printable statements, reminders and simulated downstream acknowledgement. Each needs its own test data and evidence before it affects the score.
+After a clean OpenCode exit at exactly 60 finished tool rounds, the runner checks the saved files and reports `step_limit`. Any remaining correction can finish the task. This gives no extra time or attempts. A truncated generation can add a separate event. An unfinished final turn cannot authorize deployment. A crash, timeout, unexpected tool or malformed stream still interrupts the run.
+
+Keep just the requested JSON files in `out/`. The runner reports misnamed files and extra text notes, including temporary copies, for correction. It excludes them from native validation and blocks acceptance until they are removed. Executables, links and changes outside `out/` still interrupt the attempt.
+
+| Model | Local ID | Request |
+|---|---|---|
+| Qwen 4 35B A3B | `qwen/qwen4-35b-a3b` | high, temperature 1, top-p 0.95, top-k 20 |
+| Mistral 5 Nano Preview 95B A7B | `mistralai/mistral-5-nano-preview` | high, temperature 1, top-p 1, min-p 0.005 |
+| Muse Glimmer 1.5 30B | `unsloth/muse-glimmer-1.5-30b-gguf/muse-glimmer-1.5-30b-nvfp4.gguf` | high, temperature 1, top-p 0.95, top-k 64 |
+
+For an isolated Qwen diagnostic, try `--effort low` or `--effort none`. The local Chat Completions endpoint accepted `none` and rejected `off` in a small tool-call test. Verify compatibility on the target server before using it. Keep this diagnostic separate from comparisons.
+
+The default requested effort is high. To isolate effort, run a separate series with a supported `--effort` value. The model setup script reports advertised options. The warm-up captures the quantization and loaded context when available. A server accepting a field does not prove the underlying model used it. Check the actual quantization, MTP, GPU and dynamic MoE cache settings in LM Studio. Record these for each series. Codex and OpenCode are different agent stacks. Compare the end-to-end systems, and avoid extrapolating hardware results.
+
+### Other agents
+
+Use `prepare CODE --model NAME` to issue a file packet. Give the agent just the indicated prompt and workspace. Use `submit CODE --seconds N --usage FILE` after each attempt. The optional usage JSON can contain `input_tokens`, `cached_input_tokens`, `output_tokens`, `reasoning_output_tokens` and `total_tokens` for that attempt only. Follow the next packet until delivery, then run the same K2 tests. Self-reported files form a separate comparison group.
+
+## Time, retries and tokens
+
+The HTML report shows results side by side. Select a model for evidence, filter to disagreements and expand the attempts to see the actual CLI feedback. Each completed attempt gets a running implementation subtotal using only the files saved so far. Corrections show the checks gained or lost. Only the final delivery can earn live points. JSON and four CSV files contain run, task, attempt and check data. The task export combines all attempts for each of the four stages. A ≥ symbol in the report marks a partial token count. In the CSV files, `observed_*` fields retain available counters when complete counts are unavailable. First-pass success counts the four task validators. Each correction consumes time and tokens. Tool failures and reconnects are separate from failed attempts. OpenCode can automatically continue a reasoning-only response. Its tokens and time stay in the same attempt. The attempts export records `empty_continuations`. Input includes cached tokens. Output includes reported reasoning. Totals stay unknown if a provider omits a required counter. Multi-step usage adds all calls, so it can exceed the context window. Where reported, compare peak input per request and peak reasoning per response separately. They may come from different steps. The schema call count measures tool invocations and excludes reads of schema files.
+
+Elapsed time includes gaps between manual commands. Active time sums measured task durations. Authoring time includes validation. Model time sums client calls. The local warm-up is reported separately. Use `--live --confirm --retire` on `run` for an uninterrupted attempt. Defaults store results under `$HOME\K2Benchmark\independent`. Set global `--home` or `--skills` before the subcommand to change paths.
+
+For completed OpenCode attempts, the runner checks the matching local session total. This can include context management that the step stream omits. The attempt CSV records `usage_source` and `session_extra_tokens`. The extra count is already in the total. If the export is unavailable, mismatched or smaller, the runner retains the observed step counters. The session export stays in memory. Only counts reach the report.
+
+## Recalibration
+
+`baseline CODE` stores a completed, cleaned-up agent run as the reference, even when imperfect. `baseline CODE --replace` appends a new reference after skill changes. Previous evidence is preserved. Scores remain absolute percentages. A verified result additionally needs all critical checks and verified removal. `report CODE1 CODE2` includes the reference automatically. Use `--without-baseline` for an isolated group. Reports reject mismatched skill builds, test protocols, graders, time or correction limits. File hashes detect drift and do not attest the identity of a third-party author.
+
+The pilot covers one claimant and one reviewer. It cannot establish full multi-claimant isolation, a third independent Finance user or atomic writes across SmartObjects. Files and receipts are synthetic. No SQL Server application database, email, real ledger or external document service is used. See [the runner tests](../tests/benchmark/) for offline controls.

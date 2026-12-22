@@ -24,7 +24,9 @@ def measure(root):
     for file in sorted(root.glob('k2-*/SKILL.md')):
         folder = file.parent
         refs = {p.relative_to(folder).as_posix():count(p) for p in sorted((folder/'references').rglob('*.md'))}
-        rows[folder.name] = dict(core=count(file), references=sum(refs.values()), documents=refs)
+        contracts={p.relative_to(folder).as_posix():count(p) for p in sorted((folder/'assets'/'schemas').glob('*.schema.json'))}
+        rows[folder.name] = dict(core=count(file),references=sum(refs.values()),documents=refs,
+                                 schemas=sum(contracts.values()),contracts=contracts)
     return rows
 
 def check(root,rows):
@@ -95,12 +97,13 @@ def main():
         p.error('No K2 skills found')
     docs={k+'/'+f:v for k,r in rows.items() for f,v in r['documents'].items()}
     totals=dict(core=sum(r['core'] for r in rows.values()),
+                schemas=sum(r['schemas'] for r in rows.values()),
                 app=sum(rows.get('k2-'+k,{}).get('core',0) for k in APP),
                 references=sum(docs.values()),largest_reference=max(docs.values(),default=0),
                 recipe=docs.get('k2-builder/references/service-case.md',0))
-    print('Skill                              Core   Refs')
+    print('Skill                              Core   Refs  Schemas')
     for k,r in rows.items():
-        print(f"{k:32} {r['core']:6} {r['references']:6}")
+        print(f"{k:32} {r['core']:6} {r['references']:6} {r['schemas']:8}")
     print('o200k_base',totals)
     groups = {}
     if args.include:

@@ -9,10 +9,10 @@ namespace K2StyleProfilesCli
 {
     public sealed class StyleProfileManifest
     {
-        public int SchemaVersion { get; set; }
-        public string Name { get; set; }
+        [ManifestField(Min=1,Max=1)] public int SchemaVersion { get; set; }
+        [ManifestField(Required=true)] public string Name { get; set; }
         public K2ConnectionOptions K2 { get; set; }
-        public StyleProfileOptions StyleProfile { get; set; }
+        [ManifestField(Required=true)] public StyleProfileOptions StyleProfile { get; set; }
         public HostingOptions Hosting { get; set; }
         public VerificationOptions Verification { get; set; }
 
@@ -80,7 +80,7 @@ namespace K2StyleProfilesCli
             foreach (var file in GetHostedAssets())
             {
                 file.Type = (file.Type ?? string.Empty).Trim().ToLowerInvariant();
-                if (file.Type != "css" && file.Type != "js")
+                if (!StyleFileOptions.Kinds.Split('|').Contains(file.Type))
                     throw new CliException("Hosted file type must be 'css' or 'js'.");
                 if (string.IsNullOrWhiteSpace(file.Source) && string.IsNullOrWhiteSpace(file.Url))
                     throw new CliException("Each hosted file requires source or url.");
@@ -188,20 +188,21 @@ namespace K2StyleProfilesCli
 
     public sealed class StyleProfileOptions
     {
-        public string SystemName { get; set; }
-        public string DisplayName { get; set; }
+        [ManifestField(Required=true)] public string SystemName { get; set; }
+        [ManifestField(Required=true)] public string DisplayName { get; set; }
         public string Description { get; set; }
-        public string CategoryPath { get; set; }
-        public string PreviewFormId { get; set; }
+        [ManifestField(Required=true)] public string CategoryPath { get; set; }
+        [ManifestField(AllowNull=true)] public string PreviewFormId { get; set; }
         public bool ReplaceExisting { get; set; }
-        public List<StyleFileOptions> Files { get; set; }
+        [ManifestField(Required=true,Min=1)] public List<StyleFileOptions> Files { get; set; }
 
         public StyleProfileOptions() { Files = new List<StyleFileOptions>(); }
     }
 
     public sealed class StyleFileOptions
     {
-        public string Type { get; set; }
+        internal const string Kinds = "css|js";
+        [ManifestField(Required=true,Options=Kinds)] public string Type { get; set; }
         public string Source { get; set; }
         public string Target { get; set; }
         public string Url { get; set; }

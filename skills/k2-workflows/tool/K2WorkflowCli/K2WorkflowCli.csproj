@@ -61,6 +61,7 @@
     <Compile Include="FormWorkflowRules.cs" />
     <Compile Include="K2Connection.cs" />
     <Compile Include="Manifest.cs" />
+    <Compile Include="..\..\..\..\build\ManifestField.cs"><Link>ManifestField.cs</Link></Compile>
     <Compile Include="Program.cs" />
     <Compile Include="RuntimeAssemblyResolver.cs" />
     <Compile Include="SmartObjectMetadata.cs" />
@@ -69,6 +70,7 @@
     <Compile Include="WorkflowJsonBuilder.cs" />
     <Compile Include="WorkDispatch.cs" />
     <Compile Include="SmartBoxReview.cs" />
+    <Compile Include="SmartBoxFlow.cs" />
     <Compile Include="StageWorkflowManifest.cs" />
     <Compile Include="StageWorkflowBuilder.cs" />
     <Compile Include="ReviewCycle.cs" />

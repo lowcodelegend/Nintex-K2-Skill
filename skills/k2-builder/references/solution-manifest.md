@@ -1,6 +1,6 @@
 # Solution manifest
 
-The solution manifest is the orchestration contract. It references specialist manifests rather than replacing them.
+The [solution manifest](../assets/schemas/k2build.schema.json) links the component manifests. Its name matches the leaf of the project root. Keep each component inside that root. Check [access](../assets/schemas/data-access.schema.json) and [Queries](../assets/schemas/queries.schema.json) separately.
 
 ```json
 {

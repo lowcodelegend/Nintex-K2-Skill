@@ -55,6 +55,12 @@ namespace K2WorkflowCli
             {
                 json = WorkflowJsonBuilder.BuildStageRouter(_manifest.Workflow);
             }
+            else if (_manifest.Workflow.Kind=="smartbox-flow")
+            {
+                json=WorkflowJsonBuilder.BuildBoxFlow(_manifest.Workflow,
+                    (name,method)=>SmartObjectMetadata.LoadMethod(_manifest.K2,name,method));
+                WorkflowJsonBuilder.CheckBoxFlow(JObject.Parse(json),_manifest.Workflow);
+            }
             else if (_manifest.Workflow.Kind=="smartbox-review")
             {
                 json=WorkflowJsonBuilder.BuildSmartBoxReview(_manifest.Workflow,
