@@ -98,7 +98,8 @@ namespace K2SmartFormsCli
                     throw new CliException("Check tab visibility on "+rule.Source);
                 if(rule.Inputs==null || rule.Transfers==null || rule.Refresh==null ||
                    rule.Transfers.Keys.Any(k=>!targets.Contains(k)) ||
-                   rule.Transfers.Values.Concat(rule.Inputs.Values).Any(v=>!valid(v)) ||
+                   rule.Transfers.Values.Any(v=>!valid(v)) || rule.Query!=null && rule.Query.Values.Any(v=>!valid(v)) ||
+                   rule.Inputs.Values.Any(v=>!valid(v) && !(v!=null && System.Text.RegularExpressions.Regex.IsMatch(v,@"\A\?[A-Za-z][A-Za-z0-9]{0,30}\z"))) ||
                    (rule.ShowTab!=null && !f.Tabs.Any(t=>t.Name==rule.ShowTab)))
                     throw new CliException("Unbound control, selection or tab on "+f.Name+"/"+rule.Source);
                 foreach(var refresh in rule.Refresh)
@@ -116,7 +117,11 @@ namespace K2SmartFormsCli
                 if(!string.IsNullOrEmpty(rule.Verb) && !System.Text.RegularExpressions.Regex.IsMatch(rule.Verb,@"\A[A-Za-z]{2,24}\z"))
                     throw new CliException("Use a fixed command verb on "+f.Name);
                 // The page is replaced, so nothing else on it may be left to show or refresh.
-                if(rule.Navigate!=null && (!(buttons.Contains(rule.Source) || pickers.Contains(rule.Source)) ||
+                if(rule.Query==null || rule.Query.Count!=0 && rule.Navigate==null ||
+                   rule.Query.Any(q=>!System.Text.RegularExpressions.Regex.IsMatch(q.Key,@"\A[A-Za-z][A-Za-z0-9]{0,30}\z") || string.IsNullOrWhiteSpace(q.Value)))
+                    throw new CliException("Check the link values on "+f.Name+"/"+rule.Source);
+                var rows=views.Any(v=>names.Contains(v.Name)&&v.Name==rule.Source&&v.Type=="list");
+                if(rule.Navigate!=null && (!(buttons.Contains(rule.Source) || pickers.Contains(rule.Source) || rows) ||
                    rule.ShowTab!=null || rule.Refresh.Count!=0 ||
                    !rule.Navigate.StartsWith(f.Name.Split('.')[0]+".",StringComparison.Ordinal) ||
                    !forms.Any(g=>g.Name==rule.Navigate)))throw new CliException("Link only to a declared local Form.");
@@ -187,6 +192,17 @@ namespace K2SmartFormsCli
                 try{check();}catch(CliException){refused=true;}
                 if(!refused)throw new Exception("Validation accepted a bad DropDown rule.");
                 change.Source="ddlRole";change.Current="dlbRole";form.CommandFlow.Rules[2].Current=null;change.Navigate="T.Home";change.Refresh.Clear();
+            }
+            // A link carries values only with somewhere to go, and a page can read them when it opens.
+            var go=form.CommandFlow.Rules[2];
+            go.Query["Record"]="#1";form.CommandFlow.Rules[0].Inputs["KeyIn"]="?Record";check();
+            foreach(var bad in new Action[]{()=>go.Query["bad name"]="#1",()=>go.Query["Record"]="txtMissing",()=>go.Navigate=null,()=>form.CommandFlow.Rules[0].Inputs["KeyIn"]="?bad name"})
+            {
+                bad();
+                var refused=false;
+                try{check();}catch(CliException){refused=true;}
+                if(!refused)throw new Exception("Validation accepted a bad link value.");
+                go.Query.Clear();go.Query["Record"]="#1";go.Navigate="T.Home";form.CommandFlow.Rules[0].Inputs["KeyIn"]="?Record";
             }
             var picker=new PanelReference{Id=Id(),Instance=Id(),Name="ddlRole"};
             var known=new PanelReference{Id=Id(),Instance=Id(),Name="dlbRole"};
@@ -300,7 +316,7 @@ namespace K2SmartFormsCli
             }
             return action;
         }
-        static XElement OpenForm(string runtime,string form)
+        static XElement OpenForm(string runtime,string form,IEnumerable<XElement> values=null)
         {
             var path=new Uri(runtime.TrimEnd('/')+"/Form/"+Uri.EscapeDataString(form)+"/").AbsoluteUri;
             if(new Uri(path).Scheme!=Uri.UriSchemeHttps || !string.IsNullOrEmpty(new Uri(path).UserInfo))throw new CliException("Expected the trusted HTTPS Runtime.");
@@ -308,7 +324,7 @@ namespace K2SmartFormsCli
                 A("TargetName","BaseURL"),A("TargetType","Value"),new XElement("SourceValue",new XAttribute(XNamespace.Xml+"space","preserve"),
                 new XElement("Source",A("SourceType","Value"),path)));
             return CommandAction("Navigate",null,new XElement("Properties",P("Url","baseURL"),P("Target","_self"),P("Location","State")),
-                new XElement("Parameters",url));
+                new XElement("Parameters",url,values));
         }
         static string CommandAttr(XElement el,string key)
         {
@@ -443,6 +459,14 @@ namespace K2SmartFormsCli
                 var plan=new List<XElement>();
                 Func<string,XElement> input=value=>{
                     if(value.StartsWith("#"))return Literal(value.Substring(1));
+                    if(value.StartsWith("?"))
+                    {
+                        var key=value.Substring(1);
+                        if(!verify)Parameter(form,key,"Text",null);
+                        else if(!form.Elements("Parameters").Elements("Parameter").Any(p=>(string)p.Element("Name")==key))
+                            throw new CliException("Missing page parameter "+key);
+                        return new XElement("Parameter",A("SourceType","FormParameter"),A("SourceID",key),A("SourceName",key),A("SourceDisplayName",key));
+                    }
                     if(value==CurrentUser)return new XElement("Parameter",A("SourceType","SystemVariable"),A("SourceID","CurrentUserFQN"),A("SourceName","CurrentUserFQN"),A("SourceDisplayName","FQN"));
                     if(value.StartsWith("@"))
                     {
@@ -587,7 +611,10 @@ namespace K2SmartFormsCli
                     var panel=form.Element("Panels").Elements("Panel").Single(p=>(string)p.Element("Name")==entry.ShowTab);
                     plan.Add(FormLayoutDefinition.BuildTabFocusAction(XNamespace.None,(string)panel.Attribute("ID"),entry.ShowTab));
                 }
-                if(entry.Navigate!=null)plan.Add(OpenForm(runtime,entry.Navigate));
+                if(entry.Navigate!=null){
+                    var values=entry.Query.Select(q=>{var p=input(q.Value);p.Add(A("TargetID",q.Key),A("TargetName",q.Key),A("TargetType","Value"));return p;}).ToList();
+                    plan.Add(OpenForm(runtime,entry.Navigate,values));
+                }
                 if(plan.Count==0)
                 {
                     if(init && flow.SmartBox && !flow.Task)continue;

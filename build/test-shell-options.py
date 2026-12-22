@@ -31,6 +31,14 @@ options, css = shell.build(copy.deepcopy(FORMS), {"task": {"view": "Work", "titl
 assert options["views"]["LAB.Work"]["kind"] == "list" and options["views"]["LAB.Work"]["size"] == 8, options["views"]
 assert options["links"] == {"btnJobs": "lab.jobs"} and options["task"] == {"view": "LAB.Work", "title": "Folio"}
 refused(lambda s: s.update(colour="red"), "unknown colour")
+clash = copy.deepcopy(FORMS)
+clash["application"]["forms"].append({"name": "LAB.Work"})
+try:
+    shell.build(clash, {})
+except SystemExit as error:
+    assert "different names" in str(error), error
+else:
+    raise AssertionError("accepted a Form named like a View")
 refused(lambda s: s["views"].update(Missing={"kind": "list"}), "does not declare")
 refused(lambda s: s["views"].update(Work={"kind": "poster"}), "needs kind")
 refused(lambda s: s["views"].update(Work={"kind": "record"}), "cannot be shown")

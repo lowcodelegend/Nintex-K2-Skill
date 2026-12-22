@@ -71,6 +71,7 @@ namespace K2SmartFormsCli
         public List<string> RevealTabs { get; set; }
         public List<string> HideTabs { get; set; }
         [ManifestField(Help="Full Form name opened last, after any verb, start or confirm. Naming the same Form reloads it. Buttons and DropDowns only.")] public string Navigate { get; set; }
+        [ManifestField(Help="Values the linked Form receives in its address. Map a name to @Field (List rules), a control or #literal. The target reads it with ?name in its inputs. Needs navigate.")] public Dictionary<string,string> Query { get; set; }
         public bool Start { get; set; }
         [ManifestField(Help="For SmartBox, set true only on a workflow task button with decision. Omit for ordinary edits and deletes.")] public bool Confirm { get; set; }
         [ManifestField(Help="SmartBox only. Use ordered steps instead of verb and inputs.")] public List<SmartBoxStep> Steps { get; set; }
@@ -81,7 +82,7 @@ namespace K2SmartFormsCli
             Steps=new List<SmartBoxStep>();Required=new List<string>();
             HideTabs=new List<string>();RevealTabs=new List<string>();
             Inputs=new Dictionary<string,string>();Transfers=new Dictionary<string,string>();
-            Refresh=new Dictionary<string,string>();
+            Refresh=new Dictionary<string,string>();Query=new Dictionary<string,string>();
         }
     }
 

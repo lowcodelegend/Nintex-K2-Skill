@@ -155,6 +155,8 @@ html:not(.designer) [data-k2-workspace="__CODE__"] [data-cell="words"][data-step
 
 /* Figures */
 html:not(.designer) [data-k2-workspace="__CODE__"] .view[data-kind="cards"] > .innerpanel { padding: 0; border: 0; background: transparent; box-shadow: none; }
+/* A plain panel is its content alone, such as the button that starts a new record. */
+html:not(.designer) [data-k2-workspace="__CODE__"] .view[data-kind="plain"] > .innerpanel { padding: 0; border: 0; background: transparent; box-shadow: none; }
 html:not(.designer) [data-k2-workspace="__CODE__"] [data-kind="cards"] .root-table { display: grid !important; grid-template: auto auto/none !important; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 0 var(--gap); }
 html:not(.designer) [data-k2-workspace="__CODE__"] [data-card] { box-sizing: border-box; grid-area: auto !important; width: auto !important; min-width: 0; min-height: 0; margin: 0; padding: 0 20px !important; border: var(--line) !important; background: var(--k2sp-surface); }
 html:not(.designer) [data-k2-workspace="__CODE__"] [data-card="name"] { grid-row: 1 !important; padding-top: 16px !important; border-bottom: 0 !important; border-radius: 14px 14px 0 0; }
@@ -250,6 +252,8 @@ html:not(.designer) [data-k2-workspace="__CODE__"] [data-kind="record"] [data-ce
 html:not(.designer) [data-k2-workspace="__CODE__"] [data-kind="record"] .root-table:has(> [data-lead="2"][data-off]) > [data-lead="1"] > [class*="DataLabel"] { color: var(--k2sp-text); font-size: 24px; font-weight: 700; line-height: 1.25; }
 html:not(.designer) [data-k2-workspace="__CODE__"] [data-kind="record"] > .innerpanel { position: relative; }
 html:not(.designer) [data-k2-workspace="__CODE__"] [data-kind="record"] [data-cell="action"]:has(> .button-quiet) { position: absolute; top: 0; inset-inline-end: 0; }
+/* One corner, one button. Any further quiet action stays in its row. */
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-kind="record"] [data-cell="action"]:has(> .button-quiet) ~ [data-cell="action"]:has(> .button-quiet), html:not(.designer) [data-k2-workspace="__CODE__"] [data-kind="record"] .root-table tr:has(.button-quiet) ~ tr [data-cell="action"]:has(> .button-quiet) { position: static; }
 
 /* Tabs */
 html:not(.designer) [data-k2-workspace="__CODE__"] .form-tabs[data-one-tab] > ul.tab-box-tabs { display: none; }

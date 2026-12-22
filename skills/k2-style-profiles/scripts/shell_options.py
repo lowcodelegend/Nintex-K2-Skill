@@ -42,6 +42,9 @@ def build(forms, shell):
     views = {v["name"]: v for v in app["views"]}
     names = [f["name"] for f in app["forms"]]
     prefix = app["solutionCode"] + "."
+    both = sorted(set(views) & set(names))
+    if both:
+        fail(f"Give the Form and the View different names: {', '.join(both)}. The shell finds panels by name and would style the whole page as that panel.")
 
     def resolve(name, pool, where):
         full = name if name in pool else prefix + name

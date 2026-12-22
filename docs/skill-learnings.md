@@ -1796,3 +1796,27 @@ Reviewed the open items K2L-0005, K2L-0008, K2L-0011, K2L-0013, K2L-0113, K2L-01
 - Evidence: A demo portfolio was asked for its own category. The style builder, application runner and identity inventory required `K2 Skills` as the parent.
 - Acceptance: `K2 Skills` stays the default. Any parent is accepted when the last part is `CODE.Title`. Moved apps redeploy into the new folder and pass their journeys. The skill's own trial generators keep their fixed root.
 
+### K2L-0163 - Every setting has a screen
+
+- Owner: $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: An approval limit lived in a database row and the approval levels in procedure code. The user asked where they were controlled and saw no settings page.
+- Acceptance: Guidance makes an administrator screen the default for any steering value. The app's approval rules, budgets, suppliers and timing are edited live, and a test follows a changed rule to a new task.
+
+### K2L-0164 - Keep the entry form off the landing page, with links that carry the record
+
+- Owner: $k2-builder and $k2-smartforms
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: The user objected to the new-record form sitting on Home. A link could only open a Form, not a chosen record.
+- Acceptance: Command rules accept `query` with `navigate`, List row clicks may navigate, and `?name` reads a page parameter. Self-tests refuse bad names and query without navigate. Guidance makes a separate record Form the default.
+
+### K2L-0165 - A Form named like one of its Views breaks the shell
+
+- Owner: $k2-style-profiles
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: A record Form and its panel shared a name. The whole page took the panel's style and was unreadable while every functional check passed.
+- Acceptance: The profile builder refuses the clash. Page pictures are reviewed after adding a Form.
+

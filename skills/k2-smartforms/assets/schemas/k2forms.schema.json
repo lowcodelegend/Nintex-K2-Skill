@@ -19,6 +19,7 @@
         "hideTabs": {"items":{"type":"string"},"type":"array"},
         "inputs": {"additionalProperties":{"type":"string"},"type":"object"},
         "navigate": {"description":"Full Form name opened last, after any verb, start or confirm. Naming the same Form reloads it. Buttons and DropDowns only.","type":"string"},
+        "query": {"additionalProperties":{"type":"string"},"description":"Values the linked Form receives in its address. Map a name to @Field (List rules), a control or #literal. The target reads it with ?name in its inputs. Needs navigate.","type":"object"},
         "refresh": {"additionalProperties":{"type":"string"},"description":"Map View name to parameter=control or property=#literal. In Init use a proven no-match for child lists with no parent.","type":"object"},
         "required": {"description":"For a SmartBox write, name controls to validate on this button and supply guidance.","items":{"type":"string"},"type":"array"},
         "revealTabs": {"items":{"type":"string"},"type":"array"},

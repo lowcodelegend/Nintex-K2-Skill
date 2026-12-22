@@ -2,6 +2,11 @@
 
 Choose the page from the user's decision, the scope of the data and who is allowed to act. Use the same choices to generate navigation, access rules, [About](about.md) and browser checks. Do not add Settings to an app with nothing to configure.
 
+Two defaults apply unless the user says otherwise:
+
+- **Every setting has a screen.** If the app holds a value that steers behaviour, such as an approval limit or approver, a budget, an allowed supplier or a response time, an app administrator can see and change it on a Settings page. A settings row reachable only by SQL is not finished. State what a change affects and keep in-flight records on the values they started with.
+- **The landing page does not hold the entry form.** Home shows work, figures and lists with a New button. Creating and reading one record happen on its own Form. A list row opens it with a link value: `{"source":"APP.Records","navigate":"APP.Record","query":{"RecordId":"@RecordId"}}`, and that Form reads it in Init with `"inputs":{"KeyIn":"?RecordId"}`. The server authorizes the number on every read.
+
 | User's question | Destination | Boundary |
 |---|---|---|
 | Where do I start or find a case? | Home with search, New and useful updates | Authorized list, caller-specific actions |

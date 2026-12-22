@@ -24,7 +24,8 @@ Defaults come from forms.json. Views named as lists, charts, panels and headers 
 | figures | A panel of values shown large, such as a live budget |
 | steps | Stages in order with their state |
 | activity | History as a timeline |
-| list, panel, chart, plain | The native View in a card, or as it is |
+| list, panel, chart | The native View in a card |
+| plain | The View with no card, such as a New button. A record card puts its first quiet button in the corner |
 
 ## Rules learned on K2 5.1
 
