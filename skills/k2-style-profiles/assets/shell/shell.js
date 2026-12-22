@@ -153,7 +153,7 @@
             kind === "action" || kind === "words" ? control.classList.contains("hidden") : !!(caption && caption.classList.contains("hidden"));
           flag(cell, "off", off);
           // A sentence among large figures is read, not scanned.
-          if (kind === "value" && view.dataset.kind === "figures") flag(cell, "words", text(control).length > 24);
+          if (kind === "value" && view.dataset.kind === "figures") flag(cell, "words", text(control).length > 24 || /\s.*[.!?]$/.test(text(control).trim()));
           if (kind === "words") flag(cell, "step", /^\d+\.\s/.test(text(control)));
           if (kind === "value" && options.pills.indexOf((control.getAttribute("name") || "").replace(/^(lbl|dlb|out)/, "")) >= 0)
             set(cell, "tone", tone("", text(control)));

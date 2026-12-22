@@ -21,7 +21,7 @@ Defaults come from forms.json. Views named as lists, charts, panels and headers 
 | hero | One welcome message and the main action |
 | cards | Two to four figures |
 | record | Reference, title and facts of the open record |
-| figures | A panel of values shown large, such as a live budget |
+| figures | A panel of values shown large, such as a live budget. A long value or a sentence shows as text |
 | steps | Stages in order with their state |
 | activity | History as a timeline |
 | list, panel, chart | The native View in a card |

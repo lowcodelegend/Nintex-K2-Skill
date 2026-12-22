@@ -1828,3 +1828,12 @@ Reviewed the open items K2L-0005, K2L-0008, K2L-0011, K2L-0013, K2L-0113, K2L-01
 - Disposition: upstream-code-pr
 - Evidence: A card catalogue needed one list binding. The starter has no Data property or list callback in either script, and the package check refused it until both were added by hand.
 - Acceptance: The scaffold offers a list-bound starter that passes validation unedited.
+
+
+### K2L-0167 - A short result sentence in a figures panel is shown as a large number
+
+- Owner: $k2-style-profiles
+- Status: validated
+- Disposition: upstream-code-pr
+- Evidence: A figures panel held "1. The buyer decides." and "Ready to send." beside money values. The length test alone let both show at 26px.
+- Acceptance: A value that is a sentence shows as text whatever its length. Money and counts stay large.
