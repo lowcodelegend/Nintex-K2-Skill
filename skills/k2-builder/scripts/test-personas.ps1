@@ -89,6 +89,14 @@ try{
  $byRole.demoPersonas=[pscustomobject]@{operators='Presenters';second=@('Officers');labels=[pscustomobject]@{Officers='Site officer'}}
  Save $byRole
  & $check $path -Quiet
+ if((@(& $check $path 3>&1) -join ' ') -notmatch 'second person for Officers'){throw 'Expected advice against a second person.'}
+ $many=$source|ConvertFrom-Json
+ $many.roles=@($many.roles)+@('RoleA','RoleB','RoleC','RoleD')
+ $many.demoPersonas=[pscustomobject]@{operators='Presenters'}
+ Save $many
+ $advice=@(& $check $path 3>&1) -join ' '
+ if($advice -notmatch 'offers 6 choices' -or $advice -match 'second person'){throw "Expected advice about too many roles. $advice"}
+ Save $byRole
  $roleSql=& $render $path -Prefix '#'
  $names=[regex]::Matches($roleSql,"DemoPersona VALUES\(N'([^']+)',\d+,N'([^']+)'")|ForEach-Object {$_.Groups[1].Value+'='+$_.Groups[2].Value}
  if(($names -join ',') -cne 'officers=Site officer,officers-2=Site officer 2,leads=Leads' -or $roleSql -notmatch "VALUES\(1,0,NULL,N'officers',0\)"){throw "Unexpected role choices $names"}

@@ -1747,3 +1747,11 @@ Reviewed the open items K2L-0005, K2L-0008, K2L-0011, K2L-0013, K2L-0113, K2L-01
 - Disposition: upstream-code-pr
 - Evidence: A tester's account name was assumed and a role went briefly to the wrong user before being removed. The same trial showed that the rights file names one start user, so other employees could save but not submit.
 - Acceptance: Read the signed-in FQN from the session before any grant and refuse any other account. Let start rights name a K2 role. Prove submission by a second user who holds only that role.
+
+### K2L-0157 - Offer roles in a demo switcher, not people
+
+- Owner: $k2-builder
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: A demo offered nine choices, including numbered second people, because the guidance suggested second stand-ins and mapped each job to a role. The owner wanted to show only how pages change with more or fewer rights. Five merged K2 roles kept every workflow rule. Extra stand-ins moved into the SQL tests.
+- Acceptance: Three to five roles ordered by access, each with different pages and waiting work. The K2 roles match the switcher. Validation advises against second stand-ins and more than five choices without blocking either.

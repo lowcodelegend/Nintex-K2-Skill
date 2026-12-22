@@ -153,6 +153,8 @@ if($c.PSObject.Properties['demoPersonas']){
   if($person.roles -isnot [array] -or @($person.roles|Where-Object {$_ -cnotin $c.roles -or $_ -ceq $demo.operators -or $_ -cin 'Engine','Workflow'}).Count -or
      @($person.roles|Sort-Object -Unique).Count -ne $person.roles.Count){throw "Give demo persona $($person.key) distinct business roles only. Operator and workflow rights stay with real accounts."}
  }
+ if(!$Quiet -and $demo.second){Write-Warning "The switcher offers a second person for $($demo.second -join ', '). Offer roles, not individuals, unless the user asked for this. Test rules about two people in SQL."}
+ if(!$Quiet -and $choices.Count -gt 5){Write-Warning "The switcher offers $($choices.Count) choices. Three to five is clearer. Merge roles that see the same pages."}
  if($demo.PSObject.Properties['startAs'] -and !(Get-K2DemoStart $c $choices)){throw 'startAs must name a role or persona in the switcher.'}
  # Native SmartBox grants follow the signed-in operator. Screens filter by persona there, which is allowed and reported.
  $native=@($c.objects|Where-Object {$_.boundary -cnotin 'ProtectedService','Shared'})

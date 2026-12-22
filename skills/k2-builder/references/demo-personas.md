@@ -10,17 +10,28 @@ Set applicationDesign purpose demo, access roles and roleSwitcher roles. Any sto
 
 That is enough. The header offers each business role in the contract, in order. Operators is a declared K2 role used only for switching. It and Engine never appear.
 
-Each role has its own stand-in identity, so the app sees a requester and a reviewer as different people. Self-approval rules, personal lists and history then behave as they would with separate users. A stand-in has only its own role and never the operator's.
+## Choose the roles first
+
+The switcher shows how the app changes with fewer or more rights. Offer roles, never individuals.
+
+- Aim for three to five, from least to most access. Typically requester, worker, decision maker, administrator.
+- Merge jobs that would see the same pages. Merge the K2 roles too, so K2 and the switcher show the same list.
+- Keep two roles when one person must not do both, such as a decision and its appeal.
+- Give each role different pages, figures or actions, and work waiting in the sample data. If switching changes nothing visible, merge the role.
+- Everyone else in the story, such as a witness or other requesters, is sample data.
+- Never add a numbered second person to show ownership or separation. Prove those rules in SQL tests, with extra stand-ins only in the test database.
+
+Each role has its own stand-in identity, so self-approval rules, personal lists and history behave as they would with separate users. A stand-in has only its own role and never the operator's.
 
 | Option | Use | Default |
 |---|---|---|
 | labels | Shown names, e.g. `{"Reviewers":"Department manager"}` | Role name |
-| second | Roles needing another person, e.g. `["Reviewers"]` adds "Reviewers 2" for a second opinion or an appeal | None |
+| second | Only when the user asks to act as two people in one role. `["Reviewers"]` adds "Reviewers 2". Validation warns | None |
 | startAs | Shown role to open with | First role |
 | includeSelf | Also offer the signed-in user, who may hold every role. It hides the role differences, so use it for setup | false |
 | people | Named characters in place of roles, each with key, name, title and roles. One person may hold several | Omit |
 
-Prefer roles. Add people only when the walkthrough depends on characters. Below, persona means whichever stand-in is selected.
+Prefer roles. Below, persona means whichever stand-in is selected.
 
 | Records | Who applies the persona | What the demo shows |
 |---|---|---|
@@ -45,7 +56,7 @@ Run scripts/New-K2PersonaSql.ps1 -Access k2-data-access.json -OutFile personas.s
 No SQL or script is needed. Add one small object to remember the selected role between pages.
 
 1. Put the operator in every business role, since K2 checks the real user. Assign workflow tasks to the operator.
-2. Add a Text field to each object that differs by role, such as AssignedTo, and store the shown role name. Use a second stand-in where two people share a role. Map it in the contract, for example `"filterBy":{"LAB_Job":"AssignedTo"}`. The SmartBox check confirms that the field exists.
+2. Add a Text field to each object that differs by role, such as AssignedTo, and store the shown role name. Map it in the contract, for example `"filterBy":{"LAB_Job":"AssignedTo"}`. The SmartBox check confirms that the field exists.
 3. Add CODE_DemoRole with a required Text key `Operator` (256) and a required Text `Name` (100). Set `roleAccess` to it as in the [Form role check](../../k2-smartforms/references/form-role-check.md) and give every Form its allowedRoles.
 4. Build one open "View as" page with a button per role. `$user` is the signed-in user. Use fixed role names in Create, because native Delete resets the panel's controls. dlbSwitch is a hidden variable with defaultValue `ready`.
 
@@ -84,6 +95,6 @@ Show an application task list filtered by persona. The native K2 Worklist shows 
 
 ## Verify
 
-Run scripts/test-personas.ps1, adding -SqlServer for session-local checks. In the app use the operator for full journeys, denied reads and actions, a stale tab and each separation rule. Use a second real user for native Form and SmartObject denial, real task ownership, reassignment and a run with personas disabled. Never report persona results as proof of K2 authorization or separate sign-in. For native SmartBox describe the result as filtered screens.
+Run scripts/test-personas.ps1, adding -SqlServer for session-local checks. Open Home in every role and compare them side by side. No role should show only zeros or empty lists. In the app use the operator for full journeys, denied reads and actions, a stale tab and each separation rule. Use a second real user for native Form and SmartObject denial, real task ownership, reassignment and a run with personas disabled. Never report persona results as proof of K2 authorization or separate sign-in. For native SmartBox describe the result as filtered screens.
 
 Finish open persona work before disabling. Afterwards its tasks cannot be resolved until personas are enabled again. Before reusing the app outside a demo, remove the contract block, header control, procedures and synthetic history.
