@@ -19,7 +19,7 @@ function Quote($value){"N'"+([string]$value).Replace("'","''")+"'"}
 $rows=[Collections.Generic.List[string]]::new()
 $choices=@(Get-K2DemoChoices $contract)
 $start=Quote (Get-K2DemoStart $contract $choices).key
-$rows.Add("INSERT {{p}}DemoSetting VALUES(1,0,NULL,$start,$([int][bool]$demo.includeSelf));")
+$rows.Add("INSERT {{p}}DemoSetting VALUES(1,0,$([int]($null -eq $demo.everyone -or $demo.everyone)),$start,$([int][bool]$demo.includeSelf));")
 $i=0
 foreach($person in $choices){
  $i++

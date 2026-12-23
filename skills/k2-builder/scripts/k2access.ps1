@@ -50,7 +50,7 @@ if($Operation -in 'remove-role','ensure-role'){return}
 $principals=@($m.startUser,$m.runtimeStartUser)|Where-Object {$_}|Sort-Object -Unique
 foreach($user in $principals){
     if(!$m.process){throw 'A workflow name is required for Start rights.'}
-    if($user -notmatch '^[^:\s]+:[^:]+$'){throw 'Start user must be a qualified user.'}
+    if($user -cne 'Everyone' -and $user -notmatch '^[^:\s]+:[^:]+$'){throw 'Start user must be a qualified user, or Everyone.'}
     [void][Reflection.Assembly]::LoadFrom("$bin\SourceCode.Workflow.Management.dll")
     $s=New-Object SourceCode.Workflow.Management.WorkflowManagementServer
     try{
@@ -58,6 +58,22 @@ foreach($user in $principals){
         $set=$s.GetProcSet([string]$m.process)
         if(!$set.ProcSetID -or $set.FullName -ne $m.process){throw 'Process name mismatch'}
         $id=$set.ProcSetID
+        if($user -ceq 'Everyone'){
+            # K2 stores this as an unlabelled group. The per-process group call adds a security label, which then matches nobody.
+            if(@($s.GetProcessUserPermissions($id)|Where-Object UserName -eq 'Everyone').Count){throw 'Remove the user entry named Everyone first. It blocks the group.'}
+            $open={@($s.GetProcessGroupPermissions($id)|Where-Object {$_.GroupName -ceq 'Everyone' -and $_.Start})}
+            if(!(& $open).Count -and $Operation -eq 'deploy'){
+                $rights=New-Object SourceCode.Workflow.Management.Permissions
+                $row=New-Object SourceCode.Workflow.Management.ProcSetPermissions
+                $row.ProcSetID=$id; $row.GroupName='Everyone'; $row.Start=$true
+                if($m.viewParticipate -is [bool] -and $m.viewParticipate){$row.ViewPart=$true}
+                $rights.Add($row)
+                if(!$s.UpdateGroupPermissions('Everyone',$rights)){throw 'Start assignment failed'}
+            }
+            if((& $open).Count -ne 1){throw 'Missing Start right for Everyone'}
+            Write-Output "Verified Start for Everyone on $($m.process)"
+            continue
+        }
         $rows=@($s.GetProcessUserPermissions($id)|Where-Object UserName -eq $user)
         $participate=($m.viewParticipate -is [bool] -and $m.viewParticipate -and $user -eq $m.startUser)
         if((!$rows.Start -or ($participate -and !$rows.ViewPart)) -and $Operation -eq 'deploy'){

@@ -14,7 +14,7 @@ A successful `Deploy-Package` proves only that definitions arrived. Plan the res
 | Service account rights in SQL | No | Login, user, read, write and Execute as the application needs |
 | Roles | Without members | Create or fill, then read back |
 | Form and View permissions | No | Grant and break inheritance as designed |
-| Workflow Start and View rights | No | Grant per process |
+| Workflow Start and View rights | No | Grant per process, normally to named groups. Open Start to everyone only for a demo or a request that any employee may raise. For that use the unlabelled group `Everyone` through UpdateGroupPermissions. The per-process group call stores it with a label that matches nobody |
 | Translated texts | Keys only | Export, then [import](#translations) |
 | Languages and the default language | No | Check before the first deployment |
 | Environment fields | Referenced | Set target values |

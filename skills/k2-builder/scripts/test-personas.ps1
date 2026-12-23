@@ -21,7 +21,7 @@ $source=@'
   "operations":[{"method":"List","action":"read","allow":["Officers"],"caller":"Caller"}]}],
  "participation":[{"object":"DEMO_Permit","steps":["Survey","Decide"],"rules":[
   {"name":"survey-not-decide","kind":"different","steps":["Survey","Decide"]}]}],
- "demoPersonas":{"operators":"Presenters","startAs":"ann","includeSelf":true,"people":[
+ "demoPersonas":{"operators":"Presenters","everyone":false,"startAs":"ann","includeSelf":true,"people":[
   {"key":"ann","name":"Ann O'Dell","title":"Officer","roles":["Officers"]},
   {"key":"bo","name":"Bo Lind","title":"Lead","roles":["Leads","Officers"]},
   {"key":"cy","name":"Cy Moss","title":"Applicant","roles":[]}]}}
@@ -36,6 +36,7 @@ try{
   @({param($x) $x.demoPersonas.people=@()},'Add people'),
   @({param($x) $x.demoPersonas|Add-Member second @('Leads')},'only when switching by role'),
   @({param($x) $x.demoPersonas.includeSelf='yes'},'includeSelf'),
+  @({param($x) $x.demoPersonas.everyone='yes'},'for everyone'),
   @({param($x) $x.demoPersonas.people[1].key='ann'},'unique lowercase'),
   @({param($x) $x.demoPersonas.people[1].key='B:o'},'unique lowercase'),
   @({param($x) $x.demoPersonas.people[1].title=' '},'name and title'),
@@ -86,7 +87,7 @@ try{
  Reject {& $check $path -Stage SmartBox -Manifest $boxFile -Quiet 3>$null} 'Missing SmartBox field AssignedTo'
  # Roles are the default. Stand-ins follow the contract order and never include operator or engine rights.
  $byRole=$source|ConvertFrom-Json
- $byRole.demoPersonas=[pscustomobject]@{operators='Presenters';second=@('Officers');labels=[pscustomobject]@{Officers='Site officer'}}
+ $byRole.demoPersonas=[pscustomobject]@{operators='Presenters';everyone=$false;second=@('Officers');labels=[pscustomobject]@{Officers='Site officer'}}
  Save $byRole
  & $check $path -Quiet
  if((@(& $check $path 3>&1) -join ' ') -notmatch 'second person for Officers'){throw 'Expected advice against a second person.'}
@@ -95,11 +96,12 @@ try{
  $many.demoPersonas=[pscustomobject]@{operators='Presenters'}
  Save $many
  $advice=@(& $check $path 3>&1) -join ' '
+ if((& $render $path) -notmatch 'DemoSetting VALUES\(1,0,1,'){throw 'Everyone should be able to present by default.'}
  if($advice -notmatch 'offers 6 choices' -or $advice -match 'second person'){throw "Expected advice about too many roles. $advice"}
  Save $byRole
  $roleSql=& $render $path -Prefix '#'
  $names=[regex]::Matches($roleSql,"DemoPersona VALUES\(N'([^']+)',\d+,N'([^']+)'")|ForEach-Object {$_.Groups[1].Value+'='+$_.Groups[2].Value}
- if(($names -join ',') -cne 'officers=Site officer,officers-2=Site officer 2,leads=Leads' -or $roleSql -notmatch "VALUES\(1,0,NULL,N'officers',0\)"){throw "Unexpected role choices $names"}
+ if(($names -join ',') -cne 'officers=Site officer,officers-2=Site officer 2,leads=Leads' -or $roleSql -notmatch "VALUES\(1,0,0,N'officers',0\)"){throw "Unexpected role choices $names"}
  $roleCases=@(
   @({param($d) $d.second=@('Engine')},'second stand-in'),
   @({param($d) $d.labels=[pscustomobject]@{Nobody='X'}},'labels'),
@@ -115,7 +117,7 @@ try{
  $x=$byRole|ConvertTo-Json -Depth 30|ConvertFrom-Json
  $x.demoPersonas|Add-Member startAs 'Site officer 2'
  Save $x
- if((& $render $path) -notmatch "NULL,N'officers-2',0"){throw 'Expected the chosen starting role.'}
+ if((& $render $path) -notmatch "1,0,0,N'officers-2',0"){throw 'Expected the chosen starting role.'}
  # A solution must state personas in both its design and its contract. Uses the shipped SQL example, data only.
  $app=Join-Path $dir 'app'
  Copy-Item "$PSScriptRoot/../assets/examples/expense-claim" $app -Recurse
@@ -144,7 +146,7 @@ try{
  }
  Save $valid
  $text=& $render $path
- if($text -notmatch 'CREATE PROCEDURE \[DEMO\]\.ResolveActor' -or $text -notmatch 'DemoSetting VALUES\(1,0,NULL,N''ann'',1\)'){throw 'Expected a disabled project module.'}
+ if($text -notmatch 'CREATE PROCEDURE \[DEMO\]\.ResolveActor' -or $text -notmatch 'DemoSetting VALUES\(1,0,0,N''ann'',1\)'){throw 'Expected a disabled project module.'}
  $live='SQL not run'
  if($SqlServer){
   $sql=$text.Replace('[DEMO].','#')+(& "$PSScriptRoot/New-K2ParticipationSql.ps1" $path -Prefix '#')+@'
@@ -173,10 +175,11 @@ EXEC #Who 'K2:Pat','K2:Pat','Officers',1;
 INSERT #Header EXEC #ListPersonas 'K2:Pat',@Ops;
 IF EXISTS(SELECT 1 FROM #Header) THROW 51999,'Choices while disabled',1;
 EXEC #Expect 'EXEC #SelectPersona ''K2:Pat'',N''<values><value>K2:Pat</value></values>'',''bo''',51024;
-EXEC #Expect 'DECLARE @U nvarchar(256); EXEC #ResolveTaskUser ''DEMO:ann'',@U OUTPUT',51024;
-EXEC #Expect 'EXEC #SetDemoPersonas 1',51020;
-EXEC #Expect 'EXEC #SetDemoPersonas 1,''DEMO:ann''',51020;
-EXEC #SetDemoPersonas 1,'K2:Pat';
+EXEC #Expect 'DECLARE @U nvarchar(256); EXEC #ResolveTaskUser ''DEMO:ann'',''K2:Pat'',@U OUTPUT',51024;
+EXEC #Expect 'EXEC #SetDemoPersonas NULL',51020;
+EXEC #SetDemoPersonas 1;
+EXEC #Expect 'DECLARE @U nvarchar(256); EXEC #ResolveTaskUser ''DEMO:ann'',NULL,@U OUTPUT',51021;
+EXEC #Expect 'DECLARE @U nvarchar(256); EXEC #ResolveTaskUser ''DEMO:ann'',''DEMO:bo'',@U OUTPUT',51021;
 -- Start persona, isolation from the operator's roles, and other users unaffected.
 EXEC #Who 'K2:Pat','DEMO:ann','Officers',1;
 EXEC #Who 'K2:Pat','DEMO:ann','Leads',0;
@@ -200,13 +203,22 @@ EXEC #Who 'K2:Pat','K2:Pat','Officers',1;
 DECLARE @W bigint,@O varchar(8),@Person nvarchar(256),@B nvarchar(60),@F nvarchar(128),@C nvarchar(max)=N'["DEMO:ann","DEMO:bo"]';
 EXEC #AssignParticipant 'DEMO_Permit',1,1,'Survey',@C,NULL,0,@W OUTPUT,@O OUTPUT,@Person OUTPUT,@B OUTPUT,@F OUTPUT;
 IF @Person<>'DEMO:ann' THROW 51999,'First persona',1;
-EXEC #ResolveTaskUser @Person,@U OUTPUT; IF @U<>'K2:Pat' THROW 51999,'Task user',1;
+EXEC #ResolveTaskUser @Person,'K2:Pat',@U OUTPUT; IF @U<>'K2:Pat' THROW 51999,'Task user',1;
 EXEC #AssignParticipant 'DEMO_Permit',1,1,'Decide',@C,NULL,0,@W OUTPUT,@O OUTPUT,@Person OUTPUT,@B OUTPUT,@F OUTPUT;
 IF @Person<>'DEMO:bo' THROW 51999,'Separate persona',1;
 DECLARE @Q nvarchar(max)=CONCAT('BEGIN TRAN; EXEC #RecordParticipantAction ',@W,',''DEMO:ann''; COMMIT;'); EXEC #Expect @Q,51015;
 BEGIN TRAN; EXEC #RecordParticipantAction @W,'DEMO:bo'; COMMIT;
-EXEC #ResolveTaskUser 'K2:Sam',@U OUTPUT; IF @U<>'K2:Sam' THROW 51999,'Real task user',1;
+EXEC #ResolveTaskUser 'K2:Sam','K2:Pat',@U OUTPUT; IF @U<>'K2:Sam' THROW 51999,'Real task user',1;
 EXEC #SelectPersona 'K2:Pat',@Ops,'bo';
+-- Open to everyone: any signed-in user starts in the first role, keeps an own choice and receives own tasks.
+UPDATE #DemoSetting SET Everyone=1;
+EXEC #Who 'K2:Sam','DEMO:ann','Officers',1;
+EXEC #SelectPersona 'K2:Sam',NULL,'cy';
+EXEC #Who 'K2:Sam','DEMO:cy','Officers',0;
+EXEC #Who 'K2:Pat','DEMO:bo','Leads',1;
+EXEC #ResolveTaskUser 'DEMO:bo','K2:Sam',@U OUTPUT; IF @U<>'K2:Sam' THROW 51999,'Originator task user',1;
+EXEC #Expect 'EXEC #Who NULL,NULL',51021;
+EXEC #Expect 'EXEC #Who ''DEMO:ann'',''DEMO:ann''',51021;
 EXEC #SetDemoPersonas 0;
 EXEC #Who 'K2:Pat','K2:Pat','Officers',1;
 IF EXISTS(SELECT 1 FROM #DemoChoice) THROW 51999,'Choice survived',1;
@@ -219,7 +231,7 @@ PRINT 'SQL PASS';
   $roleTest=$roleSql+@'
 SET NOCOUNT ON;
 DECLARE @Ops nvarchar(100)=N'<values><value>K2:Pat</value></values>',@A nvarchar(256),@P nvarchar(40),@I bit,@R nvarchar(max),@Seen int=0;
-EXEC #SetDemoPersonas 1,'K2:Pat';
+EXEC #SetDemoPersonas 1;
 CREATE TABLE #Header(Persona nvarchar(40),Name nvarchar(80),Title nvarchar(80),Actor nvarchar(256),Selected bit);
 INSERT #Header EXEC #ListPersonas 'K2:Pat',@Ops;
 IF (SELECT COUNT(*) FROM #Header)<>3 OR EXISTS(SELECT 1 FROM #Header WHERE Persona='') OR (SELECT Name FROM #Header WHERE Selected=1)<>'Site officer' THROW 51999,'Role choices',1;

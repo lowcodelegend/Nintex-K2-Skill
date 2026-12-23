@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "suiteName": "k2-skills",
-  "suiteVersion": "1.14.0",
+  "suiteVersion": "1.15.0",
   "skills": [
     {
       "name": "k2-sql-smartobjects",
@@ -47,7 +47,7 @@
     },
     {
       "name": "k2-package-deployment",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "platform": "win-x64",
       "buildScript": null,
       "builtFiles": [],
@@ -56,7 +56,7 @@
         "arguments": [
           "version"
         ],
-        "expectedOutput": "k2package 0.4.0"
+        "expectedOutput": "k2package 0.4.1"
       }
     },
     {
@@ -103,7 +103,7 @@
     },
     {
       "name": "k2-workflows",
-      "version": "0.26.0",
+      "version": "0.26.1",
       "platform": "win-x64",
       "buildScript": "skills/k2-workflows/scripts/build.ps1",
       "buildParameters": {
@@ -119,12 +119,12 @@
         "arguments": [
           "version"
         ],
-        "expectedOutput": "k2wf 0.26.0"
+        "expectedOutput": "k2wf 0.26.1"
       }
     },
     {
       "name": "k2-builder",
-      "version": "0.55.0",
+      "version": "0.56.0",
       "platform": "win-x64",
       "buildScript": "skills/k2-builder/scripts/build.ps1",
       "buildParameters": {
@@ -139,7 +139,7 @@
         "arguments": [
           "version"
         ],
-        "expectedOutput": "k2build 0.55.0"
+        "expectedOutput": "k2build 0.56.0"
       }
     },
     {

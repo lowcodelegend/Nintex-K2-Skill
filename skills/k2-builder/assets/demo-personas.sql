@@ -1,8 +1,7 @@
 -- Generated from k2-data-access.json by New-K2PersonaSql.ps1. Demonstrations with synthetic data only.
 -- Personas start disabled. Deny every procedure here to ordinary SQL users and publish only guarded wrappers.
 CREATE TABLE {{p}}DemoSetting(
-  Id int NOT NULL PRIMARY KEY CHECK(Id=1), Enabled bit NOT NULL, TaskOperator nvarchar(256) NULL, DefaultPersona nvarchar(40) NOT NULL, AllowSelf bit NOT NULL,
-  CHECK(Enabled=0 OR TaskOperator IS NOT NULL));
+  Id int NOT NULL PRIMARY KEY CHECK(Id=1), Enabled bit NOT NULL, Everyone bit NOT NULL, DefaultPersona nvarchar(40) NOT NULL, AllowSelf bit NOT NULL);
 CREATE TABLE {{p}}DemoPersona(
   Persona nvarchar(40) NOT NULL PRIMARY KEY, Position int NOT NULL, Name nvarchar(80) NOT NULL, Title nvarchar(80) NOT NULL);
 CREATE TABLE {{p}}DemoPersonaRole(Persona nvarchar(40) NOT NULL, Role nvarchar(100) NOT NULL, PRIMARY KEY(Persona,Role));
@@ -11,17 +10,16 @@ CREATE TABLE {{p}}DemoChoice(
   Operator nvarchar(256) COLLATE Latin1_General_100_CI_AS NOT NULL PRIMARY KEY, Persona nvarchar(40) NULL, ChangedUtc datetime2 NOT NULL);
 GO
 -- Installation step only. Never publish as a SmartObject.
-CREATE PROCEDURE {{p}}SetDemoPersonas @Enabled bit, @TaskOperator nvarchar(max)=NULL AS
+CREATE PROCEDURE {{p}}SetDemoPersonas @Enabled bit AS
 BEGIN
   SET NOCOUNT ON;
-  IF @Enabled IS NULL OR (@Enabled=1 AND (@TaskOperator IS NULL OR DATALENGTH(@TaskOperator)>512 OR @TaskOperator NOT LIKE N'_%:_%'
-    OR @TaskOperator LIKE N'DEMO:%' OR DATALENGTH(@TaskOperator)<>DATALENGTH(TRIM(@TaskOperator))))
-    THROW 51020,'Expected a real labelled K2 user to receive tasks',1;
-  UPDATE {{p}}DemoSetting SET Enabled=@Enabled,TaskOperator=CASE WHEN @Enabled=1 THEN @TaskOperator END WHERE Id=1;
+  IF @Enabled IS NULL THROW 51020,'Choose 1 to enable or 0 to disable',1;
+  UPDATE {{p}}DemoSetting SET Enabled=@Enabled WHERE Id=1;
   DELETE {{p}}DemoChoice;
 END
 GO
--- Call first in every protected operation. @Caller is ConnectedUserFQN. @Operators is the native K2 role result.
+-- Call first in every protected operation. @Caller is ConnectedUserFQN. @Operators is the native K2 role result,
+-- used only when DemoSetting.Everyone is 0. Otherwise every signed-in K2 user may switch role.
 -- @Expected is the actor shown when the page loaded. Pass it on every write so another tab cannot change who acts.
 CREATE PROCEDURE {{p}}ResolveActor @Caller nvarchar(max), @Operators nvarchar(max), @Expected nvarchar(256)=NULL,
   @Actor nvarchar(256) OUTPUT, @Persona nvarchar(40) OUTPUT, @IsOperator bit OUTPUT AS
@@ -31,8 +29,8 @@ BEGIN
   IF @Caller IS NULL OR DATALENGTH(@Caller)>512 OR @Caller NOT LIKE N'_%:_%' OR @Caller LIKE N'DEMO:%'
     OR DATALENGTH(@Caller)<>DATALENGTH(TRIM(@Caller)) THROW 51021,'Invalid connected identity',1;
   DECLARE @Fqn nvarchar(256)=@Caller,@People xml=TRY_CONVERT(xml,@Operators),@Found bit=0;
-  IF EXISTS(SELECT 1 FROM {{p}}DemoSetting WHERE Id=1 AND Enabled=1)
-    AND @People.exist('/values/value[text()=sql:variable("@Fqn")]')=1
+  IF EXISTS(SELECT 1 FROM {{p}}DemoSetting WHERE Id=1 AND Enabled=1
+    AND (Everyone=1 OR @People.exist('/values/value[text()=sql:variable("@Fqn")]')=1))
   BEGIN
     SET @IsOperator=1;
     SELECT @Persona=Persona,@Found=1 FROM {{p}}DemoChoice WHERE Operator=@Fqn;
@@ -80,15 +78,17 @@ BEGIN
   WHERE @IsOperator=1 ORDER BY Position;
 END
 GO
--- Turns the business assignee into the real K2 task destination.
-CREATE PROCEDURE {{p}}ResolveTaskUser @Person nvarchar(256), @K2User nvarchar(256) OUTPUT AS
+-- Turns the business assignee into the real K2 task destination. A persona's task goes to @Originator,
+-- the real K2 user who started the workflow.
+CREATE PROCEDURE {{p}}ResolveTaskUser @Person nvarchar(256), @Originator nvarchar(256), @K2User nvarchar(256) OUTPUT AS
 BEGIN
   SET NOCOUNT ON;
   SET @K2User=NULL;
   IF @Person IS NULL OR @Person NOT LIKE N'_%:_%' THROW 51021,'Expected a labelled user',1;
   IF @Person NOT LIKE N'DEMO:%' BEGIN SET @K2User=@Person; RETURN; END
   IF NOT EXISTS(SELECT 1 FROM {{p}}DemoPersona WHERE N'DEMO:'+Persona=@Person) THROW 51022,'Unknown demo persona',1;
-  SELECT @K2User=TaskOperator FROM {{p}}DemoSetting WHERE Id=1 AND Enabled=1;
-  IF @K2User IS NULL THROW 51024,'Demo personas are disabled',1;
+  IF NOT EXISTS(SELECT 1 FROM {{p}}DemoSetting WHERE Id=1 AND Enabled=1) THROW 51024,'Demo personas are disabled',1;
+  IF @Originator IS NULL OR @Originator NOT LIKE N'_%:_%' OR @Originator LIKE N'DEMO:%' THROW 51021,'Expected the real workflow originator',1;
+  SET @K2User=@Originator;
 END
 GO

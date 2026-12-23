@@ -4,7 +4,7 @@ This project-local log captures reusable evidence for improving the K2 skills th
 
 - Initialized: 2026-10-28
 - Last reviewed: 2026-12-22
-- Next learning ID: `K2L-0177`
+- Next learning ID: `K2L-0179`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -1910,3 +1910,19 @@ Reviewed the open items K2L-0005, K2L-0008, K2L-0011, K2L-0013, K2L-0113, K2L-01
 - Evidence: Forms Plan reported a missing revision input in the first reviewer List after all 25 application source checks passed. The Form supplies one Query input through formListParameter. The offline benchmark now checks all declared Query inputs against the available bindings.
 - Acceptance: Verify both a valid single-key Form-driven read and a two-input Query missing its second binding. Preserve submitted-revision scope. Check actual K2 metadata and execution before awarding live credit.
 - Follow-up: Glimmer's second focused repair deployed all 37 Queries, ten Forms, 36 Views and the active workflow. Two signed-in sessions established role and access evidence. The Home action did not open the expected Entry Form, including with a bounded navigation wait. Verify click navigation and direct links separately before claiming the intake journey works.
+
+### K2L-0177 - Let every K2 user present a demo and send tasks to the originator
+
+- Owner: $k2-builder and $k2-workflows
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: A list of presenters and one fixed task owner had to be maintained on every server, and colleagues who submitted a record never received its approval task. The dispatch call already receives the workflow originator. A user in no application role completed a SQL and a SmartBox journey, including the K2 task, after the change.
+- Acceptance: With default settings a user in no role can open, switch role, submit and complete the task. With everyone false only the operators role can switch. A departmental or production design still refuses role switching, and its approvals go to real approvers.
+
+### K2L-0178 - Give Everyone the workflow Start right as an unlabelled group
+
+- Owner: $k2-builder and $k2-package-deployment
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: UpdateOrAddProcUserPermissions and UpdateProcGroupPermissions both returned True for Everyone, yet starting failed with error 24408. K2 had stored a user, or a group with the default label. UpdateGroupPermissions stored plain Everyone, as on K2's own workflows, and starting worked. A leftover user entry named Everyone blocks the group entry.
+- Acceptance: Read the group back and prove Start with a user who has no other right. Rights on other workflows stay unchanged.
