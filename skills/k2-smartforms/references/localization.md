@@ -1,6 +1,6 @@
 # K2 Runtime languages
 
-Ask which locales, fallback, right-to-left requirements and language preference apply. Separate platform text, application captions, domain values and user content. For a maintained app prefer native translation for SmartForms. Document any profile-only demo explicitly.
+Recommend a language selector in the application header ([shell](../../k2-style-profiles/references/shell.md#other-languages)) as standard. Ask which locales, fallback, right-to-left requirements and language preference apply. Separate platform text, application captions, domain values and user content. For a maintained app prefer native translation for SmartForms. Document any profile-only demo explicitly.
 
 ## Native path
 

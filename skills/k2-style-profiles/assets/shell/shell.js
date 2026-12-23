@@ -10,6 +10,16 @@
   page = options.forms.find(function (name) { return name.toLowerCase() === page; });
   if (!page) return;
   page = page.toLowerCase();
+  // One language choice for every application on this server. K2 reads it from the address,
+  // and its own page links drop it, so it is put back before the page is used.
+  var spoken = "k2-shell-language";
+  function offered(code) { return options.languages.some(function (l) { return l.code === code; }); }
+  function address(code) { var url = new URL(location.href); url.searchParams.set("_ui-culture", code); return url.href; }
+  if (options.languages.length && !new URL(location.href).searchParams.has("_ui-culture")) {
+    var kept = null;
+    try { kept = localStorage.getItem(spoken); } catch (e) { /* The K2 language preference still applies. */ }
+    if (kept && offered(kept)) { location.replace(address(kept)); return; }
+  }
   var once = "k2Shell" + application;
   if (Object.prototype.hasOwnProperty.call(window, once)) return;
   Object.defineProperty(window, once, { value: true });
@@ -67,6 +77,7 @@
         } else if (cell.querySelector(":scope > .select-box")) set(cell, "part", "switch");
         else if (control && control.matches("[class*=DataLabel]")) set(cell, "part", "person");
       });
+      languages(view);
     }
 
     function heading() {
@@ -83,10 +94,66 @@
       if (header) header.after(box); else form.prepend(box);
     }
 
-    // Words the shell itself adds are not K2 captions, so K2 translation never reaches them.
-    function say(words) {
-      var own = options.text[String(window.currentCulture || "").slice(0, 2)];
-      return (own && own[words]) || words;
+    // Words the shell adds, and fixed wording held in application data, are not K2 captions,
+    // so K2 translation never reaches them. "{}" in an entry stands for a part that varies.
+    var shapes = {};
+    function culture() { return String(window.currentCulture || new URL(location.href).searchParams.get("_ui-culture") || ""); }
+    function say(words, depth) {
+      var lang = culture().slice(0, 2), own = options.text[lang];
+      if (!own || !words) return words;
+      if (Object.prototype.hasOwnProperty.call(own, words)) return own[words];
+      var date = /^(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec) (\d{4}), (\d\d):(\d\d)$/.exec(words);
+      if (date) {
+        var month = "JanFebMarAprMayJunJulAugSepOctNovDec".indexOf(date[2].slice(0, 3)) / 3;
+        return new Date(+date[3], month, +date[1], +date[4], +date[5]).toLocaleString(culture(), { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+      }
+      if ((depth || 0) > 2) return words;
+      shapes[lang] = shapes[lang] || Object.keys(own).filter(function (k) { return k.indexOf("{}") >= 0; })
+        .sort(function (a, b) { return b.replace(/\{\}/g, "").length - a.replace(/\{\}/g, "").length; })
+        .map(function (k) { return { of: new RegExp("^" + k.split("{}").map(function (p) { return p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }).join("(.+?)") + "$"), to: own[k] }; });
+      for (var i = 0; i < shapes[lang].length; i++) {
+        var found = shapes[lang][i].of.exec(words);
+        if (found) { var n = 1; return shapes[lang][i].to.replace(/\{\}/g, function () { return say(found[n++], (depth || 0) + 1); }); }
+      }
+      return words;
+    }
+
+    // The value stays in the control for K2 rules and saving. The stylesheet shows the translation over it.
+    function worded() {
+      if (!options.text[culture().slice(0, 2)]) return;
+      form.querySelectorAll('.runtime-list-item, [class*="DataLabel"]').forEach(function (el) {
+        if (el.children.length) return;
+        var cell = el.closest("td[data-col]");
+        if (cell && options.verbatim.indexOf(cell.dataset.col) >= 0) return;
+        var value = el.textContent.trim(), shown = say(value);
+        if (shown === value) { if (el.dataset.say) delete el.dataset.say; return; }
+        if (el.dataset.say === shown) return;
+        delete el.dataset.say;
+        el.style.setProperty("--say-size", getComputedStyle(el).fontSize);
+        el.dataset.say = shown;
+      });
+    }
+
+    function languages(view) {
+      var table = view.querySelector(".root-table");
+      if (!options.languages.length || !table) return;
+      var cell = table.querySelector(':scope > [data-shell="language"]');
+      if (!cell) {
+        cell = make("div", "language", table);
+        cell.className = "editor-cell";
+        cell.dataset.part = "language";
+        var box = make("select", "languages", cell);
+        options.languages.forEach(function (l) { var item = make("option", "language-name", box, l.name); item.value = l.code; item.lang = l.code; });
+        box.addEventListener("change", function () {
+          try { localStorage.setItem(spoken, box.value); } catch (e) { /* The address still carries it. */ }
+          location.assign(address(box.value));
+        });
+      }
+      var list = cell.querySelector("select"), now = culture();
+      var match = options.languages.find(function (l) { return l.code === now; }) || options.languages.find(function (l) { return l.code.slice(0, 2) === now.slice(0, 2); }) || options.languages[0];
+      if (list.value !== match.code) list.value = match.code;
+      var label = say("Language");
+      if (list.getAttribute("aria-label") !== label) list.setAttribute("aria-label", label);
     }
 
     function reword(node, words) {
@@ -195,10 +262,10 @@
       make("p", "matrix-title", box, say(want.title));
       var table = make("table", "matrix-table", box), head = table.insertRow();
       head.appendChild(document.createElement("th"));
-      across.forEach(function (c) { var th = document.createElement("th"); th.textContent = c; th.scope = "col"; head.appendChild(th); });
+      across.forEach(function (c) { var th = document.createElement("th"); th.textContent = say(c); th.scope = "col"; head.appendChild(th); });
       down.forEach(function (r) {
         var line = table.insertRow(), th = document.createElement("th");
-        th.textContent = r; th.scope = "row"; line.appendChild(th);
+        th.textContent = say(r); th.scope = "row"; line.appendChild(th);
         across.forEach(function (c) {
           var at = r + "|" + c, n = count[at] || 0, cell = line.insertCell();
           var button = make("button", "matrix-cell", cell, String(n));
@@ -276,6 +343,8 @@
         (s.data || data).forEach(function (d) { var v = Number(d && typeof d === "object" ? d[s.field] : d); if (v > top) top = v; });
       });
       var axis = { labels: { font: font, color: ink } };
+      // The chart measures the words it places, so it is handed the translation before it draws.
+      if (options.text[culture().slice(0, 2)]) axis.labels.template = function (e) { return say(String(e.value)); };
       var change = { transitions: false, chartArea: { height: spec.height ? spec.height - 50 : undefined }, categoryAxis: axis,
         valueAxis: { labels: { font: font, color: ink }, minorGridLines: { visible: false } },
         series: widget.options.series.map(function (s) {
@@ -376,6 +445,7 @@
       shellHeader();
       heading();
       views();
+      worded();
       resume();
       form.querySelectorAll('[name="lblMessage"]').forEach(function (el) {
         if (!el.hasAttribute("aria-live")) el.setAttribute("aria-live", "polite");

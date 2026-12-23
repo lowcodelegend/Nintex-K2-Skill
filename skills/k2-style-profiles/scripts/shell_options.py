@@ -12,7 +12,7 @@ KINDS = {"list", "panel", "record", "figures", "hero", "cards", "chart", "steps"
 AREAS = {"queue", "top", "main", "aside"}
 CHOICES = {"nav": ("top", "side"), "density": ("normal", "compact", "roomy"), "width": ("normal", "narrow", "wide")}
 PILLS = ["Status", "TimeLeft", "Target", "AlertState", "Priority", "Risk"]
-TOP = {"mark", "logo", "header", "pages", "views", "tones", "pills", "key", "wide", "narrow", "weights", "task", "activity", "nav", "density", "width", "text"}
+TOP = {"mark", "logo", "header", "pages", "views", "tones", "pills", "key", "wide", "narrow", "weights", "task", "activity", "nav", "density", "width", "text", "languages", "verbatim"}
 
 
 def fail(text):
@@ -147,7 +147,10 @@ def build(forms, shell):
     text = shell.get("text", {})
     if not all(re.fullmatch(r"[a-z]{2}", k) and isinstance(v, dict) and all(isinstance(w, str) for w in v.values()) for k, v in text.items()):
         fail("text needs two-letter language codes, each with English words and their translation.")
-    options = dict(**layout, text=text, key=key, forms=names, mark=mark, header=header, links=links, pages=pages, views=result, task=task,
+    languages = shell.get("languages", [])
+    if not all(isinstance(l, dict) and set(l) == {"code", "name"} and re.fullmatch(r"[a-z]{2}-[A-Z]{2}", str(l["code"])) and str(l["name"]).strip() for l in languages):
+        fail("languages needs a list of {code, name}, such as {\"code\": \"fr-FR\", \"name\": \"Fran\u00e7ais\"}.")
+    options = dict(**layout, text=text, languages=languages, verbatim=shell.get("verbatim", ["Subject", "Title"]), key=key, forms=names, mark=mark, header=header, links=links, pages=pages, views=result, task=task,
                    tones=shell.get("tones", {}), pills=shell.get("pills", PILLS), wide=wide,
                    narrow=shell.get("narrow", ["TimeLeft"]), weights=shell.get("weights", {}))
     css = {"__KEY__": key, "__WHAT__": activity["what"], "__NOTE__": activity["note"],

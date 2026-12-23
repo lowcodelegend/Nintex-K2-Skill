@@ -11,7 +11,7 @@ Use [layout examples](../k2-builder/references/gallery.md) to enhance the [nativ
 For new applications follow [build waves](../k2-builder/references/view-waves.md). Verify a profile-free native baseline before adding a requested profile and reviewed assets.
 
 
-Follow Builder environment and feedback guidance. Prefer profile colours. For approved CSS/JS use [packaged assets](references/packaged-assets.md) on compatible K2. For several pages add the [shell](references/shell.md). Its Web Component stays unplaced. Include it and its Style Profile explicitly in P&D. Verify links, bytes, Designer and Runtime. Avoid IIS changes. See [Less memory](references/less-memory.md).
+Follow Builder environment and feedback guidance. Prefer profile colours. For approved CSS/JS use [packaged assets](references/packaged-assets.md) on compatible K2. For several pages add the [shell](references/shell.md). Recommend its header language selector for every application, and ask which languages it needs. Its Web Component stays unplaced. Include it and its Style Profile explicitly in P&D. Verify links, bytes, Designer and Runtime. Avoid IIS changes. See [Less memory](references/less-memory.md).
 
 - [List controls](references/list-controls.md) — progressive columns, mobile layouts, filters and paging.
 - [Colour schemes](references/color-schemes.md) — edit palette.json, generate the adapter from installed Variables_Dynamic.css, and test variable and contextual coverage. Regenerate after K2 upgrades.

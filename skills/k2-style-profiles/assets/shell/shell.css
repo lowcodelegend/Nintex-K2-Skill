@@ -225,9 +225,9 @@ html:not(.designer) [data-k2-workspace="__CODE__"] [data-kind="steps"] td[data-t
 html:not(.designer) [data-k2-workspace="__CODE__"] [data-kind="activity"] .grid-column-headers { display: none; }
 html:not(.designer) [data-k2-workspace="__CODE__"] [data-kind="activity"] :is(.grid-content-table,.grid-content-table tbody) { display: block; width: 100% !important; }
 html:not(.designer) [data-k2-workspace="__CODE__"] [data-kind="activity"] .grid-content-table tr:not(:has([data-col])) { display: none; }
-html:not(.designer) [data-k2-workspace="__CODE__"] [data-kind="activity"] .grid-content-table tr { display: flex; flex-wrap: wrap; gap: 0 8px; position: relative; padding: 0 0 16px 24px; cursor: default; background: transparent !important; }
-html:not(.designer) [data-k2-workspace="__CODE__"] [data-kind="activity"] .grid-content-table tr::before { content: ""; position: absolute; left: 2px; top: 7px; width: 10px; height: 10px; border-radius: 50%; background: var(--k2sp-accent); }
-html:not(.designer) [data-k2-workspace="__CODE__"] [data-kind="activity"] .grid-content-table tr:not(:last-child)::after { content: ""; position: absolute; left: 6px; top: 20px; bottom: -4px; width: 2px; background: var(--k2sp-border); }
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-kind="activity"] .grid-content-table tr { display: flex; flex-wrap: wrap; gap: 0 8px; position: relative; padding: 0; padding-block-end: 16px; padding-inline-start: 24px; cursor: default; background: transparent !important; }
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-kind="activity"] .grid-content-table tr::before { content: ""; position: absolute; inset-inline-start: 2px; top: 7px; width: 10px; height: 10px; border-radius: 50%; background: var(--k2sp-accent); }
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-kind="activity"] .grid-content-table tr:not(:last-child)::after { content: ""; position: absolute; inset-inline-start: 6px; top: 20px; bottom: -4px; width: 2px; background: var(--k2sp-border); }
 html:not(.designer) [data-k2-workspace="__CODE__"] [data-kind="activity"] td:not(.hidden) { display: block; border: 0 !important; padding: 0 !important; height: auto; background: transparent !important; }
 html:not(.designer) [data-k2-workspace="__CODE__"] [data-kind="activity"] td .runtime-list-item { font-size: 13px; color: var(--k2sp-muted); }
 html:not(.designer) [data-k2-workspace="__CODE__"] [data-kind="activity"] td[data-col="__WHAT__"] { order: 1; flex: 0 0 100%; }
@@ -420,3 +420,23 @@ html:not(.designer) [data-k2-workspace="__CODE__"] .row:has([name="lblAccessNoti
   html:not(.designer) [data-k2-workspace="__CODE__"] :focus-visible { outline: 3px solid Highlight; }
   html:not(.designer) [data-k2-workspace="__CODE__"] td[data-tone] .runtime-list-item { border: 1px solid CanvasText; }
 }
+
+/* Translated data: the original stays in the control, its translation is what is read */
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-say] { font-size: 0 !important; letter-spacing: 0 !important; max-width: none !important; }
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-say]::after { content: attr(data-say); font-size: var(--say-size,14px); }
+
+
+/* Language selector, at the end of the header */
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-shell-header] .editor-cell[data-part="language"] { justify-content: center; margin-inline-start: 18px !important; }
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-part="language"] select { box-sizing: border-box; min-height: 38px; max-width: 100%; padding: 6px 10px; border: 1px solid rgb(255 255 255/.45); border-radius: 8px; background: transparent; color: #fff; font: inherit; font-size: 14px; cursor: pointer; }
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-part="language"] select option { background: var(--k2sp-surface); color: var(--k2sp-text); }
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-header="light"] [data-part="language"] select { border-color: var(--k2sp-border); color: var(--k2sp-text); }
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-part="language"] select:focus-visible { outline: 3px solid var(--k2sp-focus,var(--k2sp-accent)); outline-offset: 2px; }
+@media (min-width: 1001px) {
+  html:not(.designer) [data-k2-workspace="__CODE__"] [data-nav="side"] [data-part="language"] { margin-top: 16px !important; padding: 0 6px !important; }
+  html:not(.designer) [data-k2-workspace="__CODE__"] [data-nav="side"] [data-part="language"] select { width: 100%; color: #fff; border-color: rgb(255 255 255/.45); }
+}
+@media (max-width: 720px) {
+  html:not(.designer) [data-k2-workspace="__CODE__"] [data-shell-header] .editor-cell[data-part="language"] { order: 3; margin-inline-start: auto !important; }
+}
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-shell-header] [data-part="language"] select:is(.invalid,[aria-invalid="true"]) { border: 2px solid var(--k2sp-danger); background: var(--k2sp-danger-soft); color: var(--k2sp-text); }

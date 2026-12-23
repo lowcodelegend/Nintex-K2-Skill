@@ -53,6 +53,16 @@ Take full-page pictures of every page, for every role, at 1440 and 390 pixels. L
 
 ## Other languages
 
+Offer a language selector in the header whenever an application has translations (recommended for every new application, so ask which languages it needs). List only languages that K2 has configured and that the app has been translated into:
+
+```json
+{"languages": [{"code": "en-US", "name": "English"}, {"code": "fr-FR", "name": "Français"}, {"code": "ar-AE", "name": "العربية"}]}
+```
+
+The first entry shows when the Runtime culture matches none. The choice is kept in the browser, applies to every shell application on the server and is passed to K2 as `_ui-culture`. Right-to-left layout follows from K2.
+
+Fixed wording held in application data (statuses, stage names, activity notes, generated sentences) goes in `text` too, with `{}` for a part that varies, such as `"{} approved."`. It is translated on screen only, so rules and saved values keep the original. Name the columns that hold people's own words in `verbatim` (default `Subject`, `Title`).
+
 Use K2's native translation for captions. The shell adds a few words of its own (page titles and introductions, empty-list sentences, matrix titles), which K2 translation never reaches. Give them in shell.json, keyed by two-letter language code and the English words:
 
 ```json
