@@ -431,6 +431,15 @@ class Capture(unittest.TestCase):
 
 
 class Contract(unittest.TestCase):
+    def test_query_list_checks_every_required_input(self):
+        query={"parameters":{"ClaimKey":"Number","VersionIn":"Number"}}
+        view={"formDrivenList":True,"formListParameter":"ClaimKey"}
+        self.assertEqual(validate.query_list_inputs(view,query),["VersionIn"])
+        self.assertEqual(validate.query_list_inputs(view,{"parameters":{"ClaimKey":"Number"}}),[])
+        bindings=[{"target":name,"targetType":kind} for name in query["parameters"] for kind in ("property","parameter")]
+        self.assertEqual(validate.query_list_inputs({"listSearch":{"inputs":bindings}},query),[])
+        self.assertEqual(validate.query_list_inputs({"listSearch":{"inputs":bindings[:-1]}},query),["VersionIn"])
+
     def test_grouped_screen_grants_match_flat_rights_even_in_form_fragments(self):
         role={"TRX.Centre":["Claimants"],"TRX.Totals":["Managers","Finance"]}
         base={"forms.json":{"application":{}},"forms.part1.json":[dict(name="TRX.Centre")],

@@ -118,7 +118,9 @@ namespace K2SmartFormsCli
             }
             ValidateRequired(view);
             if (missing.Count != 0) throw Error(view, "Missing required List inputs: " +
-                string.Join(", ", missing.OrderBy(x => x, Same)) + ". Map each in listSearch.inputs.");
+                string.Join(", ", missing.OrderBy(x => x, Same)) +
+                (String.IsNullOrEmpty(view.FormListParameter) ? ". Map each in listSearch.inputs." :
+                    ". formListParameter binds one input only. Use a single scoped key or a supported multi-input List search."));
         }
 
         private static string Id() { return Guid.NewGuid().ToString(); }

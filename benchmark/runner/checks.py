@@ -215,8 +215,19 @@ def sent(p,items,lower=None):
 @test("C1",*FLOW)
 def persisted(p):
     x=sent(p,[("Travel",12),("Meals",41)])
-    calls=[p.steps[i].get("call") for i in x.trace]
-    require(p.obj(p.draft)+".Load" in calls,"Load the persisted draft in the workflow.")
+    traced=[p.steps[i] for i in x.trace]
+    draft=p.records[p.draft]
+    def reads_draft(step):
+        obj,_,method=(step.get("call") or "").rpartition(".")
+        if obj==draft["object"] and method=="Load":
+            return True
+        query=p.queries.get(obj,{})
+        if method!="List" or query.get("source")!=draft["object"]:
+            return False
+        match=re.fullmatch(r"\s*\["+re.escape(draft["id"])+r"\]\s*=\s*@([A-Za-z][A-Za-z0-9_]*)\s*",query.get("where",""))
+        return bool(match and step.get("inputs",{}).get(match[1])=="LaunchRef")
+    require(any(reads_draft(step) for step in traced),
+            "Read the persisted draft by its key with Load or a single-source Query bound to LaunchRef.")
     ref=p.published_key(x.draft_key,x.read("claim"))
     rows=x.read("review")
     require(ref is not None and len(rows)==1 and rows[0]["claim"]==ref and rows[0]["origin"]==ORIGIN and
@@ -304,7 +315,9 @@ def crud(p):
     for action,name in (("add","Create"),("edit","Save"),("remove","Delete")):
         r,s=op(p,"entry",action,"line",name)
         if action!="remove":
-            require(s["inputs"][widget["claim"]]==primary,"Incorrect parent key on "+action)
+            actual=s["inputs"].get(widget["claim"])
+            require(actual==primary,"Entry "+action+" maps "+widget["claim"]+" to "+str(actual)+
+                    ". Use the current draft key "+primary+" returned by the draft editor.")
             for k in ("date","category","description","amount"):
                 require(s["inputs"][widget[k]]==p.widget("entry",k),"Wrong mapping on "+action+" "+k)
         if action=="add":

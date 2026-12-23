@@ -107,11 +107,21 @@ namespace K2SmartFormsCli
                     var view=views.FirstOrDefault(v=>v.Name==refresh.Key && names.Contains(v.Name));
                     var value=refresh.Value??"";
                     var parts=value.Split(new[]{'='},2);
-                    if(view==null || (!String.IsNullOrEmpty(view.FormListParameter) &&
-                        (!flow.SmartBox || parts.Length!=2 || parts[0]!=view.FormListParameter)) ||
-                        (value.StartsWith("chart:")?!view.Charts.Any(c=>c.Name==value.Substring(6)):
-                        (view.Type!="list" || (value.Length>0 && (parts.Length!=2 || !valid(parts[1]))))))
-                        throw new CliException("Unbound refresh on "+f.Name+"/"+rule.Source);
+                    var location=f.Name+"/"+rule.Source+" refresh["+refresh.Key+"]: ";
+                    if(view==null)
+                        throw new CliException(location+"Use the exact name of an embedded View.");
+                    if(!String.IsNullOrEmpty(view.FormListParameter) &&
+                        (!flow.SmartBox || parts.Length!=2 || parts[0]!=view.FormListParameter))
+                        throw new CliException(location+"Bind the target's List parameter "+view.FormListParameter+" as "+view.FormListParameter+"=<control or #literal>.");
+                    if(value.StartsWith("chart:",StringComparison.Ordinal))
+                    {
+                        if(!view.Charts.Any(c=>c.Name==value.Substring(6)))
+                            throw new CliException(location+"Name a declared chart on the target View.");
+                    }
+                    else if(view.Type!="list")
+                        throw new CliException(location+"Use a List View for parameter or row refresh. A capture View needs a supported Load step. Use chart:<name> for a chart View.");
+                    else if(value.Length>0 && (parts.Length!=2 || !valid(parts[1])))
+                        throw new CliException(location+"Cannot bind '"+value+"'. Use parameter=hostedControl, parameter=#literal, or parameter=@selectedColumn on a list selection.");
                 }
                 CheckSmartBoxRule(f,views,rule,panels,targets,buttons,valid);
                 if(!string.IsNullOrEmpty(rule.Verb) && !System.Text.RegularExpressions.Regex.IsMatch(rule.Verb,@"\A[A-Za-z]{2,24}\z"))

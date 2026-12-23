@@ -4,7 +4,7 @@ This project-local log captures reusable evidence for improving the K2 skills th
 
 - Initialized: 2026-10-28
 - Last reviewed: 2026-12-22
-- Next learning ID: `K2L-0175`
+- Next learning ID: `K2L-0177`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -1893,3 +1893,20 @@ Reviewed the open items K2L-0005, K2L-0008, K2L-0011, K2L-0013, K2L-0113, K2L-01
 - Disposition: upstream-code-pr
 - Evidence: `package` stopped with "Unsupported artifact type: HTML5Process". K2 lists an HTML5 workflow as HTML5Process with its full name and as Workflow with its short name. Only the full name matches the package inventory.
 - Acceptance: A category holding an HTML5 workflow packages with that workflow once, and the native inventory check passes.
+
+### K2L-0175 - Name the failed View binding and accept equivalent draft reads
+
+- Owner: $k2-smartforms and $k2-builder
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: Both final Forms errors had the same source, a parameterized List refresh pointed at a capture summary. The original feedback named only the Form and rule. The new message identifies the exact View and permissible binding. The source grader expected Load even though a Query read the stored draft by its key. The revised check passed the saved Query and rejected it when the key predicate was removed.
+- Acceptance: Keep binding errors actionable, accept equivalent reads supported by the exercised workflow, and state exact accounting expectations in the benchmark handoff. Preserve original grades and require native deployment evidence separately.
+
+### K2L-0176 - Resolve the full native Query signature before deploying Forms
+
+- Owner: $k2-builder and $k2-smartforms
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: Forms Plan reported a missing revision input in the first reviewer List after all 25 application source checks passed. The Form supplies one Query input through formListParameter. The offline benchmark now checks all declared Query inputs against the available bindings.
+- Acceptance: Verify both a valid single-key Form-driven read and a two-input Query missing its second binding. Preserve submitted-revision scope. Check actual K2 metadata and execution before awarding live credit.
+- Follow-up: Glimmer's second focused repair deployed all 37 Queries, ten Forms, 36 Views and the active workflow. Two signed-in sessions established role and access evidence. The Home action did not open the expected Entry Form, including with a bounded navigation wait. Verify click navigation and direct links separately before claiming the intake journey works.

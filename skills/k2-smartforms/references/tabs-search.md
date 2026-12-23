@@ -44,6 +44,8 @@ When expected artifacts are omitted, verification defaults to every declared vie
 
 ## Search a List method with inputs
 
+Check every required input against the SmartObject method signature. A native Query can expose the same name as both a method parameter and an input property. Map both when native Plan requires them. The current Form-driven List contract binds one `formListParameter` only. Use it with a single stable scoped key or choose a supported multi-input search. For immutable review rows, bind to the selected submitted revision. Verify initial load, selection changes and the no-selection state.
+
 Use a read-only list View for a button-driven collection search. Keep return columns in properties and put the search controls in listSearch.inputs. The CLI adds the toolbar. Search runs on demand by default. For autoLoad, presets, paging and title bars use [native List options](list-experience.md). Omitting listSearch retains the normal automatic List for methods without required inputs.
 
 ```json

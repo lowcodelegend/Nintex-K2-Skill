@@ -10,7 +10,7 @@ description: Create and repair self-hosted K2 Five SmartForms Views, native rule
 Choose [layouts](../k2-builder/references/gallery.md) and [workspace defaults](../k2-builder/references/record-experience.md) for tabs, labels and toolbar uploads. Verify selection, permissions and Designer mappings.
 First run `scripts/k2forms.ps1 validate --manifest FILE`. Match pointer and keyboard filters on [interactive charts](references/dashboard-design.md). Mark informational charts. See [native translations](references/localization.md).
 
-Use [replaceable Views and native waves](../k2-builder/references/view-waves.md), [native reporting](../k2-builder/references/native-reporting.md) and [host-aware documents](../k2-builder/references/documents-and-hosts.md). Verify native UI first.
+Use [replaceable Views and native waves](../k2-builder/references/view-waves.md), [native reporting](../k2-builder/references/native-reporting.md) and [host-aware documents](../k2-builder/references/documents-and-hosts.md). Check native UI first.
 
 Reuse the project [data access manifest](../k2-builder/references/data-first.md). Bind only declared endpoints and methods. Keep ownership server-controlled.
 
@@ -18,7 +18,7 @@ Check destination rights. Hidden controls and parameters cannot authorize access
 
 For draft editors and round trips see [batch and release checks](references/batch-release.md).
 
-Apply [project defaults](references/generated-defaults.md). Prefer eligible server-load rules. Use [native role and row checks](../k2-builder/references/native-access.md) on protected operations. Include tblDebug with inherited showDebugTables on every Form and View. Use a shared app header unless embedded. Use section subtitles, conditional guidance and deliberate action placement. Run `scripts/Test-K2Runtime.ps1` for approved UI tests across skills. Reuse dedicated sessions. Support Windows authentication, approved [Edge autofill](references/saved-sign-in.md) and attended OIDC or MFA. Never ask for credentials.
+Apply [project defaults](references/generated-defaults.md). Prefer eligible server-load rules. Use [native role and row checks](../k2-builder/references/native-access.md) on protected operations. Include tblDebug with inherited showDebugTables on every Form and View. Use a shared app header unless embedded. Use section subtitles, conditional guidance and deliberate action placement. Run `scripts/Test-K2Runtime.ps1` for approved UI tests. Support Windows authentication, approved [Edge autofill](references/saved-sign-in.md) and attended OIDC or MFA. Never ask for credentials.
 
 Follow builder validation and feedback. Separate Runtime and management identities. Run `scripts/k2forms.ps1 COMMAND --manifest FILE` through `k2env.ps1 invoke` for explicit labels. Inspect and repair with the [CLI](references/cli.md) and supported APIs. Never write K2 databases.
 
@@ -26,11 +26,11 @@ Follow builder validation and feedback. Separate Runtime and management identiti
 
 For SmartBox CRUD and tasks use [panels and commands](references/smartbox-panels.md). Add the [role check](references/form-role-check.md).
 
-[Manifest example](references/manifest.md) and [design](references/design.md) index the available modes. Follow only the relevant links.
+[Manifest example](references/manifest.md) and [design](references/design.md) index the modes.
 
 - CRUD and admin forms — [fields](references/fields.md), [layout](references/form-layout.md), [validation](references/validation.md) and [lookups](references/lookups.md). Inspect live method inputs. Keep keys bound. Use controlled lookup sources for foreign keys and countries. Mirror SQL constraints on editable fields and reuse existing validation pattern GUIDs.
 - Repeating children — [master-detail](references/master-detail.md) and [rule design](references/detail-design.md). Give each child its own editable list and mapped parent key. Verify parent Create result and Read by source field or bound control FieldID, then reopen after editing a child. Use a transactional service for atomic writes.
-- [Guided journeys](references/journey.md), [tabs, Worklist and search](references/tabs-search.md). See [List tools and editors](references/list-experience.md). Keep four essential columns on mobile where practical. Prefer compact child lists, everyday search or presets, admin filters and necessary paging. Choose details, inline edits or subforms by task. Remove duplicate titles with untitledViews. Keep Read on capture Views.
+- [Guided journeys](references/journey.md), [tabs, Worklist and search](references/tabs-search.md). See [List tools and editors](references/list-experience.md). Edit simple child rows inline, larger ones in a subform. Keep four columns on mobile. Prefer compact lists, search presets, admin filters and paging. Remove duplicate titles with untitledViews. Keep Read on capture Views.
 - [Charts, metrics, trackers and registered components](references/visual-controls.md). Author custom controls in k2-smartforms-web-components. Use modern themes and explicitly selected framework assets. Check [design gates](references/design-gates.md) when composing controls.
 
 ## Deploy or change

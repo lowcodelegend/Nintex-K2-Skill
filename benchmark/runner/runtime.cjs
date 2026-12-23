@@ -269,7 +269,16 @@ async function execute(q){
  if(q.op==='tab'){await tab(q.tab);return}
  if(q.op==='switch'){
   const url=urlFor(q.page);
-  check(new URL(t.url()).pathname===url.pathname,'expected another Form');
+  try {
+   await t.waitForURL(u=>u.origin===url.origin&&u.pathname===url.pathname,
+    {timeout:12000,waitUntil:'domcontentloaded'});
+  } catch {
+   const current=new URL(t.url());
+   const active=Object.keys(ui).find(key=>ui[key]?.form&&
+    current.origin===url.origin&&current.pathname===urlFor(key).pathname);
+   throw new StepError('Expected Form '+q.page+' did not open after navigation'+
+    (active ? '; still on '+active : '; no indexed Form was active'));
+  }
   page=q.page;
   if(q.show)await tab(ui[page].tab);
   return;

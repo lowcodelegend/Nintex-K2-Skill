@@ -382,6 +382,12 @@ def guard(docs,code,stage,*,binding_errors=None):
             unknown=set(v["properties"])-props.keys()
             if unknown:
                 errors.append("Unknown properties on "+name+": "+", ".join(sorted(unknown)))
+            if source in queries and v.get("type")=="list" and v.get("defaultListMethod","List")=="List":
+                missing=query_list_inputs(v,queries[source])
+                if missing:
+                    errors.append(f"View {name} ({source}.List) is missing Query inputs: {', '.join(missing)}. "
+                                  "formListParameter binds one input only. Use a single scoped key for a Form-driven read "
+                                  "or map all required inputs with listSearch and verify the native signature.")
             # k2forms validates View types and compatible controls. The pilot
             # needs an explicit list method to verify an editable list's grants.
             if str(v.get("type","")).strip().lower()=="capture-list" and not str(v.get("defaultListMethod") or "").strip():
@@ -440,6 +446,17 @@ def guard(docs,code,stage,*,binding_errors=None):
                 or c["workflows"][0]["manifest"]!="workflow.json" or c["workflows"][0]["name"]!=wf.get("name")):
             errors.append("Wire the three project files to the matching SmartBox solution.")
     return errors
+
+
+def query_list_inputs(view,query):
+    """Return Query inputs that have no complete mapping in this List manifest."""
+    form_key=str(view.get("formListParameter") or "").casefold() if view.get("formDrivenList") else ""
+    search=view.get("listSearch") or {}
+    bindings={(str(item.get("target") or "").casefold(),str(item.get("targetType") or "property").strip().lower())
+              for item in (search.get("inputs") or []) if isinstance(item,dict)}
+    return sorted(name for name in query.get("parameters",{})
+                  if name.casefold()!=form_key and any((name.casefold(),kind) not in bindings
+                                                      for kind in ("parameter","property")))
 
 
 def diagnostics(raw,code,stage,*,locations=None,adapter_errors=None):

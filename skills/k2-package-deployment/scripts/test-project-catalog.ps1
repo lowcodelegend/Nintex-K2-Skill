@@ -7,11 +7,14 @@ $tokens=$null;$errors=$null
 $ast=[System.Management.Automation.Language.Parser]::ParseFile("$PSScriptRoot/k2package.ps1",[ref]$tokens,[ref]$errors)
 if($errors.Count){throw 'Cannot parse package entry point.'}
 foreach($name in 'Get-OptionalValue','Get-CatalogScope','Get-CategoryPath','Set-ProjectSmartObjectNames',
- 'Get-CategoryArtifacts','Get-SmartObjectDescriptor','Get-ProjectDescriptor'){
+ 'ConvertTo-WorkflowArtifacts','Get-CategoryArtifacts','Get-SmartObjectDescriptor','Get-ProjectDescriptor'){
  $function=@($ast.FindAll({param($n)$n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -ceq $name},$false))
  if($function.Count -ne 1){throw "Missing function $name."}
  . ([scriptblock]::Create($function[0].Extent.Text))
 }
+$scopes=$ast.Find({param($n)$n -is [Management.Automation.Language.AssignmentStatementAst] -and $n.Left.Extent.Text -ceq '$catalogScopes'},$true)
+if(!$scopes){throw 'Missing catalog scopes.'}
+. ([scriptblock]::Create($scopes.Extent.Text))
 function Assert-Refused([scriptblock]$Run,[string]$Expected){
  $failure=$null
  try{& $Run|Out-Null}catch{$failure=$_.Exception.Message}
