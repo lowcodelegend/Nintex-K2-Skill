@@ -56,4 +56,6 @@ For fixed categories, pair ChartClick with a Load panel and a DropDown plus Appl
 
 Use a separate read-only Reset button. Match Init and Reset to the Query's all-permitted-rows value, e.g. `RegionIn=#Any` if the Query explicitly accepts Any. Use `RegionIn=#` only for a supported blank. Test chart, keyboard, reset, focus and denied rows in Runtime.
 
+See [parent keys and summaries](form-layout.md#parent-keys-and-summaries).
+
 Run `k2forms.ps1 validate --manifest forms.json` before deploying. Live planning still needs the corresponding SmartObjects.

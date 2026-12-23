@@ -4,9 +4,17 @@
 
 Start with native Modern and check the rendered page before styling. Use one visible app identity and a short page title when it adds context. Check the actual header, View instance titles and labels together. On a role landing page, put the primary action next to the list it acts on. Open a draft from its row or keep the selected row next to its action. When a list is empty or has no selection, give the user a next step and disable actions that need a record.
 
+Verify the primary action from the signed-in role landing page. Click the real control and confirm the expected Form and its first usable field. Opening the destination directly verifies access and rendering. Test the click separately because the navigation rule can fail even when both Forms load.
+
 Keep the selected record's reference and summary visible during edits. Favor one clear primary action for the current state. Put row actions on the row or inside a focused editor. Open the question or cancellation reason when that action is selected. Pick inline editing for short repeated changes and a subform for contained work with more fields or files. Keep technical keys in bindings and show business references. Check the long labels, empty state and action placement on desktop and phone.
 
 For charts that filter records, keep the chart, filter indicator, results and reset close together. If the results are on another tab, deliberately navigate and show what changed. Give a worklist a short visible title such as Tasks. Where the native empty message is generic, add brief page-level guidance about whose tasks appear there and where users can find completed work.
+
+## Parent keys and summaries
+
+Keep child actions in the child list or its editor. Start with native inline editing when the row fits comfortably. Use a subform when fields, attachments or validation need a larger editor. Give a persistent item editor above or below the list a specific reason, such as a split workspace where the user must compare details while browsing other rows.
+
+For a draft and child editor, bind the child List and writes to the same parent key returned by Create or Load. Use the selected child key for Save and Delete. Give the first child read a safe no-match value until a parent is available. A parameterized summary displayed as a List can refresh with the same parent key. Ordinary capture Views need a Load step. Chart Views use `chart:<name>` in refresh.
 
 ## Form view titles
 
