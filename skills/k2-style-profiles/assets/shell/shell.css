@@ -440,3 +440,24 @@ html:not(.designer) [data-k2-workspace="__CODE__"] [data-part="language"] select
   html:not(.designer) [data-k2-workspace="__CODE__"] [data-shell-header] .editor-cell[data-part="language"] { order: 3; margin-inline-start: auto !important; }
 }
 html:not(.designer) [data-k2-workspace="__CODE__"] [data-shell-header] [data-part="language"] select:is(.invalid,[aria-invalid="true"]) { border: 2px solid var(--k2sp-danger); background: var(--k2sp-danger-soft); color: var(--k2sp-text); }
+
+/* Tiles and stack: a native list drawn as cards. The row keeps its click, rules and selection. */
+html:not(.designer) [data-k2-workspace="__CODE__"] :is([data-kind="tiles"],[data-kind="stack"]) .grid-column-headers { display: none; }
+html:not(.designer) [data-k2-workspace="__CODE__"] :is([data-kind="tiles"],[data-kind="stack"]) .grid-content-table { display: block; width: 100% !important; }
+html:not(.designer) [data-k2-workspace="__CODE__"] :is([data-kind="tiles"],[data-kind="stack"]) .grid-content-table tbody { display: grid; grid-template-columns: repeat(auto-fill,minmax(250px,1fr)); gap: 12px; width: 100% !important; }
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-kind="stack"] .grid-content-table tbody { grid-template-columns: minmax(0,1fr); }
+html:not(.designer) [data-k2-workspace="__CODE__"] :is([data-kind="tiles"],[data-kind="stack"]) .grid-content-table tr:not(:has([data-col])) { display: none; }
+html:not(.designer) [data-k2-workspace="__CODE__"] :is([data-kind="tiles"],[data-kind="stack"]) .grid-content-table tr { display: flex; flex-wrap: wrap; align-content: flex-start; align-items: center; gap: 6px 12px; box-sizing: border-box; padding: 14px 16px; border: var(--line); border-top: 4px solid var(--k2sp-accent); border-radius: 12px; }
+html:not(.designer) [data-k2-workspace="__CODE__"] [data-kind="stack"] .grid-content-table tr { border-top-width: 1px; border-inline-start: 6px solid var(--k2sp-accent); min-height: 64px; }
+html:not(.designer) [data-k2-workspace="__CODE__"] :is([data-kind="tiles"],[data-kind="stack"]) .grid-content-table tr:is(.selected,[aria-selected="true"]) { background: var(--k2sp-accent-subtle) !important; outline: 2px solid var(--k2sp-accent); outline-offset: -2px; }
+html:not(.designer) [data-k2-workspace="__CODE__"] :is([data-kind="tiles"],[data-kind="stack"]) .grid-content-table tr:is(.selected,[aria-selected="true"]) td { background: transparent !important; color: inherit !important; }
+html:not(.designer) [data-k2-workspace="__CODE__"] :is([data-kind="tiles"],[data-kind="stack"]) .grid-content-table tr:is(.selected,[aria-selected="true"]) td .runtime-list-item:not([data-tone] *) { color: inherit !important; }
+html:not(.designer) [data-k2-workspace="__CODE__"] :is([data-kind="tiles"],[data-kind="stack"]) td:not(.hidden,[data-gone]) { display: block; border: 0 !important; padding: 0 !important; height: auto; width: auto !important; }
+html:not(.designer) [data-k2-workspace="__CODE__"] :is([data-kind="tiles"],[data-kind="stack"]) td.hidden { display: none !important; }
+html:not(.designer) [data-k2-workspace="__CODE__"] :is([data-kind="tiles"],[data-kind="stack"]) td:is(__WIDE__) { flex: 0 0 100%; order: -1; }
+html:not(.designer) [data-k2-workspace="__CODE__"] :is([data-kind="tiles"],[data-kind="stack"]) td:is(__WIDE__) .runtime-list-item { font-size: 16px; font-weight: 700; }
+html:not(.designer) [data-k2-workspace="__CODE__"] :is([data-kind="tiles"],[data-kind="stack"]) td[data-label]:not([data-tone],[data-col="__KEY__"],:is(__WIDE__)) { display: flex !important; align-items: baseline; gap: 5px; }
+html:not(.designer) [data-k2-workspace="__CODE__"] :is([data-kind="tiles"],[data-kind="stack"]) td[data-label]:not([data-tone],[data-col="__KEY__"],:is(__WIDE__)):has(.runtime-list-item:not(:empty))::before { content: attr(data-label); color: var(--k2sp-muted); font-size: 13px; white-space: nowrap; }
+html:not(.designer) [data-k2-workspace="__CODE__"] :is([data-kind="tiles"],[data-kind="stack"]) :is(.grid-content-cell,.grid-content-cell-wrapper,.runtime-list-item) { min-height: 0; margin: 0; padding: 0; overflow: visible !important; }
+html:not(.designer) [data-k2-workspace="__CODE__"] :is([data-kind="tiles"],[data-kind="stack"]) :is(.grid-body,.grid-body-content,.grid-body-content-wrapper) { height: auto !important; max-height: none; overflow: visible !important; }
+html:not(.designer) [data-k2-workspace="__CODE__"] :is([data-kind="tiles"],[data-kind="stack"]) td[data-tone]:not([data-tone="none"]) .runtime-list-item { margin-inline-start: 0; padding: 3px 11px; }

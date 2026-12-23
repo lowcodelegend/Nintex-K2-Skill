@@ -14,7 +14,7 @@ Defaults come from forms.json. Views named as lists, charts, panels and headers 
 | width | `normal`, `wide`, or `narrow` for one reading column |
 | pages | Title and one-line intro per Form. `tabs: false` hides a tab strip that only holds the Worklist |
 | views | Per View: `kind`, `area` (queue, top, main or aside), `empty` text, `hideEmpty`, `status`. Lists also take `match` and `matrix` |
-| tones, pills | Words that need another colour, and the fields shown as status words |
+| tones, pills | Words that need another colour (`{"Blocked":"bad"}` for any column, or `{"Status":{"Blocked":"bad"}}` for one), and the fields shown as status words |
 | weights, wide, narrow | Column widths by property |
 | task | List `view` and the property with the K2 task title. A click on a row then opens the native task. For record pages add `button`, which navigates to that list's page, and `source`, a label holding the K2 task title. The shell hides the label and opens the task |
 | activity | The `what` and `note` properties of a history list |
@@ -29,6 +29,8 @@ Defaults come from forms.json. Views named as lists, charts, panels and headers 
 | tracker | Large numbered stages across the page, for someone following their own case |
 | activity | History as a timeline |
 | list, panel, chart | The native View in a card |
+| tiles | A list drawn as a grid of cards, for a catalogue, service desk or portfolio. The wide columns head each card |
+| stack | A list drawn as large one-per-row cards, for checklists and phone-first work |
 | plain | The View with no card, such as a New button. A record card puts its first quiet button in the corner |
 
 ## Layouts

@@ -120,12 +120,14 @@
 
     // The value stays in the control for K2 rules and saving. The stylesheet shows the translation over it.
     function worded() {
-      if (!options.text[culture().slice(0, 2)]) return;
+      var words = options.text[culture().slice(0, 2)];
       form.querySelectorAll('.runtime-list-item, [class*="DataLabel"]').forEach(function (el) {
         if (el.children.length) return;
         var cell = el.closest("td[data-col]");
         if (cell && options.verbatim.indexOf(cell.dataset.col) >= 0) return;
-        var value = el.textContent.trim(), shown = say(value);
+        var value = el.textContent.trim(), shown = words ? say(value) : value;
+        // Computed decimals arrive padded (15.000000000). Two-decimal amounts are left alone.
+        if (/^-?\d+\.\d*?0{3,}$/.test(shown)) shown = String(Number(shown));
         if (shown === value) { if (el.dataset.say) delete el.dataset.say; return; }
         if (el.dataset.say === shown) return;
         delete el.dataset.say;
@@ -167,7 +169,9 @@
     }
 
     function tone(property, value) {
-      var custom = options.tones[property] && options.tones[property][value];
+      // A colour may be set for one column, or for a word in whichever column shows it.
+      var everywhere = options.tones[value];
+      var custom = (options.tones[property] && options.tones[property][value]) || (typeof everywhere === "string" && everywhere);
       if (custom) return custom;
       if (/^(0|)$/.test(value)) return "quiet";
       if (/overdue|late|missed|reject|fail|alerted/i.test(value)) return "bad";
@@ -180,8 +184,11 @@
     function list(grid, spec, view) {
       var heads = Array.from(grid.querySelectorAll(".grid-column-header-table tr:first-child > td"));
       var visible = heads.map(function (td) { return text(td.querySelector(".grid-column-header-text")); });
-      // Translated headings match no caption, so a column is then known by its position.
-      var names = visible.map(function (caption, i) { return spec.columns[caption] || (visible.length === spec.order.length && spec.order[i]) || ""; });
+      // A translated heading is matched by its translation. Failing that, a column is known by its position,
+      // which is only right when the list names its columns in the order Runtime draws them.
+      var translated = {};
+      Object.keys(spec.columns).forEach(function (caption) { translated[say(caption)] = spec.columns[caption]; });
+      var names = visible.map(function (caption, i) { return spec.columns[caption] || translated[caption] || (visible.length === spec.order.length && spec.order[i]) || ""; });
       var weights = names.map(function (n, i) {
         return heads[i].classList.contains("hidden") ? 0 : options.weights[n] || (options.wide.indexOf(n) >= 0 ? 30 : options.narrow.indexOf(n) >= 0 ? 10 : 15);
       });

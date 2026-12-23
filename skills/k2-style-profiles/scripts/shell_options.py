@@ -8,7 +8,7 @@ import json
 import re
 import sys
 
-KINDS = {"list", "panel", "record", "figures", "hero", "cards", "chart", "steps", "tracker", "activity", "plain"}
+KINDS = {"list", "panel", "record", "figures", "hero", "cards", "chart", "steps", "tracker", "activity", "plain", "tiles", "stack"}
 AREAS = {"queue", "top", "main", "aside"}
 CHOICES = {"nav": ("top", "side"), "density": ("normal", "compact", "roomy"), "width": ("normal", "narrow", "wide")}
 PILLS = ["Status", "TimeLeft", "Target", "AlertState", "Priority", "Risk"]
@@ -70,7 +70,7 @@ def build(forms, shell):
         listing = view.get("type") == "list"
         kind = spec.get("kind") or ("list" if listing else "cards" if view.get("metricCards") else
                                     "chart" if view.get("charts") else "panel" if cells else "plain")
-        if listing != (kind in {"list", "steps", "tracker", "activity"}):
+        if listing != (kind in {"list", "steps", "tracker", "activity", "tiles", "stack"}):
             fail(f"views.{name} cannot be shown as {kind}.")
         item = {"kind": kind, "area": spec.get("area", "main")}
         if listing:
