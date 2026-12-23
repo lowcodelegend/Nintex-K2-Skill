@@ -24,7 +24,7 @@ $datasetClasses = @("reference", "transactional", "environment", "unknown")
 $dataActions = @("auto", "include", "exclude")
 $resolutionActions = @("Default", "Deploy", "Exclude", "UseExisting")
 # @schema {"required":["schemaVersion","name","package"],"properties":{"schemaVersion":{"const":1}}}
-$script:ToolVersion = '0.3.0'
+$script:ToolVersion = '0.4.0'
 $script:SmartBoxServiceClass = 'SourceCode.SmartObjects.Services.SmartBox.SBService'
 $script:SqlServiceClass = 'SourceCode.SmartObjects.Services.SQL.SqlServerService'
 $script:SmartBoxServiceTypeGuid = [Guid]'bb835c3f-aecb-4182-9ab3-26724c3a8860'
