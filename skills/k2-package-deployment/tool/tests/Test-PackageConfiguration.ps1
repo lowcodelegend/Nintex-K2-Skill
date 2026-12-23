@@ -5,17 +5,30 @@ $tokens=$null;$errors=$null
 $ast=[Management.Automation.Language.Parser]::ParseFile((Resolve-Path -LiteralPath $scriptPath),[ref]$tokens,[ref]$errors)
 if($errors.Count){throw 'Package script does not parse.'}
 # Import only pure configuration functions; tests require no K2 snap-in/server.
-foreach($name in @('Get-OptionalValue','Get-ExplicitArtifacts','Get-ArtifactNamespace','Get-ExcludeNamespace','Get-SelectedPackageArtifacts','Write-PackageConfiguration','Assert-PackageInventory')){
+foreach($name in @('Get-OptionalValue','Get-ExplicitArtifacts','Get-ArtifactNamespace','Get-ExcludeNamespace','Get-SelectedPackageArtifacts','Write-PackageConfiguration','Assert-PackageInventory','ConvertTo-WorkflowArtifacts')){
  $function=$ast.FindAll({param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst]},$true)|Where-Object Name -eq $name
  if(@($function).Count -ne 1){throw ('Missing function '+$name)}
  . ([scriptblock]::Create($function.Extent.Text))
 }
+$types=$ast.Find({param($node) $node -is [Management.Automation.Language.AssignmentStatementAst] -and $node.Left.Extent.Text -eq '$artifactTypes'},$true)
+if(!$types){throw 'Missing artifact types.'}
+. ([scriptblock]::Create($types.Extent.Text))
 function Assert($condition,$message){if(!$condition){throw $message}}
 function AssertFailure($operation,$message){
  $caught=$false
  try{& $operation}catch{if($_.Exception.Message -notlike ('*'+$message+'*')){throw};$caught=$true}
  Assert $caught ('Expected rejection: '+$message)
 }
+$listed=@(
+ [pscustomobject]@{Type='HTML5Process';Name='APP WFs\APP.Approve';Category='R\APP WFs'},
+ [pscustomobject]@{Type='Workflow';Name='APP.Approve';Category='R\APP WFs'},
+ [pscustomobject]@{Type='Workflow';Name='APP.Classic';Category='R\APP WFs'},
+ [pscustomobject]@{Type='Workflow';Name='APP.Approve';Category='R\Other'},
+ [pscustomobject]@{Type='Form';Name='APP.Approve';Category='R\APP WFs'}
+)
+$kept=@(ConvertTo-WorkflowArtifacts $listed|ForEach-Object {$_.Type+':'+$_.Category+':'+$_.Name})
+Assert (($kept -join '|') -ceq 'Workflow:R\APP WFs:APP WFs\APP.Approve|Workflow:R\APP WFs:APP.Classic|Workflow:R\Other:APP.Approve|Form:R\APP WFs:APP.Approve') ('HTML5 workflows are not selected once by full name: '+($kept -join '|'))
+Assert (@(ConvertTo-WorkflowArtifacts @()).Count -eq 0) 'An empty category must stay empty.'
 $plan=[pscustomobject]@{
  RootCategoryPath='K2 Skills\APP.Application';Validate=$true;IncludeDependencies=$true;ExcludeTypes=@()
  Artifacts=@(

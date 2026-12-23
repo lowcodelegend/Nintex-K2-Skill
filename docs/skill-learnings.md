@@ -4,7 +4,7 @@ This project-local log captures reusable evidence for improving the K2 skills th
 
 - Initialized: 2026-10-28
 - Last reviewed: 2026-12-22
-- Next learning ID: `K2L-0152`
+- Next learning ID: `K2L-0175`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -1837,3 +1837,59 @@ Reviewed the open items K2L-0005, K2L-0008, K2L-0011, K2L-0013, K2L-0113, K2L-01
 - Disposition: upstream-code-pr
 - Evidence: A figures panel held "1. The buyer decides." and "Ready to send." beside money values. The length test alone let both show at 26px.
 - Acceptance: A value that is a sentence shows as text whatever its length. Money and counts stay large.
+
+### K2L-0168 - A translated list is matched to its columns by position, and colours land on the wrong one
+
+- Owner: $k2-style-profiles
+- Status: validated
+- Disposition: upstream-code-pr
+- Evidence: Runtime draws list columns in SmartObject property order, not the order the list names them. With translated headings the shell fell back to position and coloured a date instead of a status. The shell now matches the translated heading, which needs the headings in shell text.
+- Acceptance: Status colours and widths follow their column in every language, and the builder adds heading words to shell text by itself.
+
+### K2L-0169 - Flat tone words were silently ignored
+
+- Owner: $k2-style-profiles
+- Status: validated
+- Disposition: upstream-code-pr
+- Evidence: shell.json accepted `{"Blocked":"bad"}` but the shell only read per-column colours, so apps showed their own colours as plain. The shell now reads both forms and the reference says so.
+- Acceptance: Both forms colour the word.
+
+### K2L-0170 - Reloading sample data strands open K2 tasks
+
+- Owner: $k2-builder
+- Status: validated
+- Disposition: upstream-documentation-pr
+- Evidence: A presenter reset hid records and cancelled their launches while their workflows stayed active. K2 listed tasks no role could open. A record with a running task must move to the new run, or the workflow must be ended with it.
+- Acceptance: After a reset, every task in the K2 worklist opens for its role.
+
+### K2L-0171 - K2 Server memory grows across repeated deployments
+
+- Owner: $k2-builder
+- Status: candidate
+- Disposition: upstream-documentation-pr
+- Evidence: After many Style Profile and Form deployments the host service held 17 to 20 GB and calls failed with network or memory errors. Restarting K2 Server recovered it.
+- Acceptance: Batch guidance checks host memory between applications.
+
+### K2L-0172 - A package that deploys cleanly can still leave an application unusable
+
+- Owner: $k2-package-deployment, $k2-builder
+- Status: implemented-locally
+- Disposition: upstream-documentation-pr
+- Evidence: Moving 25 applications to another server needed role members, page and workflow permissions, SQL and its Service Instance, translations and sample rows on top of the packages. Page buttons and task links also named the source server. The skill listed some exclusions without order, method or proof. A new SQL Service Instance defaulted to impersonation and failed only at the first read.
+- Acceptance: The skill gives an inventory, an installation order, a scan for source-bound values and a rehearsal by removal and reinstall.
+
+### K2L-0173 - Translations are lost when the target has no default language
+
+- Owner: $k2-package-deployment, $k2-smartforms
+- Status: implemented-locally
+- Disposition: upstream-documentation-pr
+- Evidence: On the second server the pages deployed, then every import failed with "No matching keys found in default locale ''". K2's deployment procedure stores page texts only when a default language is set. The import accepts a key if the file carries its default-language row. Shown with disposable keys on the source server. The repaired install on the second server is not yet confirmed.
+- Acceptance: The default language is checked before deployment and import files keep the default-language rows.
+
+### K2L-0174 - The package tool refuses HTML5 workflows found in a category
+
+- Owner: $k2-package-deployment
+- Status: implemented-locally
+- Disposition: upstream-code-pr
+- Evidence: `package` stopped with "Unsupported artifact type: HTML5Process". K2 lists an HTML5 workflow as HTML5Process with its full name and as Workflow with its short name. Only the full name matches the package inventory.
+- Acceptance: A category holding an HTML5 workflow packages with that workflow once, and the native inventory check passes.

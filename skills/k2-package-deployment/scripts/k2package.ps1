@@ -327,6 +327,20 @@ function Get-ProjectDescriptor {
     return $descriptor
 }
 
+function ConvertTo-WorkflowArtifacts {
+    param([object[]]$Artifacts)
+    # K2 lists an HTML5 workflow twice: HTML5Process with the full process name and Workflow with
+    # the short name. A package needs the full name once. Classic workflows have only one entry.
+    $html = @($Artifacts | Where-Object { $_.Type -eq 'HTML5Process' })
+    foreach ($item in $Artifacts) {
+        if ($item.Type -eq 'Workflow' -and @($html | Where-Object {
+            $_.Category -eq $item.Category -and $_.Name -ne $item.Name -and $_.Name.Split('\')[-1] -eq $item.Name
+        }).Count) { continue }
+        if ($item.Type -eq 'HTML5Process') { $item.Type = 'Workflow' }
+        $item
+    }
+}
+
 function Get-CategoryArtifacts {
     param($CategoryServer, [string]$RootCategoryPath, $SmartObjectServer, [string]$CatalogScope)
     if ([string]::IsNullOrWhiteSpace($RootCategoryPath)) { return @() }
@@ -359,7 +373,7 @@ function Get-CategoryArtifacts {
         }
     }
     if ($CatalogScope -eq 'project') { Set-ProjectSmartObjectNames -Artifacts $results.ToArray() -SmartObjectServer $SmartObjectServer }
-    return @($results | Sort-Object Type, Name -Unique)
+    return @(ConvertTo-WorkflowArtifacts $results.ToArray() | Sort-Object Type, Name -Unique)
 }
 
 function Get-ExplicitArtifacts {

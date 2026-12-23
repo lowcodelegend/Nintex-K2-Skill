@@ -44,12 +44,13 @@ Treat the following as target prerequisites or separate deployment work:
 - SQL databases, schema, tables, procedures, views, constraints, and rows;
 - SharePoint lists/libraries, items, documents, fields, and content types;
 - workflow reporting history and workflow permissions;
-- role membership;
+- role membership, and Form and View permissions;
+- translated texts, enabled languages and the default language;
 - custom brokers, workflow wizards, user managers, and configuration files;
 - external web assets and components outside the supported P&D artifact/resource contract;
 - service instances, service types/brokers, environment fields, and themes that must already exist or be mapped.
 
-Roles package without members. Workflow deployment creates a new default version for new instances; running instances retain their original version. Forms and Views use the latest deployed definition.
+See [target setup](target-setup.md) for the order and the checks. Roles package without members. Workflow deployment creates a new default version for new instances; running instances retain their original version. Forms and Views use the latest deployed definition.
 
 ## Package-by-reference
 
