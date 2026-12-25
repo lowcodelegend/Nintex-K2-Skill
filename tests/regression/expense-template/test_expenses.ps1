@@ -18,12 +18,24 @@ foreach($mutation in @(
  { $case.methods.edit='Update' },{ $case.shortCode='CPR' },{ $case.report.source='Policy' },
  { $case.approvalMatrix[1].category="Unsafe'" },{ $case.approvalMatrix[1].category='meals' },
  { $case.approvalMatrix[0].financeFrom='500.01' },{ $case.approvalMatrix[1].financeFrom='-100' },
- { $case.title='a\b' },{ $case.accounting.postingDays=@(1,32) },{ $case.accounting.mode='live' },
+ { $case.title='a\b' },{ $case.requireDocument='false' },{ $case.accounting.postingDays=@(1,32) },{ $case.accounting.mode='live' },
  { $case.model.Line|Add-Member -NotePropertyName FilePath -NotePropertyValue 'no' }
 )){
  $case=$brief|ConvertTo-Json -Depth 10|ConvertFrom-Json
  . $mutation
  Assert-Rejected {& "$base/Resolve-K2SmartBoxClaims.ps1" -Brief $case}
+}
+foreach($required in $true,$false){
+ $case=$brief|ConvertTo-Json -Depth 10|ConvertFrom-Json
+ $case.requireDocument=$required
+ $d=& "$base/Resolve-K2SmartBoxClaims.ps1" -Brief $case
+ $spec=$d.spec;$matrix=$d.matrix;$code=$spec.shortCode;$methods=$spec.methods
+ . "$base/../assets/expenses/queries.ps1"
+ $made=$queries
+ foreach($name in 'TST_Preview','TST_Evaluate'){
+  $sql=($made|Where-Object name -CEQ $name).query
+  Assert-Check ($sql.Contains('[Receipt] IS NULL') -eq $required -and $sql.Contains('[Amount]<=0')) 'Receipt rule does not match requireDocument.'
+ }
 }
 $claim=[pscustomobject]@{ClaimId=2;RoundId=3;CostCentre='0001';Total='0.12';Status='Approved';Stage='Complete'}
 $lines=@(foreach($item in 1,2){

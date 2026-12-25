@@ -1,5 +1,19 @@
 # Master-detail design
 
+## Stage lines by default
+
+On every Form that creates a parent with many lines, let people add lines before the parent exists. Never ask them to save first just to obtain its key.
+
+1. Hold the lines in an editable List View. Add, edit and remove change only the browser's copy.
+2. One Form rule validates, creates the parent, passes its returned key to the list, then saves the added, changed and removed lines.
+3. Start any workflow last, after every line is saved.
+
+If people need to leave and return, add Save draft on top. It runs the same parent and line saves without starting the workflow. Reopening loads the parent, then its lines, into the same staged list. A draft is never a step required before adding lines.
+
+Declare this with `form.masterDetail`, on SQL or SmartBox. For SmartBox set the master methods to `Create`, `Save` and `Load`, and each detail's to `Create`, `Save`, `Delete` and `GetList`. `commandFlow` steps write one record from a panel and cannot save a staged list.
+
+The saves are separate calls, not one transaction. Test a line that fails after the parent is created. Keep the unsaved lines, do not start the workflow, and make a retry update the same parent. Show running totals from the staged rows as provisional and recompute them from saved rows. Test files on staged lines by reopening each one.
+
 ## Master-detail forms
 
 Model a repeated child collection with a capture/item master View and an editable `capture-list` detail View. Include the master generated key and the detail primary key in the View fields needed by K2 method mappings. Bind child controlled values to lookup SmartObjects. Put both Views on the details tab and give them user-facing titles.

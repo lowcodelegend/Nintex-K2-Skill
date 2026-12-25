@@ -2,6 +2,8 @@
 
 Use for **new, synthetic, local** projects on Windows with an authorized K2 environment, HTTPS Runtime and two dedicated test accounts. Match business intent in [discovery](composition.md). If policies, roles or data shape differ, compose with specialist skills. Use [component examples](prototype-slices.md) for a read-only register, a SmartBox coordinator or isolated smoke tests.
 
+Trials are fixed examples. What a trial lacks says nothing about SmartBox or K2. When a request does not fit, offer a [custom solution](../SKILL.md#custom-solutions) as the first choice, not the nearest trial with requirements removed.
+
 ## Choose one brief
 
 Copy one JSON file into a private work directory. Change `shortCode` (3–4 uppercase letters), `title` and the business choices. Preserve the required capabilities. Start from the business request and explain material assumptions. `Resolve-K2Trial.ps1 -Brief FILE` validates the supported combination. A trial exercises the whole preset, including its listed features.

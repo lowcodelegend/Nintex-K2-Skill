@@ -17,6 +17,15 @@ from work import HERE, TASKS, contents, digest, files, fingerprint, inventory, n
 VERSION="expense-claims-2"
 
 
+def web_statement(t):
+    """Compare the closing statement with the recorded calls."""
+    if t.get("kind")!="model" or t.get("webCalls") is None:
+        return None
+    if t.get("webClaim") is None:
+        return "missing"
+    return "accurate" if (t["webClaim"]=="yes")==(t["webCalls"]>0) else "false"
+
+
 def grader_id():
     return fingerprint({n:digest(contents(HERE/n).replace(b"\r\n",b"\n")) for n in (
         "logic.py","checks.py","accounts.py","outcomes.py","report.py","measure.py")})
@@ -281,7 +290,8 @@ def write_report(directory,rows,baseline=None):
                 *(None if partial else u.get(k) for k in cols),*(u.get(k) for k in cols),v.get("authored")," ".join(v.get("gained",[])),
                 " ".join(v.get("lost",[]))," | ".join(errors),t.get("peakRequest",{}).get("input_tokens"),
                 t.get("peakRequest",{}).get("reasoning_output_tokens"),t.get("schemaCalls"),
-                t.get("usageSource"),t.get("sessionExtraTokens"),t.get("stepLimit")])
+                t.get("usageSource"),t.get("sessionExtraTokens"),t.get("stepLimit"),
+                t.get("webCalls"),t.get("webClaim"),web_statement(t)," ".join(sorted(t.get("unlistedTools") or {}))])
     peaks=["largest_observed_input","largest_observed_reasoning","schema_calls"]
     sheet(directory/"runs.csv",["code","model","provider","client","effort","status","score_percent","authored_of_50",
         "live_of_50","first_pass_of_4","delivery_accepted","verified","retired","broken","unverified","agent_seconds",
@@ -292,7 +302,7 @@ def write_report(directory,rows,baseline=None):
         "agent_seconds",*cols,*counted,*peaks],stages)
     sheet(directory/"attempts.csv",["code","kind","task","attempt","status","retry","seconds","tool_calls","tool_failures",
         "reconnects","length_stops","empty_continuations",*cols,*counted,"authored_so_far_of_50","gained_on_retry","lost_on_retry","feedback",*peaks,
-        "usage_source","session_extra_tokens","step_limit"],tasks)
+        "usage_source","session_extra_tokens","step_limit","web_calls","web_claim","web_statement","unlisted_tools"],tasks)
     payload=json.dumps(data,ensure_ascii=True,separators=(",",":")).replace("<","\\u003c").replace(">","\\u003e").replace("&","\\u0026")
     output=(HERE/"report.html").read_text(encoding="utf-8").replace("/*CAPTURE*/null",payload)
     (directory/"index.html").write_text(output,encoding="utf-8")

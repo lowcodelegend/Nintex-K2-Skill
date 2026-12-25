@@ -4,13 +4,14 @@ Before DDL or publication apply [data-first access](../../k2-builder/references/
 
 For dashboards prefer native [Query methods in K2 5.10](https://help.nintex.com/en-US/nintexautomation/userguide/5.10/Content/Create/SmartObjects/AdvancedSmartObjectsQueryMethods.htm). Each method reads one SmartObject via its List output. Subqueries share that source. Joins and unions are unsupported. Separate metrics can use separate methods on a reporting SmartObject. For cross-object calculations assess a protected projection, a dedicated external reporting/procedure database alongside SmartBox using supported access, or SQL storage. Check caller scope before aggregation and record extra deployment dependencies. Never modify K2 system tables. Recheck limitations on upgrade independently of ADO.NET provider capabilities.
 
-SmartBox stores data inside K2 and is well suited to small, application-owned records that need ordinary CRUD with little infrastructure.
+SmartBox stores data inside K2 and suits application-owned records, including approval apps with line items, files, dashboards and history.
 
 ## Prefer SmartBox
 
 - prototypes and demonstrations;
-- small independent records or lookup lists;
-- K2-owned configuration with no external reporting requirement;
+- K2-owned records, lookup lists, policies and approval matrices;
+- parents with [staged line items](../../k2-smartforms/references/detail-design.md#stage-lines-by-default), where the app handles a partly saved set;
+- reports that count or total one object through a native Query;
 - File and Image properties;
 - environments where provisioning an application database is disproportionate.
 
@@ -22,13 +23,13 @@ Choose a stable key, a short display title, a text grouping field and separate N
 
 ## Prefer SQL Server
 
-- enforced foreign keys or master-detail relationships;
-- unique/check constraints, indexes, transactions, or deletion rules;
-- joins, views, stored procedures, resolver methods, or approval matrices;
+- foreign keys or deletion rules the database must enforce;
+- unique/check constraints, indexes, or several records saved in one transaction;
+- joins, views, stored procedures or resolver methods;
 - integration with reporting, ETL, APIs, or non-K2 systems;
 - material data volume, predictable query tuning, archival, or DBA governance.
 
-SmartObject abstraction does not make the storage choices equivalent. If a requirement crosses this boundary, stop and ask to switch to `$k2-sql-smartobjects`.
+SmartObject abstraction does not make the storage choices equivalent. A line item, approval, report or attachment alone does not cross this boundary. If a requirement does, name it, then ask to switch to `$k2-sql-smartobjects`.
 
 ## Safe evolution
 

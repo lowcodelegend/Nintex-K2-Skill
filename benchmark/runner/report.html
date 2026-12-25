@@ -176,6 +176,8 @@ function render(){
      ...(m.tasks.some(t=>t.usageSource==='steps')?['Some attempts have step counts only. Internal requests may be missing.']:[]),
      ...(m.tasks.some(t=>t.emptyContinuations>0)?['Automatic continuations after empty responses '+n(m.tasks.reduce((sum,t)=>sum+(t.emptyContinuations||0),0))]:[]),
      ...(m.usage.total_tokens==null&&m.observed.total_tokens!=null?['Partial count of '+n(m.observed.total_tokens)+' tokens']:[]),
+     ...(m.tasks.some(t=>t.webCalls!=null)?['Web calls '+n(m.tasks.reduce((sum,t)=>sum+(t.webCalls||0),0))]:[]),
+     ...(m.tasks.some(t=>t.webCalls!=null&&t.webClaim&&(t.webClaim==='yes')!==(t.webCalls>0))?['False statements about web use '+n(m.tasks.filter(t=>t.webCalls!=null&&t.webClaim&&(t.webClaim==='yes')!==(t.webCalls>0)).length)]:[]),
      'Tool calls '+n(m.toolCalls),'Tool failures '+n(m.toolFailures),'Reconnects '+n(m.reconnects),...(row.warmup?['Warm-up excluded '+dur(row.warmup.warmupSeconds)]:[])]);
  el('attempts').innerHTML=head(['Source','Task','Try','Status','Duration','Tokens','Authored','Validator feedback'])+m.tasks.map(t=>{
   const diag=t.kind==='model'?m.byTask[t.task].diagnostics[t.attempt-1]||[]:[];

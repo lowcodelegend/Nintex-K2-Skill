@@ -135,7 +135,8 @@ def rows_for(receipts):
     for r in receipts:
         m=r["client"]
         fields={k:m[k] for k in ["usage","steps","toolCalls","toolFailures","reconnects","lengthStops","emptyContinuations",
-                                "peakRequest","schemaCalls","usageSource","sessionExtraTokens","stepLimit"] if k in m}
+                                "peakRequest","schemaCalls","usageSource","sessionExtraTokens","stepLimit",
+                                "webCalls","webClaim","unlistedTools"] if k in m}
         rows.append(task("model",r["stage"],m["seconds"],r["status"],**fields))
         if r["setup"]:
             rows.append(task("runner","Workspace "+r["stage"],r["setup"]))

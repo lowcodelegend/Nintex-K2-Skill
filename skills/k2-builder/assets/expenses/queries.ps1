@@ -10,7 +10,8 @@ $group=$spec.report.group
 Add-NativeQuery ByStatus $spec.report.source "[$group], $($spec.report.aggregate)(*) AS [Claims]" "GROUP BY [$group]" @{} @($group,'Claims')
 Add-NativeQuery Cursor Line 'COALESCE(MIN([LineId]),0) AS [NextId]' 'WHERE [ClaimId]=@ClaimKey AND [LineId]>@Previous' @{ClaimKey='Number';Previous='Number'} @('NextId')
 $allowed=(@($matrix.rows|ForEach-Object {"'$($_.category)'"}) -join ',')
-$bad="[Amount] IS NULL OR [Amount]<=0 OR [Receipt] IS NULL OR [Description] IS NULL OR [Description]='' OR [Category] IS NULL OR [Category] NOT IN ($allowed) OR [ExpenseDate] IS NULL OR [ExpenseDate]>GETDATE() OR [ExpenseDate]<DATEADD(month,-6,CAST(GETDATE() AS DATE))"
+$noReceipt=if($spec.requireDocument){'[Receipt] IS NULL OR '}else{''}
+$bad="[Amount] IS NULL OR [Amount]<=0 OR $noReceipt[Description] IS NULL OR [Description]='' OR [Category] IS NULL OR [Category] NOT IN ($allowed) OR [ExpenseDate] IS NULL OR [ExpenseDate]>GETDATE() OR [ExpenseDate]<DATEADD(month,-6,CAST(GETDATE() AS DATE))"
 $valid="COUNT(*) BETWEEN 1 AND 100 AND SUM(CASE WHEN $bad THEN 1 ELSE 0 END)=0"
 $money='COALESCE(SUM([Amount]),0)'
 Add-NativeQuery Preview Line "COUNT(*) AS [Items], $money AS [Total], CASE WHEN $valid THEN 'Ready' ELSE 'Check items' END AS [Checks]" 'WHERE [ClaimId]=@ClaimKey' @{ClaimKey='Number'} @('Items','Total','Checks')

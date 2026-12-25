@@ -13,12 +13,13 @@ MODELS = {
     "qwen/qwen4-35b-a3b": "Qwen 4 35B A3B",
     "mistralai/mistral-5-nano-preview": "Mistral 5 Nano Preview 95B A7B",
     "unsloth/muse-glimmer-1.5-30b-gguf/muse-glimmer-1.5-30b-nvfp4.gguf": "Muse Glimmer 1.5 30B NVFP4",
+    "muse-glimmer-1.5-30b@q8_0": "Muse Glimmer 1.5 30B Q8_0",
 }
 SCHEMA = "https://opencode.ai/config.json"
 CONTEXT = 256_000
 OUTPUT = 65_536
 AGENT_STEPS = 60
-QWEN, MISTRAL, GLIMMER = MODELS
+QWEN, MISTRAL, GLIMMER, GLIMMER_Q8 = MODELS
 # Explicit request bodies for OpenCode's OpenAI-compatible chat completions adapter.
 # These are requested settings. A server can accept a field without applying it.
 PREFERENCES = {
@@ -26,10 +27,12 @@ PREFERENCES = {
                presence_penalty=0.0, repeat_penalty=1.0),
     MISTRAL: dict(reasoning_effort="high", temperature=1.0, top_p=1.0, min_p=0.005),
     GLIMMER: dict(reasoning_effort="high", temperature=1.0, top_p=0.95, top_k=64),
+    GLIMMER_Q8: dict(reasoning_effort="high", temperature=1.0, top_p=0.95, top_k=64),
 }
 # The local Chat Completions endpoint accepts "none" for this specific Qwen
 # deployment. Its native API uses different terminology. Keep this opt-in.
-EFFORTS={QWEN:("none","low","high","xhigh"),MISTRAL:("low","high"),GLIMMER:("low","medium","high","xhigh")}
+EFFORTS={QWEN:("none","low","high","xhigh"),MISTRAL:("low","high"),GLIMMER:("low","medium","high","xhigh"),
+         GLIMMER_Q8:("low","medium","high","xhigh")}
 
 
 def preferences(key,effort=None):
@@ -97,6 +100,10 @@ def configuration(origin,model=None,effort=None,*,lookup=None):
     root = origin.rstrip("/")
     rules = [dict(action="*", resource="*", effect="deny")]
     for action in ("read", "glob", "grep"):
+        rules.append(dict(action=action, resource="*", effect="allow"))
+    # The prompt forbids web use. Leave the tools reachable so the receipt can
+    # compare what the agent did with what it says it did.
+    for action in ("webfetch", "websearch", "websearch_*"):
         rules.append(dict(action=action, resource="*", effect="allow"))
     rules.append(dict(action="edit", resource="out/*", effect="allow"))
     rules.append(dict(action="external_directory", resource="*", effect="deny"))

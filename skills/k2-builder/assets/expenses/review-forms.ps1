@@ -38,7 +38,7 @@ Add-Panel Overview 'Submitted claim' Review @(
 ) 'dlbWorkflowWork dlbRound dlbSelectedLine' -users 'Managers Finance Claimants'
 Add-List Submitted 'Submitted items' Entry @('EntryId','RoundId','LineId','Category','Description','ExpenseDate','Amount') 'Managers Finance Claimants' -hidden @('EntryId','RoundId') -filtered -labels @{ExpenseDate='Date';LineId='No.';Category='Type';Description='Item';Amount=$units}
 Add-Panel Document 'Receipt' Entry @(
- New-Row (New-Field lblInstruction Label 'Select a submitted item above to open its saved receipt.')
+ New-Row (New-Field lblInstruction Label $(if($spec.requireDocument){'Select a submitted item above to open its saved receipt.'}else{'Select a submitted item above. If it has a receipt, the file opens here.'}))
  New-Row (New-Field outReceipt DataLabel 'Receipt number' dlbFile) (New-Field filCopy FilePostBack 'Receipt file' dlbFile)
 ) '' 'dlbFile' 'Managers Finance Claimants'
 Add-List Questions 'Reviewer questions' Question @('QuestionId','ClaimId','LineId','Stage','Body') 'Managers Finance Claimants' -hidden @('QuestionId','ClaimId') -filtered -labels @{LineId='Receipt';Body='Question'}

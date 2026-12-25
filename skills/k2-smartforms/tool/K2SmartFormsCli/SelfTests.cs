@@ -1434,6 +1434,17 @@ namespace K2SmartFormsCli
                 new PanelRow{Cells=new List<PanelControl>{select,apply,reset}}}};
             filter.Responsive=true;
             RuntimeState.ValidatePanel(filter);
+            var single=new PanelControl{Name="btnAlone",Kind="Button",Label="Alone"};
+            filter.CommandPanel.Rows.Add(new PanelRow{Cells=new List<PanelControl>{single}});
+            var composed=XDocument.Parse(RuntimeState.ComposePanel(
+                "<SourceCode.Forms><Views><View ID='v'><Controls><Control ID='c' Type='Column'><Name>c</Name><Properties/></Control></Controls>"+
+                "<Canvas><Sections><Section Type='Body'><Control ID='t'><Columns><Column ID='c' Size='100%'/></Columns><Rows/></Control></Section></Sections></Canvas>"+
+                "<Events/></View></Views></SourceCode.Forms>",filter,false));
+            Func<string,string> edge=name=>ReadButtonCellAlignment(composed,(string)composed.Descendants("Control")
+                .Single(c=>(string)c.Element("Name")==name && (string)c.Attribute("Type")=="Button").Attribute("ID"));
+            Assert(edge("btnReset")==FormActionAlignment.Right,"a button in the last panel column ends at the right edge");
+            Assert(edge("btnApply")==null && edge("btnAlone")==null,"other panel buttons keep their native alignment");
+            filter.CommandPanel.Rows.RemoveAt(1);
             filter.Methods.Add("Load");
             AssertThrows(()=>RuntimeState.ValidatePanel(filter),"Set methods=[]");
             filter.Methods.Clear();

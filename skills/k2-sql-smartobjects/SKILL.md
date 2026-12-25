@@ -14,7 +14,7 @@ Start new models with [data-first access](../k2-builder/references/data-first.md
 For new apps requiring business roles default to [K2-managed access](../k2-builder/references/native-access.md). Bind Caller to ConnectedUserFQN and enforce ownership separately. For live roles on new dedicated SQL services see [native role methods](references/native-role-methods.md).
 
 
-Use SQL for relational integrity, reports and procedures. Simple K2-owned CRUD may use SmartBox. Resolve the builder profile and follow project feedback instructions. Keep SQL deployment, K2 authentication and broker runtime permissions separate. Never change a K2 system database.
+Use SQL for enforced relations, transactions, joins and procedures. Else prefer SmartBox. Resolve the builder profile and follow project feedback instructions. Keep SQL deployment, K2 authentication and broker runtime permissions separate. Never change a K2 system database.
 
 ## Model
 

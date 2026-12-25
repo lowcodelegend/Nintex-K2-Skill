@@ -7,7 +7,15 @@ Apply these contracts before invoking any mutating specialist command.
 
 ## Artifact graph
 
-Select the data backend before creating specialist manifests. Ask whether to use native SmartBox or SQL Server whenever the request says only SmartObject/data model. Use SmartBox for simple K2-owned CRUD and SQL for relational integrity, procedures, reporting, approval matrices, integration, or material scale.
+Select the data backend before creating specialist manifests. Ask whether to use native SmartBox or SQL Server whenever the request says only SmartObject/data model. Start with SmartBox. It supports parent and child records, optional or required files, approval matrices, drafts, history, comments, dashboards and single-object reports through native Queries, Forms and workflow.
+
+Choose SQL when the app needs one of these:
+
+- several records saved in one transaction, or enforced foreign keys and unique rules
+- joins or reports across objects, or stored procedures
+- large volumes, tuning, or direct access by other systems
+
+An approval, a report, an attachment or a line item does not by itself need SQL. Name the requirement that decides it, and tell the user what SmartBox would leave to the app, such as cleaning up after a partly saved parent and its lines.
 
 Use the dependency direction `data storage/SmartObjects in <root>\Data → views → forms → workflow → form integration rules`. SQL adds database objects and a Service Instance before its generated SmartObjects; SmartBox uses the installed native Service Instance. Deploy and verify in that order. Cleanup, when authorized, runs in reverse order.
 

@@ -53,9 +53,11 @@ The v2 protocol includes generated CLI manifest schemas for optional lookup. The
 
 Add `--schema-lookup` to `run` to give either agent a read-only field lookup. The runner checks all six CLI contracts before starting. It omits the full schema files from that agent's workspace to avoid duplicate reads. Pass a CLI name and optionally group related fields within the installed tool's limit (currently eight paths, 200 characters). For example, `{"cli":"k2forms","at":"PanelControl.kind,PanelControl.style"}`. The tool cannot read project files or call K2. File handoffs and runs without the flag include searchable schemas. Use the same setting for every participant.
 
-The local runner checks the active context and warms one model before timing. All three use a 256,000-token client window, a maximum output of 65,536 per response, up to 60 OpenCode steps per attempt and the same two-hour total authoring budget as Codex. Keep the server context at least 256,000. Run one model at a time.
+The local runner checks the active context and warms one model before timing. All of them use a 256,000-token client window, a maximum output of 65,536 per response, up to 60 OpenCode steps per attempt and the same two-hour total authoring budget as Codex. Keep the server context at least 256,000. Run one model at a time.
 
-After a clean OpenCode exit at exactly 60 finished tool rounds, the runner checks the saved files and reports `step_limit`. Any remaining correction can finish the task. This gives no extra time or attempts. A truncated generation can add a separate event. An unfinished final turn cannot authorize deployment. A crash, timeout, unexpected tool or malformed stream still interrupts the run.
+After a clean OpenCode exit at exactly 60 finished tool rounds, the runner checks the saved files and reports `step_limit`. Any remaining correction can finish the task. This gives no extra time or attempts. A truncated generation can add a separate event. An unfinished final turn cannot authorize deployment. A crash, timeout or malformed stream still interrupts the run, as does an unlisted tool that completes. A refused call is recorded as a tool failure and the attempt continues.
+
+The prompt tells agents not to use the web and to close with `Web used: yes` or `Web used: no`. OpenCode can still reach any web tools configured on the machine. Web use does not stop a run or change its score. The attempts export lists `web_calls`, `web_claim` and `web_statement` (accurate, false or missing), and the report counts false statements. Check these before comparing models. Codex runs have web search turned off.
 
 Keep just the requested JSON files in `out/`. The runner reports misnamed files and extra text notes, including temporary copies, for correction. It excludes them from native validation and blocks acceptance until they are removed. Executables, links and changes outside `out/` still interrupt the attempt.
 
@@ -63,7 +65,8 @@ Keep just the requested JSON files in `out/`. The runner reports misnamed files 
 |---|---|---|
 | Qwen 4 35B A3B | `qwen/qwen4-35b-a3b` | high, temperature 1, top-p 0.95, top-k 20 |
 | Mistral 5 Nano Preview 95B A7B | `mistralai/mistral-5-nano-preview` | high, temperature 1, top-p 1, min-p 0.005 |
-| Muse Glimmer 1.5 30B | `unsloth/muse-glimmer-1.5-30b-gguf/muse-glimmer-1.5-30b-nvfp4.gguf` | high, temperature 1, top-p 0.95, top-k 64 |
+| Muse Glimmer 1.5 30B NVFP4 | `unsloth/muse-glimmer-1.5-30b-gguf/muse-glimmer-1.5-30b-nvfp4.gguf` | high, temperature 1, top-p 0.95, top-k 64 |
+| Muse Glimmer 1.5 30B Q8_0 | `muse-glimmer-1.5-30b@q8_0` | high, temperature 1, top-p 0.95, top-k 64 |
 
 For an isolated Qwen diagnostic, try `--effort low` or `--effort none`. The local Chat Completions endpoint accepted `none` and rejected `off` in a small tool-call test. Verify compatibility on the target server before using it. Keep this diagnostic separate from comparisons.
 

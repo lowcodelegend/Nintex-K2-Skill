@@ -28,6 +28,16 @@ def opencode():
     raise ValueError("Install the OpenCode 2 CLI or use the file-based protocol.")
 
 
+def is_web(name):
+    return isinstance(name,str) and re.match(r"web(_?search|_?fetch)",name,re.I) is not None
+
+
+def web_claim(text):
+    """The agent's own closing statement. Only yes, no or None leaves this function."""
+    found=re.findall(r"web used\W{0,6}(yes|no)\b",text or "",re.I)
+    return found[-1].lower() if found else None
+
+
 def usage(part):
     """OpenCode step counters separate cached input and model reasoning from fresh input and answer."""
     if not isinstance(part, dict):
@@ -55,6 +65,9 @@ def extract_open(stream,*,step_limit=AGENT_STEPS):
     tool_rounds = 0
     settled = True
     last_reason = None
+    web = 0
+    unlisted = {}
+    claim = None
     for line in stream.splitlines():
         if not line.strip():
             continue
@@ -79,11 +92,22 @@ def extract_open(stream,*,step_limit=AGENT_STEPS):
             running, visible, called = True, False, False
         elif kind == "text" and running and isinstance(part.get("text"), str):
             visible=visible or bool(part["text"].strip())
+            claim=web_claim(part["text"]) or claim
         elif kind == "tool_use":
             called=True
             name = part.get("tool")
             if name not in {"read", "glob", "grep", "edit", "write", "apply_patch", "patch", "list", "k2schema_lookup"}:
-                errors += 1
+                # Web use breaks an instruction, not the run. A refused call changed
+                # nothing. Record both. Any other completed tool still interrupts.
+                state = part.get("state")
+                refused = isinstance(state,dict) and state.get("status")=="error"
+                label = name if isinstance(name,str) else "unknown"
+                unlisted[label] = unlisted.get(label,0)+1
+                web += int(is_web(name))
+                if refused:
+                    failures += 1
+                elif not is_web(name) or not isinstance(state,dict) or state.get("status")!="completed":
+                    errors += 1
                 continue
             tools[name] = tools.get(name, 0) + 1
             state = part.get("state")
@@ -119,6 +143,7 @@ def extract_open(stream,*,step_limit=AGENT_STEPS):
     meta = dict(usage=counts, tools=tools, toolFailures=failures, reconnects=retries,
                 peakRequest=peaks,schemaCalls=tools.get("k2schema_lookup",0),
                 completedTurns=stops, failedEvents=errors, unparsedLines=invalid,
+                webCalls=web, webClaim=claim, unlistedTools=unlisted,
                 steps=len(steps), lengthStops=truncated,emptyContinuations=continuations)
     # A normal client exit after exactly the configured tool rounds can end
     # without a text stop. A length continuation adds an event, not a tool round.
@@ -256,7 +281,8 @@ def extract_cloud(stream):
             failed += 1
     usage = {k: sum(x[k] for x in turns) for k in REPORTED if turns and all(k in x for x in turns)}
     metrics = dict(usage=usage, tools=counts, toolFailures=failed_tools, reconnects=reconnects,
-                   schemaCalls=schema_calls,
+                   schemaCalls=schema_calls, webCalls=counts.get("web_search",0),
+                   webClaim=web_claim(messages[-1]) if messages else None, unlistedTools={},
                    completedTurns=completed, failedEvents=failed, unparsedLines=invalid)
     if completed != 1 or failed or invalid or not messages:
         return False, metrics
@@ -314,4 +340,5 @@ def invoke(work, request, provider, model, timeout, effort="medium",*,lookup=Non
                 reconnects=counters.get("reconnects"), lengthStops=counters.get("lengthStops"),
                 emptyContinuations=counters.get("emptyContinuations"),
                 unparsedLines=counters.get("unparsedLines"), failedEvents=counters.get("failedEvents"),
-                tools=counters.get("tools"))
+                tools=counters.get("tools"), webCalls=counters.get("webCalls"),
+                webClaim=counters.get("webClaim"), unlistedTools=counters.get("unlistedTools"))

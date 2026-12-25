@@ -3,8 +3,8 @@
 This project-local log captures reusable evidence for improving the K2 skills that created or maintained this solution. It is a handoff queue, not authorization to edit installed skills.
 
 - Initialized: 2026-10-28
-- Last reviewed: 2026-12-22
-- Next learning ID: `K2L-0179`
+- Last reviewed: 2026-12-25
+- Next learning ID: `K2L-0184`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -1926,3 +1926,55 @@ Reviewed the open items K2L-0005, K2L-0008, K2L-0011, K2L-0013, K2L-0113, K2L-01
 - Disposition: local-commit
 - Evidence: UpdateOrAddProcUserPermissions and UpdateProcGroupPermissions both returned True for Everyone, yet starting failed with error 24408. K2 had stored a user, or a group with the default label. UpdateGroupPermissions stored plain Everyone, as on K2's own workflows, and starting worked. A leftover user entry named Everyone blocks the group entry.
 - Acceptance: Read the group back and prove Start with a user who has no other right. Rights on other workflows stay unchanged.
+
+### K2L-0179 - Record web use and refused tools without ending a benchmark run
+
+- Owner: $k2-builder
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: Run XGQA (Muse Glimmer 1.5 30B Q8_0, suite 1.15.0, OpenCode 2.6.6) called opencode_worktree_remove early in the delivery task. OpenCode refused it and the session finished normally, but the runner marked the attempt failed and never validated the files. The session also connected to a websearch MCP server from the user's home OpenCode configuration.
+- Decision: The user accepts web access. The prompt forbids it and asks for a closing statement. The runner compares that statement with the recorded calls. A refused call counts as a tool failure. An unlisted tool that completes still interrupts, except web tools.
+- Acceptance: Tests cover accurate, false and missing statements, a refused tool and a completed shell call. The next full run shows web_calls, web_claim and web_statement in the attempts export.
+
+### K2L-0180 - Test an always-review category only when the claim contains it
+
+- Owner: $k2-workflows
+- Status: observed
+- Disposition: undecided
+- Evidence: Run XGQA checked the Equipment policy's FinanceAlways flag before checking for Equipment lines. Every claim reached Finance, including Travel at 499.99. Structural validation passed. Only the offline workflow exercise (C2 and C3) found it.
+- Acceptance: Workflow guidance shows the line-count test before an always-review flag. A claim below every limit without that category stays with the manager, and one with it goes to Finance.
+
+### K2L-0181 - Align buttons in a right-hand column with the right edge
+
+- Owner: $k2-smartforms
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: The user reported left-aligned buttons in right-hand table columns as jarring, because they start in the centre-right of the page. Guidance covered journey footers only. commandPanel built equal columns with no cell alignment.
+- Change: commandPanel right-aligns a button in the last of several cells through the native cell style. form-layout.md covers other tables, middle cells, lone buttons and list action columns. Deployed Views change only when regenerated.
+- Acceptance: The self-test proves right alignment for the last-cell button and no change for others. Still to do: check a deployed panel at 1440 and 390 pixels, with and without the shell, and right to left.
+
+### K2L-0182 - Stage lines on every one-to-many initiation Form
+
+- Owner: $k2-smartforms and $k2-builder
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: Run XGQA made users create a draft to get a parent key before adding lines. The staged masterDetail pattern was documented, but the SmartBox panel guidance never mentioned it. A SmartBox masterDetail manifest passed offline validation alone and beside commandFlow.
+- Decision: The user wants lines staged on every such Form, with Save draft added on top where warranted.
+- Acceptance: Guidance states one default and the SmartBox pages link to it. Still to do on a live SmartBox Form: create, reopen, edit and remove lines, a failed line and retry, and files. The benchmark locators and checks still expect a create-draft button and single-line controls.
+
+### K2L-0183 - Keep the limits of an example separate from the limits of SmartBox
+
+- Owner: $k2-builder, $k2-smartbox-smartobjects and $k2-sql-smartobjects
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: A small model offered a user only the SQL expense trial or the SmartBox pilot. It said SmartBox needs a receipt on every line and has no dashboard, reports or worklist. The pilot rejected requireDocument=false although its guide called the field a Boolean. Three pages sent approvals, reports or parent and child records to SQL.
+- Change: Pages now offer a custom app when no example fits and reserve SQL for transactions, enforced relationships, joins, volume and direct access. The pilot accepts optional receipts in its line check, entry rules and wording.
+- Acceptance: With receipts required, generated files match the previous version apart from unordered keys. Both settings pass offline Forms, data and workflow validation. Still to do: submit a line without a receipt on a live server and confirm the workflow copies the empty file, and move the pilot itself to staged lines (K2L-0182).
+
+## Review history - 2026-12-25 Staged lines, button edges and example limits
+
+Reviewed K2L-0179 through K2L-0183 for release 1.16.0. Earlier open items had no new evidence and were not rechecked.
+
+1. **Local commit for $k2-smartforms.** K2L-0181 and K2L-0182 need one live SmartBox Form with staged lines. Check create, reopen, edit, remove, a failed line, files and button edges at 1440 and 390 pixels.
+2. **Local commit for $k2-builder.** K2L-0182 and K2L-0183. Move the SmartBox pilot to staged lines, submit one line without a receipt live, and let the benchmark accept staged entry Forms.
+3. **Local commit for $k2-workflows.** K2L-0180. Show the line-count test before an always-review rule in the workflow guidance.

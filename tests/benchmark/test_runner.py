@@ -524,6 +524,29 @@ class Contract(unittest.TestCase):
                         turn+[start,dict(type="tool_use",part=dict(tool="shell",state=dict(status="completed"))),done]):
             self.assertFalse(test(invalid))
 
+    def test_web_use_is_recorded_and_compared_with_the_closing_statement(self):
+        import report
+        def call(name,status):
+            return {"type":"tool_use","part":{"tool":name,"state":{"status":status}}}
+        def run(final,*calls):
+            events=[{"type":"step_start"},*calls,{"type":"text","part":{"text":final}},
+                    {"type":"step_finish","part":{"reason":"stop"}}]
+            ok,meta=clients.extract_open(b"\n".join(json.dumps(e).encode() for e in events))
+            return ok,meta,report.web_statement(dict(kind="model",**meta))
+        used=call("websearch_search","completed")
+        self.assertEqual(run("Done.\nWeb used: no")[2],"accurate")
+        self.assertEqual(run("Done.\n**Web used:** yes, one lookup",used)[2],"accurate")
+        ok,meta,verdict=run("Done. Web used: no",used)
+        self.assertEqual((ok,meta["webCalls"],verdict),(True,1,"false"))
+        self.assertEqual(run("Web used: no",call("webfetch","error"))[2],"false")
+        self.assertEqual(run("Done.",used)[2],"missing")
+        ok,meta,_=run("Web used: no",call("opencode_worktree_remove","error"))
+        self.assertEqual((ok,meta["toolFailures"],meta["unlistedTools"]),(True,1,{"opencode_worktree_remove":1}))
+        self.assertFalse(run("Web used: no",call("shell","completed"))[0])
+        self.assertIsNone(report.web_statement(dict(kind="model")))
+        for text in (work.task_prompt("TRX","forms",first_attempt=True),work.task_prompt("TRX","forms",["Check it."])):
+            self.assertIn("Do not use the web",text)
+
     def test_only_silent_open_stops_can_resume(self):
         start={"type":"step_start"}
         end={"type":"step_finish","part":{"reason":"stop"}}

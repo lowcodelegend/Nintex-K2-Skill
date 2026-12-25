@@ -35,8 +35,8 @@ Assert-Map $Brief.model.Claim @{ClaimId='AutoNumber';Purpose='Text';CostCentre='
 Assert-Map $Brief.model.Line @{LineId='AutoNumber';ClaimId='Number';ExpenseDate='Date';Category='Text';Description='Text';Amount='Decimal';Receipt='File'} Line
 Assert-Map $Brief.model.Policy @{Category='Text';FinanceFrom='Decimal';Reason='Text'} Policy
 Assert-Map $Brief.model.Review @{ClaimId='Number';ProcessId='Number';Stage='Text';Status='Text';Total='Decimal';NeedsFinance='YesNo'} Review
-if($Brief.currency -isnot [string] -or $Brief.currency -cnotmatch '\A[A-Z]{3}\z' -or $Brief.requireDocument -isnot [bool] -or !$Brief.requireDocument){
- throw 'Use a three-letter currency code and enable mandatory receipts for the SmartBox pilot.'
+if($Brief.currency -isnot [string] -or $Brief.currency -cnotmatch '\A[A-Z]{3}\z' -or $Brief.requireDocument -isnot [bool]){
+ throw 'Use a three-letter currency code and a Boolean requireDocument.'
 }
 $matrix=& "$PSScriptRoot/Get-K2ExpenseMatrix.ps1" -Brief $Brief
 if(!$matrix){throw 'Enter an approval matrix.'}

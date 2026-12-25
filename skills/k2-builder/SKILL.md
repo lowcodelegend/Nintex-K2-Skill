@@ -13,7 +13,7 @@ Use [discovery](references/composition.md) for material gaps. In an interactive 
 
 ## Patterns
 
-- [Two-account SmartBox expenses](references/smartbox-expenses.md), [register, SQL expenses or investigation trials](references/benchmarks.md), or [Meridian](references/meridian.md). Adapt briefs. Test installed releases.
+- Examples, not limits. If none fits, build a custom app. [Two-account SmartBox expenses](references/smartbox-expenses.md), [register, SQL expenses or investigation trials](references/benchmarks.md), or [Meridian](references/meridian.md).
 - [SQL service desk](references/service-case.md) includes intake, worklist, Gantt and workflow. `scripts/new-service-case.ps1` supports Deploy or Generate, edit and Apply. Exercise writes records and completes two tasks. [Cleanup](references/case-operations.md).
 - [Quotations](references/quotation.md) for lookups and totals, [baskets](references/quote-basket.md) for multi-line pricing and replay, [claims](references/claims.md) for quarantine and dispatch recovery.
 - [Review cycles](references/review-cycle.md) for returns and handoffs. [Adaptive access](references/adaptive-access.md) for changing roles.
@@ -37,4 +37,4 @@ SmartBox [method access](references/smartbox-methods.md) links to specialist gui
 4. Use the SmartForms browser runner. Reconnect first, then integrated authentication, approved [Edge autofill](../k2-smartforms/references/saved-sign-in.md) or attended OIDC/MFA. Stop on rejection. Verify identity and Start rights before writes. Test automatically and reconcile failures before retrying. Check stored data. Record versions in the [ledger](assets/deployment-ledger.template.json). Report [entry points, evidence and limits](references/deployment-handoff.md).
 5. For authorized removal use `cleanup -Manifest FILE -Confirm` in reverse dependency order. Preserve shared assets, reservation and database unless explicitly retiring them. `-DropDatabase` needs data-loss authorization. Use supported APIs. Never write to K2 system tables.
 
-For verbose commands pipe success output through `& ./scripts/summarize-k2.ps1 -Log NEW_LOCAL_FILE`. Keep logs private and diagnostic streams separate. Inspect failures and IDs in the full log.
+For verbose commands pipe output through `& ./scripts/summarize-k2.ps1 -Log NEW_LOCAL_FILE`. Keep logs private and diagnostic streams separate. Inspect failures and IDs in the full log.

@@ -275,6 +275,13 @@ namespace K2SmartFormsCli
                         host.Add(new XElement("Control",A("ID",label)));
                     }
                     host.Add(PanelElement(v,cell));
+                    // A left-aligned button in the last column starts in the middle of the page.
+                    if(cell.Kind=="Button" && row.Cells.Count>1 && cell==row.Cells.Last())
+                    {
+                        var hostId=(string)host.Attribute("ID");
+                        controls.Elements("Control").Single(c=>(string)c.Attribute("ID")==hostId)
+                            .Add(FormActionAlignment.CellControl("",hostId,cell.Name+" host",FormActionAlignment.Right).Element("Styles"));
+                    }
                     cells.Add(host);
                 }
                 existing.Add(new XElement("Row",A("ID",Add(v,"Row",title+" cells")),cells));

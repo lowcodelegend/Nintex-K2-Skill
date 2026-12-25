@@ -117,6 +117,7 @@ class RequestShape(unittest.TestCase):
                     self.assertIn("write",tools[0],str(list(tools[0])))
                     self.assertIn("k2schema_lookup",tools[0],list(tools[0]))
                     self.assertNotIn("shell",tools[0])
+                    self.assertIn("webfetch",tools[0],list(tools[0]))
                     self.assertEqual(len(seen), 6)
                     self.assertEqual(lookups,[True])
                     self.assertFalse(Path(work,"private.json").exists())

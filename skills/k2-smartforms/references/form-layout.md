@@ -10,11 +10,22 @@ Keep the selected record's reference and summary visible during edits. Favor one
 
 For charts that filter records, keep the chart, filter indicator, results and reset close together. If the results are on another tab, deliberately navigate and show what changed. Give a worklist a short visible title such as Tasks. Where the native empty message is generic, add brief page-level guidance about whose tasks appear there and where users can find completed work.
 
+## Align buttons with an edge
+
+A button at the left of a right-hand column starts in the middle of the page and lines up with nothing. Give every button an edge.
+
+- In a row with several cells, right-align a button in the last cell so it ends at the panel's right edge. `commandPanel` does this for the last cell. Set the native cell alignment yourself on any other table.
+- Put Back or Cancel in the first cell, left-aligned, and the main action in the last cell. Avoid a button in a middle cell.
+- Put a lone button in its own one-cell row, left-aligned under the fields it acts on.
+- In a list, make the action column the last one, only as wide as its button, and right-align its heading and cells.
+
+Check at 1440 and 390 pixels. Every button should share an edge with the fields, the table or the panel.
+
 ## Parent keys and summaries
 
 Keep child actions in the child list or its editor. Start with native inline editing when the row fits comfortably. Use a subform when fields, attachments or validation need a larger editor. Give a persistent item editor above or below the list a specific reason, such as a split workspace where the user must compare details while browsing other rows.
 
-For a draft and child editor, bind the child List and writes to the same parent key returned by Create or Load. Use the selected child key for Save and Delete. Give the first child read a safe no-match value until a parent is available. A parameterized summary displayed as a List can refresh with the same parent key. Ordinary capture Views need a Load step. Chart Views use `chart:<name>` in refresh.
+[Stage lines by default](detail-design.md#stage-lines-by-default). For an editor on lines that are already saved, bind the child List and writes to the same parent key returned by Create or Load. Use the selected child key for Save and Delete. Give the first child read a safe no-match value until a parent is available. A parameterized summary displayed as a List can refresh with the same parent key. Ordinary capture Views need a Load step. Chart Views use `chart:<name>` in refresh.
 
 ## Form view titles
 
