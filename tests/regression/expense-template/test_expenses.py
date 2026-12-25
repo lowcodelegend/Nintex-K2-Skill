@@ -131,7 +131,7 @@ def populate(root):
         reason="Test "+str(new)
         tables["Change"].append(dict(ChangeId=new if old==150 else 155, Category="Meals", BeforeLimit=str(old), AfterLimit=str(new), Reason=reason))
         mark("matrix applied", category="Meals", before=str(old), target=str(new), reason=reason)
-    for key in ("owner identity","peer identity","empty submission blocked","missing receipt blocked","draft item removed",
+    for key in ("owner identity","peer identity","empty submission blocked","missing receipt blocked","draft item removed","submitted without a draft",
                 "no repeat submit","frozen original and question","edited item retained receipt","matrix reason required",
                 "threshold applied","pending rule retained","claimant guide","completed history","status chart and reset","keyboard filter"):
         mark(key)

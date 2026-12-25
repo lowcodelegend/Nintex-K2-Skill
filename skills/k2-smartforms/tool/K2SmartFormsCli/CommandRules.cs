@@ -67,6 +67,10 @@ namespace K2SmartFormsCli
                     {
                         if(step.Inputs!=null)referenced.UnionWith(step.Inputs.Values);
                         if(step.Outputs!=null)referenced.UnionWith(step.Outputs.Values);
+                        if(step.Transfers!=null){
+                            referenced.UnionWith(step.Transfers.Keys);
+                            referenced.UnionWith(step.Transfers.Values);
+                        }
                     }
                 }
                 var misplaced=f.HiddenVariables.Where(h=>referenced.Contains(h.Name) && !targets.Contains(h.Name))
@@ -166,6 +170,7 @@ namespace K2SmartFormsCli
         internal static void TestPanelActionValidation()
         {
             TestSmartBoxDiagnostics();
+            TestStagedLines();
             CheckPanelAction(new CommandRule{Source="Init"},"T.Home");
             CheckPanelAction(new CommandRule{Source="btnNext",Navigate="T.Next"},"T.Home");
             CheckPanelAction(new CommandRule{Source="btnOpen",ShowTab="Entry"},"T.Home");
@@ -350,7 +355,7 @@ namespace K2SmartFormsCli
                     (string)act.Attribute("Type")== (string)item.Attribute("Type") &&
                     (string)act.Attribute("InstanceID")== (string)item.Attribute("InstanceID") &&
                     (string)act.Attribute("ExecutionType")=="Synchronous" &&
-                    new[]{"Method","ViewID","ControlID","ActivityFullName","ProcessName","PanelID","Target","Url","WorkflowStripLocation","WorkflowAllocate"}.All(k=>CommandAttr(act,k)==CommandAttr(item,k)));
+                    new[]{"Method","EventID","ViewID","ControlID","ActivityFullName","ProcessName","PanelID","Target","Url","WorkflowStripLocation","WorkflowAllocate"}.All(k=>CommandAttr(act,k)==CommandAttr(item,k)));
                 if(match==null)throw new CliException("Missing ordered action on "+label+" / "+item.Attribute("Type")+" "+CommandAttr(item,"Method"));
                 index=live.IndexOf(match);
                 foreach(var part in new[]{"Parameter","Result"})
@@ -431,6 +436,8 @@ namespace K2SmartFormsCli
                 else if(!new[]{"SN","WorkId"}.All(n=>form.Elements("Parameters").Elements("Parameter").Any(p=>(string)p.Element("Name")==n)))
                     throw new CliException("Missing task parameters.");
             }
+            foreach(var lines in StagedLines(spec))
+                MasterDetailRules.DropGeneratedLists(form,references[lines.View].Instance,lines.ListMethod,verify,spec.Name+" / "+lines.View);
             FocusReads(form,events,spec,references,field,verify);
             foreach(var entry in flow.Rules)
             {
@@ -496,9 +503,27 @@ namespace K2SmartFormsCli
                 Action<XElement,string> parameter=(args,k)=>{
                     args.Add(A("TargetID",k),A("TargetName",k),A("TargetType","MethodParameter"));
                 };
+                Func<Dictionary<string,string>,XElement> transfer=sets=>{
+                    var transfers=new XElement("Parameters");
+                    foreach(var set in sets)
+                    {
+                        var target=field(set.Key);
+                        var p=input(set.Value);
+                        p.Add(A("TargetType","Control"),A("TargetID",target.Id),A("TargetInstanceID",target.Instance));
+                        transfers.Add(p);
+                    }
+                    return CommandAction("Transfer",null,new XElement("Properties",P("Location","State")),transfers);
+                };
                 if(init && flow.Task)plan.Add(CommandWorkflow(flow,"LoadProcess",field("dlbWorkflowWork")));
                 if(flow.SmartBox)
-                    foreach(var step in entry.Steps)plan.Add(SmartBoxAction(step,references[step.View],field,input));
+                    foreach(var step in entry.Steps)
+                    {
+                        if(step.Lines)plan.AddRange(LinesActions(step,references[step.View],form,input));
+                        else plan.Add(SmartBoxAction(step,references[step.View],field,input));
+                        if(step.Transfers.Count==0)continue;
+                        plan.Add(transfer(step.Transfers));
+                        plan.AddRange(ChangedPanelFlags(panels,fields,step.Transfers.Keys));
+                    }
                 if(!string.IsNullOrEmpty(entry.Verb))
                 {
                     var editor=references[flow.View];
@@ -557,18 +582,7 @@ namespace K2SmartFormsCli
                     if(fields.ContainsKey("btnConfirm") && flow.Outputs.ContainsKey("CanReview"))
                         plan.Add(CommandProperty(field("btnConfirm"),field(flow.Outputs["CanReview"]),"IsVisible"));
                 }
-                if(entry.Transfers.Count!=0)
-                {
-                    var transfers=new XElement("Parameters");
-                    foreach(var set in entry.Transfers)
-                    {
-                        var target=field(set.Key);
-                        var p=input(set.Value);
-                        p.Add(A("TargetType","Control"),A("TargetID",target.Id),A("TargetInstanceID",target.Instance));
-                        transfers.Add(p);
-                    }
-                    plan.Add(CommandAction("Transfer",null,new XElement("Properties",P("Location","State")),transfers));
-                }
+                if(entry.Transfers.Count!=0)plan.Add(transfer(entry.Transfers));
                 // SmartBox outputs and literal transfers can each change the same flag.
                 // Apply the final value once, before lists refresh or navigation changes tab.
                 var changed=entry.Transfers.Keys.AsEnumerable();

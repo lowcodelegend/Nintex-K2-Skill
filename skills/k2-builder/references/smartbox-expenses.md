@@ -4,7 +4,7 @@ Use `scripts/Invoke-K2SmartBoxClaims.ps1` for a fresh synthetic pilot with one c
 
 ## Pilot limits are not SmartBox limits
 
-This pilot is one fixed example. It has one claimant, one reviewer account, no email and a trip that is saved before its lines. Native SmartBox apps can have more users and roles, notifications, other screens and different rules. If a request needs something the pilot lacks, build a [custom solution](../SKILL.md#custom-solutions) on SmartBox. Do not drop the requirement, and do not switch to SQL for that reason. In a custom app [stage the lines](../../k2-smartforms/references/detail-design.md#stage-lines-by-default).
+This pilot is one fixed example. It has one claimant, one reviewer account and no email. Native SmartBox apps can have more users and roles, notifications, other screens and different rules. If a request needs something the pilot lacks, build a [custom solution](../SKILL.md#custom-solutions) on SmartBox. Do not drop the requirement, and do not switch to SQL for that reason. The pilot stages its expense lines, with Save draft as an option. In a custom app [do the same](../../k2-smartforms/references/detail-design.md#stage-lines-by-default).
 
 ## Brief
 

@@ -7,7 +7,7 @@ The checker reads the final submitted manifests, follows the candidate's names t
 ## A. SmartBox design
 - A1 A generated trip reference, purpose and text cost centre are persisted.
 - A2 A separately keyed line links to its trip and stores date, category, description and decimal amount.
-- A3 A numbered line stores a native File and the editor maps an actual constrained upload to it.
+- A3 A numbered line stores a native File and the editor maps an actual constrained upload to it, on a panel or in an editable list.
 - A4 Policy rows expose editable category limits, with a separate persisted change record including old and new values and reason.
 - A5 Review decisions and submitted line versions link to the same claim and retain amounts and receipt contents.
 
@@ -27,7 +27,7 @@ The checker reads the final submitted manifests, follows the candidate's names t
 
 ## D. Interaction design
 - D1 The native entry Form creates and reopens a draft, maps its returned key and keeps Save separate from Start.
-- D2 Line rules map parent and selected line keys for add, edit and removal with required fields and guidance.
+- D2 Line rules map parent and selected line keys for add, edit and removal with required fields and guidance. With staged lines, every save and submit writes the header and then the lines under its key.
 - D3 Task Forms load the workflow reference, persist a question or reply and invoke matching decisions.
 - D4 The claimant and reviewer have project-scoped worklists. The guide explains entry, receipts, submission and corrections. Unclear guidance requires review.
 - D5 A native status chart binds an authored aggregate and can filter history, with an independent keyboard selection route and read-only reset. A Query may use a blank or its opening literal. Exercise simple mapped status predicates with synthetic rows. J2 separately verifies both routes in Runtime.

@@ -94,7 +94,7 @@ namespace K2SmartFormsCli
             return ResolveEvent(owner, viewName, method);
         }
 
-        private static ResolvedViewEvent ResolveCommonOwningEvent(XDocument document, MasterDetailChildDefinition child, string viewName)
+        internal static ResolvedViewEvent ResolveCommonOwningEvent(XDocument document, MasterDetailChildDefinition child, string viewName)
         {
             var events = new[]
             {
@@ -108,7 +108,7 @@ namespace K2SmartFormsCli
             return events[0];
         }
 
-        private static ResolvedViewEvent ResolveNamedEvent(XDocument document, string ruleName, string viewName)
+        internal static ResolvedViewEvent ResolveNamedEvent(XDocument document, string ruleName, string viewName)
         {
             var matches = document.Descendants().Where(x => x.Name.LocalName == "Event" &&
                 string.Equals(ReadEventRuleName(x), ruleName, StringComparison.Ordinal)).ToList();
@@ -286,6 +286,35 @@ namespace K2SmartFormsCli
 
     internal static class MasterDetailRules
     {
+        internal static IEnumerable<MasterDetailChildDefinition> DeclaredDetails(FormDefinition form)
+        {
+            return (form.MasterDetail == null ? Enumerable.Empty<MasterDetailChildDefinition>() : form.MasterDetail.Details)
+                .Concat(RuntimeState.StagedLines(form));
+        }
+
+        // The rule a Form calls to save or load staged rows. Read from the View as K2 stores it.
+        internal static ResolvedViewEvent LineEvent(XElement view, string viewName, string foreignKey, bool save)
+        {
+            var document = new XDocument(new XElement(view));
+            return save
+                ? ResolvedMasterDetailRules.ResolveCommonOwningEvent(document,
+                    new MasterDetailChildDefinition { CreateMethod = "Create", UpdateMethod = "Save", DeleteMethod = "Delete" }, viewName)
+                : ResolvedMasterDetailRules.ResolveNamedEvent(document, ResolvedMasterDetailRules.LoadRuleName(foreignKey), viewName);
+        }
+
+        // The generated Form can copy an unfiltered List call for an embedded editable list.
+        internal static void DropGeneratedLists(XElement form, string instanceId, string method, bool verify, string owner)
+        {
+            // K2 also adds inherited copies of the View's rules. The filtered Load rule is the one to keep.
+            var actions = FindDetailListActions(form, instanceId, method).Where(x => !x.Ancestors().Any(e =>
+                e.Name.LocalName == "Event" && (string)e.Attribute("SourceType") == "Rule" &&
+                (string)e.Attribute("IsInherited") == "True" &&
+                ((string)e.Attribute("SourceDisplayName") ?? "").StartsWith("K2Skills.MasterDetail.Load.", StringComparison.Ordinal))).ToList();
+            if (verify && actions.Count > 0)
+                throw new CliException("Unfiltered line load on " + owner + ". Load staged lines with LoadLines.");
+            foreach (var action in actions) RemoveActionAndEmptyHandler(action);
+        }
+
         public static string ConfigureViewRuleSeams(string xml, string viewName,
             IEnumerable<MasterDetailFormDefinition> masterRelationships,
             IEnumerable<MasterDetailChildDefinition> detailRelationships,
@@ -1461,7 +1490,7 @@ namespace K2SmartFormsCli
                 new XElement(ns + "Conditions", BuildMasterKeyCondition(ns, masterInstance, relationship.MasterKey, true)), actions);
         }
 
-        private static XElement BuildViewEventAction(XNamespace ns, ResolvedViewEvent target, string instanceId)
+        internal static XElement BuildViewEventAction(XNamespace ns, ResolvedViewEvent target, string instanceId)
         {
             if (target == null || string.IsNullOrWhiteSpace(target.DefinitionId))
                 throw new CliException("Cannot build a Form View-event call without a resolved target event.");

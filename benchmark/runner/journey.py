@@ -35,12 +35,17 @@ class Journey(Observer):
         self.p=Project(docs,self.code)
         self.ui=docs["ui.json"]
         self.b=browser
+        self.staged=self.p.staged_view()
+        self.heads=self.p.captions("line",self.staged) if self.staged else {}
+        self.sent=set()
         self.scenario=examples(self.code)
         self.claims=self.scenario["claims"]
         self.token=self.scenario["token"]
         self.extensions=""
         try:
-            receipt=self.p.controls(self.p.form("entry"))[self.p.widget("entry","receipt")]
+            staged=self.p.staged_view()
+            receipt=(next(v for v in staged["validations"] if v["property"]==self.p.records["line"]["receipt"]) if staged
+                     else self.p.controls(self.p.form("entry"))[self.p.widget("entry","receipt")])
             self.extensions=receipt.get("allowedTypes","")
         except (KeyError,StopIteration,TypeError):
             pass
@@ -105,11 +110,25 @@ class Journey(Observer):
             if not self.b("visible",key="create"):
                 self.start_trip()
         self.b("fill",values={"purpose":item["title"],"costCentre":item["cost"]})
-        self.b("click",key="create")
+        first="create"
+        if self.staged and key!="overall":
+            # Lines wait in the browser. One save writes the header and all of them.
+            for i,row in enumerate(item["lines"]):
+                self.stage_row(key,row,str(i))
+            expect(not any(r["purpose"]==item["title"] for r in self.rows(self.p.draft)),"The header was saved before its lines.")
+            if key=="below" and "submitNew" in self.ui["entry"]:
+                first="submitNew"
+                self.sent.add(key)
+        self.b("click",key=first)
         self.sample(key+"-draft",lambda s:any(r["purpose"]==item["title"] for r in self.rows(self.p.draft,s)),timeout=5)
         matches=[r for r in self.rows(self.p.draft) if r["purpose"]==item["title"]]
         expect(len(matches)==1,"Expected one draft from the entry Form.")
-        self.b("ready",key="add")
+        if self.staged and key!="overall":
+            wanted={r["description"] for r in item["lines"]}
+            self.sample(key+"-lines",lambda s:wanted<=self.saved_lines(matches[0]["id"],s),timeout=8)
+            expect(wanted<=self.saved_lines(matches[0]["id"]),"Saving the claim did not save its staged lines.")
+            return matches[0]["id"]
+        self.b("ready",key="save" if self.staged else "add")
         if key=="overall":
             self.b("close")
             self.screen("home")
@@ -120,7 +139,31 @@ class Journey(Observer):
             self.screenshot("reopened")
         return matches[0]["id"]
 
+    def saved_lines(self,ref,state=None):
+        rows=self.rows("line") if state is None else self.rows("line",state)
+        return {r["description"] for r in rows if str(r["claim"])==str(ref)}
+
+    def row_values(self,fields):
+        return {self.heads[k]:v for k,v in fields.items() if k in ("date","category","description","amount")}
+
+    def stage_row(self,key,fields,suffix,blank=False):
+        doc=sample_file(self.token+"-"+key+"-"+suffix,self.extensions)
+        result=self.b("rowAdd",key="lines",values=self.row_values(fields),match=fields["description"],
+                      receipt=self.heads["receipt"],file=doc,blank=blank)
+        if blank:
+            self.sample("invalid-receipt",tasks=True)
+            self.record("invalid-receipt",refused=result["refused"])
+            if not result["refused"]:
+                raise Interaction("The list accepted a line without a receipt.")
+        self.record("file-"+key+"-"+suffix,**result["file"])
+
     def add(self,key,fields,suffix,blank=False):
+        if self.staged:
+            self.stage_row(key,fields,suffix,blank)
+            self.b("click",key="save")
+            self.sample(key+"-add-"+suffix,lambda s:fields["description"] in self.saved_lines(self.ref[key],s),timeout=5)
+            expect(fields["description"] in self.saved_lines(self.ref[key]),"Expected the new line in SmartBox.")
+            return
         if "newLine" in self.ui["entry"] and self.b("visible",key="newLine"):
             self.b("click",key="newLine")
         self.b("fill",values=fields)
@@ -140,6 +183,10 @@ class Journey(Observer):
 
     def edit(self,old,new_amount,*,task=False):
         opts={"section":"entry"} if task else {}
+        if self.staged:
+            self.b("rowEdit",key="lines",match=old["description"],values={self.heads["amount"]:new_amount},**opts)
+            self.b("click",key="save",**opts)
+            return
         self.b("select",key="lines",value=old["description"],**opts)
         self.b("compare",values={"description":old["description"]},**opts)
         self.b("fill",values={"amount":new_amount},**opts)
@@ -154,11 +201,15 @@ class Journey(Observer):
             self.sample(key+"-edit")
             spare=dict(first,description="Remove this item",amount="7.26")
             self.add(key,spare,"spare")
-            self.b("select",key="lines",value=spare["description"])
-            self.b("click",key="remove")
+            if self.staged:
+                self.b("rowRemove",key="lines",match=spare["description"])
+                self.b("click",key="save")
+            else:
+                self.b("select",key="lines",value=spare["description"])
+                self.b("click",key="remove")
             self.sample(key+"-remove")
         for idx,row in enumerate(item["lines"]):
-            if key!="overall" or idx:
+            if idx if key=="overall" else not self.staged:
                 self.add(key,row,str(idx))
         if key=="overall":
             visible=self.b("texts",key="summary",values=[],money=[item["total"]])
@@ -188,7 +239,8 @@ class Journey(Observer):
         expect(ready(sample),"Expected "+(expected+" work" if expected else "a completed workflow")+" for "+item["title"].split()[0])
 
     def submit(self,key):
-        self.b("click",key="submit")
+        if key not in self.sent:
+            self.b("click",key="submit")
         self.work(key,"submitted","manager")
         self.b("close")
 

@@ -39,12 +39,14 @@ namespace K2SmartFormsCli
     }
     public sealed class SmartBoxStep
     {
-        internal const string Methods="Load|Create|Save|Delete";
-        [ManifestField(Required=true,Help="Hosted capture View with commandPanel.method=Load, including secondary write targets.")] public string View { get; set; }
-        [ManifestField(Required=true,Options=Methods)] public string Method { get; set; }
+        internal const string Methods="Load|Create|Save|Delete|SaveLines|LoadLines";
+        internal bool Lines { get { return Method=="SaveLines" || Method=="LoadLines"; } }
+        [ManifestField(Required=true,Help="Hosted capture View with commandPanel.method=Load, including secondary write targets. SaveLines and LoadLines use an editable capture-list.")] public string View { get; set; }
+        [ManifestField(Required=true,Options=Methods,Help="SaveLines writes every added, changed and removed row. LoadLines replaces the rows. Both take one input, the parent key property.")] public string Method { get; set; }
         [ManifestField(Required=true,Min=1,Help="Property to control, #literal, @selectedColumn or $user for the signed-in user. Persist any state the workflow tests.")] public Dictionary<string,string> Inputs { get; set; }
         [ManifestField(Help="View property to control or hidden variable.")] public Dictionary<string,string> Outputs { get; set; }
-        public SmartBoxStep(){Inputs=new Dictionary<string,string>();Outputs=new Dictionary<string,string>();}
+        [ManifestField(Help="Applied right after this step. After a parent Create, switch to its update buttons here so a retry cannot create a second parent.")] public Dictionary<string,string> Transfers { get; set; }
+        public SmartBoxStep(){Inputs=new Dictionary<string,string>();Outputs=new Dictionary<string,string>();Transfers=new Dictionary<string,string>();}
     }
     public sealed class CommandFlow
     {
@@ -91,6 +93,11 @@ namespace K2SmartFormsCli
         internal static IEnumerable<PanelControl> PanelControls(ViewDefinition v)
         {
             return v.CommandPanel.Rows.SelectMany(r=>r.Cells);
+        }
+
+        internal static bool ValidFileLimit(string types,int size)
+        {
+            return size>=1 && size<=1048576 && Regex.IsMatch(types??"",@"\A[a-z0-9]{1,12}(,[a-z0-9]{1,12}){0,19}\z");
         }
 
         internal static void ValidatePanel(ViewDefinition v)
@@ -141,7 +148,7 @@ namespace K2SmartFormsCli
                    (cell.Hint!=null && cell.Hint.Length>50) || cell.MaxLength<0 || cell.MaxLength>4000)
                     throw new CliException(at+" accepts accessibleName of 1-255 characters, hint up to 50 and maxLength from 0 to 4000.");
                 if((cell.AllowedTypes!=null || cell.MaxFileKiB!=0) && (cell.Kind!="FilePostBack" || cell.ReadOnly ||
-                   cell.MaxFileKiB<1 || cell.MaxFileKiB>1048576 || !Regex.IsMatch(cell.AllowedTypes??"",@"\A[a-z0-9]{1,12}(,[a-z0-9]{1,12}){0,19}\z")))
+                   !ValidFileLimit(cell.AllowedTypes,cell.MaxFileKiB)))
                     throw new CliException(at+" file restrictions require editable FilePostBack, allowedTypes as lowercase extensions separated by commas and positive maxFileKiB.");
             }
             if(panel.Method=="List" && (v.DefaultListMethod!="List" || v.WebComponents.Count!=0 ||

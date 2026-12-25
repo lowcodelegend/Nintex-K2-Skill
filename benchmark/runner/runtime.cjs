@@ -200,6 +200,34 @@ async function attach(file,section){
  await wait(200);
  return {name:file.name,bytes:data.length,sha256:crypto.createHash('sha256').update(data).digest('hex')};
 }
+function lineList(key,section){
+ // Loaded on demand, so panel-based candidates never need the editable list helper.
+ const {editableList}=require(path.join(scripts,'EditableList.cjs'));
+ return editableList(t,locator(key,section).name,StepError);
+}
+async function rowAdd(q,section){
+ await verify(t,user);
+ const list=lineList(q.key,section);
+ const data=Buffer.from(q.file.content,'base64');
+ await list.add();
+ for(const [caption,value] of Object.entries(q.values))await list.set(caption,value);
+ let refused=null;
+ if(q.blank){
+  refused=!await list.accept();
+  if(!refused)return {refused,file:{}};
+ }
+ await list.attach(q.receipt,{name:q.file.name,mimeType:q.file.mime,buffer:data});
+ check(await list.accept(),'the list rejected a complete line');
+ check(await list.row(q.match).count()===1,'the staged line is missing');
+ return {refused,file:{name:q.file.name,bytes:data.length,sha256:crypto.createHash('sha256').update(data).digest('hex')}};
+}
+async function rowEdit(q,section){
+ await verify(t,user);
+ const list=lineList(q.key,section);
+ await list.edit(q.match);
+ for(const [caption,value] of Object.entries(q.values))await list.set(caption,value);
+ check(await list.accept(),'the list rejected the changed line');
+}
 async function shot(filename){
  check(/^[a-z0-9-]{1,58}$/.test(filename)&&same(t),'invalid screenshot');
  const mask=t.locator('[name*="User"],[name*="Owner"],[name*="Origin"],[name*="Identity"],[name*="Reviewer"]');
@@ -289,6 +317,9 @@ async function execute(q){
  if(q.op==='select')return select(q.key,q.value,s);
  if(q.op==='fill'){for(const [key,value] of Object.entries(q.values))await input(key,value,s);return}
  if(q.op==='file')return attach(q.file,s);
+ if(q.op==='rowAdd')return rowAdd(q,s);
+ if(q.op==='rowEdit')return rowEdit(q,s);
+ if(q.op==='rowRemove'){await verify(t,user);return lineList(q.key,s).remove(q.match)}
  if(q.op==='compare'){
   const result={};
   for(const [k,v] of Object.entries(q.values)){

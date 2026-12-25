@@ -15,8 +15,7 @@ function New-Field($key,$kind,$label,$visible,$style){
  if($kind -eq 'TextBox'){$c.maxLength=if($key -in 'txtAmount','txtNewLimit'){11}elseif($key -eq 'txtExpenseDate'){10}else{200}}
  if($kind -eq 'DropDown'){$c.choices=@($matrix.rows.category)}
  if($kind -eq 'FilePostBack'){
-  if($key -eq 'filReceipt'){$c.allowedTypes='txt,pdf,png';$c.maxFileKiB=512}
-  else{$c.readOnly=$true}
+  $c.readOnly=$true
  }
  $c
 }
@@ -44,8 +43,11 @@ function Add-List($id,$title,$source,[string[]]$fields,[string]$users='Claimants
  $script:titles[$v]=$title
  $script:permissions[$v]=@($users.Split(' '))
 }
-function New-Step($id,$method,$map,$outputs=@{}){
- @{view="$code.$id";method=$method;inputs=$map;outputs=$outputs}
+function New-Step($id,$method,$map,$outputs=@{},$sets=@{}){
+ $step=@{view="$code.$id";method=$method;inputs=$map}
+ if($outputs.Count){$step.outputs=$outputs}
+ if($sets.Count){$step.transfers=$sets}
+ $step
 }
 $rules=@()
 function Add-Rule([string]$on,[object[]]$steps=@(),[hashtable]$sets=@{},[hashtable]$refresh=@{},[string]$required,[string]$message,
@@ -98,19 +100,25 @@ Add-Panel Welcome 'My expenses' Review @(
 Add-List Drafts 'My saved trips' Claim @('ClaimId','Purpose','CostCentre') -labels @{ClaimId='Reference';CostCentre='Cost centre'}
 Add-Panel Trip 'Trip details' Claim @(
  New-Row (New-Field txtPurpose TextBox 'Purpose') (New-Field txtCostCentre TextBox 'Cost centre')
- New-Row (New-Field lblTrip DataLabel 'Claim') (New-Button SaveTrip 'Update trip' dlbSaved) (New-Button CreateTrip 'Save trip and add expenses' dlbNew mainaction)
+ New-Row (New-Field lblTrip DataLabel 'Claim')
 ) 'dlbClaimKey' 'dlbSaved dlbNew dlbCanSubmit dlbDraftOutput'
-Add-Panel Expense 'Expense details' Line @(
- New-Row (New-Field txtExpenseDate TextBox 'Date (YYYY-MM-DD)' dlbSaved) (New-Field ddlCategory DropDown 'Category' dlbSaved)
- New-Row (New-Field txtDescription TextBox 'Description' dlbSaved) (New-Field txtAmount TextBox "Amount ($units)" dlbSaved)
- New-Row (New-Field filReceipt FilePostBack $(if($spec.requireDocument){'Receipt (PDF, PNG or TXT, up to 512 KB)'}else{'Receipt, optional (PDF, PNG or TXT, up to 512 KB)'}) dlbSaved)
- New-Row (New-Button RemoveLine 'Remove item' dlbSelected destructiveaction) (New-Button CancelLine 'Clear selection' dlbSelected quietaction) (New-Button EditLine 'Update item' dlbSelected mainaction)
- New-Row (New-Field lblLine DataLabel 'Receipt number' dlbSaved) (New-Button AddLine 'Add item' dlbAdding mainaction)
-) 'dlbLineKey dlbLastLine' 'dlbSelected dlbAdding'
-Add-List Items 'Expenses' Line @('LineId','Category','ExpenseDate','Description','Amount','ClaimId') -hidden @('ClaimId') -filtered -labels @{LineId='No.';ExpenseDate='Date';Category='Type';Description='Item';Amount=$units}
-Add-List Summary "Trip total ($units)" Preview @('Items','Total','Checks') -filtered -query -compact
+# Rows stay in the browser until a Form rule saves the trip and then its lines.
+$receipt=@{property='Receipt';required=[bool]$spec.requireDocument;allowedTypes='txt,pdf,png';maxFileKiB=512}
+$views+=[ordered]@{name="$code.Items";type='capture-list';smartObject=$code+'_Line';options=@('editable','toolbar')
+ properties=@('LineId','ClaimId','ExpenseDate','Category','Description','Amount','Receipt');hiddenProperties=@('ClaimId');readOnlyProperties=@('LineId')
+ methods=@($methods.add,$methods.edit,$methods.remove);defaultListMethod=$methods.list
+ lookupControls=@(@{property='Category';lookup='Expense category';allowEmptySelection=$true})
+ propertyLabels=@{LineId='No.';ExpenseDate='Date';Category='Type';Description='Item';Amount="Amount ($units)";Receipt=$(if($spec.requireDocument){'Receipt'}else{'Receipt (optional)'})}
+ validations=@(@{property='ExpenseDate';required=$true},@{property='Category';required=$true}
+  @{property='Description';required=$true;maxLength=200;message='Describe the expense in up to 200 characters.'}
+  @{property='Amount';required=$true;minimum=0;exclusiveMinimum=$true;message='Enter an amount above zero.'},$receipt)}
+$titles["$code.Items"]='Expenses'
+$permissions["$code.Items"]=@('Claimants')
+Add-List Summary "Saved total ($units)" Preview @('Items','Total','Checks') -filtered -query -compact
 Add-Panel Filing 'Submit claim' Ticket @(
- New-Row (New-Field lblSend DataLabel 'Next step') (New-Button Submit 'Submit to manager' dlbCanSubmit mainaction)
+ New-Row (New-Field lblSend DataLabel 'Next step')
+ New-Row (New-Button CreateTrip 'Save draft' dlbNew) (New-Button SubmitNew 'Submit to manager' dlbNew mainaction)
+ New-Row (New-Button SaveTrip 'Save changes' dlbSaved) (New-Button Submit 'Submit to manager' dlbCanSubmit mainaction)
 )
 Add-List History 'Submitted claims' Review @('ClaimId','Purpose','Total','Stage','Status','Basis') 'Claimants Managers Finance' -labels @{ClaimId='Reference';Total="Total ($units)";Basis='Finance rule'}
 $views+=@{name="$code.Status";type='capture';smartObject=($code+'_ByStatus');methods=@();defaultListMethod='List';properties=@('Status','Claims');options=@()
@@ -121,42 +129,40 @@ Add-Panel Filters 'Claim history' Review @(
  New-Row (New-Button ResetHistory 'Show all and refresh' '' quietaction)
 ) -users 'Claimants Managers Finance'
 Add-Panel Guide 'How claims are reviewed' Review @(
- New-Row (New-Field lblIntro Label "The pilot counts working days from the day after assignment, Monday to Friday. Save a trip to start its expense list. $(if($spec.requireDocument){'Attach a receipt to every item.'}else{'Attach a receipt to an item if you have one.'}) Keep its receipt number for queries. Select an item to change or remove it.")
+ New-Row (New-Field lblIntro Label "The pilot counts working days from the day after assignment, Monday to Friday. Enter a trip and add its expenses. Submit it straight away, or save a draft and finish later. $(if($spec.requireDocument){'Attach a receipt to every item.'}else{'Attach a receipt to an item if you have one.'}) Keep its receipt number for queries. Select an item to change or remove it.")
  New-Row (New-Field lblPolicy Label "A manager checks every claim. Finance also checks totals of $units $($spec.financeFrom) or more, or any category that reaches its own limit. Items of the same kind count together.")
  New-Row (New-Field lblQuery Label 'For a question, reopen your saved trip and correct the item. Return to Tasks to reply. Replies always go through your manager again. Withdrawal ends the claim.')
  New-Row (New-Field lblAudit Label 'History shows the last submitted version. Changes to a saved trip do not alter a claim already under review. Only Finance can see the local payment register.')
 ) -users 'Claimants Managers Finance'
-$emptyLine=@{dlbLineKey='#';txtDescription='#';txtAmount='#';txtExpenseDate='#';filReceipt='#';dlbSelected='#false';dlbAdding='#true';lblLine='#'}
-$reset=@{dlbCanSubmit='#false';dlbDraftOutput='#false';dlbClaimKey='#';txtPurpose='#';txtCostCentre='#';dlbNew='#true';dlbSaved='#false';dlbLastLine='#';lblTrip='#New trip';lblSend='#Save the trip, then add its expenses.'}+$emptyLine
-$reset.dlbAdding='#false'
-$freshLists=@{"$code.Items"='ClaimId=#0';"$code.Summary"='ClaimKey=#0'}
-$lineLists=@{"$code.Items"='ClaimId=dlbClaimKey';"$code.Summary"='ClaimKey=dlbClaimKey'}
+$reset=@{dlbCanSubmit='#false';dlbDraftOutput='#false';dlbClaimKey='#';txtPurpose='#';txtCostCentre='#';dlbNew='#true';dlbSaved='#false'
+ lblTrip='#New trip';lblSend='#Add your expenses, then submit. Save a draft if you want to finish later.'}
 $recordFields=@{Purpose='txtPurpose';CostCentre='txtCostCentre'}
 $recordKey=@{ClaimId='dlbClaimKey'}
-$afterTrip=@{dlbCanSubmit='#true';dlbNew='#false';dlbSaved='#true';dlbAdding='#true';lblTrip='dlbClaimKey';lblSend=$(if($spec.requireDocument){'#Add at least one expense with a receipt.'}else{'#Add at least one expense.'})}
-Add-Rule Init -sets $reset -refresh $freshLists
-Add-Rule btnNew -sets $reset -refresh $freshLists -tab Claim
+$noTotal=@{"$code.Summary"='ClaimKey=#0'}
+$saved=@{"$code.Summary"='ClaimKey=dlbClaimKey';"$code.Drafts"=''}
+$emptyLines=New-Step Items LoadLines @{ClaimId='#0'}
+$loadLines=New-Step Items LoadLines $recordKey
+$saveLines=New-Step Items SaveLines $recordKey
+# Once the trip exists, later clicks must update it. Switch the buttons before any line can fail.
+$createTrip=New-Step Trip $methods.add ($recordFields+@{CanSubmit='#true'}) $recordKey @{dlbNew='#false';dlbSaved='#true';dlbCanSubmit='#true';lblTrip='dlbClaimKey'
+ lblSend='#Trip saved, but an expense was not. Correct it, then save or submit again.'}
+$updateTrip=New-Step Trip $methods.edit ($recordFields+$recordKey+@{CanSubmit='dlbCanSubmit'})
+# Lock and ticket follow the lines. The workflow starts last and checks every saved line itself.
+$file=@((New-Step Trip $methods.edit ($recordFields+$recordKey+@{CanSubmit='#false'})),(New-Step Filing $methods.add ($recordKey+@{Purpose='txtPurpose'})))
+$sent=@{dlbCanSubmit='#false';dlbSaved='#false';lblSend='#Sent for review. Check History or Tasks for updates.'}
+$draftNote='#Draft saved. Check the total, then submit when you are ready.'
+$needTrip='Enter a purpose and cost centre.'
+Add-Rule Init -steps $emptyLines -sets $reset -refresh $noTotal
+Add-Rule btnNew -steps $emptyLines -sets $reset -refresh $noTotal -tab Claim
 Add-Rule btnPolicy -go Setup
-Add-Rule "$code.Drafts" -steps @((New-Step Trip $methods.open @{ClaimId='@ClaimId'} ($recordFields+$recordKey+@{CanSubmit='dlbDraftOutput'}))) -sets ($emptyLine+@{dlbCanSubmit='dlbDraftOutput';dlbNew='#false';dlbSaved='#true';dlbLastLine='#';lblTrip='dlbClaimKey';lblSend='#Review your receipts. Use Tasks to reply to a query on a submitted claim.'}) -refresh $lineLists -tab Claim
-Add-Rule btnCreateTrip -steps @((New-Step Trip $methods.add ($recordFields+@{CanSubmit='#true'}) $recordKey)) -sets $afterTrip -refresh ($lineLists+@{"$code.Drafts"=''}) -required 'txtPurpose txtCostCentre' -message 'Enter a purpose and cost centre.'
-Add-Rule btnSaveTrip -steps @((New-Step Trip $methods.edit ($recordFields+$recordKey+@{CanSubmit='dlbCanSubmit'}))) -sets @{lblTrip='dlbClaimKey'} -refresh @{"$code.Drafts"=''} -required 'dlbClaimKey txtPurpose txtCostCentre' -message 'Select a trip and fill in the required fields.'
-$lineFields=@{ExpenseDate='txtExpenseDate';Description='txtDescription';Amount='txtAmount';Receipt='filReceipt';Category='ddlCategory'}
-$lineKey=@{LineId='dlbLineKey'}
-$required='dlbClaimKey txtExpenseDate ddlCategory txtDescription txtAmount'
-$help='Enter a date, category, description and amount.'
-if($spec.requireDocument){$required+=' filReceipt';$help+=' Attach a receipt.'}
-$lineDone=$emptyLine.Clone()
-$lineDone.lblLine='dlbLastLine'
-$lineDone.lblSend='#Check the total and receipts before submitting.'
-Add-Rule btnAddLine -steps @((New-Step Expense $methods.add ($lineFields+$recordKey) @{LineId='dlbLastLine'})) -sets $lineDone -refresh $lineLists -required $required -message $help
-Add-Rule "$code.Items" -steps @((New-Step Expense $methods.open @{LineId='@LineId'} ($lineFields+$lineKey))) -sets @{dlbSelected='#true';dlbAdding='#false';dlbLastLine='@LineId';lblLine='@LineId'}
-Add-Rule btnEditLine -steps @((New-Step Expense $methods.edit ($lineFields+$recordKey+$lineKey))) -sets $lineDone -refresh $lineLists -required "$required dlbLineKey" -message $help
-Add-Rule btnRemoveLine -steps @((New-Step Expense $methods.remove $lineKey)) -sets ($emptyLine+@{dlbLastLine='#';lblSend='#Select the remaining item or add a new one.'}) -refresh $lineLists -required 'dlbLineKey' -message 'Choose an item first.'
-Add-Rule btnCancelLine -sets $emptyLine
-Add-Rule btnSubmit -steps @((New-Step Trip $methods.edit ($recordFields+$recordKey+@{CanSubmit='#false'})),(New-Step Filing $methods.add ($recordKey+@{Purpose='txtPurpose'}))) -start -required 'dlbClaimKey dlbLastLine txtPurpose txtCostCentre' -message $(if($spec.requireDocument){'Add or select an expense with a receipt before submitting.'}else{'Add or select an expense before submitting.'}) -sets @{dlbCanSubmit='#false';dlbSaved='#false';dlbAdding='#false';dlbSelected='#false';lblSend='#Sent for review. Check History or Tasks for updates.'}
+Add-Rule "$code.Drafts" -steps @((New-Step Trip $methods.open @{ClaimId='@ClaimId'} ($recordFields+$recordKey+@{CanSubmit='dlbDraftOutput'})),$loadLines) -sets @{dlbCanSubmit='dlbDraftOutput';dlbNew='#false';dlbSaved='#true';lblTrip='dlbClaimKey';lblSend='#Review your receipts. Use Tasks to reply to a query on a submitted claim.'} -refresh @{"$code.Summary"='ClaimKey=dlbClaimKey'} -tab Claim
+Add-Rule btnCreateTrip -steps @($createTrip,$saveLines,$loadLines) -sets @{lblSend=$draftNote} -refresh $saved -required 'txtPurpose txtCostCentre' -message $needTrip
+Add-Rule btnSaveTrip -steps @($updateTrip,$saveLines,$loadLines) -sets @{lblSend='#Changes saved. Use Tasks to reply to a query on a submitted claim.'} -refresh $saved -required 'dlbClaimKey txtPurpose txtCostCentre' -message $needTrip
+Add-Rule btnSubmitNew -steps (@($createTrip,$saveLines,$loadLines)+$file) -start -required 'txtPurpose txtCostCentre' -message $needTrip -sets $sent -refresh $saved
+Add-Rule btnSubmit -steps (@($updateTrip,$saveLines,$loadLines)+$file) -start -required 'dlbClaimKey txtPurpose txtCostCentre' -message $needTrip -sets $sent -refresh $saved
 Add-Form Home @() Claimants Trip @(
  New-Tab Home @('Application Header','Welcome','Drafts')
- New-Tab Claim @('Trip','Expense','Items','Summary','Filing')
+ New-Tab Claim @('Trip','Items','Summary','Filing')
  New-Tab History @('Status','Status totals','Filters','History')
  New-Worklist
  New-Tab About @('Guide')
@@ -164,5 +170,6 @@ Add-Form Home @() Claimants Trip @(
 . "$art/review-forms.ps1"
 Write-Project forms @{schemaVersion=1;name=$name;dataAccessManifest='k2-data-access.json';k2=$k
  application=@{rootCategoryPath=$root;theme='Lithium';solutionCode=$code;initialization='server';debugTables=$true;checkIn=$true
- replaceExisting=$false;views=$views;forms=$forms};verification=@{runtimeBaseUrl=$url}}
+ replaceExisting=$false;lookups=@(@{name='Expense category';smartObject=$code+'_Policy';method=$methods.list;valueProperty='Category';displayProperty='Category'})
+  views=$views;forms=$forms};verification=@{runtimeBaseUrl=$url}}
 Write-Project screens @{code=$code;grants=$permissions}

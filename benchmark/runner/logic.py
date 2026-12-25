@@ -271,6 +271,21 @@ class Project:
                     if s["method"]=="Create" and self.views[s["view"]]["smartObject"]==name)
         return create["outputs"][self.records[self.draft]["id"]]
 
+    def staged_view(self):
+        """The editable line list, or None when lines use a panel with its own buttons."""
+        try:
+            view=self.views[self.widget("entry","lines")]
+        except KeyError:
+            return None
+        return view if view.get("type")=="capture-list" and view.get("smartObject")==self.obj("line") else None
+
+    def captions(self,kind,view):
+        """Map semantic keys to visible column headings. K2 defaults to the property caption."""
+        obj=next(o for o in self.docs["data.json"]["smartObjects"] if o["systemName"]==self.obj(kind))
+        names={x["name"]:x.get("displayName") or x["name"] for x in obj["properties"]}
+        names.update(view.get("propertyLabels") or {})
+        return {k:names[v] for k,v in self.records[kind].items() if k!="object" and v in names}
+
     def panel_targets(self,form):
         hidden={h["name"] for n in self.members(form) if self.views[n].get("commandPanel")
                 for h in self.views[n].get("hiddenVariables",[])}
@@ -391,6 +406,7 @@ class Exercise:
         saved=self.store(name,row)
         if header:
             self.controls.update({v:saved.get(k) for k,v in steps[0].get("outputs",{}).items()})
+            self.controls.update(self.inputs(steps[0].get("transfers",{})))
             self.controls.update(self.inputs(rule.get("transfers",{})))
 
     def seed_launch(self):
@@ -421,6 +437,7 @@ class Exercise:
                 row=self.store(name,data,update)
                 for k,v in step.get("outputs",{}).items():
                     control[v]=row[k]
+                control.update(self.inputs(step.get("transfers",{})))
             launch=flow["outputs"]["LaunchTicket"]
             if control.get(launch) is None:
                 raise Missing("The offline exercise cannot trace LaunchTicket through the submitted Form rule.")

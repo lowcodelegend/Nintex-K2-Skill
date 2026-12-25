@@ -35,6 +35,6 @@ For a guided initiation journey, add `masterDetail.review` with `view`, `keyProp
 
 ### SmartBox commands
 
-`masterDetail` also covers SmartBox parents with [staged lines](detail-design.md#stage-lines-by-default). Use the steps below for single records and saved lines.
+For a parent with lines, [stage them](staged-lines.md) with `SaveLines` and `LoadLines`. Use the steps below for single records.
 
 The [expense pattern](../../k2-builder/references/smartbox-expenses.md) uses `commandFlow.smartBox` with ordered `steps` on explicit `Load` panels. Map native CRUD inputs as properties. Map a Query's parameter from the parent Form or selected row. Match a field's system name before its display label. Require a key, required controls and visible guidance for write buttons, then bind returned IDs before refreshing children. Check a real open, save and second open, including file retention and empty results. A visible button or rule cannot establish authorization.

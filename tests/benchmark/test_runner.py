@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"benchmark"/"runner"))
 
-import accounts, author, checks, clients, handoff, live, logic, measure, outcomes, report, safety, validate, work
+import accounts, author, checks, clients, handoff, journey, live, logic, measure, outcomes, report, safety, validate, work
 import recheck_attempt
 
 
@@ -1124,6 +1124,149 @@ class Contract(unittest.TestCase):
         page["hiddenVariables"]=panel.pop("hiddenVariables")
         with self.assertRaises(logic.Broken):
             checks.entry(p)
+
+    def staged_docs(self):
+        docs=sample_data()
+        docs["records.json"]["line"]=dict(object="TRX_Lines",id="Key",claim="Parent",date="Day",category="Kind",
+                                          description="What",amount="Cost",receipt="Proof")
+        docs["data.json"]["smartObjects"].append(dict(systemName="TRX_Lines",properties=[
+            dict(name="Key",type="AutoNumber",key=True),dict(name="Parent",type="Number"),dict(name="Day",type="Date"),
+            dict(name="Kind",type="Text"),dict(name="What",type="Text",displayName="Item"),dict(name="Cost",type="Decimal"),
+            dict(name="Proof",type="File")]))
+        rules=[dict(property=n,required=True) for n in ("Day","Kind","What","Cost")]
+        lines=dict(name="Lines",type="capture-list",smartObject="TRX_Lines",options=["editable","toolbar"],
+                   methods=["Create","Save","Delete"],defaultListMethod="GetList",hiddenProperties=["Parent"],
+                   propertyLabels={"Cost":"Amount (AED)"},properties=["Key","Parent","Day","Kind","What","Cost","Proof"],
+                   validations=rules+[dict(property="Proof",required=True,allowedTypes="txt,pdf",maxFileKiB=512)])
+        header={"About":"title","Centre":"centre"}
+        create=dict(method="Create",view="Details",inputs=header,outputs={"Ticket":"saved"},transfers={"isNew":"#false"})
+        update=dict(method="Save",view="Details",inputs=dict(header,Ticket="saved"))
+        def step(method,key="saved"):
+            return dict(method=method,view="Lines",inputs={"Parent":key})
+        def rule(source,*steps,**extra):
+            return dict(source=source,required=["title"],guidance="Enter title",steps=json.loads(json.dumps(steps)),**extra)
+        load=dict(method="Load",view="Details",inputs={"Ticket":"@Ticket"},outputs={"Ticket":"saved"})
+        flow=dict(smartBox=True,outputs={"LaunchTicket":"saved"},rules=[
+            dict(source="Init",steps=[step("LoadLines","#0")]),dict(source="list",steps=[load,step("LoadLines")]),
+            rule("new",create,step("SaveLines")),rule("keep",update,step("SaveLines")),
+            rule("send",update,step("SaveLines"),start=True),rule("sendNew",create,step("SaveLines"),start=True)])
+        flow["rules"][4]["required"]=["saved","title"]
+        panel=dict(name="Details",smartObject="TRX_Requests",commandPanel={"rows":[{"cells":[{"name":"title"},{"name":"centre"}]}]},
+                   hiddenVariables=[dict(name="saved"),dict(name="isNew")])
+        docs["forms.json"]=dict(application=dict(views=[panel,lines],
+            forms=[dict(name="Entry",views=["Details","Lines"],commandFlow=flow)]))
+        docs["ui.json"]=dict(home=dict(form="Entry"),entry=dict(form="Entry",create="new",save="keep",submit="send",submitNew="sendNew",
+            purpose="title",costCentre="centre",lines="Lines"))
+        return docs,lines,flow["rules"]
+
+    def test_staged_lines_score_without_a_line_panel(self):
+        docs,lines,rules=self.staged_docs()
+        p=logic.Project(docs,"TRX")
+        for check in (checks.entry,checks.crud,checks.receipt):
+            check(p)
+        self.assertEqual(p.captions("line",p.staged_view())["amount"],"Amount (AED)")
+        self.assertEqual(p.captions("line",p.staged_view())["description"],"Item")
+        def refused(check,change,words):
+            other,view,actions=self.staged_docs()
+            change(view,actions)
+            with self.assertRaisesRegex(logic.Broken,words):
+                check(logic.Project(other,"TRX"))
+        for i in (2,3,4,5):
+            refused(checks.crud,lambda v,r:r[i]["steps"].pop(1),"unsaved rows are lost")
+            refused(checks.crud,lambda v,r:r[i]["steps"].reverse(),"header before its lines")
+            refused(checks.crud,lambda v,r:r[i]["steps"][1].update(inputs={"Parent":"title"}),"current draft key")
+        refused(checks.crud,lambda v,r:r[1]["steps"].pop(1),"must reload its lines")
+        refused(checks.crud,lambda v,r:r[5].pop("start"),"must start the workflow")
+        refused(checks.crud,lambda v,r:v["validations"].pop(3),"amount")
+        refused(checks.crud,lambda v,r:v.update(readOnlyProperties=["Kind"]),"category")
+        refused(checks.receipt,lambda v,r:v["validations"][-1].pop("maxFileKiB"),"receipt column")
+        refused(checks.receipt,lambda v,r:v["validations"][-1].update(required=False),"receipt column")
+        refused(checks.entry,lambda v,r:r[4].update(required=["title"]),"launch control")
+
+    def test_staged_journey_adds_lines_before_the_header_and_keeps_the_same_evidence(self):
+        docs,_,_=self.staged_docs()
+        test=self
+        class Screen:
+            """Stand in for the browser and SmartBox. Rows are stored only on a Form save."""
+            def __init__(self):
+                self.calls,self.headers,self.saved,self.staged,self.fields,self.current=[],[],[],[],{},None
+            def __call__(self,op,**q):
+                self.calls.append((op,q.get("key")))
+                if op=="open":
+                    if q["page"]=="home":
+                        self.staged=[]
+                        self.current=None
+                    return {}
+                if op=="fill":
+                    self.fields=dict(q["values"])
+                if op=="select":
+                    self.current=1
+                if op=="visible":
+                    return True
+                if op=="compare":
+                    return {k:True for k in q["values"]}
+                if op=="texts":
+                    return {"seen":[],"money":[True]}
+                if op=="rowAdd":
+                    test.assertEqual(set(q["values"]),{"Day","Kind","Item","Amount (AED)"})
+                    test.assertEqual((q["receipt"],q["match"]),("Proof",q["values"]["Item"]))
+                    self.staged.append(dict(What=q["match"],Cost=q["values"]["Amount (AED)"]))
+                    return dict(refused=True if q["blank"] else None,file=dict(name="r.txt",bytes=1,sha256="0"))
+                if op=="rowEdit":
+                    next(r for r in self.staged if r["What"]==q["match"])["Cost"]=q["values"]["Amount (AED)"]
+                if op=="rowRemove":
+                    self.staged=[r for r in self.staged if r["What"]!=q["match"]]
+                if op=="click" and q["key"] in ("create","save","submit","submitNew"):
+                    if not self.fields.get("purpose"):
+                        return dict(message=True,error=False)
+                    if q["key"] in ("create","submitNew"):
+                        self.headers.append(dict(Ticket=len(self.headers)+1,About=self.fields["purpose"],Centre=self.fields["costCentre"]))
+                        self.current=len(self.headers)
+                    self.saved=[r for r in self.saved if r["Parent"]!=self.current]+[
+                        dict(r,Parent=self.current,Key=i) for i,r in enumerate(self.staged,1)]
+                    return dict(message=False,error=False)
+        class Trip(journey.Journey):
+            def __init__(self,screen):
+                self.p=logic.Project(docs,"TRX")
+                self.ui,self.b,self.code=docs["ui.json"],screen,"TRX"
+                self.staged=self.p.staged_view()
+                self.heads=self.p.captions("line",self.staged)
+                self.sent,self.ref,self.events,self.samples=set(),{},{},{}
+                self.scenario=journey.examples("TRX")
+                self.claims,self.token,self.extensions=self.scenario["claims"],self.scenario["token"],"txt"
+            def rows(self,kind,state=None):
+                source=state or dict(claim=list(self.b.headers),line=list(self.b.saved))
+                return [self.p.unpack(kind,r) for r in source[kind]]
+            def sample(self,name,ready=None,**_):
+                state=dict(claim=list(self.b.headers),line=[dict(r) for r in self.b.saved])
+                self.samples[name]=state
+                return state
+            def record(self,event,**data):
+                self.events[event]=data
+            def screenshot(self,name):
+                pass
+            def work(self,*args):
+                pass
+        trip=Trip(Screen())
+        trip.ref["overall"]=trip.create("overall")
+        trip.exercise_lines("overall")
+        for name in ("invalid-header","invalid-receipt","overall-draft","overall-add-0","overall-edit","overall-add-spare",
+                     "overall-remove","overall-add-1"):
+            self.assertIn(name,trip.samples)
+        self.assertEqual([len(trip.samples["overall-"+n]["line"]) for n in ("draft","add-0","edit","add-spare","remove","add-1")],[0,1,1,2,1,2])
+        self.assertFalse(trip.samples["invalid-header"]["claim"])
+        self.assertTrue({"reopen","invalid-receipt","file-overall-0","file-overall-1","total"}<=set(trip.events))
+        for key,first in (("split","create"),("below","submitNew")):
+            at=len(trip.b.calls)
+            trip.ref[key]=trip.create(key)
+            trip.exercise_lines(key)
+            trip.submit(key)
+            calls=trip.b.calls[at:]
+            clicks=[k for op,k in calls if op=="click"]
+            self.assertEqual(clicks,["create","submit"] if first=="create" else ["submitNew"])
+            self.assertEqual(sum(op=="rowAdd" for op,_ in calls),len(trip.claims[key]["lines"]))
+            self.assertLess(max(i for i,c in enumerate(calls) if c[0]=="rowAdd"),calls.index(("click",first)))
+            self.assertEqual(len(trip.saved_lines(trip.ref[key])),len(trip.claims[key]["lines"]))
 
     def test_synthetic_draft_populates_only_declared_input_values(self):
         docs=sample_data()

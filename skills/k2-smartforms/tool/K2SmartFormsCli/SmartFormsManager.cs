@@ -199,8 +199,7 @@ namespace K2SmartFormsCli
                         ViewChartLayoutDefinition.ValidateColumns(view,columns);
                     }
                     var externallySupplied = _manifest.Application.Forms
-                        .Where(f => f.MasterDetail != null)
-                        .SelectMany(f => f.MasterDetail.Details)
+                        .SelectMany(MasterDetailRules.DeclaredDetails)
                         .Where(d => string.Equals(d.View, view.Name, StringComparison.OrdinalIgnoreCase))
                         .Select(d => d.ForeignKeyProperty)
                         .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -794,8 +793,7 @@ namespace K2SmartFormsCli
                     string.Equals(f.MasterDetail.MasterView, view.Name, StringComparison.OrdinalIgnoreCase))
                 .Select(f => f.MasterDetail).ToList();
             var isMaster = masterRelationships.Count > 0;
-            var detailRelationships = _manifest.Application.Forms.Where(f => f.MasterDetail != null)
-                .SelectMany(f => f.MasterDetail.Details)
+            var detailRelationships = _manifest.Application.Forms.SelectMany(MasterDetailRules.DeclaredDetails)
                 .Where(d => string.Equals(d.View, view.Name, StringComparison.OrdinalIgnoreCase)).ToList();
             var reviewRelationships = _manifest.Application.Forms.Where(f => f.MasterDetail != null &&
                     f.MasterDetail.Review != null &&
@@ -832,8 +830,7 @@ namespace K2SmartFormsCli
                     string.Equals(f.MasterDetail.MasterView, view.Name, StringComparison.OrdinalIgnoreCase))
                 .Select(f => f.MasterDetail).ToList();
             var isMaster = masterRelationships.Count > 0;
-            var isDetail = _manifest.Application.Forms.Where(f => f.MasterDetail != null)
-                .SelectMany(f => f.MasterDetail.Details)
+            var isDetail = _manifest.Application.Forms.SelectMany(MasterDetailRules.DeclaredDetails)
                 .Any(d => string.Equals(d.View, view.Name, StringComparison.OrdinalIgnoreCase));
             RuntimeState.FormDrivenList(definition, view, true);
             ListSearchRules.Verify(definition, view);
@@ -841,8 +838,7 @@ namespace K2SmartFormsCli
             if (!HasSpecializedBodyLayout(view))
                 ViewPresentationDefinition.Verify(definition, view, isMaster, isDetail);
             ViewWebComponentLayoutDefinition.Verify(definition, view);
-            var detailRelationships = _manifest.Application.Forms.Where(f => f.MasterDetail != null)
-                .SelectMany(f => f.MasterDetail.Details)
+            var detailRelationships = _manifest.Application.Forms.SelectMany(MasterDetailRules.DeclaredDetails)
                 .Where(d => string.Equals(d.View, view.Name, StringComparison.OrdinalIgnoreCase)).ToList();
             var reviewRelationships = _manifest.Application.Forms.Where(f => f.MasterDetail != null &&
                     f.MasterDetail.Review != null &&
@@ -1299,8 +1295,7 @@ namespace K2SmartFormsCli
                             string.Equals(f.MasterDetail.MasterView, declaredView.Name, StringComparison.OrdinalIgnoreCase))
                         .Select(f => f.MasterDetail).ToList();
                     var isMaster = masterRelationships.Count > 0;
-                    var detailRelationships = _manifest.Application.Forms.Where(f => f.MasterDetail != null)
-                        .SelectMany(f => f.MasterDetail.Details).Where(d => string.Equals(d.View, declaredView.Name, StringComparison.OrdinalIgnoreCase)).ToList();
+                    var detailRelationships = _manifest.Application.Forms.SelectMany(MasterDetailRules.DeclaredDetails).Where(d => string.Equals(d.View, declaredView.Name, StringComparison.OrdinalIgnoreCase)).ToList();
                     var reviewRelationships = _manifest.Application.Forms.Where(f => f.MasterDetail != null &&
                             f.MasterDetail.Review != null &&
                             string.Equals(f.MasterDetail.Review.View, declaredView.Name, StringComparison.OrdinalIgnoreCase))

@@ -70,7 +70,8 @@ function Add-Box($noun,$key,$model,$extras,[string]$readers,[string]$create,[str
 # Raw drafts and their receipts never need reviewer permissions. Reviewers see frozen rounds.
 Add-Box Claim ClaimId $spec.model.Claim @{CanSubmit='YesNo'} 'Claimants Engine' $writers $writers
 Add-Box Line LineId $spec.model.Line @{} 'Claimants Engine' $writers $writers $writers
-Add-Box Policy Category $spec.model.Policy @{ManagerRule='Text'} 'PolicyAdmins Engine' '' 'PolicyAdmins'
+# Claimants read the categories for the expense list. Only policy admins can change them.
+Add-Box Policy Category $spec.model.Policy @{ManagerRule='Text'} 'Claimants PolicyAdmins Engine' '' 'PolicyAdmins'
 Add-Box Change ChangeId $null ([ordered]@{ChangeId='AutoNumber';Category='Text';BeforeLimit='Decimal';AfterLimit='Decimal';Reason='Text'}) 'PolicyAdmins' 'PolicyAdmins'
 Add-Box Ticket ClaimId $null @{ClaimId='Number';Purpose='Text'} 'Claimants Engine' 'Claimants'
 $summaryFields=[ordered]@{RoundId='Number';Purpose='Text';CostCentre='Text';Claimant='Text';Basis='Text';ReviewBy='Date'}

@@ -53,7 +53,7 @@ Use **ui.json** as a locator index. Each implemented page key maps to an object 
 | Page key | Control keys | View keys |
 |---|---|---|
 | home | new, settings | drafts |
-| entry | purpose, costCentre, create, save, date, category, description, amount, receipt, add, edit, remove, submit, newLine | lines, summary |
+| entry | purpose, costCentre, create, save, submit, optional submitNew. For a line panel only: date, category, description, amount, receipt, add, edit, remove, newLine | lines, summary |
 | policy | limit, reason, save | matrix, changes |
 | history | reset, optional choice and apply or preset | list, chart, optional summary |
 | guide | | |
@@ -62,6 +62,8 @@ Use **ui.json** as a locator index. Each implemented page key maps to an object 
 | manager, finance | approve, decline, query, question | lines |
 | correction | reply, respond, withdraw | questions |
 | register | | list |
+
+Prefer staged lines on entry. Make `lines` an editable `capture-list` on the line object with the toolbar. Its rows stay in the browser until `create` (Save draft) or `save` writes the header and then the lines with SaveLines. `submit` must also save the lines before it starts the workflow. Index `submitNew` if a claim can be submitted without a saved draft. The harness finds columns by their headings, so give each one a distinct caption and omit the line panel keys. If corrections change lines, host the same list and `save` button on the correction Form. A line panel with its own add, edit and remove buttons is also accepted and scores the same.
 
 For history provide a keyboard route using a summary list, a `choice` DropDown with an `apply` button, or a `preset` button for the approved status. Match the chart field and list, add `reset` and use a read-only filter action. Explain drafting, receipts, routing and responding to questions in the visible Guide. A page with no named controls still needs a form. Use a single current list selection for row operations. The harness uses the mapped fields for actions and observes the resulting K2 records, task assignments and visible text independently.
 

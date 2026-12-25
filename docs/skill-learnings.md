@@ -1960,7 +1960,12 @@ Reviewed the open items K2L-0005, K2L-0008, K2L-0011, K2L-0013, K2L-0113, K2L-01
 - Disposition: local-commit
 - Evidence: Run XGQA made users create a draft to get a parent key before adding lines. The staged masterDetail pattern was documented, but the SmartBox panel guidance never mentioned it. A SmartBox masterDetail manifest passed offline validation alone and beside commandFlow.
 - Decision: The user wants lines staged on every such Form, with Save draft added on top where warranted.
-- Acceptance: Guidance states one default and the SmartBox pages link to it. Still to do on a live SmartBox Form: create, reopen, edit and remove lines, a failed line and retry, and files. The benchmark locators and checks still expect a create-draft button and single-line controls.
+- Change: `commandFlow` gained SaveLines and LoadLines steps, plus transfers that run straight after a step. The SmartBox pilot stages its lines, offers Save draft and can submit without one. The benchmark accepts staged lists and line panels under the same checks.
+- Acceptance: Guidance states one default and the SmartBox pages link to it. Self-tests cover the generated rules and the pilot validates with receipts required and optional.
+- Live evidence: 2026-12-25, temporary pilot STGA on the local server. Five claims passed, including reopening a draft, removing and correcting lines, files in list rows and one submission without a draft. With one line save blocked in the browser, the parent was kept, no workflow started, and a retry reused the same parent with one line and one ticket.
+- Fixed during the test: verification rejected the inherited copy K2 adds of the View's own filtered Load rule. The list helper now reads authored headings, finds unsaved rows without aria-rowindex, and waits for row selection before Edit.
+- Follow-up: the pilot's type DropDown started on its first value. It now sets allowEmptySelection. A temporary Form confirmed a blank start and refused a row without a type. repair-view declined to update the View on a Form with commandFlow rules, so STGA itself keeps the old default.
+- Still to do: test a line without a receipt live, and a benchmark app with staged lines. Six columns are cramped at 390 pixels and headings are clipped. Consider fewer columns or a phone layout.
 
 ### K2L-0183 - Keep the limits of an example separate from the limits of SmartBox
 
@@ -1969,7 +1974,7 @@ Reviewed the open items K2L-0005, K2L-0008, K2L-0011, K2L-0013, K2L-0113, K2L-01
 - Disposition: local-commit
 - Evidence: A small model offered a user only the SQL expense trial or the SmartBox pilot. It said SmartBox needs a receipt on every line and has no dashboard, reports or worklist. The pilot rejected requireDocument=false although its guide called the field a Boolean. Three pages sent approvals, reports or parent and child records to SQL.
 - Change: Pages now offer a custom app when no example fits and reserve SQL for transactions, enforced relationships, joins, volume and direct access. The pilot accepts optional receipts in its line check, entry rules and wording.
-- Acceptance: With receipts required, generated files match the previous version apart from unordered keys. Both settings pass offline Forms, data and workflow validation. Still to do: submit a line without a receipt on a live server and confirm the workflow copies the empty file, and move the pilot itself to staged lines (K2L-0182).
+- Acceptance: With receipts required, generated files match the previous version apart from unordered keys. Both settings pass offline Forms, data and workflow validation. Still to do: submit a line without a receipt on a live server and confirm the workflow copies the empty file.
 
 ## Review history - 2026-12-25 Staged lines, button edges and example limits
 
@@ -1978,3 +1983,11 @@ Reviewed K2L-0179 through K2L-0183 for release 1.16.0. Earlier open items had no
 1. **Local commit for $k2-smartforms.** K2L-0181 and K2L-0182 need one live SmartBox Form with staged lines. Check create, reopen, edit, remove, a failed line, files and button edges at 1440 and 390 pixels.
 2. **Local commit for $k2-builder.** K2L-0182 and K2L-0183. Move the SmartBox pilot to staged lines, submit one line without a receipt live, and let the benchmark accept staged entry Forms.
 3. **Local commit for $k2-workflows.** K2L-0180. Show the line-count test before an always-review rule in the workflow guidance.
+
+## Review history - 2026-12-25 Staged SmartBox lines
+
+Reviewed K2L-0182 and K2L-0183 for release 1.17.0 with live evidence. K2L-0181 gained desktop evidence: a last-cell button aligned right in the deployed pilot. Other open items were not rechecked.
+
+1. **Local commit for $k2-smartforms.** K2L-0182. Give editable lists a usable phone layout. Accept when every heading and input is readable at 390 pixels.
+2. **Local commit for $k2-builder.** K2L-0183. Submit a line without a receipt on a pilot with optional receipts. Accept when the workflow copies the empty file and the claim completes.
+3. **Local commit for $k2-smartforms.** Let repair-view keep rule bindings from a commandFlow Form. Accept when an in-place View change preserves its lines rules.

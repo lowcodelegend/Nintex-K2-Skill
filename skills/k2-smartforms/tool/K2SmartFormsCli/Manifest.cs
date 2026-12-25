@@ -238,13 +238,16 @@ namespace K2SmartFormsCli
                     if (!validation.Required && !validation.MustBeTrue && !validation.MinLength.HasValue &&
                         !validation.MaxLength.HasValue && !validation.Minimum.HasValue && !validation.Maximum.HasValue &&
                         string.IsNullOrWhiteSpace(validation.Pattern) &&
-                        string.IsNullOrWhiteSpace(validation.Format))
-                        throw new CliException("View '" + view.Name + "' validation must declare required, mustBeTrue, minLength, maxLength, pattern, or format: " + validation.Property);
+                        string.IsNullOrWhiteSpace(validation.Format) && validation.AllowedTypes == null)
+                        throw new CliException("View '" + view.Name + "' validation must declare required, mustBeTrue, minLength, maxLength, pattern, format, or allowedTypes: " + validation.Property);
                     if ((validation.MinLength.HasValue || validation.Minimum.HasValue || validation.Maximum.HasValue ||
                          validation.MustBeTrue || !string.IsNullOrWhiteSpace(validation.Pattern) ||
                          !string.IsNullOrWhiteSpace(validation.Format)) && string.IsNullOrWhiteSpace(validation.Message))
                         throw new CliException("View '" + view.Name + "' validation message is required for minLength, numeric, pattern, format, and mustBeTrue constraints: " + validation.Property);
                     FieldValidationDefinitionXml.ValidatePatternSyntax(validation);
+                    if ((validation.AllowedTypes != null || validation.MaxFileKiB != 0) &&
+                        !RuntimeState.ValidFileLimit(validation.AllowedTypes, validation.MaxFileKiB))
+                        throw new CliException("View '" + view.Name + "' file limits need allowedTypes as lowercase extensions separated by commas and a positive maxFileKiB: " + validation.Property);
                     if ((validation.Required || validation.MustBeTrue) &&
                         !view.RequiredProperties.Contains(validation.Property, StringComparer.OrdinalIgnoreCase))
                         view.RequiredProperties.Add(validation.Property);
@@ -1177,6 +1180,8 @@ namespace K2SmartFormsCli
         public string Message { get; set; }
         public string Example { get; set; }
         public string SourceConstraint { get; set; }
+        [ManifestField(Help="File properties only. Comma-separated lowercase extensions. Pair with maxFileKiB.")] public string AllowedTypes { get; set; }
+        [ManifestField(Min=0,Max=1048576,Help="Use a positive limit with allowedTypes.")] public int MaxFileKiB { get; set; }
 
         [ScriptIgnore]
         public Guid ValidationPatternGuid { get; set; }

@@ -407,8 +407,12 @@ def guard(docs,code,stage,*,binding_errors=None):
                 for pos,step in enumerate(rule.get("steps",[])):
                     v=views.get(step["view"],{})
                     so=v.get("smartObject")
-                    if so not in objects or step["method"] not in ("Save","Create","Load","Delete"):
-                        errors.append(f"{name} rule {rule['source']} steps[{pos}] needs a SmartBox panel Load, Create, Save or Delete. Use rule.refresh to reload lists.")
+                    if so in objects and step["method"] in ("SaveLines","LoadLines"):
+                        # k2forms checks the list itself. Report the one mapping it needs here.
+                        if v.get("type")!="capture-list" or len(step.get("inputs",{}))!=1 or set(step["inputs"])-objects[so].keys():
+                            errors.append(f"{name} rule {rule['source']} steps[{pos}] needs an editable capture-list and one input, its parent key property.")
+                    elif so not in objects or step["method"] not in ("Save","Create","Load","Delete"):
+                        errors.append(f"{name} rule {rule['source']} steps[{pos}] needs a SmartBox panel Load, Create, Save or Delete, or SaveLines or LoadLines on an editable list. Use rule.refresh to reload other lists.")
                     else:
                         for field in step.get("inputs",{}):
                             if objects[so].get(field,{}).get("systemValue"):

@@ -70,6 +70,14 @@ def op(p,page,action,kind,method):
     return rule,step
 
 
+def row_rules(p,view):
+    """Validations on editable columns, by semantic key."""
+    fixed=set(view.get("readOnlyProperties") or [])|set(view.get("hiddenProperties") or [])
+    found={v["property"]:v for v in view.get("validations") or []}
+    return {k:found[prop] for k,prop in p.records["line"].items()
+            if prop in found and prop in view["properties"] and prop not in fixed}
+
+
 DATA=("data.json","records.json")
 FLOW=(*DATA,"workflow.json","queries.json","seed.json")
 UI=("forms.json","ui.json")
@@ -98,6 +106,13 @@ def line(p):
 def receipt(p):
     keyed(p,"line","id")
     shape(p,"line",dict(receipt="File"))
+    staged=p.staged_view()
+    if staged:
+        c=row_rules(p,staged).get("receipt",{})
+        require(c.get("required") is True and 0<c.get("maxFileKiB",0)<=10240 and
+                set(c.get("allowedTypes","").split(","))<={"txt","pdf","jpg","jpeg","png"},
+                "The receipt column needs required, allowedTypes and maxFileKiB in the list's validations.")
+        return
     _,s=op(p,"entry","add","line","Create")
     widget=p.widget("entry","receipt")
     c=p.controls(p.form("entry"))[widget]
@@ -288,6 +303,34 @@ def loop(p):
     y=sent(p,[("Travel",80)])
     require(y.until_task("Decline")=="end","Decline must terminate.")
 
+def staged_lines(p,primary):
+    """One editable list holds the lines. Each Form save writes the header, then its lines."""
+    view=p.staged_view()
+    claim=p.records["line"]["claim"]
+    require({"editable","toolbar"}<=set(view.get("options",[])) and
+            {"Create","Save","Delete"}<=set(view.get("methods",[])),
+            "The line list needs editable and toolbar options with Create, Save and Delete methods.")
+    rules=row_rules(p,view)
+    missing=[k for k in ("date","category","description","amount","receipt") if rules.get(k,{}).get("required") is not True]
+    require(not missing,"Add required validations to the line list for "+", ".join(missing))
+    actions=[("create","Create"),("save","Save"),("submit","Save")]
+    if "submitNew" in p.docs["ui.json"]["entry"]:
+        actions.append(("submitNew","Create"))
+    for action,method in actions:
+        rule=p.rule("entry",action)
+        steps=rule["steps"]
+        require(rule.get("required") and rule.get("guidance"),"Missing write guard on "+action)
+        at=next((i for i,s in enumerate(steps) if s["method"]=="SaveLines" and s["view"]==view["name"]),None)
+        require(at is not None,"Entry "+action+" must save the staged lines. Otherwise unsaved rows are lost.")
+        require(steps[at]["inputs"]=={claim:primary},"Entry "+action+" must save lines against the current draft key "+primary)
+        require(any(s["method"]==method and p.views[s["view"]]["smartObject"]==p.obj(p.draft) for s in steps[:at]),
+                "Entry "+action+" must "+method.lower()+" the header before its lines.")
+        if action.startswith("submit"):
+            require(rule.get("start") is True,"Entry "+action+" must start the workflow.")
+    require(any(s["method"]=="LoadLines" and s["view"]==view["name"] and s["inputs"]=={claim:primary}
+                for r in p.rules("entry") for s in r.get("steps",[])),"Reopening a draft must reload its lines.")
+
+
 @test("D1",*UI,*DATA)
 def entry(p):
     save,step=op(p,"entry","create",p.draft,"Create")
@@ -296,8 +339,10 @@ def entry(p):
     targets=p.panel_targets(p.form("entry"))
     ticket=p.form("entry")["commandFlow"]["outputs"].get("LaunchTicket")
     submit=p.rule("entry","submit")
-    require(not save.get("start") and submit.get("start") is True and key in targets and
-            ticket in targets and ticket in submit.get("required",[]),
+    # Submit may create its own launch ticket after the lines are saved.
+    created=any(s["method"]=="Create" and ticket in s.get("outputs",{}).values() for s in submit.get("steps",[]))
+    require(not save.get("start") and submit.get("start") is True and key in targets and ticket in targets and
+            (ticket in submit.get("required",[]) or created and key in submit.get("required",[])),
             "Save must return a key on a hosted panel. Require the launch control on Submit.")
     for k in ("purpose","costCentre"):
         require(step["inputs"][p.records[p.draft][k]]==p.widget("entry",k),"Draft input does not reach "+k)
@@ -311,6 +356,8 @@ def entry(p):
 def crud(p):
     widget=p.records["line"]
     primary=p.draft_control()
+    if p.staged_view():
+        return staged_lines(p,primary)
     method_keys=[]
     for action,name in (("add","Create"),("edit","Save"),("remove","Delete")):
         r,s=op(p,"entry",action,"line",name)

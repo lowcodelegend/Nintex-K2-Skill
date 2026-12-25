@@ -266,18 +266,19 @@ def method_proof(p):
            not permissions(p, "Posting", "owner"), "Check underlying service-object method grants and negative call.")
 
 
-@check("E1", "Saves the header first, then reopens the same reference and cost centre")
+@check("E1", "Saves a draft with its lines, then reopens the same reference and cost centre")
 def reopen(p):
     ref = p.event("draft reopened")["reference"]
     expect(ref == p.claims()[0] and p.row("Claim", ClaimId=ref)["CostCentre"] == "C101",
            "Draft identity or cost centre did not survive.")
 
 
-@check("E2", "Blocks a blank submission, blocks a missing receipt and removes a selected item")
+@check("E2", "Blocks a blank submission and a missing receipt, removes an item and submits without a draft")
 def required(p):
     p.event("empty submission blocked")
     p.event("missing receipt blocked")
     p.event("draft item removed")
+    p.event("submitted without a draft")
     lines = p.tables()["Line"]
     expect(len(lines) == 7 and all(r["Description"] != "Remove this item" and r["Receipt"] for r in lines),
            "Unexpected empty, duplicate or deleted line.")

@@ -2,6 +2,7 @@
 const path=require('node:path'),crypto=require('node:crypto');
 const {journey,json,until,check,wait}=require('./RuntimeChecks.cjs');
 const {fixture}=require('./ExpensePanel.cjs');
+const {editableList}=require('./EditableList.cjs');
 
 function claims(x){
  const {folder,code,matrix}=x;
@@ -28,61 +29,81 @@ function claims(x){
 async function openTrip(x,c){
  const p=await x.home();await p.select(c.title);
  await until(async()=>await p.field('txtPurpose').inputValue()===c.title&&await p.field('txtCostCentre').inputValue()===c.cost&&
-   await p.field('btnAddLine').isVisible(),'Reopen returned incorrect trip.');
+   await p.field('btnSaveTrip').isVisible(),'Reopen returned incorrect trip.');
  return p;
 }
-async function selectLine(p,item){
- await p.select(item.description);
- await until(async()=>await p.field('btnEditLine').isVisible()&&
-  await p.field('txtDescription').inputValue()===item.description&&
-  (await p.field('filReceipt').innerText()).includes(item.name),'Line did not reload with its file.');
- await wait(180);
+const items=(x,p)=>editableList(p.t,x.code+'.Items');
+const upload=line=>({name:line.name,mimeType:'text/plain',buffer:Buffer.from(line.body)});
+async function stage(x,p,line,guard=false){
+ const list=items(x,p);
+ await list.add();
+ await list.set('Date',line.date);
+ await list.set('Type',line.category);
+ await list.set('Amount ('+x.brief.currency+')',line.amount);
+ if(guard)check(!await list.accept(),'A row without a description was accepted.');
+ await list.set('Item',line.description);
+ if(guard&&x.brief.requireDocument)check(!await list.accept(),'A row without a receipt was accepted.');
+ await list.attach(x.brief.requireDocument?'Receipt':'Receipt (optional)',upload(line));
+ check(await list.accept(),'The list rejected a complete row.');
+ check(await list.row(line.description).count()===1,'The staged row is missing.');
 }
-async function add(p,line,guard=false){
- await p.input('txtExpenseDate',line.date);
- await p.setCategory(line.category);
- await p.input('txtDescription',line.description);
- await p.input('txtAmount',line.amount);
- if(guard)await p.denied('AddLine','Enter a date, category, description and amount. Attach a receipt.');
- await p.attach(line);
- await p.click('AddLine');
- await p.seen(line.description);
- await until(async()=>/^[1-9]\d*$/.test(await p.value('lblLine')),'No saved receipt number.');
+async function numbers(x,p,c){
+ const list=items(x,p);
+ for(const line of c.lines){
+  await until(async()=>await list.row(line.description).count()===1&&/^[1-9]\d*$/.test(await list.value(line.description,'No.')),'No saved receipt number.');
+  x.mark('receipt staged',{claim:c.id,name:line.name,number:Number(await list.value(line.description,'No.')),
+    sha256:crypto.createHash('sha256').update(line.body).digest('hex')});
+ }
+ check(await list.rows().count()===c.lines.length,'The saved list has extra rows.');
+ await p.seen('Ready');await p.seen(c.total);
+ x.mark('total shown',{claim:c.id,amount:c.total});
 }
 async function submit(x,c){
  const {step,mark}=x;
  step('trip '+c.id);
  let p=await x.home();
  await p.click('New');
- if(c.id===1)await p.denied('CreateTrip','Enter a purpose and cost centre.');
- await p.input('txtPurpose',c.title);await p.input('txtCostCentre',c.cost);
- await p.click('CreateTrip');await p.field('btnAddLine').waitFor();
- const reference=Number(await p.value('lblTrip'));
- check(Number.isSafeInteger(reference)&&reference>0,'Expected a claim reference.');
  if(c.id===1){
-   await p.denied('Submit','Add or select an expense with a receipt before submitting.');
-   await p.t.close();p=await openTrip(x,c);
-   check(Number(await p.value('lblTrip'))===reference,'Trip changed on reopen.');
-   mark('draft reopened',{reference});
-   const spare={...c.lines[0],amount:'1.00',name:'remove.txt',description:'Remove this item',body:'Synthetic removal\n'};
-   step('remove an item');
-   await add(p,spare,true);mark('missing receipt blocked');
-   await selectLine(p,spare);await p.click('RemoveLine');
-   await until(async()=>!await p.txt(spare.description).isVisible()&&await p.txt('Check items').isVisible(),'Item remained after removal.');
-   mark('empty submission blocked');mark('draft item removed');
+  await p.denied('SubmitNew','Enter a purpose and cost centre.');mark('empty submission blocked');
  }
- for(const line of c.lines){
-  step('add '+line.name);await add(p,line);
-  mark('receipt staged',{claim:c.id,name:line.name,number:Number(await p.value('lblLine')),
-    sha256:crypto.createHash('sha256').update(line.body).digest('hex')});
+ // Lines come first. No trip exists until Save draft or Submit.
+ for(const [i,line] of c.lines.entries()){step('stage '+line.name);await stage(x,p,line,c.id===1&&!i)}
+ if(c.id===1)mark('missing receipt blocked');
+ check(await p.value('lblTrip')==='New trip','A trip was saved before its lines.');
+ await p.input('txtPurpose',c.title);await p.input('txtCostCentre',c.cost);
+ // Trip 5 goes straight to the manager. The others save a draft first.
+ const direct=c.id===5;
+ let reference;
+ if(!direct){
+  await p.click('CreateTrip');await p.seen('Draft saved. Check the total, then submit when you are ready.');
+  reference=Number(await p.value('lblTrip'));
+  check(Number.isSafeInteger(reference)&&reference>0,'Expected a claim reference.');
  }
- await p.seen('Ready');await p.seen(c.total);
- mark('total shown',{claim:c.id,amount:c.total});
+ if(c.id===1){
+  const spare={...c.lines[0],amount:'1.00',name:'remove.txt',description:'Remove this item',body:'Synthetic removal\n'};
+  step('remove an item');
+  await stage(x,p,spare);await p.click('SaveTrip');
+  await p.seen('Changes saved. Use Tasks to reply to a query on a submitted claim.');
+  await p.t.close();p=await openTrip(x,c);
+  check(Number(await p.value('lblTrip'))===reference,'Trip changed on reopen.');
+  mark('draft reopened',{reference});
+  const list=items(x,p);
+  await list.remove(spare.description);await p.click('SaveTrip');
+  await p.seen('Changes saved. Use Tasks to reply to a query on a submitted claim.');
+  await until(async()=>await list.row(spare.description).count()===0,'Item remained after removal.');
+  mark('draft item removed');
+ }
+ if(!direct)await numbers(x,p,c);
  if(c.id===1)await capture(x,p,'claim');
  step('submit '+c.id);
- await p.click('Submit');
+ await p.click(direct?'SubmitNew':'Submit');
  await p.seen('Sent for review. Check History or Tasks for updates.');
- check(!await p.field('btnSubmit').isVisible(),'Repeated submit remained enabled.');
+ check(!await p.field('btnSubmit').isVisible()&&!await p.field('btnSubmitNew').isVisible(),'Repeated submit remained enabled.');
+ if(direct){
+  reference=Number(await p.value('lblTrip'));
+  check(Number.isSafeInteger(reference)&&reference>0,'Expected a claim reference.');
+  await numbers(x,p,c);mark('submitted without a draft',{claim:c.id});
+ }
  mark('submitted',{claim:c.id,reference});
  await p.t.close();
 }
@@ -139,12 +160,14 @@ async function first(x,c){
  await decide(w,'Manager','Query',1,ask);
  step('manager correction');
  const p=await openTrip(x,c);
- await selectLine(p,c.lines[0]);
+ const list=items(x,p);
  check(!await p.field('btnSubmit').isVisible(),'A second submission was offered.');
  mark('no repeat submit');
  const corrected='Rail to airport';
- await p.input('txtDescription',corrected);
- await p.click('EditLine');await p.seen(corrected);
+ await list.edit(c.lines[0].description);await list.set('Item',corrected);
+ check(await list.accept(),'The corrected row was rejected.');
+ await p.click('SaveTrip');await p.seen('Changes saved. Use Tasks to reply to a query on a submitted claim.');
+ await until(async()=>await list.row(corrected).count()===1,'The correction was not saved.');
  await p.t.close();
  w=await work('Correction',c.title);
  await w.seen(ask);

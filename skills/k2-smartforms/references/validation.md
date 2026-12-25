@@ -43,6 +43,8 @@ Use these Item View contracts:
 }]
 ```
 
+For a File column in an editable list add `allowedTypes` (e.g. `"txt,pdf,png"`) with `maxFileKiB` (e.g. 512). Add `required:true` only if every line needs a file.
+
 Properties containing `Email` automatically use TextBox. `singleLineProperties` is the explicit override for other Memo-mapped strings. `sections` must contain every visible property exactly once and in `properties` order. `requiredProperties` must be visible, editable, and user-supplied; `validations[].required=true` also adds the property to that contract.
 
 `validations` supports `required`, `minLength`, `maxLength`, `format` (`email`, `phone`, `url`, or `guid`), custom JavaScript-compatible `pattern`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `mustBeTrue`, `message`, `example`, and traceability-only `sourceConstraint`. Text `maxLength` becomes native K2 `MaxLength`; min/format/pattern combinations become a solution-owned K2 Validation Pattern; numeric and must-be-true checks become native K2 validation-group `<Conditions>` expressions with Number/Boolean operands. Optional numeric ranges explicitly allow blank values before applying their bound. A message is mandatory for min-length, numeric, format/pattern, and must-be-true constraints. Also declare an explicit message for required and maximum-length validation wherever the target K2 control exposes `ValidationMessage`, so Runtime behavior does not depend on a generic localization string. The CLI verifies the stored control properties, pattern identity, group members/conditions, and validation immediately before persistence. It owns and cleans up the generated Validation Patterns by their deterministic names.

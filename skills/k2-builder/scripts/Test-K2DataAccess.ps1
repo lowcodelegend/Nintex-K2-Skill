@@ -341,6 +341,16 @@ switch($Stage){
     try{
     $v=@($m.application.views|Where-Object name -ceq $step.view)
     if($v.Count -ne 1){throw 'Set step.view to one declared View on this Form.'}
+    if($step.method -cin 'SaveLines','LoadLines'){
+     if($v[0].type -cne 'capture-list'){throw "$($step.method) needs an editable capture-list."}
+     $object=Find-Endpoint $v[0].smartObject
+     if($object.boundary -cne 'SmartBoxMethods'){throw 'Use staged lines only with explicit SmartBox method grants.'}
+     foreach($called in $(if($step.method -ceq 'SaveLines'){@('Create','Save','Delete')}else{@('GetList')})){
+      $op=Find-Method $object $called
+      if(!@($op.allow|Where-Object {$_ -notin 'Workflow','Engine'}).Count){throw 'Unexpected native write in a consumer Form.'}
+     }
+     continue
+    }
     if($v[0].commandPanel.method -cne 'Load'){
      throw 'Each SmartBox step needs a hosted responsive capture View with methods=[] and commandPanel.method=Load. Give it a real panel row, even for a secondary write. Check Load and the called method in the access manifest.'
     }

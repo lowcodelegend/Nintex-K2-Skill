@@ -10,7 +10,7 @@ On every Form that creates a parent with many lines, let people add lines before
 
 If people need to leave and return, add Save draft on top. It runs the same parent and line saves without starting the workflow. Reopening loads the parent, then its lines, into the same staged list. A draft is never a step required before adding lines.
 
-Declare this with `form.masterDetail`, on SQL or SmartBox. For SmartBox set the master methods to `Create`, `Save` and `Load`, and each detail's to `Create`, `Save`, `Delete` and `GetList`. `commandFlow` steps write one record from a panel and cannot save a staged list.
+On SQL declare this with `form.masterDetail`. On SmartBox with command panels use [`SaveLines` and `LoadLines` steps](staged-lines.md). Without panels, `masterDetail` also works on SmartBox. Set the master methods to `Create`, `Save` and `Load`, and each detail's to `Create`, `Save`, `Delete` and `GetList`. Never declare one list both ways.
 
 The saves are separate calls, not one transaction. Test a line that fails after the parent is created. Keep the unsaved lines, do not start the workflow, and make a retry update the same parent. Show running totals from the staged rows as provisional and recompute them from saved rows. Test files on staged lines by reopening each one.
 

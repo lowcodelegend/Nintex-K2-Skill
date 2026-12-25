@@ -104,6 +104,14 @@ namespace K2SmartFormsCli
                         "' uses control type '" + type + "'; expected CheckBox.");
 
                 var properties = EnsureProperties(control);
+                if (validation.AllowedTypes != null)
+                {
+                    if (!string.Equals(type, "FilePostBack", StringComparison.OrdinalIgnoreCase))
+                        throw new CliException("View '" + view.Name + "' file limits on '" + validation.Property +
+                            "' need a File Attachment control, not '" + type + "'.");
+                    SetProperty(properties, "AllowedTypes", validation.AllowedTypes, validation.AllowedTypes);
+                    SetProperty(properties, "MaxSize", validation.MaxFileKiB + "KB", validation.MaxFileKiB + "KB");
+                }
                 if (governedLookup)
                 {
                     RemoveProperty(properties, "MaxLength");
@@ -200,6 +208,9 @@ namespace K2SmartFormsCli
             foreach (var validation in view.Validations)
             {
                 var control = ViewPresentationDefinition.FindEditableFieldControl(document, view, validation.Property);
+                if (validation.AllowedTypes != null && (PropertyValue(control, "AllowedTypes") != validation.AllowedTypes ||
+                    PropertyValue(control, "MaxSize") != validation.MaxFileKiB + "KB"))
+                    throw new CliException("View '" + view.Name + "' file limits are not applied to property '" + validation.Property + "'.");
                 if (IsGovernedLookup(view, validation))
                 {
                     if (!string.Equals((string)control.Attribute("Type"), "DropDown", StringComparison.OrdinalIgnoreCase) ||
