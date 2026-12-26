@@ -3,8 +3,8 @@
 This project-local log captures reusable evidence for improving the K2 skills that created or maintained this solution. It is a handoff queue, not authorization to edit installed skills.
 
 - Initialized: 2026-10-28
-- Last reviewed: 2026-12-25
-- Next learning ID: `K2L-0184`
+- Last reviewed: 2026-12-26
+- Next learning ID: `K2L-0191`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -1976,6 +1976,69 @@ Reviewed the open items K2L-0005, K2L-0008, K2L-0011, K2L-0013, K2L-0113, K2L-01
 - Change: Pages now offer a custom app when no example fits and reserve SQL for transactions, enforced relationships, joins, volume and direct access. The pilot accepts optional receipts in its line check, entry rules and wording.
 - Acceptance: With receipts required, generated files match the previous version apart from unordered keys. Both settings pass offline Forms, data and workflow validation. Still to do: submit a line without a receipt on a live server and confirm the workflow copies the empty file.
 
+### K2L-0184 - Let replacement recovery run under Windows PowerShell
+
+- Owner: $k2-smartforms
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: AEXP (Qwen4 35B A3B in OpenCode, suite 1.17.0) redeployed Forms with replaceExisting through `k2env invoke --command powershell.exe`. K2 deleted all ten Views and Forms, then the deploy stopped with NativeCommandError. The model recovered by running it again. `k2forms.ps1` captures `2>&1` with ErrorActionPreference Stop, so Windows PowerShell 5.1 throws on the first stderr line and never reaches the automatic recovery pass. An offline copy of that pattern fails in 5.1 and works in PowerShell 7. `k2wf.ps1` has the same capture in its validate branch.
+- Acceptance: A stub executable that writes the recovery message to stderr triggers one recovery pass under both PowerShell versions. Other failures keep their message and exit code.
+- Result: Both wrappers now collect stderr without stopping. `test-wrapper-recovery.ps1` covers recovery, other failures and success in Windows PowerShell 5.1 and PowerShell 7. The old script fails it.
+
+### K2L-0185 - Do not cover Forms that have no tabs
+
+- Owner: $k2-style-profiles
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: AEXP applied the native-tabs-sidebar profile to its Home Form and to two task Forms without tabs. An offline page without tabs stayed behind the OPENING WORKSPACE cover until the 2.5 second failsafe. A tabbed page cleared within about 0.6 seconds. All three task screenshots in the run are the same image of the cover.
+- Acceptance: A page without tabs clears its cover as soon as the Form is ready. The fixture tests that case, and the guide says how to style task Forms. Tabbed pages still avoid a flash of the native strip.
+- Result: A Form without tabs clears its cover in about 0.1 seconds in the fixture. A single native tab stays visible and late tabs still attach. Not yet seen on a live Form.
+
+### K2L-0186 - Guard custom claim flows against repeat and empty submissions
+
+- Owner: $k2-builder, $k2-workflows and $k2-smartforms
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: The AEXP manifests validate and deploy, but reading them shows Submit and Save stay available on pending and approved claims. The workflow never checks the current status or whether lines exist, so an approved claim can restart and lines can change during approval. Approvers see a total but no lines or receipts. Drafts have a blank status, the claimant name is typed, and Type is free text. A first Submit still needs a saved draft. None of these cases was exercised live. The guides state several of these rules in prose. No validator reports them.
+- Acceptance: A small complete example shows status and line checks before the first task, locked fields after submission, a read-only line list for approvers and direct submission. Validation warns when a flow with a start rule saves a status without testing the loaded one.
+- Result: `smartbox-approval` ships as a complete example. On a live server 1,999.99 needed only the manager, 2,000.00 also needed Finance, a decline stopped, an approved request did not restart and an empty one returned with a note. `k2wf validate` warns when a flow saves a status without testing the loaded one. Its Forms deployed and verified. Browser use is not yet tested.
+
+### K2L-0187 - Document one route for a custom SmartBox application
+
+- Owner: $k2-builder, $k2-smartbox-smartobjects and $k2-workflows
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: The AEXP model planned to use k2build, then found it does not deploy project queries. It ran each specialist tool instead and never wrote a solution manifest or ledger. Start rights were missing until a real submission failed, although workflow verification had passed. Seeding needed a hand-written script. Forms were deployed before the Style Profile, which forced a full replacement.
+- Acceptance: One page gives the order: data, queries, seed, Style Profile, Forms, workflow, Start rights, browser check. Deployment or verification reports a missing Start right. A documented seed example is safe to repeat and looks up keys by the returned column names.
+- Result: The guide `custom-smartbox.md` gives the order, and the example deployed in that order in 23 seconds. `k2wf verify` warned before the Start right existed and not afterwards. The seed script ran twice live and added no duplicate rows.
+
+### K2L-0188 - Name the field in manifest errors
+
+- Owner: $k2-smartforms and $k2-builder
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: An object in `visibleWhen` returned only "No parameterless constructor defined for type of System.String". K2FORMS_DEBUG added nothing, because the CLI prints details only for unexpected errors. The model found the field by bisecting manifests. k2schema describes visibleWhen only as `string`. "Invalid report or source." and "Use unique scoped Query and source names" also hid the actual cause, a dot in the name and an old raw query field.
+- Acceptance: A wrong type reports its JSON path, the expected type and a short example. The schema says visibleWhen and enabledWhen name a Boolean hidden variable. Query errors name the failing rule and value.
+- Result: Manifest errors in four CLIs name the path, expected type, value and an example. Query and report errors name the rejected value. k2wf already reports its own path and was not changed.
+
+### K2L-0189 - Supply a browser journey for authored applications
+
+- Owner: $k2-smartforms
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: AEXP spent about an hour writing and repairing a 41 KB browser script, because the shipped journeys only fit their own recipes. Setting values through the DOM left K2's model empty, header cells are not th elements, tasks open in a popup that needs a real mouse click, and a click during layout missed the row. EditableList.cjs already solves the list part but no guide mentions it. The script passed text checks on task pages while its screenshots showed only the loading cover. It also used saved Edge sign-in twice without asking for permission.
+- Acceptance: A documented helper fills panels, edits lists, opens a named task and records its action for any manifest. It fails when a cover hides the page. The sign-in guide says to ask before the first saved sign-in of a run.
+- Result: `ProjectBrowser.cjs` fills panels, edits lists, opens a named task and fails on a loading cover. An offline page test covers it. The sign-in guide asks for permission on each run. Not yet used on a live application.
+
+### K2L-0190 - Write the first manifests before reading every guide
+
+- Owner: $k2-builder
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: AEXP took 37 minutes to write its first manifest. The first context compaction came before that, and the model then spent about six minutes looking for deployments that never happened. It compacted five times in all. A single reasoning step of about 72,000 characters on whether access grants apply to one account hit the output limit. The model also used the STGA test evidence as its main example, so this run is not an independent test of the guides.
+- Acceptance: The builder guide asks for a short progress file and a draft data manifest right after the design questions. It states what a one-account demo does about method grants. Compare the time to first manifest on a run without earlier project folders in reach.
+- Result: The guide asks for `PROGRESS.md` and a draft `data.json` first, and says what one account cannot prove. The live-build benchmark refuses other folders to file tools. Time to first manifest still needs comparing.
+
 ## Review history - 2026-12-25 Staged lines, button edges and example limits
 
 Reviewed K2L-0179 through K2L-0183 for release 1.16.0. Earlier open items had no new evidence and were not rechecked.
@@ -1991,3 +2054,21 @@ Reviewed K2L-0182 and K2L-0183 for release 1.17.0 with live evidence. K2L-0181 g
 1. **Local commit for $k2-smartforms.** K2L-0182. Give editable lists a usable phone layout. Accept when every heading and input is readable at 390 pixels.
 2. **Local commit for $k2-builder.** K2L-0183. Submit a line without a receipt on a pilot with optional receipts. Accept when the workflow copies the empty file and the claim completes.
 3. **Local commit for $k2-smartforms.** Let repair-view keep rule bindings from a commandFlow Form. Accept when an in-place View change preserves its lines rules.
+
+## Review history - 2026-12-26 AEXP session
+
+Reviewed the AEXP OpenCode session and its files. The user stopped it during the last browser run. The output shows both approval routes passed, with the final screenshot missing. Added K2L-0184 through K2L-0190. K2L-0184 and K2L-0185 were reproduced offline. Other open items were not rechecked.
+
+Of the learnings AEXP recorded for itself, seeding is confirmed in K2L-0187 and the visibleWhen error in K2L-0188. Its claim that task names with spaces break Runtime links is not supported by the session. No such name was tried. Its LaunchTicket rule is already documented.
+
+1. **Local commit for $k2-smartforms.** K2L-0184. Fix recovery first, because a failed replacement leaves the application without Forms.
+2. **Local commit for $k2-style-profiles.** K2L-0185. Clear the cover on Forms without tabs.
+3. **Local commit for $k2-builder, $k2-workflows and $k2-smartforms.** K2L-0186 and K2L-0187. Ship one complete custom SmartBox example with status and line checks, seed data and Start rights.
+
+## Review history - 2026-12-26 Release 1.18.0
+
+Implemented K2L-0184 through K2L-0190 and added the live-build benchmark. Other open items were not rechecked.
+
+1. **Local commit for $k2-builder.** K2L-0186 and K2L-0189. Run the browser checks on the approval example with two accounts. Accept when every route passes.
+2. **Local commit for $k2-builder.** K2L-0190. Compare time to first manifest across the three live-build runs with the AEXP session.
+3. **Local commit for $k2-smartforms.** K2L-0182. Give editable lists a usable phone layout.

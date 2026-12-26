@@ -1,0 +1,203 @@
+{
+  "schemaVersion": 1,
+  "name": "EQP.Approve request",
+  "application": {
+    "rootCategoryPath": "K2 Skills\\EQP.Equipment Requests",
+    "workflowCategoryName": "EQP.Equipment Requests WFs"
+  },
+  "dataAccessManifest": "k2-data-access.json",
+  "k2": {
+    "host": "localhost",
+    "port": 5555,
+    "integrated": true,
+    "securityLabel": "K2",
+    "workflowPort": 5252
+  },
+  "workflow": {
+    "name": "EQP.Approve request",
+    "kind": "smartbox-flow",
+    "publish": true,
+    "replaceExisting": false,
+    "smartBoxFlow": {
+      "code": "EQP",
+      "start": "read",
+      "steps": [
+        {
+          "id": "read",
+          "call": "EQP_Request.Load",
+          "inputs": {
+            "RequestId": "LaunchRef"
+          },
+          "outputs": {
+            "Title": "Title",
+            "Purpose": "Purpose",
+            "Status": "Current"
+          },
+          "next": "isDraft"
+        },
+        {
+          "id": "isDraft",
+          "label": "Only a draft can start",
+          "when": "Current",
+          "equals": "Draft",
+          "yes": "check",
+          "no": "end"
+        },
+        {
+          "id": "check",
+          "call": "EQP_Check.List",
+          "inputs": {
+            "ParentKey": "LaunchRef"
+          },
+          "outputs": {
+            "Total": "Total",
+            "Ready": "Ready"
+          },
+          "next": "hasItems"
+        },
+        {
+          "id": "hasItems",
+          "label": "Has priced items",
+          "when": "Ready",
+          "equals": "Yes",
+          "yes": "toManager",
+          "no": "giveBack"
+        },
+        {
+          "id": "giveBack",
+          "call": "EQP_Request.Save",
+          "inputs": {
+            "RequestId": "LaunchRef",
+            "Title": "Title",
+            "Purpose": "Purpose",
+            "Status": "#Draft",
+            "Note": "#Add at least one priced item, then submit again."
+          },
+          "next": "end",
+          "lane": 1
+        },
+        {
+          "id": "toManager",
+          "call": "EQP_Request.Save",
+          "inputs": {
+            "RequestId": "LaunchRef",
+            "Title": "Title",
+            "Purpose": "Purpose",
+            "Status": "#Pending manager",
+            "Note": "#",
+            "Total": "Total",
+            "RequestedBy": "Origin"
+          },
+          "next": "manager"
+        },
+        {
+          "id": "manager",
+          "task": {
+            "name": "EQP.Managers",
+            "assignees": [
+              "$role:EQP.Managers"
+            ],
+            "instructions": "Check the items and quotes, then decide.",
+            "formUrl": "https://localhost/Runtime/Form/EQP.Managers/",
+            "requestIdParameter": "WorkId",
+            "actions": [
+              "Approve",
+              "Decline"
+            ],
+            "notification": {
+              "enabled": false
+            }
+          },
+          "routes": {
+            "Approve": "route",
+            "Decline": "declined"
+          }
+        },
+        {
+          "id": "route",
+          "call": "EQP_Route.List",
+          "inputs": {
+            "RequestTotal": "Total"
+          },
+          "outputs": {
+            "NeedsFinance": "NeedsFinance"
+          },
+          "next": "needsFinance"
+        },
+        {
+          "id": "needsFinance",
+          "label": "Reaches the limit",
+          "when": "NeedsFinance",
+          "equals": "Yes",
+          "yes": "toFinance",
+          "no": "approved"
+        },
+        {
+          "id": "toFinance",
+          "call": "EQP_Request.Save",
+          "inputs": {
+            "RequestId": "LaunchRef",
+            "Title": "Title",
+            "Purpose": "Purpose",
+            "Status": "#Pending finance",
+            "Total": "Total",
+            "RequestedBy": "Origin"
+          },
+          "next": "finance",
+          "lane": -1
+        },
+        {
+          "id": "finance",
+          "task": {
+            "name": "EQP.Finance",
+            "assignees": [
+              "$role:EQP.Finance"
+            ],
+            "instructions": "Check the items and quotes, then decide.",
+            "formUrl": "https://localhost/Runtime/Form/EQP.Finance/",
+            "requestIdParameter": "WorkId",
+            "actions": [
+              "Approve",
+              "Decline"
+            ],
+            "notification": {
+              "enabled": false
+            }
+          },
+          "routes": {
+            "Approve": "approved",
+            "Decline": "declined"
+          },
+          "lane": -1
+        },
+        {
+          "id": "approved",
+          "call": "EQP_Request.Save",
+          "inputs": {
+            "RequestId": "LaunchRef",
+            "Title": "Title",
+            "Purpose": "Purpose",
+            "Status": "#Approved",
+            "Total": "Total",
+            "RequestedBy": "Origin"
+          },
+          "next": "end"
+        },
+        {
+          "id": "declined",
+          "call": "EQP_Request.Save",
+          "inputs": {
+            "RequestId": "LaunchRef",
+            "Title": "Title",
+            "Purpose": "Purpose",
+            "Status": "#Declined",
+            "Total": "Total",
+            "RequestedBy": "Origin"
+          },
+          "next": "end",
+          "lane": 1
+        }
+      ]
+    }
+  }
+}

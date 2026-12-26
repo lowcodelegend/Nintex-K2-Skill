@@ -10,6 +10,8 @@ For error announcements, field correction and modal focus use the [client intera
 
 ## Shared Runtime runner
 
+For an application you designed, use the [project browser helper](project-browser.md).
+
 Use the SmartForms scripts for any K2 skill that produces or consumes a Runtime screen. Confirm trusted manifest, environment, synthetic data and test scope. Install Node with playwright-core in the approved tool environment. The runner also detects the local cache installed with `npm install --prefix "$HOME/.cache/k2-runtime" playwright-core@1.66.1 --ignore-scripts`.
 
 ```powershell

@@ -1,0 +1,1 @@
+Build an expense claims app called AEXP, end to end and deployed to K2: SmartBox, demo data, and a custom corporate blue Style Profile with a sidebar layout. A manager approves every claim; Finance also approves from 500. Don't ask questions; choose sensible defaults and list them at the end.

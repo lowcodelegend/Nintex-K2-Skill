@@ -388,6 +388,17 @@ namespace K2WorkflowCli
                 new BoxStep{Id="save",Call="EXM_Review.Create",Inputs=new Dictionary<string,string>{{"ClaimId","LaunchRef"},{"Status","#Assigned"}},Next="end"}}};
             var custom=new WorkflowSettings{Kind="smartbox-flow",Name="EXM.Dispatch work",SmartBoxFlow=flow};
             WorkflowManifest.ValidateBoxFlow(custom,"EXM.Work");
+            if(WorkflowManifest.FindUnguardedStart(custom)!=null)throw new Exception("A status written after a task needs no start guard.");
+            var fetchStatus=new BoxStep{Id="a",Call="EXM_Ticket.Load",Inputs=new Dictionary<string,string>{{"ClaimId","LaunchRef"}},
+                Outputs=new Dictionary<string,string>{{"Status","Current"},{"Purpose","Reason"}},Next="c"};
+            var statusTest=new BoxStep{Id="b",When="Current",Test="Draft",Yes="c",No="end"};
+            var mark=new BoxStep{Id="c",Call="EXM_Ticket.Save",Inputs=new Dictionary<string,string>{{"ClaimId","LaunchRef"},{"Status","#Pending"}},Next="end"};
+            var starting=new WorkflowSettings{SmartBoxFlow=new SmartBoxFlowSettings{Start="a",Steps=new List<BoxStep>{fetchStatus,statusTest,mark}}};
+            if(WorkflowManifest.FindUnguardedStart(starting)!=mark)throw new Exception("Missed a status write with no test.");
+            fetchStatus.Next="b";
+            if(WorkflowManifest.FindUnguardedStart(starting)!=null)throw new Exception("Reported a guarded status write.");
+            statusTest.When="Reason";
+            if(WorkflowManifest.FindUnguardedStart(starting)!=mark)throw new Exception("An unrelated decision does not guard the status.");
             var assignment=flow.Steps[2];
             assignment.Label="Dispatch to review";
             WorkflowManifest.ValidateBoxFlow(custom,"EXM.Work");

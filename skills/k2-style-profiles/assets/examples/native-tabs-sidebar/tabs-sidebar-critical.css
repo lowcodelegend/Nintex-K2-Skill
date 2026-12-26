@@ -53,6 +53,12 @@ html:not(.designer) body.theme-entry .runtime-form > ul.tab-box-tabs {
   animation: k2sp-tabs-source-failsafe .001s linear 2.5s forwards;
 }
 
+/* A single native tab is not navigation. Leave it in place. */
+html:not(.designer) body.theme-entry.k2sp-tabs-none .runtime-form > ul.tab-box-tabs:not(:has(> li + li)) {
+  opacity: 1;
+  visibility: visible;
+}
+
 @keyframes k2sp-tabs-boot-failsafe {
   to { z-index: -1; opacity: 0; visibility: hidden; }
 }

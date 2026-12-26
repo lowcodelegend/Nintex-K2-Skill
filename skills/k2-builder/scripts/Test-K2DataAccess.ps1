@@ -122,10 +122,14 @@ foreach($o in $c.objects){
 }
 $reports=@{}
 foreach($report in $c.reports){
+ $at="Report '$($report.name)'"
+ if($report.name -cnotmatch ('^'+$c.code+'_[A-Za-z0-9_]+$')){throw "$at needs a name like $($c.code)_LineTotal, with letters, digits and underscores only. Dots and spaces are not allowed."}
+ if(!$report.method){throw "$at needs method. A project Query uses List."}
+ if($index.ContainsKey($report.name) -or $endpoints.ContainsKey($report.name)){throw "$at has the same name as a data object. Rename the report."}
+ if($reports.ContainsKey($report.name)){throw "$at is declared twice."}
  $source=Find-Endpoint $report.source
  $op=Find-Method $source $report.sourceMethod
- if($op.action -cne 'read' -or $report.name -cnotmatch ('^'+$c.code+'_[A-Za-z0-9_]+$') -or !$report.method -or
-    $index.ContainsKey($report.name) -or $endpoints.ContainsKey($report.name) -or $reports.ContainsKey($report.name)){throw 'Invalid report or source.'}
+ if($op.action -cne 'read'){throw "$at reads $($report.source).$($report.sourceMethod), which is declared as $($op.action). Use a read method such as GetList."}
  $reports[$report.name]=$report
 }
 if($c.PSObject.Properties['demoPersonas']){

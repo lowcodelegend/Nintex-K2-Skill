@@ -1,0 +1,11 @@
+{
+  "k2": {
+    "host": "localhost",
+    "port": 5555,
+    "integrated": true,
+    "securityLabel": "K2"
+  },
+  "process": "EQP.Equipment Requests WFs\\EQP.Approve request",
+  "startUser": "Everyone",
+  "viewParticipate": true
+}

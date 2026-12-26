@@ -26,8 +26,11 @@ if($accessPath -and (Test-Path -LiteralPath $accessCheck)){
 }
 $exe = Join-Path $skillRoot 'tool\K2SmartFormsCli\bin\Release\k2forms.exe'
 if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'k2forms.exe is missing; reinstall the k2-smartforms release.' }
-$firstOutput = @(& $exe @Arguments 2>&1)
-$code = $LASTEXITCODE
+# Windows PowerShell turns redirected stderr into a terminating error under Stop.
+# Relax that for the capture only, so the recovery message below is always read.
+$ErrorActionPreference = 'Continue'
+try { $firstOutput = @(& $exe @Arguments 2>&1 | ForEach-Object { [string]$_ }); $code = $LASTEXITCODE }
+finally { $ErrorActionPreference = 'Stop' }
 if($null -ne $accessFailure){
     $global:LASTEXITCODE=2
     $detail=if($code -ne 0){[Environment]::NewLine+($firstOutput -join [Environment]::NewLine)}else{''}

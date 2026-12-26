@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "suiteName": "k2-skills",
-  "suiteVersion": "1.17.0",
+  "suiteVersion": "1.18.0",
   "skills": [
     {
       "name": "k2-sql-smartobjects",
-      "version": "0.12.1",
+      "version": "0.12.2",
       "platform": "win-x64",
       "buildScript": "skills/k2-sql-smartobjects/scripts/build.ps1",
       "buildParameters": {
@@ -21,12 +21,12 @@
         "arguments": [
           "version"
         ],
-        "expectedOutput": "k2sql 0.12.1"
+        "expectedOutput": "k2sql 0.12.2"
       }
     },
     {
       "name": "k2-smartbox-smartobjects",
-      "version": "0.5.1",
+      "version": "0.5.2",
       "platform": "win-x64",
       "buildScript": "skills/k2-smartbox-smartobjects/scripts/build.ps1",
       "buildParameters": {
@@ -42,7 +42,7 @@
         "arguments": [
           "version"
         ],
-        "expectedOutput": "k2smartbox 0.5.1"
+        "expectedOutput": "k2smartbox 0.5.2"
       }
     },
     {
@@ -61,7 +61,7 @@
     },
     {
       "name": "k2-smartforms",
-      "version": "0.81.0",
+      "version": "0.82.0",
       "platform": "win-x64",
       "buildScript": "skills/k2-smartforms/scripts/build.ps1",
       "buildParameters": {
@@ -77,12 +77,12 @@
         "arguments": [
           "version"
         ],
-        "expectedOutput": "k2forms 0.81.0"
+        "expectedOutput": "k2forms 0.82.0"
       }
     },
     {
       "name": "k2-style-profiles",
-      "version": "0.26.0",
+      "version": "0.27.0",
       "platform": "win-x64",
       "buildScript": "skills/k2-style-profiles/scripts/build.ps1",
       "buildParameters": {
@@ -98,12 +98,12 @@
         "arguments": [
           "version"
         ],
-        "expectedOutput": "k2style 0.26.0"
+        "expectedOutput": "k2style 0.27.0"
       }
     },
     {
       "name": "k2-workflows",
-      "version": "0.26.1",
+      "version": "0.27.0",
       "platform": "win-x64",
       "buildScript": "skills/k2-workflows/scripts/build.ps1",
       "buildParameters": {
@@ -119,12 +119,12 @@
         "arguments": [
           "version"
         ],
-        "expectedOutput": "k2wf 0.26.1"
+        "expectedOutput": "k2wf 0.27.0"
       }
     },
     {
       "name": "k2-builder",
-      "version": "0.58.0",
+      "version": "0.59.0",
       "platform": "win-x64",
       "buildScript": "skills/k2-builder/scripts/build.ps1",
       "buildParameters": {
@@ -139,7 +139,7 @@
         "arguments": [
           "version"
         ],
-        "expectedOutput": "k2build 0.58.0"
+        "expectedOutput": "k2build 0.59.0"
       }
     },
     {

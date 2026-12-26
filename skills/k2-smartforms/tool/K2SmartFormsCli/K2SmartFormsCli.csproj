@@ -90,6 +90,7 @@
     <Compile Include="Manifest.cs" />
     <Compile Include="MasterDetailRules.cs" />
     <Compile Include="..\..\..\..\build\ManifestField.cs"><Link>ManifestField.cs</Link></Compile>
+    <Compile Include="..\..\..\..\build\ManifestErrors.cs"><Link>ManifestErrors.cs</Link></Compile>
     <Compile Include="Program.cs" />
     <Compile Include="RuntimeAssemblyResolver.cs" />
     <Compile Include="SelfTests.cs" />

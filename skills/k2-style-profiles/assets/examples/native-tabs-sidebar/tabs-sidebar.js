@@ -124,6 +124,18 @@
     return null;
   }
 
+  // A Form is tabless only when its content exists and no strip offers a choice.
+  // K2 renders the strip with the Form, so its absence beside real content is meaningful.
+  function tablessForm() {
+    var form = document.querySelector(".runtime-form");
+    if (!form || !form.querySelector(".view, .form-view, .formpanel, input, table")) return null;
+    var strips = form.querySelectorAll("ul.tab-box-tabs");
+    for (var index = 0; index < strips.length; index += 1) {
+      if (nativeAnchors(strips[index]).length > 1 && associatedTabBox(strips[index])) return null;
+    }
+    return form;
+  }
+
   function create(tag, className, text) {
     var node = document.createElement(tag);
     if (className) node.className = className;
@@ -310,7 +322,9 @@
     bindSelectionFeedback(tabs);
     observeTabs(tabs);
     syncTabs();
+    document.body.classList.remove("k2sp-tabs-none");
     document.body.classList.add("k2sp-tabs-enhanced");
+    root.setAttribute("data-k2sp-tabs-status", "enhanced");
     mark("k2sp-tabs:native-strip-relocated");
     return true;
   }
@@ -350,13 +364,13 @@
     mark("k2sp-tabs:failed-open");
   }
 
-  function reveal() {
+  function reveal(status) {
     if (state.ready || state.failedOpen) return;
     state.ready = true;
     requestAnimationFrame(function () {
       requestAnimationFrame(function () {
         document.body.classList.add("k2sp-tabs-ready");
-        root.setAttribute("data-k2sp-tabs-status", "enhanced");
+        root.setAttribute("data-k2sp-tabs-status", state.tabs ? "enhanced" : status);
         mark("k2sp-tabs:content-ready");
       });
     });
@@ -380,12 +394,23 @@
     }
 
     var started = Date.now();
+    var tablessPolls = 0;
     (function poll() {
       var tabs = findNativeTabs();
       if (state.stylesLoaded && tabs && attachTabs(tabs)) {
         var runtimeForm = associatedTabBox(state.tabs).closest(".runtime-form");
         if (runtimeForm) watchForReplacement(runtimeForm);
-        reveal();
+        reveal("enhanced");
+        return;
+      }
+      // Task and entry Forms often have no tabs. Show them at once, without a sidebar.
+      // Confirm over a few polls, then keep watching in case K2 adds a strip later.
+      var plain = state.stylesLoaded && !tabs && tablessForm();
+      tablessPolls = plain ? tablessPolls + 1 : 0;
+      if (tablessPolls >= 3) {
+        document.body.classList.add("k2sp-tabs-none");
+        watchForReplacement(plain);
+        reveal("no-tabs");
         return;
       }
       if ((state.stylesReady && !state.stylesLoaded) ||

@@ -13,15 +13,15 @@ Use [discovery](references/composition.md) for material gaps. In an interactive 
 
 ## Patterns
 
-- Examples, not limits. If none fits, build a custom app. [Two-account SmartBox expenses](references/smartbox-expenses.md), [register, SQL expenses or investigation trials](references/benchmarks.md), or [Meridian](references/meridian.md).
+- Examples, not limits. If none fits, build a [custom SmartBox app](references/custom-smartbox.md). [Two-account SmartBox expenses](references/smartbox-expenses.md), [register, SQL expenses or investigation trials](references/benchmarks.md), or [Meridian](references/meridian.md).
 - [SQL service desk](references/service-case.md) includes intake, worklist, Gantt and workflow. `scripts/new-service-case.ps1` supports Deploy or Generate, edit and Apply. Exercise writes records and completes two tasks. [Cleanup](references/case-operations.md).
 - [Quotations](references/quotation.md) for lookups and totals, [baskets](references/quote-basket.md) for multi-line pricing and replay, [claims](references/claims.md) for quarantine and dispatch recovery.
 - [Review cycles](references/review-cycle.md) for returns and handoffs. [Adaptive access](references/adaptive-access.md) for changing roles.
-- Separate [K2 roles](references/native-access.md) from record checks. Preserve [legacy access](references/role-access.md) on existing fixtures. Choose [lists and editors](../k2-smartforms/references/list-experience.md) by task.
+- Separate [K2 roles](references/native-access.md) from record checks. Preserve [legacy access](references/role-access.md) on existing fixtures. Choose [lists and editors](../k2-smartforms/references/list-experience.md).
 
 ## Environment
 
-Follow project AGENTS.md. Before the first authorized change run `scripts/initialize-skill-feedback.ps1 -ProjectRoot PATH -SkillOwner k2-builder` with active owners. Maintain [skill feedback](references/skill-feedback.md).
+Before the first change run `scripts/initialize-skill-feedback.ps1 -ProjectRoot PATH -SkillOwner k2-builder` with active owners. Maintain [skill feedback](references/skill-feedback.md).
 
 Run `scripts/k2env.ps1 validate` then `show --summary --output json`. Use [onboarding](references/environment-profiles.md) or [reuse and naming](references/environment-reuse.md). For explicit labels use `k2env.ps1 invoke --name ENV --command ABSOLUTE_SCRIPT ...`. Check each capability. Keep secrets out of files and logs. Separate SQL, management and Runtime identities.
 
@@ -35,6 +35,6 @@ SmartBox [method access](references/smartbox-methods.md) links to specialist gui
 2. Follow [presentation contracts](references/presentation-contracts.md) and [workflow routing](references/workflow-contracts.md). Register dependencies before consumers. Use explicit recipients. Only dedicated intake defaults to Start.
 3. Run `scripts/k2build.ps1 validate -Manifest FILE`, then plan. Review collisions before authorized `deploy -Manifest FILE -Confirm`. For requested publication set publish=true and add `-ActivateWorkflows`. Verify after integration. Preserve manual edits and inspect partial writes before `-Resume`.
 4. Use the SmartForms browser runner. Reconnect first, then integrated authentication, approved [Edge autofill](../k2-smartforms/references/saved-sign-in.md) or attended OIDC/MFA. Stop on rejection. Verify identity and Start rights before writes. Test automatically and reconcile failures before retrying. Check stored data. Record versions in the [ledger](assets/deployment-ledger.template.json). Report [entry points, evidence and limits](references/deployment-handoff.md).
-5. For authorized removal use `cleanup -Manifest FILE -Confirm` in reverse dependency order. Preserve shared assets, reservation and database unless explicitly retiring them. `-DropDatabase` needs data-loss authorization. Use supported APIs. Never write to K2 system tables.
+5. For authorized removal use `cleanup -Manifest FILE -Confirm` in reverse dependency order. Preserve shared assets, reservation and database unless explicitly retiring them. `-DropDatabase` needs data-loss authorization. Never write to K2 system tables.
 
 For verbose commands pipe output through `& ./scripts/summarize-k2.ps1 -Log NEW_LOCAL_FILE`. Keep logs private and diagnostic streams separate. Inspect failures and IDs in the full log.

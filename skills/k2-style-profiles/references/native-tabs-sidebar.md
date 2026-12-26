@@ -95,6 +95,8 @@ Use this ordered loading model:
 4. After application CSS and native form tabs both exist, the script injects the shell and moves the strip.
 5. Two animation frames complete before the boot cover is removed.
 
+A Form without tabs, such as a task or entry Form, shows as soon as its content and the application CSS exist. It gets the colours but no sidebar. Assign the same profile to task Forms so the application looks consistent. If K2 adds tabs later, the script moves them then. Copies made before this change keep task Forms covered for 2.5 seconds, so replace their `tabs-sidebar.js` and critical CSS.
+
 Critical CSS restores both the cover and native tab visibility after 2.5 seconds if JavaScript is blocked. JavaScript also restores the strip and removes its injected shell when application CSS fails, tabs never appear, or another fixed sidebar already owns the Form.
 
 Keep `allowExistingSidebar=false` in deployed configurations. It prevents double transformation when a profile such as PSF Nintex already injected a sidebar.
@@ -144,6 +146,7 @@ The fixture uses the native IDs/classes and tab/panel relationship observed in K
 - tab/panel roles and keyboard movement;
 - desktop space reservation and collapse state;
 - mobile bottom-navigation orientation and overflow;
+- quick reveal of a Form without tabs, and tabs that arrive late;
 - Designer isolation;
 - CSS-only recovery when JavaScript is blocked.
 

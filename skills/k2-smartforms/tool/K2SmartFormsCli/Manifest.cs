@@ -40,7 +40,7 @@ namespace K2SmartFormsCli
             }
             catch (Exception ex)
             {
-                throw new CliException("Invalid manifest JSON: " + ex.Message);
+                throw new CliException("Invalid manifest JSON: " + ManifestErrors.Explain(File.ReadAllText(fullPath), typeof(SmartFormsManifest), ex));
             }
             if (manifest == null) throw new CliException("Manifest is empty.");
             manifest.ManifestPath = fullPath;

@@ -234,6 +234,44 @@ try {
         $designer.nativeParent -match 'runtime-form'
     ) $designer
 
+    $clock = "window.__k2spNativeTabs && performance.getEntriesByName('k2sp-tabs:content-ready').length"
+    Navigate ($fixtureUrl + '?notabs=1')
+    $shown = Wait-For $clock 5000
+    Start-Sleep -Milliseconds 260
+    $plain = Invoke-Js @'
+(function () {
+  var before = getComputedStyle(document.body, "::before");
+  var ready = performance.getEntriesByName("k2sp-tabs:content-ready")[0];
+  return {
+    readyMilliseconds: ready ? Math.round(ready.startTime) : null,
+    status: document.documentElement.getAttribute("data-k2sp-tabs-status"),
+    shellCount: document.querySelectorAll("#k2sp-tab-sidebar").length,
+    failedOpen: window.__k2spNativeTabs.failedOpen,
+    coverVisibility: before.visibility,
+    bodyPaddingLeft: getComputedStyle(document.body).paddingLeft
+  };
+}())
+'@
+    Add-Check 'a Form without tabs clears its cover well before the failsafe' (
+        $shown -and $plain.readyMilliseconds -lt 1500 -and $plain.status -eq 'no-tabs' -and
+        $plain.shellCount -eq 0 -and -not $plain.failedOpen -and $plain.coverVisibility -eq 'hidden' -and
+        [double]($plain.bodyPaddingLeft -replace 'px$', '') -lt 50
+    ) $plain
+
+    Navigate ($fixtureUrl + '?late=1')
+    $attached = Wait-For 'window.__k2spNativeTabs && window.__k2spNativeTabs.tabCount === 3' 5000
+    $late = Invoke-Js @'
+({
+  status: document.documentElement.getAttribute("data-k2sp-tabs-status"),
+  shellCount: document.querySelectorAll("#k2sp-tab-sidebar").length,
+  rawStrips: document.querySelectorAll(".runtime-form > ul.tab-box-tabs").length,
+  marked: document.body.classList.contains("k2sp-tabs-none")
+})
+'@
+    Add-Check 'tabs that arrive after the first reveal still move to the sidebar' (
+        $attached -and $late.status -eq 'enhanced' -and $late.shellCount -eq 1 -and $late.rawStrips -eq 0 -and -not $late.marked
+    ) $late
+
     Navigate ($fixtureUrl + '?nojs=1')
     Start-Sleep -Milliseconds 2850
     $failure = Invoke-Js @'

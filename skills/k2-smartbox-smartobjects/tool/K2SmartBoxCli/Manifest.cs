@@ -30,7 +30,7 @@ namespace K2SmartBoxCli
                 manifest = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }
                     .Deserialize<DeploymentManifest>(File.ReadAllText(fullPath));
             }
-            catch (Exception ex) { throw new CliException("Invalid manifest JSON: " + ex.Message); }
+            catch (Exception ex) { throw new CliException("Invalid manifest JSON: " + ManifestErrors.Explain(File.ReadAllText(fullPath), typeof(DeploymentManifest), ex)); }
             if (manifest == null) throw new CliException("Manifest is empty.");
             manifest.ManifestPath = fullPath;
             manifest.NormalizeAndValidate();

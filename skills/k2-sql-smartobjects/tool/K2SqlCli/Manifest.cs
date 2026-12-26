@@ -50,7 +50,7 @@ namespace K2SqlCli
             }
             catch (Exception ex)
             {
-                throw new CliException("Invalid manifest JSON: " + ex.Message);
+                throw new CliException("Invalid manifest JSON: " + ManifestErrors.Explain(File.ReadAllText(fullPath), typeof(DeploymentManifest), ex));
             }
             if (manifest == null)
             {

@@ -1,0 +1,146 @@
+{
+  "schemaVersion": 1,
+  "name": "EQP.Equipment Requests",
+  "application": {
+    "rootCategoryPath": "K2 Skills\\EQP.Equipment Requests"
+  },
+  "dataAccessManifest": "k2-data-access.json",
+  "k2": {
+    "host": "localhost",
+    "port": 5555,
+    "integrated": true,
+    "securityLabel": "K2"
+  },
+  "deployment": {
+    "updateExisting": false
+  },
+  "smartObjects": [
+    {
+      "systemName": "EQP_Request",
+      "displayName": "EQP.Request",
+      "description": "One request. The workflow owns Status, Total, RequestedBy and Note.",
+      "properties": [
+        {
+          "name": "RequestId",
+          "displayName": "Reference",
+          "type": "AutoNumber",
+          "key": true
+        },
+        {
+          "name": "Title",
+          "displayName": "Title",
+          "type": "Text",
+          "required": true,
+          "maxLength": 120
+        },
+        {
+          "name": "Purpose",
+          "displayName": "Purpose",
+          "type": "Text",
+          "maxLength": 500
+        },
+        {
+          "name": "Status",
+          "displayName": "Status",
+          "type": "Text",
+          "maxLength": 40
+        },
+        {
+          "name": "Total",
+          "displayName": "Total",
+          "type": "Decimal"
+        },
+        {
+          "name": "RequestedBy",
+          "displayName": "Requested by",
+          "type": "Text",
+          "maxLength": 250
+        },
+        {
+          "name": "Note",
+          "displayName": "Note",
+          "type": "Text",
+          "maxLength": 200
+        }
+      ]
+    },
+    {
+      "systemName": "EQP_Item",
+      "displayName": "EQP.Item",
+      "description": "One staged line of a request.",
+      "properties": [
+        {
+          "name": "ItemId",
+          "displayName": "No.",
+          "type": "AutoNumber",
+          "key": true
+        },
+        {
+          "name": "RequestId",
+          "displayName": "Request",
+          "type": "Number",
+          "required": true
+        },
+        {
+          "name": "Category",
+          "displayName": "Category",
+          "type": "Text",
+          "required": true,
+          "maxLength": 60
+        },
+        {
+          "name": "Description",
+          "displayName": "Item",
+          "type": "Text",
+          "required": true,
+          "maxLength": 200
+        },
+        {
+          "name": "NeededBy",
+          "displayName": "Needed by",
+          "type": "Date"
+        },
+        {
+          "name": "Amount",
+          "displayName": "Amount",
+          "type": "Decimal",
+          "required": true
+        },
+        {
+          "name": "Quote",
+          "displayName": "Quote",
+          "type": "File"
+        }
+      ]
+    },
+    {
+      "systemName": "EQP_Policy",
+      "displayName": "EQP.Policy",
+      "description": "The server-side approval limit.",
+      "properties": [
+        {
+          "name": "PolicyKey",
+          "displayName": "Policy",
+          "type": "Text",
+          "key": true,
+          "maxLength": 40
+        },
+        {
+          "name": "FinanceFrom",
+          "displayName": "Finance from",
+          "type": "Decimal",
+          "required": true
+        },
+        {
+          "name": "Note",
+          "displayName": "Note",
+          "type": "Text",
+          "maxLength": 200
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "smokeTestLists": true
+  }
+}

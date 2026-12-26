@@ -1,0 +1,1125 @@
+{
+  "schemaVersion": 1,
+  "name": "EQP.Equipment Requests",
+  "dataAccessManifest": "k2-data-access.json",
+  "k2": {
+    "host": "localhost",
+    "port": 5555,
+    "integrated": true,
+    "securityLabel": "K2"
+  },
+  "application": {
+    "rootCategoryPath": "K2 Skills\\EQP.Equipment Requests",
+    "solutionCode": "EQP",
+    "theme": "Lithium",
+    "debugTables": true,
+    "initialization": "server",
+    "replaceExisting": false,
+    "checkIn": true,
+    "views": [
+      {
+        "name": "EQP.Header",
+        "type": "capture",
+        "smartObject": "EQP_Request",
+        "properties": [
+          "Title"
+        ],
+        "methods": [],
+        "options": [],
+        "projectTitle": "Equipment requests"
+      },
+      {
+        "name": "EQP.Drafts",
+        "type": "list",
+        "smartObject": "EQP_Drafts",
+        "properties": [
+          "RequestId",
+          "Title",
+          "Note"
+        ],
+        "methods": [],
+        "options": [
+          "toolbar"
+        ],
+        "defaultListMethod": "List",
+        "formDrivenList": false,
+        "listSettings": {
+          "toolbarLabel": "Drafts",
+          "filtering": false,
+          "paging": true,
+          "pageSize": 10,
+          "multiSelect": false
+        },
+        "propertyLabels": {
+          "RequestId": "Reference"
+        }
+      },
+      {
+        "name": "EQP.Request",
+        "type": "capture",
+        "smartObject": "EQP_Request",
+        "properties": [
+          "RequestId",
+          "Title",
+          "Purpose",
+          "Status",
+          "Total",
+          "RequestedBy",
+          "Note"
+        ],
+        "methods": [],
+        "options": [],
+        "responsive": true,
+        "semanticButtons": true,
+        "hiddenVariables": [
+          {
+            "name": "dlbKey",
+            "dataType": "Text"
+          },
+          {
+            "name": "dlbNew",
+            "dataType": "Boolean"
+          },
+          {
+            "name": "dlbSaved",
+            "dataType": "Boolean"
+          }
+        ],
+        "commandPanel": {
+          "method": "Load",
+          "rows": [
+            {
+              "cells": [
+                {
+                  "name": "txtTitle",
+                  "kind": "TextBox",
+                  "label": "Title",
+                  "maxLength": 120
+                }
+              ]
+            },
+            {
+              "cells": [
+                {
+                  "name": "txtPurpose",
+                  "kind": "TextArea",
+                  "label": "Why is it needed?",
+                  "maxLength": 500
+                }
+              ]
+            },
+            {
+              "cells": [
+                {
+                  "name": "lblState",
+                  "kind": "DataLabel",
+                  "label": "Progress"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "name": "EQP.Items",
+        "type": "capture-list",
+        "smartObject": "EQP_Item",
+        "properties": [
+          "ItemId",
+          "RequestId",
+          "Category",
+          "Description",
+          "NeededBy",
+          "Amount",
+          "Quote"
+        ],
+        "hiddenProperties": [
+          "RequestId"
+        ],
+        "readOnlyProperties": [
+          "ItemId"
+        ],
+        "methods": [
+          "Create",
+          "Save",
+          "Delete"
+        ],
+        "defaultListMethod": "GetList",
+        "options": [
+          "editable",
+          "toolbar"
+        ],
+        "propertyLabels": {
+          "ItemId": "No.",
+          "Description": "Item",
+          "NeededBy": "Needed by"
+        },
+        "validations": [
+          {
+            "property": "Category",
+            "required": true,
+            "maxLength": 60,
+            "message": "Enter a category."
+          },
+          {
+            "property": "Description",
+            "required": true,
+            "maxLength": 200,
+            "message": "Describe the item."
+          },
+          {
+            "property": "Amount",
+            "required": true,
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "message": "Enter an amount above zero."
+          },
+          {
+            "property": "Quote",
+            "allowedTypes": "txt,pdf,png",
+            "maxFileKiB": 512
+          }
+        ]
+      },
+      {
+        "name": "EQP.Actions",
+        "type": "capture",
+        "smartObject": "EQP_Request",
+        "properties": [
+          "RequestId",
+          "Title"
+        ],
+        "methods": [],
+        "options": [],
+        "responsive": true,
+        "semanticButtons": true,
+        "hiddenVariables": [],
+        "commandPanel": {
+          "method": "Load",
+          "rows": [
+            {
+              "cells": [
+                {
+                  "name": "btnNew",
+                  "kind": "Button",
+                  "style": "quietaction",
+                  "label": "Start again"
+                },
+                {
+                  "name": "btnSaveNew",
+                  "kind": "Button",
+                  "style": "normal",
+                  "label": "Save draft",
+                  "visibleWhen": "dlbNew"
+                },
+                {
+                  "name": "btnSubmitNew",
+                  "kind": "Button",
+                  "style": "mainaction",
+                  "label": "Submit request",
+                  "visibleWhen": "dlbNew"
+                }
+              ]
+            },
+            {
+              "cells": [
+                {
+                  "name": "btnSaveDraft",
+                  "kind": "Button",
+                  "style": "normal",
+                  "label": "Save draft",
+                  "visibleWhen": "dlbSaved"
+                },
+                {
+                  "name": "btnSubmitDraft",
+                  "kind": "Button",
+                  "style": "mainaction",
+                  "label": "Submit request",
+                  "visibleWhen": "dlbSaved"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "name": "EQP.Submitted",
+        "type": "list",
+        "smartObject": "EQP_Submitted",
+        "properties": [
+          "RequestId",
+          "Title",
+          "Total",
+          "Status"
+        ],
+        "methods": [],
+        "options": [
+          "toolbar"
+        ],
+        "defaultListMethod": "List",
+        "formDrivenList": false,
+        "listSettings": {
+          "toolbarLabel": "Submitted requests",
+          "filtering": false,
+          "paging": true,
+          "pageSize": 10,
+          "multiSelect": false
+        },
+        "propertyLabels": {
+          "RequestId": "Reference"
+        }
+      },
+      {
+        "name": "EQP.Details",
+        "type": "capture",
+        "smartObject": "EQP_Request",
+        "properties": [
+          "RequestId",
+          "Title",
+          "Purpose",
+          "Status",
+          "Total",
+          "RequestedBy",
+          "Note"
+        ],
+        "methods": [],
+        "options": [],
+        "responsive": true,
+        "semanticButtons": true,
+        "hiddenVariables": [],
+        "commandPanel": {
+          "method": "Load",
+          "rows": [
+            {
+              "cells": [
+                {
+                  "name": "outTitle",
+                  "kind": "DataLabel",
+                  "label": "Title"
+                },
+                {
+                  "name": "outStatus",
+                  "kind": "DataLabel",
+                  "label": "Status"
+                }
+              ]
+            },
+            {
+              "cells": [
+                {
+                  "name": "outPurpose",
+                  "kind": "DataLabel",
+                  "label": "Purpose"
+                }
+              ]
+            },
+            {
+              "cells": [
+                {
+                  "name": "outTotal",
+                  "kind": "DataLabel",
+                  "label": "Total"
+                },
+                {
+                  "name": "outBy",
+                  "kind": "DataLabel",
+                  "label": "Requested by"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "name": "EQP.Submitted items",
+        "type": "list",
+        "smartObject": "EQP_Item",
+        "properties": [
+          "ItemId",
+          "RequestId",
+          "Category",
+          "Description",
+          "NeededBy",
+          "Amount"
+        ],
+        "methods": [],
+        "options": [
+          "toolbar"
+        ],
+        "defaultListMethod": "GetList",
+        "formDrivenList": true,
+        "listSettings": {
+          "toolbarLabel": "Items",
+          "filtering": false,
+          "paging": true,
+          "pageSize": 10,
+          "multiSelect": false
+        },
+        "selectionOnly": [
+          "RequestId"
+        ],
+        "propertyLabels": {
+          "ItemId": "No.",
+          "Description": "Item",
+          "NeededBy": "Needed by"
+        }
+      },
+      {
+        "name": "EQP.Quote",
+        "type": "capture",
+        "smartObject": "EQP_Item",
+        "properties": [
+          "ItemId",
+          "RequestId",
+          "Description",
+          "Quote"
+        ],
+        "methods": [],
+        "options": [],
+        "responsive": true,
+        "semanticButtons": true,
+        "hiddenVariables": [
+          {
+            "name": "dlbFile",
+            "dataType": "Boolean"
+          }
+        ],
+        "commandPanel": {
+          "method": "Load",
+          "rows": [
+            {
+              "cells": [
+                {
+                  "name": "lblQuote",
+                  "kind": "Label",
+                  "label": "Select an item above to open its quote."
+                }
+              ]
+            },
+            {
+              "cells": [
+                {
+                  "name": "filQuote",
+                  "kind": "FilePostBack",
+                  "label": "Quote",
+                  "accessibleName": "Quote",
+                  "readOnly": true,
+                  "visibleWhen": "dlbFile"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "name": "EQP.Decision",
+        "type": "capture",
+        "smartObject": "EQP_Request",
+        "properties": [
+          "RequestId",
+          "Title"
+        ],
+        "methods": [],
+        "options": [],
+        "responsive": true,
+        "semanticButtons": true,
+        "hiddenVariables": [
+          {
+            "name": "dlbWorkflowWork",
+            "dataType": "Text"
+          },
+          {
+            "name": "dlbAction",
+            "dataType": "Boolean"
+          }
+        ],
+        "commandPanel": {
+          "method": "Load",
+          "rows": [
+            {
+              "cells": [
+                {
+                  "name": "lblDecision",
+                  "kind": "DataLabel",
+                  "label": "Task"
+                }
+              ]
+            },
+            {
+              "cells": [
+                {
+                  "name": "btnDecline",
+                  "kind": "Button",
+                  "style": "destructiveaction",
+                  "label": "Decline",
+                  "visibleWhen": "dlbAction"
+                },
+                {
+                  "name": "btnApprove",
+                  "kind": "Button",
+                  "style": "mainaction",
+                  "label": "Approve",
+                  "visibleWhen": "dlbAction"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "forms": [
+      {
+        "name": "EQP.Home",
+        "options": [],
+        "views": [
+          "EQP.Header",
+          "EQP.Drafts",
+          "EQP.Request",
+          "EQP.Items",
+          "EQP.Actions",
+          "EQP.Submitted",
+          "EQP.Details",
+          "EQP.Submitted items",
+          "EQP.Quote"
+        ],
+        "behaviors": [],
+        "preFill": {
+          "enabled": false,
+          "disabledReason": "Start with an empty request."
+        },
+        "tabs": [
+          {
+            "name": "New request",
+            "views": [
+              "EQP.Header",
+              "EQP.Drafts",
+              "EQP.Request",
+              "EQP.Items",
+              "EQP.Actions"
+            ]
+          },
+          {
+            "name": "My requests",
+            "views": [
+              "EQP.Submitted",
+              "EQP.Details",
+              "EQP.Submitted items",
+              "EQP.Quote"
+            ]
+          },
+          {
+            "name": "Tasks",
+            "views": [],
+            "worklist": {
+              "processFolder": "EQP.Equipment Requests WFs",
+              "rows": 20,
+              "refreshIntervalSeconds": 300,
+              "openTaskInNewWindow": true,
+              "showToolbar": true,
+              "enableSearch": true,
+              "actions": [
+                "viewWorkflow",
+                "release"
+              ]
+            }
+          }
+        ],
+        "viewTitles": {
+          "EQP.Request": "Request",
+          "EQP.Items": "Items",
+          "EQP.Actions": "Save or submit",
+          "EQP.Details": "Request details",
+          "EQP.Quote": "Quote"
+        },
+        "untitledViews": {
+          "EQP.Header": "It shows its own heading.",
+          "EQP.Drafts": "It shows its own heading.",
+          "EQP.Submitted": "It shows its own heading.",
+          "EQP.Submitted items": "It shows its own heading."
+        },
+        "commandFlow": {
+          "smartBox": true,
+          "view": "EQP.Request",
+          "process": "EQP.Equipment Requests WFs\\EQP.Approve request",
+          "outputs": {
+            "LaunchTicket": "dlbKey",
+            "FolioText": "txtTitle"
+          },
+          "rules": [
+            {
+              "source": "Init",
+              "steps": [
+                {
+                  "view": "EQP.Items",
+                  "method": "LoadLines",
+                  "inputs": {
+                    "RequestId": "#0"
+                  }
+                }
+              ],
+              "transfers": {
+                "dlbKey": "#",
+                "dlbNew": "#true",
+                "dlbSaved": "#false",
+                "txtTitle": "#",
+                "txtPurpose": "#",
+                "lblState": "#New request",
+                "dlbFile": "#false"
+              },
+              "refresh": {
+                "EQP.Drafts": "",
+                "EQP.Submitted": "",
+                "EQP.Submitted items": "RequestId=#0"
+              }
+            },
+            {
+              "source": "btnNew",
+              "steps": [
+                {
+                  "view": "EQP.Items",
+                  "method": "LoadLines",
+                  "inputs": {
+                    "RequestId": "#0"
+                  }
+                }
+              ],
+              "transfers": {
+                "dlbKey": "#",
+                "dlbNew": "#true",
+                "dlbSaved": "#false",
+                "txtTitle": "#",
+                "txtPurpose": "#",
+                "lblState": "#New request"
+              },
+              "refresh": {
+                "EQP.Drafts": "",
+                "EQP.Submitted": ""
+              }
+            },
+            {
+              "source": "EQP.Drafts",
+              "steps": [
+                {
+                  "view": "EQP.Request",
+                  "method": "Load",
+                  "inputs": {
+                    "RequestId": "@RequestId"
+                  },
+                  "outputs": {
+                    "Title": "txtTitle",
+                    "Purpose": "txtPurpose"
+                  }
+                },
+                {
+                  "view": "EQP.Items",
+                  "method": "LoadLines",
+                  "inputs": {
+                    "RequestId": "@RequestId"
+                  }
+                }
+              ],
+              "transfers": {
+                "dlbKey": "@RequestId",
+                "dlbNew": "#false",
+                "dlbSaved": "#true",
+                "lblState": "#Draft opened"
+              }
+            },
+            {
+              "source": "btnSaveNew",
+              "required": [
+                "txtTitle"
+              ],
+              "guidance": "Enter a title.",
+              "steps": [
+                {
+                  "view": "EQP.Request",
+                  "method": "Create",
+                  "inputs": {
+                    "Title": "txtTitle",
+                    "Purpose": "txtPurpose",
+                    "Status": "#Draft"
+                  },
+                  "outputs": {
+                    "RequestId": "dlbKey"
+                  },
+                  "transfers": {
+                    "dlbNew": "#false",
+                    "dlbSaved": "#true"
+                  }
+                },
+                {
+                  "view": "EQP.Items",
+                  "method": "SaveLines",
+                  "inputs": {
+                    "RequestId": "dlbKey"
+                  }
+                },
+                {
+                  "view": "EQP.Items",
+                  "method": "LoadLines",
+                  "inputs": {
+                    "RequestId": "dlbKey"
+                  }
+                }
+              ],
+              "transfers": {
+                "lblState": "#Draft saved"
+              },
+              "refresh": {
+                "EQP.Drafts": "",
+                "EQP.Submitted": ""
+              }
+            },
+            {
+              "source": "btnSaveDraft",
+              "required": [
+                "txtTitle"
+              ],
+              "guidance": "Enter a title.",
+              "steps": [
+                {
+                  "view": "EQP.Request",
+                  "method": "Save",
+                  "inputs": {
+                    "RequestId": "dlbKey",
+                    "Title": "txtTitle",
+                    "Purpose": "txtPurpose"
+                  }
+                },
+                {
+                  "view": "EQP.Items",
+                  "method": "SaveLines",
+                  "inputs": {
+                    "RequestId": "dlbKey"
+                  }
+                },
+                {
+                  "view": "EQP.Items",
+                  "method": "LoadLines",
+                  "inputs": {
+                    "RequestId": "dlbKey"
+                  }
+                }
+              ],
+              "transfers": {
+                "lblState": "#Draft saved"
+              },
+              "refresh": {
+                "EQP.Drafts": "",
+                "EQP.Submitted": ""
+              }
+            },
+            {
+              "source": "btnSubmitNew",
+              "start": true,
+              "required": [
+                "txtTitle"
+              ],
+              "guidance": "Enter a title.",
+              "steps": [
+                {
+                  "view": "EQP.Request",
+                  "method": "Create",
+                  "inputs": {
+                    "Title": "txtTitle",
+                    "Purpose": "txtPurpose",
+                    "Status": "#Draft"
+                  },
+                  "outputs": {
+                    "RequestId": "dlbKey"
+                  },
+                  "transfers": {
+                    "dlbNew": "#false",
+                    "dlbSaved": "#true"
+                  }
+                },
+                {
+                  "view": "EQP.Items",
+                  "method": "SaveLines",
+                  "inputs": {
+                    "RequestId": "dlbKey"
+                  }
+                },
+                {
+                  "view": "EQP.Items",
+                  "method": "LoadLines",
+                  "inputs": {
+                    "RequestId": "#0"
+                  }
+                }
+              ],
+              "transfers": {
+                "dlbKey": "#",
+                "dlbNew": "#true",
+                "dlbSaved": "#false",
+                "txtTitle": "#",
+                "txtPurpose": "#",
+                "lblState": "#Sent to K2. A request without priced items returns to Drafts with a note."
+              },
+              "refresh": {
+                "EQP.Drafts": "",
+                "EQP.Submitted": ""
+              }
+            },
+            {
+              "source": "btnSubmitDraft",
+              "start": true,
+              "required": [
+                "txtTitle",
+                "dlbKey"
+              ],
+              "guidance": "Enter a title.",
+              "steps": [
+                {
+                  "view": "EQP.Request",
+                  "method": "Save",
+                  "inputs": {
+                    "RequestId": "dlbKey",
+                    "Title": "txtTitle",
+                    "Purpose": "txtPurpose"
+                  }
+                },
+                {
+                  "view": "EQP.Items",
+                  "method": "SaveLines",
+                  "inputs": {
+                    "RequestId": "dlbKey"
+                  }
+                },
+                {
+                  "view": "EQP.Items",
+                  "method": "LoadLines",
+                  "inputs": {
+                    "RequestId": "#0"
+                  }
+                }
+              ],
+              "transfers": {
+                "dlbKey": "#",
+                "dlbNew": "#true",
+                "dlbSaved": "#false",
+                "txtTitle": "#",
+                "txtPurpose": "#",
+                "lblState": "#Sent to K2. A request without priced items returns to Drafts with a note."
+              },
+              "refresh": {
+                "EQP.Drafts": "",
+                "EQP.Submitted": ""
+              }
+            },
+            {
+              "source": "EQP.Submitted",
+              "steps": [
+                {
+                  "view": "EQP.Details",
+                  "method": "Load",
+                  "inputs": {
+                    "RequestId": "@RequestId"
+                  },
+                  "outputs": {
+                    "Title": "outTitle",
+                    "Purpose": "outPurpose",
+                    "Status": "outStatus",
+                    "Total": "outTotal",
+                    "RequestedBy": "outBy"
+                  }
+                }
+              ],
+              "transfers": {
+                "dlbFile": "#false"
+              },
+              "refresh": {
+                "EQP.Submitted items": "RequestId=@RequestId"
+              }
+            },
+            {
+              "source": "EQP.Submitted items",
+              "steps": [
+                {
+                  "view": "EQP.Quote",
+                  "method": "Load",
+                  "inputs": {
+                    "ItemId": "@ItemId"
+                  },
+                  "outputs": {
+                    "Quote": "filQuote"
+                  }
+                }
+              ],
+              "transfers": {
+                "dlbFile": "#true"
+              }
+            }
+          ]
+        },
+        "viewSettings": {
+          "EQP.Header": {
+            "collapsible": false
+          },
+          "EQP.Drafts": {
+            "collapsible": false
+          },
+          "EQP.Request": {
+            "collapsible": false
+          },
+          "EQP.Items": {
+            "collapsible": false
+          },
+          "EQP.Actions": {
+            "collapsible": false
+          },
+          "EQP.Submitted": {
+            "collapsible": false
+          },
+          "EQP.Details": {
+            "collapsible": false
+          },
+          "EQP.Submitted items": {
+            "collapsible": false
+          },
+          "EQP.Quote": {
+            "collapsible": false
+          }
+        }
+      },
+      {
+        "name": "EQP.Managers",
+        "options": [
+          "no-tabs"
+        ],
+        "views": [
+          "EQP.Header",
+          "EQP.Details",
+          "EQP.Submitted items",
+          "EQP.Quote",
+          "EQP.Decision"
+        ],
+        "behaviors": [],
+        "preFill": {
+          "enabled": false,
+          "disabledReason": "The workflow supplies the request."
+        },
+        "viewTitles": {
+          "EQP.Details": "Request details",
+          "EQP.Quote": "Quote",
+          "EQP.Decision": "Your decision"
+        },
+        "untitledViews": {
+          "EQP.Header": "It shows its own heading.",
+          "EQP.Submitted items": "It shows its own heading."
+        },
+        "commandFlow": {
+          "smartBox": true,
+          "task": true,
+          "activity": "EQP.Managers",
+          "process": "EQP.Equipment Requests WFs\\EQP.Approve request",
+          "view": "EQP.Details",
+          "outputs": {},
+          "rules": [
+            {
+              "source": "Init",
+              "steps": [
+                {
+                  "view": "EQP.Details",
+                  "method": "Load",
+                  "inputs": {
+                    "RequestId": "dlbWorkflowWork"
+                  },
+                  "outputs": {
+                    "Title": "outTitle",
+                    "Purpose": "outPurpose",
+                    "Status": "outStatus",
+                    "Total": "outTotal",
+                    "RequestedBy": "outBy"
+                  }
+                }
+              ],
+              "transfers": {
+                "dlbAction": "#true",
+                "dlbFile": "#false",
+                "lblDecision": "#Waiting for your decision"
+              },
+              "refresh": {
+                "EQP.Submitted items": "RequestId=dlbWorkflowWork"
+              }
+            },
+            {
+              "source": "EQP.Submitted items",
+              "steps": [
+                {
+                  "view": "EQP.Quote",
+                  "method": "Load",
+                  "inputs": {
+                    "ItemId": "@ItemId"
+                  },
+                  "outputs": {
+                    "Quote": "filQuote"
+                  }
+                }
+              ],
+              "transfers": {
+                "dlbFile": "#true"
+              }
+            },
+            {
+              "source": "btnApprove",
+              "confirm": true,
+              "decision": "Approve",
+              "transfers": {
+                "dlbAction": "#false",
+                "lblDecision": "#Sent to K2. You can close this task."
+              }
+            },
+            {
+              "source": "btnDecline",
+              "confirm": true,
+              "decision": "Decline",
+              "transfers": {
+                "dlbAction": "#false",
+                "lblDecision": "#Sent to K2. You can close this task."
+              }
+            }
+          ]
+        },
+        "viewSettings": {
+          "EQP.Header": {
+            "collapsible": false
+          },
+          "EQP.Details": {
+            "collapsible": false
+          },
+          "EQP.Submitted items": {
+            "collapsible": false
+          },
+          "EQP.Quote": {
+            "collapsible": false
+          },
+          "EQP.Decision": {
+            "collapsible": false
+          }
+        }
+      },
+      {
+        "name": "EQP.Finance",
+        "options": [
+          "no-tabs"
+        ],
+        "views": [
+          "EQP.Header",
+          "EQP.Details",
+          "EQP.Submitted items",
+          "EQP.Quote",
+          "EQP.Decision"
+        ],
+        "behaviors": [],
+        "preFill": {
+          "enabled": false,
+          "disabledReason": "The workflow supplies the request."
+        },
+        "viewTitles": {
+          "EQP.Details": "Request details",
+          "EQP.Quote": "Quote",
+          "EQP.Decision": "Your decision"
+        },
+        "untitledViews": {
+          "EQP.Header": "It shows its own heading.",
+          "EQP.Submitted items": "It shows its own heading."
+        },
+        "commandFlow": {
+          "smartBox": true,
+          "task": true,
+          "activity": "EQP.Finance",
+          "process": "EQP.Equipment Requests WFs\\EQP.Approve request",
+          "view": "EQP.Details",
+          "outputs": {},
+          "rules": [
+            {
+              "source": "Init",
+              "steps": [
+                {
+                  "view": "EQP.Details",
+                  "method": "Load",
+                  "inputs": {
+                    "RequestId": "dlbWorkflowWork"
+                  },
+                  "outputs": {
+                    "Title": "outTitle",
+                    "Purpose": "outPurpose",
+                    "Status": "outStatus",
+                    "Total": "outTotal",
+                    "RequestedBy": "outBy"
+                  }
+                }
+              ],
+              "transfers": {
+                "dlbAction": "#true",
+                "dlbFile": "#false",
+                "lblDecision": "#Waiting for your decision"
+              },
+              "refresh": {
+                "EQP.Submitted items": "RequestId=dlbWorkflowWork"
+              }
+            },
+            {
+              "source": "EQP.Submitted items",
+              "steps": [
+                {
+                  "view": "EQP.Quote",
+                  "method": "Load",
+                  "inputs": {
+                    "ItemId": "@ItemId"
+                  },
+                  "outputs": {
+                    "Quote": "filQuote"
+                  }
+                }
+              ],
+              "transfers": {
+                "dlbFile": "#true"
+              }
+            },
+            {
+              "source": "btnApprove",
+              "confirm": true,
+              "decision": "Approve",
+              "transfers": {
+                "dlbAction": "#false",
+                "lblDecision": "#Sent to K2. You can close this task."
+              }
+            },
+            {
+              "source": "btnDecline",
+              "confirm": true,
+              "decision": "Decline",
+              "transfers": {
+                "dlbAction": "#false",
+                "lblDecision": "#Sent to K2. You can close this task."
+              }
+            }
+          ]
+        },
+        "viewSettings": {
+          "EQP.Header": {
+            "collapsible": false
+          },
+          "EQP.Details": {
+            "collapsible": false
+          },
+          "EQP.Submitted items": {
+            "collapsible": false
+          },
+          "EQP.Quote": {
+            "collapsible": false
+          },
+          "EQP.Decision": {
+            "collapsible": false
+          }
+        }
+      }
+    ]
+  },
+  "verification": {
+    "runtimeBaseUrl": "https://localhost/Runtime"
+  }
+}

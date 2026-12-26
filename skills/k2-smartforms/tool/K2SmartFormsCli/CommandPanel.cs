@@ -30,8 +30,8 @@ namespace K2SmartFormsCli
         [ManifestField(Help="Comma-separated lowercase extensions. Pair with maxFileKiB on editable FilePostBack controls.")] public string AllowedTypes { get; set; }
         [ManifestField(Min=0,Max=1048576,Help="Use a positive limit with allowedTypes.")] public int MaxFileKiB { get; set; }
         [ManifestField(Options=Styles)] public string Style { get; set; }
-        public string VisibleWhen { get; set; }
-        public string EnabledWhen { get; set; }
+        [ManifestField(Help="Name of a Boolean hidden variable, e.g. dlbReady. Set it to #true or #false in transfers.")] public string VisibleWhen { get; set; }
+        [ManifestField(Help="Name of a Boolean hidden variable, e.g. dlbReady. Set it to #true or #false in transfers.")] public string EnabledWhen { get; set; }
         public bool ReadOnly { get; set; }
         [ManifestField(Min=0,Max=4000)] public int MaxLength { get; set; }
         [ManifestField(Min=2,Max=40,Help="DropDown only. Use distinct visible values up to 90 characters.")] public List<string> Choices { get; set; }

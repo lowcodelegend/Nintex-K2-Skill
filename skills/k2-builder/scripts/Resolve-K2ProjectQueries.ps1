@@ -58,12 +58,17 @@ $reader=[regex]'\G(?:\s+|\[[A-Za-z][A-Za-z0-9_]{0,59}\]|@[A-Za-z][A-Za-z0-9_]{0,
 function Resolve-Definition($q){
  $target=$q.name
  $object=@($data.smartObjects|Where-Object systemName -ceq $q.source)
- if($target -cnotmatch ("^"+$code+'_[A-Za-z][A-Za-z0-9_]{0,55}$') -or $target -in $seen -or
-  $object.Count -ne 1 -or $q.source -cnotmatch ("^"+$code+'_[A-Za-z][A-Za-z0-9_]{0,55}$') -or
-  $q.columns -isnot [pscustomobject] -or $q.parameters -isnot [pscustomobject] -or
-  @($q.PSObject.Properties.Name|Where-Object {$_ -cnotin 'name','source','columns','where','parameters','groupBy'}).Count){
-  throw "Use unique scoped Query and source names, columns and parameters on $target."
+ $rule="^"+$code+'_[A-Za-z][A-Za-z0-9_]{0,55}$'
+ $extra=@($q.PSObject.Properties.Name|Where-Object {$_ -cnotin 'name','source','columns','where','parameters','groupBy'})
+ if($extra.Count){
+  $hint=if($extra -contains 'query'){' Raw query text is not accepted. Write each output in columns and the filter in where.'}else{''}
+  throw "Remove unknown field $($extra -join ', ') on '$target'. Allowed fields are name, source, parameters, columns, where and groupBy.$hint"
  }
+ if($target -cnotmatch $rule){throw "Name '$target' must look like $($code)_LineTotal, with letters, digits and underscores only."}
+ if($target -in $seen){throw "Name '$target' is already used by a SmartObject or another Query."}
+ if($object.Count -ne 1 -or $q.source -cnotmatch $rule){throw "Source '$($q.source)' on '$target' is not a SmartObject in this data manifest. Choose from $(@($data.smartObjects.systemName) -join ', ')."}
+ if($q.columns -isnot [pscustomobject]){throw "columns on '$target' must be an object of output names to expressions, e.g. {`"Total`":`"SUM([Amount])`"}."}
+ if($q.parameters -isnot [pscustomobject]){throw "parameters on '$target' must be an object of names to types, e.g. {`"ParentKey`":`"Number`"}. Use {} for none."}
  $object=$object[0]
  $parameters=[ordered]@{};$used=@{}
  foreach($p in $q.parameters.PSObject.Properties){

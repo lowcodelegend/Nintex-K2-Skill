@@ -70,6 +70,42 @@ namespace K2WorkflowCli
             ValidateBoxFlow(Workflow,Application.RootLeafName);
         }
 
+        private static bool IsState(string property)
+        {
+            return Regex.IsMatch(property??"",@"(Status|State|Phase|Stage)\z",RegexOptions.IgnoreCase);
+        }
+
+        // A Form can start this flow twice. Without a test of the stored status, a finished
+        // record goes back to its first task. Return the write that is reached unguarded.
+        internal static BoxStep FindUnguardedStart(WorkflowSettings workflow)
+        {
+            var s=workflow.SmartBoxFlow;
+            if(s==null || s.Steps==null)return null;
+            var byId=s.Steps.ToDictionary(p=>p.Id);
+            var known=new HashSet<string>(s.Steps.Where(p=>p.Call!=null && p.Outputs!=null).SelectMany(p=>p.Outputs
+                .Where(o=>IsState(o.Key) || p.Call.EndsWith(".List",StringComparison.Ordinal)).Select(o=>o.Value)));
+            var seen=new HashSet<string>();
+            var queue=new Queue<string>(new[]{s.Start});
+            while(queue.Count>0)
+            {
+                var id=queue.Dequeue();
+                if(id==null || !byId.ContainsKey(id) || !seen.Add(id))continue;
+                var p=byId[id];
+                if(p.Task!=null || (p.When!=null && known.Contains(p.When)))continue;
+                if(p.Call!=null && p.Call.EndsWith(".Save",StringComparison.Ordinal) && p.Inputs.Keys.Any(IsState))return p;
+                foreach(var next in p.Targets())queue.Enqueue(next);
+            }
+            return null;
+        }
+
+        internal static void ReportUnguardedStart(WorkflowSettings workflow)
+        {
+            var step=FindUnguardedStart(workflow);
+            if(step==null)return;
+            Console.WriteLine("WARNING: "+step.Id+" saves a status before anything tests the stored one. A second submission restarts a finished record. "+
+                "Load the status first, or read it through a Query that also counts the lines, and end the flow unless it is ready.");
+        }
+
         internal static void ValidateBoxFlow(WorkflowSettings workflow,string root)
         {
             var s=workflow.SmartBoxFlow;

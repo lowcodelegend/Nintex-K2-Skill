@@ -31,6 +31,7 @@ if ($LASTEXITCODE -ne 0) {
 $output = Join-Path $skillRoot "tool\K2SmartFormsCli\bin\$Configuration\k2forms.exe"
 & $output selftest | Out-Host
 if ($LASTEXITCODE -ne 0) { throw "k2forms self-test failed with exit code $LASTEXITCODE." }
+& (Join-Path $PSScriptRoot 'test-wrapper-recovery.ps1') | Out-Host
 $browserHelper = Join-Path $PSScriptRoot 'k2forms-runtime-browser.ps1'
 if(Get-Command node -ErrorAction SilentlyContinue){
     & node "$PSScriptRoot/test-designer-contract.cjs"
@@ -41,6 +42,12 @@ if(Get-Command node -ErrorAction SilentlyContinue){
     if($LASTEXITCODE){throw 'Runtime readiness test failed.'}
     & node "$PSScriptRoot/test-runtime-renewal.cjs"
     if($LASTEXITCODE){throw 'Runtime renewal safety test failed.'}
+    $modules=if($env:NODE_PATH){$env:NODE_PATH}else{"$HOME/.cache/k2-runtime/node_modules"}
+    if(Test-Path "$modules/playwright-core/package.json"){
+        $previousModules=$env:NODE_PATH
+        try{$env:NODE_PATH=$modules;& node "$PSScriptRoot/test-project-browser.cjs"}finally{$env:NODE_PATH=$previousModules}
+        if($LASTEXITCODE){throw 'Project browser helper test failed.'}
+    }
 }
 & $browserHelper SelfTest | Out-Host
 if ($LASTEXITCODE -ne 0) { throw "k2forms Runtime browser helper self-test failed with exit code $LASTEXITCODE." }

@@ -46,7 +46,7 @@ namespace K2StyleProfilesCli
                 return manifest;
             }
             catch (CliException) { throw; }
-            catch (Exception ex) { throw new CliException("Invalid manifest JSON: " + ex.Message); }
+            catch (Exception ex) { throw new CliException("Invalid manifest JSON: " + ManifestErrors.Explain(File.ReadAllText(fullPath), typeof(StyleProfileManifest), ex)); }
         }
 
         internal void NormalizeAndValidate()

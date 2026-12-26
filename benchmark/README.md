@@ -18,6 +18,25 @@ This measures the agent and the K2 toolchain together. Check the first failing f
 
 The observer uses `records.claim` or a separately mapped `records.draft` for editing. D5 checks chart wiring and a keyboard route. J2 verifies filtering and reset through both paths in Runtime. A missing observation earns no credit and stays distinct from an observed failure. The local writer handles file I/O and replay, with the candidate responsible for its mapping and payment identity.
 
+## Live-build test
+
+The scored benchmark above gives an agent four guided tasks. The live-build test asks one unattended agent for a whole application, with the [short request](live/Prompt.md) a person would type. It measures whether the skills lead to a working, deployed result.
+
+- The request never mentions testing, accounts or known weak points. The runner replaces the code `AEXP` with a new code for each run.
+- [Project notes](live/Agents.md) supply the accounts and permission to deploy. [Locators](live/Locators.md) asks for a small file that names the controls. Every model gets the same text.
+- The agent works in its own folder with a private copy of the packaged skills. OpenCode refuses to open other folders with its file tools. A shell can still reach them, so the report names any other home folder that appeared in a command.
+- [Browser checks](live/checks.cjs) run afterwards with two accounts: below 500, exactly 500, a decline, a repeat submission, an empty claim, and whether approvers see lines and receipts. A step that could not run is reported as not run.
+
+```powershell
+$l = '.\benchmark\live_build.py'
+python -B $l run qwen/qwen4-35b-a3b --origin $origin --skills PACKAGED_SKILLS --accounts $actors --confirm
+python -B $l check CODE --confirm      # add --saved only with permission for this run
+python -B $l report
+python -B $l remove CODE               # lists items; add --confirm to remove them
+```
+
+Use an extracted release package for `--skills`, so the test covers what users install. A build has a three-hour limit. The agent has full shell access under your account, so use a disposable development server. `remove` works only on a code that had no items before the run. Files, event logs and screenshots stay in `K2LiveBuild` under your home folder. Results from the two benchmarks are not comparable.
+
 ## Run on your developer VM
 
 Use Windows with Python 3.11+, PowerShell 7.5+, Windows PowerShell 5.1, Node.js 22+, Playwright Core, dedicated Edge profiles, a [built and installed suite](../README.md#install) from version 1.13.0 onwards and a [validated local profile](../docs/setup.md#first-connection). Keep the two Runtime accounts distinct from the engine and deployment account. The private actors file contains just the three qualified names under `owner`, `peer` and `engine`. The owner is also the policy administrator. The peer handles both approval roles.

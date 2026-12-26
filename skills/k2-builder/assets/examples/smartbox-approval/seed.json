@@ -1,0 +1,70 @@
+{
+  "code": "EQP",
+  "rows": [
+    {
+      "object": "EQP_Policy",
+      "match": [
+        "PolicyKey"
+      ],
+      "values": {
+        "PolicyKey": "Default",
+        "FinanceFrom": "2000.00",
+        "Note": "Finance also approves from this total."
+      }
+    },
+    {
+      "object": "EQP_Request",
+      "match": [
+        "Title"
+      ],
+      "as": "desk",
+      "values": {
+        "Title": "Standing desk",
+        "Purpose": "Workplace assessment",
+        "Status": "Approved",
+        "Total": "640.00",
+        "RequestedBy": "Demo data"
+      }
+    },
+    {
+      "object": "EQP_Item",
+      "match": [
+        "RequestId",
+        "Description"
+      ],
+      "values": {
+        "RequestId": "$desk",
+        "Category": "Furniture",
+        "Description": "Electric desk frame",
+        "Amount": "640.00"
+      }
+    },
+    {
+      "object": "EQP_Request",
+      "match": [
+        "Title"
+      ],
+      "as": "camera",
+      "values": {
+        "Title": "Camera kit",
+        "Purpose": "Site surveys",
+        "Status": "Declined",
+        "Total": "2150.00",
+        "RequestedBy": "Demo data"
+      }
+    },
+    {
+      "object": "EQP_Item",
+      "match": [
+        "RequestId",
+        "Description"
+      ],
+      "values": {
+        "RequestId": "$camera",
+        "Category": "Electronics",
+        "Description": "Survey camera",
+        "Amount": "2150.00"
+      }
+    }
+  ]
+}

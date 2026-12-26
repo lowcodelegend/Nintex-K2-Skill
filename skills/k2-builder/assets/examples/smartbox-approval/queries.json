@@ -1,0 +1,51 @@
+{
+  "code": "EQP",
+  "queries": [
+    {
+      "name": "EQP_Check",
+      "source": "EQP_Item",
+      "parameters": {
+        "ParentKey": "Number"
+      },
+      "where": "[RequestId]=@ParentKey",
+      "columns": {
+        "Total": "COALESCE(SUM([Amount]),0)",
+        "Ready": "CASE WHEN COUNT(*)>0 AND MIN([Amount])>0 THEN 'Yes' ELSE 'No' END"
+      }
+    },
+    {
+      "name": "EQP_Route",
+      "source": "EQP_Policy",
+      "parameters": {
+        "RequestTotal": "Decimal"
+      },
+      "where": "[PolicyKey]='Default'",
+      "columns": {
+        "NeedsFinance": "CASE WHEN @RequestTotal>=[FinanceFrom] THEN 'Yes' ELSE 'No' END"
+      }
+    },
+    {
+      "name": "EQP_Drafts",
+      "source": "EQP_Request",
+      "parameters": {},
+      "where": "[Status]='Draft'",
+      "columns": {
+        "RequestId": "[RequestId]",
+        "Title": "[Title]",
+        "Note": "[Note]"
+      }
+    },
+    {
+      "name": "EQP_Submitted",
+      "source": "EQP_Request",
+      "parameters": {},
+      "where": "[Status]<>'Draft'",
+      "columns": {
+        "RequestId": "[RequestId]",
+        "Title": "[Title]",
+        "Total": "[Total]",
+        "Status": "[Status]"
+      }
+    }
+  ]
+}

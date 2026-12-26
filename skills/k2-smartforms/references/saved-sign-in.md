@@ -1,6 +1,6 @@
 # Dedicated Edge sign-in for Keycloak
 
-Use PowerShell 7.2+ and Node 22+ in Program Files on an authorised Windows test desktop. Reuse an existing authenticated session when possible. Only use automatic submission with permission for the specific test identities. Never access saved passwords, tokens or cookies. Keep MFA and account selection in Edge.
+Use PowerShell 7.2+ and Node 22+ in Program Files on an authorised Windows test desktop. Reuse an existing authenticated session when possible. Before the first saved sign-in of a run, ask the user and name the accounts. Permission from an earlier run does not carry over. If the build is unattended and permission was not given, skip the browser checks and report them as not run. Never access saved passwords, tokens or cookies. Keep MFA and account selection in Edge.
 
 The trusted user-local file `$env:LOCALAPPDATA/K2Skills/Keycloak.json` is separate from app manifests. Check its four public settings against the approved K2 sign-in flow. Do not derive trust from an arbitrary redirect. Example for a standard Runtime path:
 

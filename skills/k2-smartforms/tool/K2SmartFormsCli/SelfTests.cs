@@ -109,6 +109,7 @@ namespace K2SmartFormsCli
             RuntimeState.TestChangedPanelFlags();
             RuntimeState.TestPanelActionValidation();
             RuntimeState.TestPanelSources();
+            TestManifestErrors();
             Assert(decimal.Parse("6.25") == 6.25m,
                 "CLI numeric parsing uses K2 invariant wire format independently of Windows regional settings");
             TestServerLoad();
@@ -2975,6 +2976,20 @@ namespace K2SmartFormsCli
                 new XAttribute("Type", type), new XElement("Name", "Test Control"),
                 new XElement("Properties", new XElement("Property",
                     new XElement("Name", "DataType"), new XElement("Value", dataType))));
+        }
+
+        private static void TestManifestErrors()
+        {
+            var failure = new Exception("original");
+            Func<string, string> explain = json => ManifestErrors.Explain(json, typeof(SmartFormsManifest), failure);
+            var cell = "{\"application\":{\"views\":[{\"name\":\"A\"},{\"commandPanel\":{\"rows\":[{\"cells\":[{\"visibleWhen\":{\"source\":\"x\"}}]}]}}]}}";
+            var message = explain(cell);
+            Assert(message.StartsWith("application.views[1].commandPanel.rows[0].cells[0].visibleWhen expects text, but contains an object.", StringComparison.Ordinal) &&
+                message.Contains("\"visibleWhen\": \"text\"") && message.Contains("Boolean hidden variable"), "a wrong type names its path, expected type and purpose");
+            Assert(explain("{\"application\":{\"views\":{\"name\":\"A\"}}}").StartsWith("application.views expects a list of objects, but contains an object.", StringComparison.Ordinal), "an object in place of a list is explained");
+            Assert(explain("{\"application\":{\"checkIn\":\"maybe\"}}").StartsWith("application.checkIn expects true or false", StringComparison.Ordinal), "a wrong Boolean is explained");
+            Assert(explain("{\"application\":{\"checkIn\":true},") == "original", "malformed JSON keeps the original position message");
+            Assert(explain("{\"application\":{\"checkIn\":true,\"rootCategoryPath\":\"A\"}}") == "original", "a valid document has no invented field error");
         }
 
         private static void AssertThrows(Action action, string messagePart)

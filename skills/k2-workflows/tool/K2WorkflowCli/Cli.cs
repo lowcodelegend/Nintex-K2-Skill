@@ -10,7 +10,7 @@ namespace K2WorkflowCli
         {
             if (args.Length == 0 || Has(args, "--help") || Has(args, "-h")) { Help(); return 0; }
             var command = args[0].ToLowerInvariant();
-            if (command == "version") { Console.WriteLine("k2wf 0.26.1"); return 0; }
+            if (command == "version") { Console.WriteLine("k2wf 0.27.0"); return 0; }
             if (command == "selftest") { SelfTests.Run(); return 0; }
             if (command == "doctor")
             {
@@ -22,6 +22,7 @@ namespace K2WorkflowCli
             if (command == "validate")
             {
                 WorkflowImporter.ReportTaskLabels(manifest.Workflow);
+                WorkflowManifest.ReportUnguardedStart(manifest.Workflow);
                 Console.WriteLine("Validated workflow " + manifest.Workflow.Name);
                 return 0;
             }
@@ -37,6 +38,7 @@ namespace K2WorkflowCli
             }
             if (command == "plan")
             {
+                WorkflowManifest.ReportUnguardedStart(manifest.Workflow);
                 WorkflowImporter.Plan(manifest);
                 return 0;
             }
@@ -116,7 +118,7 @@ namespace K2WorkflowCli
         }
         private static void Help()
         {
-            Console.WriteLine("k2wf 0.26.1 - K2 Five HTML5 Workflow Designer JSON CLI");
+            Console.WriteLine("k2wf 0.27.0 - K2 Five HTML5 Workflow Designer JSON CLI");
             Console.WriteLine("Commands:");
             Console.WriteLine("  doctor [manifest.json] [--importer <SmartObject GUID>]");
             Console.WriteLine("  validate <manifest.json>");

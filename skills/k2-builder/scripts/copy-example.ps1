@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('corporate-workflow', 'expense-claim', 'request-management', 'smartbox-request')]
+    [ValidateSet('corporate-workflow', 'expense-claim', 'request-management', 'smartbox-request', 'smartbox-approval')]
     [string]$Name,
 
     [Parameter(Mandatory = $true)]
@@ -42,6 +42,8 @@ function Assert-ExampleIntegrity {
     }
     $smartObjectsRelative = if ($null -ne $solution -and $null -ne $solution.components.smartObjects) {
         [string]$solution.components.smartObjects.manifest
+    } elseif (Test-Path -LiteralPath (Join-Path $ExampleRoot 'data.json') -PathType Leaf) {
+        'data.json'
     } else {
         'manifest.json'
     }
@@ -125,11 +127,12 @@ foreach ($file in Get-ChildItem -LiteralPath $source -Recurse -File -Force) {
 Assert-ExampleIntegrity $destinationPath
 
 $owners = @('k2-builder')
-if ($Name -eq 'smartbox-request') {
+if ($Name -like 'smartbox-*') {
     $owners += 'k2-smartbox-smartobjects'
 } else {
     $owners += 'k2-sql-smartobjects'
 }
+if ($Name -eq 'smartbox-approval') { $owners += 'k2-smartforms', 'k2-workflows' }
 $solutionManifestPath = Join-Path $destinationPath 'solution-manifest.json'
 if (Test-Path -LiteralPath $solutionManifestPath -PathType Leaf) {
     $solutionManifest = Get-Content -LiteralPath $solutionManifestPath -Raw | ConvertFrom-Json

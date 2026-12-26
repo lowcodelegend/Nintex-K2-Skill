@@ -1,0 +1,104 @@
+"""Offline tests for the live-build benchmark. No model, browser or K2."""
+from concurrent.futures import ThreadPoolExecutor
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT/"benchmark"))
+import live_build as live
+
+FAKE = r"""
+const {scenario}=require(process.argv[1]);
+const flaw=process.argv[2];
+const ui={process:'XABC.WFs\\XABC.Approve',entry:{form:'XABC.Home',tab:'Claims',header:{txtTitle:'{title}'},order:['btnNew','header','lines','btnSubmit']},
+ lines:{view:'XABC.Lines',values:{Item:'{item}',Amount:'{amount}'},receipt:'Receipt'},reopen:{form:'XABC.Home',tab:'History',view:'XABC.All'},
+ inbox:{form:'XABC.Home',tab:'Tasks'},manager:{form:'XABC.Manager',approve:'btnApprove',decline:'btnDecline',lines:'XABC.Review'},
+ finance:{form:'XABC.Finance',approve:'btnApprove',decline:'btnDecline'},data:{claim:'XABC_Claim',approved:'Approved',declined:'Declined'}};
+let next=1;const rows=[{title:'Demo',status:'Approved'}],tasks=[],claims=[];
+const launch=c=>{c.status='Pending';tasks.push({instance:next++,task:'Manager',c})};
+const page=()=>{
+ const f={},lines=[];let c=null,shown=null;
+ return {t:{isClosed:()=>false},tab:async()=>{},close:async()=>{},shot:async()=>{},attach:async()=>{},
+  fill:async(k,v)=>{f[k]=v},visible:async n=>n!=='btnSubmit'||!shown||flaw==='restart',enabled:async()=>true,
+  read:async()=>shown?shown.title:'',
+  list:()=>{let row={};return {add:async()=>{row={}},set:async(k,v)=>{row[k]=v},attach:async(k,x)=>{row.file=x.name},accept:async()=>{lines.push(row);return true}}},
+  select:async(v,t)=>{shown=claims.find(x=>x.title===t)},
+  click:async n=>{
+   if(n!=='btnSubmit')return '';
+   if(shown){launch(shown);return ''}
+   if(!lines.length&&flaw!=='empty')return 'Add a line.';
+   c={title:f.txtTitle,lines};rows.push(c);claims.push(c);launch(c);return ''}};
+};
+const peer={open:async()=>page(),task:async(p,{form})=>{
+ const role=form.split('.')[1],i=tasks.findIndex(t=>t.task===role);if(i<0)return null;
+ const t=tasks[i],c=t.c;
+ return {...page(),read:async()=>flaw==='blind'?c.title:c.lines.map(l=>l.Item+' '+l.Amount+' '+l.file).join('\n'),
+  click:async n=>{
+   tasks.splice(i,1);
+   if(n==='btnDecline'&&flaw!=='decline'){c.status='Declined';return ''}
+   const sum=c.lines.reduce((s,l)=>s+Number(l.Amount),0);
+   if(role==='Manager'&&(flaw==='above'?sum>500:sum>=500))tasks.push({instance:t.instance,task:'Finance',c});
+   else c.status='Approved';
+   return ''}};
+}};
+const state=async()=>JSON.parse(JSON.stringify({rows:rows.map(r=>({title:r.title,status:r.status})),tasks:tasks.map(t=>({instance:t.instance,task:t.task}))}));
+scenario({owner:{open:async()=>page()},peer,state,ui,stamp:'101112',shot:async()=>{},quiet:20,patience:20}).then(r=>
+ console.log(JSON.stringify(Object.fromEntries(Object.entries(r).map(([k,v])=>[k,v.result])))));
+"""
+
+
+class LiveBuild(unittest.TestCase):
+    def test_request_changes_only_the_code(self):
+        text = live.prompt("XQRS")
+        self.assertNotIn("AEXP", text)
+        self.assertEqual(text.replace("XQRS", "AEXP"), (live.LIVE/"Prompt.md").read_text(encoding="utf-8").strip())
+        for hint in ("browser", "KC:", "receipt", "resubmit"):
+            self.assertNotIn(hint, text)
+
+    def test_notes_are_complete_and_stay_out_of_the_request(self):
+        text = live.notes("lab", dict(owner="KC:one", peer="KC:two"))
+        self.assertNotIn("{", text)
+        for value in ("`lab`", "KC:one", "KC:two", "locators.json"):
+            self.assertIn(value, text)
+
+    def test_permissions_refuse_other_folders_and_questions(self):
+        config = live.settings("https://models.example", next(iter(live.MODELS)), Path.home())
+        rules = config["agents"][live.AGENT]["permissions"]
+        refused = [(r["action"], r["resource"]) for r in rules if r["effect"] == "deny"]
+        self.assertEqual(refused, [("question", "*"), ("external_directory", "*")])
+
+    def test_summary_counts_and_names_outside_folders_only(self):
+        home = str(Path.home())
+        work = Path.home()/"K2LiveBuild"/"XABC"/"work"
+        events = [dict(type="tool_use", part=dict(tool="bash", state=dict(status="error", input=dict(command=f"type {home}\\OLDAPP\\secret-name.json")))),
+                  dict(type="tool_use", part=dict(tool="bash", state=dict(status="completed", input=dict(command=f"dir {work}")))),
+                  dict(type="text", part=dict(text="Done.")),
+                  dict(type="step_finish", part=dict(reason="stop", tokens=dict(input=5, output=3, reasoning=4, cache=dict(read=2, write=0))))]
+        counts, closing = live.summarize([json.dumps(e) for e in events]+["not json"], work)
+        self.assertEqual(counts["homeFoldersNamedInShell"], ["OLDAPP"])
+        self.assertNotIn("secret-name", json.dumps(counts))
+        self.assertEqual((counts["toolErrors"], counts["usage"]["output_tokens"], closing), (1, 7, "Done."))
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js is not installed")
+    def test_each_flaw_fails_its_own_check(self):
+        def outcome(flaw):
+            result = subprocess.run(["node", "-e", FAKE, str(live.LIVE/"checks.cjs"), flaw], capture_output=True, text=True, timeout=60)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return {k for k, v in json.loads(result.stdout).items() if v != "pass"}
+        expected = dict(none=set(), above={"exact", "finance"}, blind={"lines", "receipt"}, empty={"empty"},
+                        restart={"locked"}, decline={"decline"})
+        with ThreadPoolExecutor(len(expected)) as pool:
+            found = dict(zip(expected, pool.map(outcome, expected)))
+        for flaw in ("none", "above", "blind", "empty"):
+            self.assertEqual(found[flaw], expected[flaw], flaw)
+        # These two leave a task open, so later paths can also stop.
+        for flaw in ("restart", "decline"):
+            self.assertLessEqual(expected[flaw], found[flaw], flaw)
+
+
+if __name__ == "__main__":
+    unittest.main()

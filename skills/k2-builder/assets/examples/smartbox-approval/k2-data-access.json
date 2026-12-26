@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 1,
+  "code": "EQP",
+  "singleClaimantPilot": true,
+  "roles": [
+    "Requesters",
+    "Managers",
+    "Finance",
+    "Engine"
+  ],
+  "objects": [
+    {
+      "name": "EQP_Request",
+      "key": "RequestId",
+      "store": "SmartBox",
+      "boundary": "SmartBoxMethods",
+      "scope": "all",
+      "operations": [
+        {
+          "method": "GetList",
+          "action": "read",
+          "allow": [
+            "Requesters",
+            "Managers",
+            "Finance",
+            "Engine"
+          ]
+        },
+        {
+          "method": "Load",
+          "action": "read",
+          "allow": [
+            "Requesters",
+            "Managers",
+            "Finance",
+            "Engine"
+          ]
+        },
+        {
+          "method": "Create",
+          "action": "create",
+          "allow": [
+            "Requesters"
+          ]
+        },
+        {
+          "method": "Save",
+          "action": "update",
+          "allow": [
+            "Requesters",
+            "Engine"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "EQP_Item",
+      "key": "ItemId",
+      "store": "SmartBox",
+      "boundary": "SmartBoxMethods",
+      "scope": "all",
+      "operations": [
+        {
+          "method": "GetList",
+          "action": "read",
+          "allow": [
+            "Requesters",
+            "Managers",
+            "Finance",
+            "Engine"
+          ]
+        },
+        {
+          "method": "Load",
+          "action": "read",
+          "allow": [
+            "Requesters",
+            "Managers",
+            "Finance"
+          ]
+        },
+        {
+          "method": "Create",
+          "action": "create",
+          "allow": [
+            "Requesters"
+          ]
+        },
+        {
+          "method": "Save",
+          "action": "update",
+          "allow": [
+            "Requesters"
+          ]
+        },
+        {
+          "method": "Delete",
+          "action": "delete",
+          "allow": [
+            "Requesters"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "EQP_Policy",
+      "key": "PolicyKey",
+      "store": "SmartBox",
+      "boundary": "SmartBoxMethods",
+      "scope": "all",
+      "operations": [
+        {
+          "method": "GetList",
+          "action": "read",
+          "allow": [
+            "Requesters",
+            "Managers",
+            "Finance",
+            "Engine"
+          ]
+        }
+      ]
+    }
+  ],
+  "reports": [
+    {
+      "name": "EQP_Check",
+      "source": "EQP_Item",
+      "method": "List",
+      "sourceMethod": "GetList"
+    },
+    {
+      "name": "EQP_Route",
+      "source": "EQP_Policy",
+      "method": "List",
+      "sourceMethod": "GetList"
+    },
+    {
+      "name": "EQP_Drafts",
+      "source": "EQP_Request",
+      "method": "List",
+      "sourceMethod": "GetList"
+    },
+    {
+      "name": "EQP_Submitted",
+      "source": "EQP_Request",
+      "method": "List",
+      "sourceMethod": "GetList"
+    }
+  ]
+}

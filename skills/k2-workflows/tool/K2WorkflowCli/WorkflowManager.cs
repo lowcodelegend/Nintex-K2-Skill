@@ -562,8 +562,13 @@ namespace K2WorkflowCli
             if (_manifest.Workflow.Publish)
             {
                 using (var runtime = new RuntimeWorkflowManager(_manifest.K2))
+                {
                     if (runtime.GetProcessSet(_manifest.Workflow.ProcessFullName) == null)
                         throw new CliException("Published runtime workflow was not found.");
+                    if (runtime.CountStartRights(_manifest.Workflow.ProcessFullName) == 0)
+                        Console.WriteLine("WARNING: Nobody has a Start right on " + _manifest.Workflow.ProcessFullName +
+                            ". Submitting from a Form will fail. Deploy one with k2-builder/scripts/k2access.ps1.");
+                }
             }
             if (_manifest.Workflow.SmartForms != null
                 && !string.Equals(_manifest.Workflow.Kind, "request-approval", StringComparison.OrdinalIgnoreCase)
@@ -1007,6 +1012,20 @@ namespace K2WorkflowCli
                 if (message.IndexOf("not found", StringComparison.OrdinalIgnoreCase) >= 0 || message.IndexOf("does not exist", StringComparison.OrdinalIgnoreCase) >= 0) return null;
                 throw new CliException(message);
             }
+        }
+
+        public int CountStartRights(string fullName)
+        {
+            var processSet = GetProcessSet(fullName);
+            var id = Convert.ToInt32(processSet.GetType().GetProperty("ProcSetID").GetValue(processSet, null));
+            var count = 0;
+            foreach (var name in new[] { "GetProcessUserPermissions", "GetProcessGroupPermissions" })
+            {
+                var rows = _type.GetMethod(name, new[] { typeof(int) }).Invoke(_server, new object[] { id }) as System.Collections.IEnumerable;
+                if (rows != null) foreach (var row in rows)
+                    if (Convert.ToBoolean(row.GetType().GetProperty("Start").GetValue(row, null))) count++;
+            }
+            return count;
         }
 
         public int GetInstanceCount(string fullName)

@@ -72,7 +72,25 @@
     </main>
   </div>
   <script>
-    document.getElementById("fixture_tabPanel").addEventListener("click", function (event) {
+    // notabs is a task or entry Form. late adds the strip after the first reveal.
+    (function (query) {
+      var strip = document.getElementById("fixture_tabPanel");
+      var box = document.getElementById("fixture_tabbox");
+      if (!query.has("notabs") && !query.has("late")) return;
+      var form = strip.parentElement;
+      var plain = document.createElement("div");
+      plain.className = "view";
+      plain.innerHTML = "<h1>Review task</h1><input aria-label='Comment'>";
+      form.appendChild(plain);
+      strip.remove();
+      box.remove();
+      if (query.has("late")) {
+        window.setTimeout(function () { form.appendChild(strip); form.appendChild(box); }, 900);
+      }
+      window.fixtureStrip = strip;
+    }(new URLSearchParams(location.search)));
+
+    (document.getElementById("fixture_tabPanel") || window.fixtureStrip).addEventListener("click", function (event) {
       var anchor = event.target.closest("a.tab");
       if (!anchor) return;
       document.querySelectorAll("#fixture_tabPanel a.tab").forEach(function (tab) {

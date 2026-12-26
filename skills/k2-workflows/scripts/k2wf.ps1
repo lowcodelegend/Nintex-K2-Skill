@@ -26,8 +26,10 @@ if($accessPath -and (Test-Path -LiteralPath $accessCheck)){
 $exe = Join-Path $skillRoot 'tool\K2WorkflowCli\bin\Release\k2wf.exe'
 if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'k2wf.exe is missing; reinstall the k2-workflows release.' }
 if($null -ne $accessFailure){
-    $output=@(& $exe validate $accessPath 2>&1)
-    $failed=$LASTEXITCODE -ne 0
+    # Windows PowerShell turns redirected stderr into a terminating error under Stop.
+    $ErrorActionPreference='Continue'
+    try{$output=@(& $exe validate $accessPath 2>&1|ForEach-Object {[string]$_});$failed=$LASTEXITCODE -ne 0}
+    finally{$ErrorActionPreference='Stop'}
     $global:LASTEXITCODE=2
     $detail=if($failed){[Environment]::NewLine+($output -join [Environment]::NewLine)}else{''}
     throw "ERROR: Access preflight failed. $accessFailure$detail"
