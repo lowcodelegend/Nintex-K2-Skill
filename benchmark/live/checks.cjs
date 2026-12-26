@@ -22,7 +22,8 @@ async function scenario({owner,peer,state,ui,stamp,shot,quiet=9000,patience=3000
  const done=(key,ok,detail='')=>{results[key]={name:NAMES[key],result:ok?'pass':'fail',detail}};
  const swap=(v,x)=>String(v).replace(/\{(\w+)\}/g,(m,k)=>k in x?x[k]:m);
  const status=(s,title)=>s.rows.filter(r=>r.title===title).map(r=>r.status);
- const file={name:'receipt-'+stamp+'.txt',mimeType:'text/plain',buffer:Buffer.from('Synthetic receipt '+stamp+'\n')};
+ const file={name:'receipt-'+stamp+'.png',mimeType:'image/png',
+  buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGOQj19BEmIY1TCqYfhqAADEXyYQTnVA6wAAAABJRU5ErkJggg==','base64')};
  const go=async(user,where)=>{const p=await user.open(where.form);if(where.tab)await p.tab(where.tab);return p};
  const addLine=async(p,x)=>{
   const l=ui.lines;

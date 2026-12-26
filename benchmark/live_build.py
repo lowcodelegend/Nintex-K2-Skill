@@ -183,9 +183,10 @@ def browser(args):
     if len(found) != 1:
         raise ValueError("The agent left no single locators.json. The browser checks cannot run.")
     if args.saved:
-        ready = shell(["pwsh", "-NoProfile", "-NonInteractive", "-Command",
-            "& '"+str(Path(run["skills"])/"k2-smartforms/scripts/Start-K2SavedSignIn.ps1")+"' -Which Both -UseSavedSignIn | ForEach-Object { $_.ready }"], timeout=240)
-        if ready.stdout.split() != ["True", "True"]:
+        script = "& '"+str(Path(run["skills"])/"k2-smartforms/scripts/Start-K2SavedSignIn.ps1")+"' -Which Both%s | ForEach-Object { $_.ready }"
+        # The second look never signs in. It only covers a page that was still loading.
+        if not any(shell(["pwsh", "-NoProfile", "-NonInteractive", "-Command", script % switch], timeout=240).stdout.split() == ["True", "True"]
+                   for switch in (" -UseSavedSignIn", "")):
             raise ValueError("Edge sign-in did not finish. Sign in by hand, then run check without --saved.")
     out = record/("checks-"+datetime.now().strftime("%m%d%H%M%S"))
     out.mkdir()

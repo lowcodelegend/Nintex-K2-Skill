@@ -4,7 +4,7 @@ This project-local log captures reusable evidence for improving the K2 skills th
 
 - Initialized: 2026-10-28
 - Last reviewed: 2026-12-26
-- Next learning ID: `K2L-0193`
+- Next learning ID: `K2L-0195`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -2054,6 +2054,26 @@ Reviewed the open items K2L-0005, K2L-0008, K2L-0011, K2L-0013, K2L-0113, K2L-01
 - Disposition: undecided
 - Evidence: The shipped approval example placed Save draft in the middle of three cells. It appeared in the centre of the page, which the user has already rejected under K2L-0181. The guide forbids it but validation passed. The example now uses the two edges. Its Drafts list also still shows a request just after submission, because the list refreshes before the workflow changes the status.
 - Acceptance: `k2forms validate` warns about a button in a middle cell. The example does not show a submitted request as a draft.
+
+### K2L-0193 - Remove small script traps in the SmartBox route
+
+- Owner: $k2-builder, $k2-style-profiles
+- Status: observed
+- Disposition: undecided
+- Evidence: Found in two live builds on suite 1.18.0, Qwen4 35B and Glimmer 30B Q8.
+  - `Set-K2SmartBoxMethods.ps1 Verify` passes its checks, then fails because it does not create the `evidence` folder.
+  - `k2env.ps1 invoke` passes `-Manifest` to a script as plain text, so named parameters fail or bind wrongly. Reproduced. Both models hit it. Qwen wrote a wrapper script to run the final `k2build` check.
+  - The `build-assets.ps1` example printed a `Get-FileHash` error after a correct build when Windows PowerShell was started from the agent's shell. The likely cause is an inherited module path, not yet confirmed.
+  - The role name pattern in `k2access.ps1` is written in lowercase but ignores case. Glimmer read it as "lowercase only" and spent its last minutes writing its own role script.
+- Acceptance: Verify works in a new project folder. `invoke` accepts named script parameters or rejects them with the correct form. The asset build ends without an error from both PowerShell editions. The role pattern shows that capitals are allowed.
+
+### K2L-0194 - Do not report a slow page as a failed sign-in
+
+- Owner: $k2-smartforms
+- Status: observed
+- Disposition: undecided
+- Evidence: `Start-K2SavedSignIn.ps1 -UseSavedSignIn` did not report both accounts ready, yet both new tabs had opened the landing page and showed no login error. A second look without the switch reported both ready. The live-build check now takes that second look, which never signs in.
+- Acceptance: The helper keeps observing through a page change and reports ready when the landing page loads. It still clicks at most once.
 
 ## Review history - 2026-12-25 Staged lines, button edges and example limits
 
