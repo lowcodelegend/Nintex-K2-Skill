@@ -200,12 +200,6 @@
             {
               "cells": [
                 {
-                  "name": "btnNew",
-                  "kind": "Button",
-                  "style": "quietaction",
-                  "label": "Start again"
-                },
-                {
                   "name": "btnSaveNew",
                   "kind": "Button",
                   "style": "normal",
@@ -236,6 +230,16 @@
                   "style": "mainaction",
                   "label": "Submit request",
                   "visibleWhen": "dlbSaved"
+                }
+              ]
+            },
+            {
+              "cells": [
+                {
+                  "name": "btnNew",
+                  "kind": "Button",
+                  "style": "quietaction",
+                  "label": "Start again"
                 }
               ]
             }

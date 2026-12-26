@@ -4,7 +4,7 @@ This project-local log captures reusable evidence for improving the K2 skills th
 
 - Initialized: 2026-10-28
 - Last reviewed: 2026-12-26
-- Next learning ID: `K2L-0191`
+- Next learning ID: `K2L-0193`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -2001,7 +2001,7 @@ Reviewed the open items K2L-0005, K2L-0008, K2L-0011, K2L-0013, K2L-0113, K2L-01
 - Disposition: local-commit
 - Evidence: The AEXP manifests validate and deploy, but reading them shows Submit and Save stay available on pending and approved claims. The workflow never checks the current status or whether lines exist, so an approved claim can restart and lines can change during approval. Approvers see a total but no lines or receipts. Drafts have a blank status, the claimant name is typed, and Type is free text. A first Submit still needs a saved draft. None of these cases was exercised live. The guides state several of these rules in prose. No validator reports them.
 - Acceptance: A small complete example shows status and line checks before the first task, locked fields after submission, a read-only line list for approvers and direct submission. Validation warns when a flow with a start rule saves a status without testing the loaded one.
-- Result: `smartbox-approval` ships as a complete example. On a live server 1,999.99 needed only the manager, 2,000.00 also needed Finance, a decline stopped, an approved request did not restart and an empty one returned with a note. `k2wf validate` warns when a flow saves a status without testing the loaded one. Its Forms deployed and verified. Browser use is not yet tested.
+- Result: `smartbox-approval` ships as a complete example. On a live server 1,999.99 needed only the manager, 2,000.00 also needed Finance, a decline stopped, an approved request did not restart and an empty one returned with a note. `k2wf validate` warns when a flow saves a status without testing the loaded one. With the limit set to 500, all 11 live-build browser checks passed with two accounts, including lines, attached file and a repeat submission.
 
 ### K2L-0187 - Document one route for a custom SmartBox application
 
@@ -2028,7 +2028,7 @@ Reviewed the open items K2L-0005, K2L-0008, K2L-0011, K2L-0013, K2L-0113, K2L-01
 - Disposition: local-commit
 - Evidence: AEXP spent about an hour writing and repairing a 41 KB browser script, because the shipped journeys only fit their own recipes. Setting values through the DOM left K2's model empty, header cells are not th elements, tasks open in a popup that needs a real mouse click, and a click during layout missed the row. EditableList.cjs already solves the list part but no guide mentions it. The script passed text checks on task pages while its screenshots showed only the loading cover. It also used saved Edge sign-in twice without asking for permission.
 - Acceptance: A documented helper fills panels, edits lists, opens a named task and records its action for any manifest. It fails when a cover hides the page. The sign-in guide says to ask before the first saved sign-in of a run.
-- Result: `ProjectBrowser.cjs` fills panels, edits lists, opens a named task and fails on a loading cover. An offline page test covers it. The sign-in guide asks for permission on each run. Not yet used on a live application.
+- Result: `ProjectBrowser.cjs` fills panels, edits lists, opens a named task and fails on a loading cover. An offline page test covers it. The sign-in guide asks for permission on each run. It drove the approval example live with two accounts.
 
 ### K2L-0190 - Write the first manifests before reading every guide
 
@@ -2038,6 +2038,22 @@ Reviewed the open items K2L-0005, K2L-0008, K2L-0011, K2L-0013, K2L-0113, K2L-01
 - Evidence: AEXP took 37 minutes to write its first manifest. The first context compaction came before that, and the model then spent about six minutes looking for deployments that never happened. It compacted five times in all. A single reasoning step of about 72,000 characters on whether access grants apply to one account hit the output limit. The model also used the STGA test evidence as its main example, so this run is not an independent test of the guides.
 - Acceptance: The builder guide asks for a short progress file and a draft data manifest right after the design questions. It states what a one-account demo does about method grants. Compare the time to first manifest on a run without earlier project folders in reach.
 - Result: The guide asks for `PROGRESS.md` and a draft `data.json` first, and says what one account cannot prove. The live-build benchmark refuses other folders to file tools. Time to first manifest still needs comparing.
+
+### K2L-0191 - Say which task assignees are accepted
+
+- Owner: $k2-builder
+- Status: observed
+- Disposition: undecided
+- Evidence: The approval example was deployed with a named user as task assignee. The access check stopped with "Undeclared workflow role on manager." A named user is refused by design, but the message does not say so. The data, Forms and seed rows were already deployed.
+- Acceptance: The message names the rejected assignee and the accepted forms, `$originator` or `$role:CODE.Role` from the access file. The custom application guide lists role creation before the workflow.
+
+### K2L-0192 - Report a button in a middle cell
+
+- Owner: $k2-smartforms
+- Status: observed
+- Disposition: undecided
+- Evidence: The shipped approval example placed Save draft in the middle of three cells. It appeared in the centre of the page, which the user has already rejected under K2L-0181. The guide forbids it but validation passed. The example now uses the two edges. Its Drafts list also still shows a request just after submission, because the list refreshes before the workflow changes the status.
+- Acceptance: `k2forms validate` warns about a button in a middle cell. The example does not show a submitted request as a draft.
 
 ## Review history - 2026-12-25 Staged lines, button edges and example limits
 
