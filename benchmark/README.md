@@ -30,10 +30,13 @@ The scored benchmark above gives an agent four guided tasks. The live-build test
 ```powershell
 $l = '.\benchmark\live_build.py'
 python -B $l run qwen/qwen4-35b-a3b --origin $origin --skills PACKAGED_SKILLS --accounts $actors --confirm
+python -B $l run claude-sonnet-5-6 --skills PACKAGED_SKILLS --accounts $actors --confirm
 python -B $l check CODE --confirm      # add --saved only with permission for this run
 python -B $l report
 python -B $l remove CODE               # lists items; add --confirm to remove them
 ```
+
+The runner loads a local model through the LM Studio API and waits for it, even if a gateway drops the request. It stops if another model is loaded, because sharing the GPU spoils the timing. Add `--unload` to unload every other model on that server first. A `claude-` model runs in Claude Code with your sign-in, only the packaged suite and Claude Code's built-in skills, and the same project notes. It can use files inside the run folder and a shell, and refuses anything else.
 
 Use an extracted release package for `--skills`, so the test covers what users install. A build has a three-hour limit. The agent has full shell access under your account, so use a disposable development server. `remove` works only on a code that had no items before the run. Files, event logs and screenshots stay in `K2LiveBuild` under your home folder. Results from the two benchmarks are not comparable.
 

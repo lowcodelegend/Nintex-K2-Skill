@@ -53,6 +53,48 @@ scenario({owner:{open:async()=>page()},peer,state,ui,stamp:'101112',shot:async()
 
 
 class LiveBuild(unittest.TestCase):
+    def test_a_dropped_load_request_still_succeeds(self):
+        import io
+        from warm_model import CONTEXT, MODELS, warm
+        mine, other = list(MODELS)[:2]
+        loaded = {other: [{"id": other}], mine: []}
+        paths = []
+
+        class Client:
+            def open(self, request, timeout):
+                url = request if isinstance(request, str) else request.full_url
+                paths.append(url.split("/api/v1")[1])
+                if url.endswith("/unload"):
+                    loaded[json.loads(request.data)["instance_id"]] = []
+                elif url.endswith("/load"):
+                    raise ConnectionResetError
+                elif url.endswith("/chat"):
+                    # The first reply is cut off while the model is still loading.
+                    return io.BytesIO(b'data: {"type":"chat.end","result":{}}\n' if paths.count("/chat") > 1 else b"")
+                return io.BytesIO(json.dumps({"models": [{"key": k, "max_context_length": CONTEXT, "loaded_instances": v}
+                                                         for k, v in loaded.items()]}).encode())
+
+        def later(seconds):
+            loaded[mine] = [{"id": mine, "config": {"context_length": CONTEXT}}]
+        result = warm("https://models.example.test", mine, lambda n: None, Client(), unload=True, wait=later)
+        self.assertFalse(result["alreadyLoaded"])
+        self.assertEqual(paths.count("/models/load"), 1)
+        self.assertEqual(paths.count("/models/unload"), 1)
+
+    def test_claude_stream_gives_the_same_counts(self):
+        def said(key, *blocks):
+            return json.dumps({"type": "assistant", "message": {"id": key, "content": list(blocks)}})
+        stream = [json.dumps({"type": "system", "message": "text"}), "not json",
+            said("m1", {"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "dir"}}),
+            json.dumps({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "is_error": True}]}}),
+            said("m2", {"type": "text", "text": "Done."}), said("m2", {"type": "text", "text": "All done."}),
+            json.dumps({"type": "result", "subtype": "success", "usage": {"input_tokens": 5, "output_tokens": 7,
+                "cache_read_input_tokens": 20, "cache_creation_input_tokens": 3}})]
+        counts, closing = live.summarize(live.claude_events(stream), Path.cwd())
+        self.assertEqual((counts["steps"], counts["toolErrors"], counts["tools"]), (2, 1, {"bash": 1}))
+        self.assertEqual((counts["usage"]["input_tokens"], counts["usage"]["output_tokens"]), (28, 7))
+        self.assertEqual(closing, "All done.")
+
     def test_another_loaded_model_stops_the_run(self):
         import io
         from warm_model import MODELS, warm
@@ -64,7 +106,7 @@ class LiveBuild(unittest.TestCase):
             def open(self, request, timeout):
                 calls.append(request)
                 return io.BytesIO(json.dumps(state).encode())
-        with self.assertRaisesRegex(ValueError, "Unload these models first: "+re.escape(other)):
+        with self.assertRaisesRegex(ValueError, "Unload these models first.*"+re.escape(other)):
             warm("https://models.example.test", mine, lambda n: None, Client())
         self.assertEqual(len(calls), 1)
 

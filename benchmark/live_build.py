@@ -22,6 +22,7 @@ ROOT = Path.home()/"K2LiveBuild"
 SAMPLE = "AEXP"
 CODE = re.compile(r"[A-Z]{4}")
 SHELLS = {"bash", "shell", "powershell"}
+CLAUDE = re.compile(r"claude-[a-z0-9-]+")
 
 
 def now():
@@ -58,6 +59,50 @@ def settings(origin, model, home):
         permissions=[dict(action="*", resource="*", effect="allow"),
                      dict(action="question", resource="*", effect="deny"), *outside])}
     return config
+
+
+def claude_command(model, request, project_notes):
+    """Claude Code with this folder's skills only. Anything not allowed here is refused without a prompt."""
+    tools = ["Bash", "PowerShell", "Skill", "Glob", "Grep", "Read(./**)", "Edit(./**)", "Write(./**)", "TodoWrite", "WebFetch", "WebSearch"]
+    return [shutil.which("claude") or "claude", "-p", request, "--model", model, "--output-format", "stream-json", "--verbose",
+            "--setting-sources", "project",
+            # OpenCode reads AGENTS.md by itself. Project files were not loaded in a Claude Code trial with these options.
+            "--append-system-prompt", project_notes, "--strict-mcp-config", "--permission-mode", "dontAsk",
+            "--tools", ",".join(t.split("(")[0] for t in tools), "--allowedTools", ",".join(tools)]
+
+
+def claude_events(lines):
+    """Turn Claude Code's stream into the event shape used for the other models."""
+    seen, calls, out = {}, {}, []
+    for line in lines:
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        message = event["message"] if isinstance(event.get("message"), dict) else {}
+        blocks = message.get("content") if isinstance(message.get("content"), list) else []
+        if event.get("type") == "assistant":
+            seen[message.get("id")] = message.get("stop_reason")
+            for block in blocks:
+                if block.get("type") == "tool_use":
+                    calls[block["id"]] = block
+                elif block.get("type") == "text":
+                    out.append(dict(type="text", part=dict(text=block["text"])))
+        elif event.get("type") == "user":
+            for block in blocks:
+                if block.get("type") == "tool_result" and block.get("tool_use_id") in calls:
+                    call = calls[block["tool_use_id"]]
+                    out.append(dict(type="tool_use", part=dict(tool=call["name"].lower(), state=dict(
+                        status="error" if block.get("is_error") else "completed", input=call.get("input")))))
+        elif event.get("type") == "result":
+            used = event.get("usage") or {}
+            # The closing event holds the totals. Reasoning is not reported separately.
+            total = dict(input=used.get("input_tokens", 0), output=used.get("output_tokens", 0), reasoning=0,
+                         cache=dict(read=used.get("cache_read_input_tokens", 0), write=used.get("cache_creation_input_tokens", 0)))
+            empty = dict(input=0, output=0, reasoning=0, cache=dict(read=0, write=0))
+            out += [dict(type="step_finish", part=dict(reason="tool-calls", tokens=empty)) for _ in range(len(seen)-1)]
+            out.append(dict(type="step_finish", part=dict(reason=event.get("subtype"), tokens=total)))
+    return [json.dumps(e) for e in out]
 
 
 def shell(args, **options):
@@ -117,8 +162,11 @@ def summarize(lines, folder):
 
 def start(args):
     skills = args.skills.resolve(strict=True)
-    if args.model not in MODELS:
-        raise ValueError("Choose one of "+", ".join(MODELS))
+    hosted = CLAUDE.fullmatch(args.model) is not None
+    if not hosted and args.model not in MODELS:
+        raise ValueError("Choose a claude- model or one of "+", ".join(MODELS))
+    if not hosted and not args.origin:
+        raise ValueError("Supply --origin for a local model.")
     people = {k: v for k, v in read(args.accounts).items() if k in ("owner", "peer")}
     if len(people) != 2 or len({v.lower() for v in people.values()}) != 2:
         raise ValueError("Supply two different accounts, owner and peer.")
@@ -139,14 +187,21 @@ def start(args):
                suite=read(skills.parent/"release/skills.json")["suiteVersion"] if (skills.parent/"release/skills.json").exists() else args.suite)
     if inventory(run, "before.json")["items"]:
         raise ValueError("That code already has items on the server.")
-    shutil.copytree(skills, work/".opencode/skills", ignore=shutil.ignore_patterns("obj", "__pycache__"))
+    shutil.copytree(skills, work/(".claude/skills" if hosted else ".opencode/skills"), ignore=shutil.ignore_patterns("obj", "__pycache__"))
     (work/"AGENTS.md").write_text(notes(args.environment, people), encoding="utf-8")
     shutil.copy(LIVE/"Locators.md", work/"Locators.md")
-    write(work/"opencode.json", settings(args.origin, args.model, Path.home()))
+    if not hosted:
+        write(work/"opencode.json", settings(args.origin, args.model, Path.home()))
     print(code, "ready for", args.model, flush=True)
-    run["warm"] = warm(args.origin, args.model, lambda n: None)
-    env = dict(os.environ, OPENCODE_DISABLE_CLAUDE_CODE_SKILLS="1")
-    command = opencode()+["run", "--standalone", "--archived", "--title", "K2 live build "+code, "--format", "json",
+    if hosted:
+        # A clean session: nothing inherited from a Claude session that started this script, and no saved memory.
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDECODE", "CLAUDE_CODE_"))}
+        env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = "1"
+        command = claude_command(args.model, prompt(code), notes(args.environment, people))
+    else:
+        run["warm"] = warm(args.origin, args.model, lambda n: None, unload=args.unload)
+        env = dict(os.environ, OPENCODE_DISABLE_CLAUDE_CODE_SKILLS="1")
+        command = opencode()+["run", "--standalone", "--archived", "--title", "K2 live build "+code, "--format", "json",
                           "--agent", AGENT, "--auto", "--model", PROVIDER+"/"+args.model, prompt(code)]
     run["started"] = now()
     write(record/"run.json", run)
@@ -163,7 +218,8 @@ def start(args):
             child.wait(timeout=30)
     run["seconds"] = round(time.monotonic()-clock)
     run["finished"] = now()
-    run["counts"], closing = summarize((record/"events.jsonl").read_text(encoding="utf-8", errors="replace").splitlines(), work)
+    lines = (record/"events.jsonl").read_text(encoding="utf-8", errors="replace").split("\n")
+    run["counts"], closing = summarize(claude_events(lines) if hosted else lines, work)
     (record/"closing.md").write_text(closing, encoding="utf-8")
     write(record/"run.json", run)
     inventory(run, "built.json")
@@ -179,7 +235,7 @@ def load(code):
 def browser(args):
     run = load(args.code)
     record = Path(run["record"])
-    found = [p for p in Path(run["work"]).rglob("locators.json") if ".opencode" not in p.parts]
+    found = [p for p in Path(run["work"]).rglob("locators.json") if not {".opencode", ".claude"} & set(p.parts)]
     if len(found) != 1:
         raise ValueError("The agent left no single locators.json. The browser checks cannot run.")
     if args.saved:
@@ -261,7 +317,8 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     p = commands.add_parser("run", help="Build one application with one model")
     p.add_argument("model")
-    p.add_argument("--origin", required=True)
+    p.add_argument("--origin", help="LM Studio address. Not used for claude- models")
+    p.add_argument("--unload", action="store_true", help="Unload every other model on the LM Studio server first")
     p.add_argument("--skills", type=Path, required=True, help="Skills folder of a packaged suite")
     p.add_argument("--accounts", type=Path, required=True)
     p.add_argument("--environment", default="nintex-local")
