@@ -75,7 +75,12 @@ def warm(origin, model, progress, client=None):
 
     def active():
         with client.open(root + "/models", timeout=15) as response:
-            return window(json.load(response), model)
+            state = json.load(response)
+        # A second loaded model can push this one off the GPU and make every timing wrong.
+        others = [m["key"] for m in state["models"] if m["key"] != model and m.get("loaded_instances")]
+        if others:
+            raise ValueError("Unload these models first: "+", ".join(others)+".")
+        return window(state, model)
 
     existing = active()
     body = dict(model=model, input="Return the word ready.", max_output_tokens=2, store=False, stream=True)

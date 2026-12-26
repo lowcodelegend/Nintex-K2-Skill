@@ -2060,12 +2060,15 @@ Reviewed the open items K2L-0005, K2L-0008, K2L-0011, K2L-0013, K2L-0113, K2L-01
 - Owner: $k2-builder, $k2-style-profiles
 - Status: observed
 - Disposition: undecided
-- Evidence: Found in two live builds on suite 1.18.0, Qwen4 35B and Glimmer 30B Q8.
+- Evidence: Found in live builds on suite 1.18.0. Qwen4 35B took 27 minutes and Glimmer 30B Q8 took 11. Both passed all 11 browser checks. An earlier Glimmer run reached the three-hour limit, probably because Qwen was still loaded beside it. The runner now refuses to start while another model is loaded.
   - `Set-K2SmartBoxMethods.ps1 Verify` passes its checks, then fails because it does not create the `evidence` folder.
   - `k2env.ps1 invoke` passes `-Manifest` to a script as plain text, so named parameters fail or bind wrongly. Reproduced. Both models hit it. Qwen wrote a wrapper script to run the final `k2build` check.
   - The `build-assets.ps1` example printed a `Get-FileHash` error after a correct build when Windows PowerShell was started from the agent's shell. The likely cause is an inherited module path, not yet confirmed.
+  - `Invoke-K2SmartBoxQueries.ps1 Verify` has the same missing `evidence` folder fault (Glimmer rerun).
+  - The approval example's `k2` blocks assume integrated sign-in. On a K2SQL profile the first live call failed until every block was rewritten (Glimmer rerun).
+  - Example wording survives copying. The Glimmer rerun's receipt panel still says "open its quote."
   - The role name pattern in `k2access.ps1` is written in lowercase but ignores case. Glimmer read it as "lowercase only" and spent its last minutes writing its own role script.
-- Acceptance: Verify works in a new project folder. `invoke` accepts named script parameters or rejects them with the correct form. The asset build ends without an error from both PowerShell editions. The role pattern shows that capitals are allowed.
+- Acceptance: Both Verify commands work in a new project folder. The guide says to set the `k2` blocks from the profile before the first live call. The example uses neutral wording for its file panel. `invoke` accepts named script parameters or rejects them with the correct form. The asset build ends without an error from both PowerShell editions. The role pattern shows that capitals are allowed.
 
 ### K2L-0194 - Do not report a slow page as a failed sign-in
 

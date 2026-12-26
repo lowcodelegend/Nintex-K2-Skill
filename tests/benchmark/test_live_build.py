@@ -1,5 +1,6 @@
 """Offline tests for the live-build benchmark. No model, browser or K2."""
 from concurrent.futures import ThreadPoolExecutor
+import re
 import json
 from pathlib import Path
 import shutil
@@ -52,6 +53,21 @@ scenario({owner:{open:async()=>page()},peer,state,ui,stamp:'101112',shot:async()
 
 
 class LiveBuild(unittest.TestCase):
+    def test_another_loaded_model_stops_the_run(self):
+        import io
+        from warm_model import MODELS, warm
+        mine, other = list(MODELS)[:2]
+        state = {"models": [{"key": mine, "loaded_instances": []}, {"key": other, "loaded_instances": [{"id": other}]}]}
+        calls = []
+
+        class Client:
+            def open(self, request, timeout):
+                calls.append(request)
+                return io.BytesIO(json.dumps(state).encode())
+        with self.assertRaisesRegex(ValueError, "Unload these models first: "+re.escape(other)):
+            warm("https://models.example.test", mine, lambda n: None, Client())
+        self.assertEqual(len(calls), 1)
+
     def test_request_changes_only_the_code(self):
         text = live.prompt("XQRS")
         self.assertNotIn("AEXP", text)
