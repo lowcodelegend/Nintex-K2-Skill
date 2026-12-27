@@ -4,7 +4,7 @@ This project-local log captures reusable evidence for improving the K2 skills th
 
 - Initialized: 2026-10-28
 - Last reviewed: 2026-12-27
-- Next learning ID: `K2L-0201`
+- Next learning ID: `K2L-0206`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -2132,7 +2132,7 @@ Reviewed the open items K2L-0005, K2L-0008, K2L-0011, K2L-0013, K2L-0113, K2L-01
 - Status: implemented-locally
 - Disposition: local-commit
 - Evidence: Submit refreshed the drafts list before the workflow changed the status, so the submitted request appeared as a draft until the next page load. All builds based on the example copied this.
-- Acceptance: The example does not refresh drafts after a first submission, and the guide says why. Not yet repeated live with a submission.
+- Acceptance: The example does not refresh drafts after a first submission, and the guide says why. Confirmed live on 2026-12-27: none of four new builds showed a submitted claim as a draft.
 
 ## Review history - 2026-12-25 Staged lines, button edges and example limits
 
@@ -2175,3 +2175,51 @@ Implemented K2L-0191 through K2L-0200 after four live builds. Other open items w
 1. **Local commit for $k2-style-profiles.** K2L-0198. Rerun the live builds. Accept when each application is styled beyond its navigation and pages raise no script errors.
 2. **Local commit for $k2-builder.** K2L-0200. Submit a request on the example live. Accept when it never appears as a draft.
 3. **Local commit for $k2-smartforms.** K2L-0182. Give editable lists a usable phone layout.
+
+### K2L-0201 - Wait for the real task list element
+
+- Owner: $k2-smartforms
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: `ProjectBrowser.cjs` waited for a `WorklistItemGrid` class that K2 5.1021 does not render. A Form with only a task list on its open tab timed out, although it worked for the approver.
+- Acceptance: The helper opens a Form with only a task list, with and without tasks. Confirmed live on two builds. Needs a release to reach installed skills.
+
+### K2L-0202 - Give the example a proper page title and one button row
+
+- Owner: $k2-builder
+- Status: proposed
+- Disposition: local-commit
+- Evidence: Three of four builds kept the example's layout. Its page title is plain text in a large empty card, "Start again" sits alone on a second row, and the approval pages have no sidebar or status colour.
+- Acceptance: The example has a clear page title and one button row, and its approval pages match the start page. The guide still leaves the design open.
+
+### K2L-0203 - Document starting and testing a smartbox-flow on the server
+
+- Owner: $k2-workflows
+- Status: proposed
+- Disposition: local-commit
+- Evidence: All four builds logged part of this. `k2wf start --item` is refused and `--data LaunchRef=KEY` works. Tasks are named by EventName. The deployment account sees no role-assigned tasks and cannot act on them (error 24411).
+- Acceptance: `smartbox-flow.md` shows a start command that works and says that approval needs the assignee.
+
+### K2L-0204 - Reject unknown keys in the workflow rights file
+
+- Owner: $k2-builder
+- Status: proposed
+- Disposition: local-commit
+- Evidence: One build wrote `view` instead of `viewParticipate` in `rights.json`. Start was granted and View Participate was silently left out.
+- Acceptance: `k2access.ps1` refuses an unknown key and names the accepted ones.
+
+### K2L-0205 - Keep the application code the user gave
+
+- Owner: $k2-builder
+- Status: observed
+- Disposition: undecided
+- Evidence: One build was asked for a four-letter code, checked that it was free, then reserved a three-letter version of it. One run only.
+- Acceptance: Decide after another occurrence whether the skill needs a line on this.
+
+## Review history - 2026-12-27 Live builds on 1.18.1
+
+Reviewed K2L-0191 through K2L-0205 after four live builds. All four passed 11 of 11 browser checks and were styled beyond their navigation without page script errors, which meets K2L-0198. Other open items were not rechecked.
+
+1. **Local commit for $k2-builder.** K2L-0202. Improve the example's title, buttons and approval pages.
+2. **Local commit for $k2-workflows.** K2L-0203. Document the server-side start and the assignee rule.
+3. **Local commit for $k2-builder.** K2L-0204. Refuse unknown rights keys.

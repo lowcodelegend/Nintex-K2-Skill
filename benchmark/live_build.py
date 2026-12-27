@@ -21,6 +21,7 @@ LIVE = HERE/"live"
 ROOT = Path.home()/"K2LiveBuild"
 SAMPLE = "AEXP"
 WARM = "WARM"
+SPEED = 100  # output tokens per second used for the normalised time
 CODE = re.compile(r"[A-Z]{4}")
 SHELLS = {"bash", "shell", "powershell"}
 FREE_GB = 3
@@ -194,11 +195,16 @@ def k2env(skills, *args, check=True):
     return result.stdout
 
 
+def used_code(run):
+    """The code the agent really used. It differs only when check was told so."""
+    return run.get("usedCode", run["code"])
+
+
 def inventory(run, name):
     """Everything on the server that carries this code."""
     skills = Path(run["skills"])
     k2env(skills, "invoke", "--name", run["environment"], "--command", str(LIVE/"remove.ps1"),
-          "Plan", run["connection"], run["code"], str(Path(run["record"])/name), str(skills))
+          "Plan", run["connection"], used_code(run), str(Path(run["record"])/name), str(skills))
     return read(Path(run["record"])/name)
 
 
@@ -345,12 +351,59 @@ def load(code):
     return read(ROOT/code/"record/run.json")
 
 
+def wrong_code(run, code, locators):
+    """Accept another code only if this run reserved it itself and its own hand-off file names it."""
+    rows = json.loads(k2env(Path(run["skills"]), "show", "--name", run["environment"], "--output", "json"))["SolutionCodes"]
+    begin, end = (datetime.fromisoformat(run[k]) for k in ("started", "finished"))
+    if not re.fullmatch("[A-Z]{3,4}", code) or not str(locators["process"]).startswith(code+".") or not any(
+            row["Code"] == code and begin <= datetime.fromisoformat(row["RegisteredUtc"][:19]+"+00:00") <= end for row in rows):
+        raise ValueError("This run did not reserve that code.")
+
+
+def tool_seconds(lines):
+    """Time in which at least one tool was running. Calls that overlap count once."""
+    spans, open_calls = [], {}
+    for line in lines:
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        part = event.get("part") or {}
+        times = (part.get("state") or {}).get("time") or {}
+        if part.get("type") == "tool" and times.get("end"):
+            spans.append((times["start"]/1000, times["end"]/1000))
+        message = event.get("message")
+        if isinstance(message, dict) and event.get("timestamp"):
+            at = datetime.fromisoformat(str(event["timestamp"]).replace("Z", "+00:00")).timestamp()
+            for block in message.get("content") or []:
+                if isinstance(block, dict) and block.get("type") == "tool_use":
+                    open_calls[block["id"]] = at
+                elif isinstance(block, dict) and block.get("tool_use_id") in open_calls:
+                    spans.append((open_calls.pop(block["tool_use_id"]), at))
+    total = last = 0
+    for begin, end in sorted(spans):
+        begin = max(begin, last)
+        if end > begin:
+            total, last = total+end-begin, end
+    return total
+
+
+def normalised(tools, output):
+    """Measured tool time plus writing time at one fixed speed, so hardware speed does not decide the result."""
+    return tools+output/SPEED
+
+
 def browser(args):
     run = load(args.code)
     record = Path(run["record"])
     found = [p for p in Path(run["work"]).rglob("locators.json") if not {".opencode", ".claude"} & set(p.parts)]
     if len(found) != 1:
         raise ValueError("The agent left no single locators.json. The browser checks cannot run.")
+    if args.used_code:
+        wrong_code(run, args.used_code, read(found[0]))
+        run["usedCode"] = args.used_code
+        write(record/"built.json", inventory(run, "built-"+args.used_code+".json"))
+        write(record/"run.json", run)
     if args.saved:
         script = "& '"+str(Path(run["skills"])/"k2-smartforms/scripts/Start-K2SavedSignIn.ps1")+"' -Which Both%s | ForEach-Object { $_.ready }"
         # The second look never signs in. It only covers a page that was still loading.
@@ -359,7 +412,7 @@ def browser(args):
             raise ValueError("Edge sign-in did not finish. Sign in by hand, then run check without --saved.")
     out = record/("checks-"+datetime.now().strftime("%m%d%H%M%S"))
     out.mkdir()
-    write(out/"request.json", dict(code=run["code"], environment=run["environment"], people=run["people"], runtime=run["runtime"],
+    write(out/"request.json", dict(code=used_code(run), environment=run["environment"], people=run["people"], runtime=run["runtime"],
         skills=run["skills"], connection=run["connection"], locators=str(found[0]), out=str(out), stamp=out.name[-6:]))
     modules = os.environ.get("NODE_PATH") or str(Path.home()/".cache/k2-runtime/node_modules")
     result = subprocess.run(["node", str(LIVE/"checks.cjs"), str(out/"request.json")], env=dict(os.environ, NODE_PATH=modules), timeout=1500)
@@ -397,6 +450,13 @@ def report(codes):
         used = counts.get("usage", {})
         print(f"\n{code}  {run['model']}  {run.get('status', 'running')}  {run.get('seconds', 0)//60} min  "
               f"{counts.get('steps', 0)} steps  output {used.get('output_tokens', 0):,} tokens")
+        events = Path(run["record"])/"events.jsonl"
+        if run.get("seconds") and events.exists():
+            tools = tool_seconds(events.read_text(encoding="utf-8").splitlines())
+            print(f"  Time: {run['seconds']} s real, {tools:.0f} s in tools, "
+                  f"{normalised(tools, used.get('output_tokens', 0)):.0f} s normalised at {SPEED} output tokens/s")
+        if used_code(run) != code:
+            print(f"  The agent used the code {used_code(run)} instead of {code}")
         print("  On K2: "+(", ".join(f"{n} {k}" for k, n in sorted(kinds.items())) or "nothing"))
         if run.get("interrupted"):
             print(f"  Interrupted after {run['interrupted']['secondsBefore']//60} min and resumed: {run['interrupted']['reason']}")
@@ -432,11 +492,11 @@ def remove(args):
     skills = Path(run["skills"])
     if plan["items"]:
         k2env(skills, "invoke", "--name", run["environment"], "--command", str(LIVE/"remove.ps1"),
-              "Apply", run["connection"], run["code"], str(Path(run["record"])/name), str(skills), "confirm")
+              "Apply", run["connection"], used_code(run), str(Path(run["record"])/name), str(skills), "confirm")
     profile = json.loads(k2env(skills, "show", "--name", run["environment"], "--summary", "--output", "json"))
     for row in profile["reservedShortCodes"]:
-        if row["Code"] == run["code"]:
-            k2env(skills, "release-short-code", "--name", run["environment"], "--code", run["code"], "--solution", row["SolutionName"], "--confirm")
+        if row["Code"] == used_code(run):
+            k2env(skills, "release-short-code", "--name", run["environment"], "--code", row["Code"], "--solution", row["SolutionName"], "--confirm")
     run["removed"] = now()
     write(Path(run["record"])/"run.json", run)
     print("Removed", run["code"], "from K2. Its files stay in", ROOT/run["code"])
@@ -466,6 +526,7 @@ def main():
     p.add_argument("--confirm", action="store_true")
     p = commands.add_parser("check", help="Run the browser checks on a finished build")
     p.add_argument("code")
+    p.add_argument("--used-code", help="The code the agent used, if it did not keep the one it was given")
     p.add_argument("--saved", action="store_true", help="Use saved Edge sign-in. Get permission for each run.")
     p.add_argument("--confirm", action="store_true")
     p = commands.add_parser("report")

@@ -25,7 +25,7 @@ try{
  }
  $rows=@(foreach($r in $t.Rows){@{title=[string]$r[$caption[$d.title]];status=[string]$r[$caption[$d.status]]}})
  $tasks=@($wm.GetWorklistItems('',$ui.process,'','','','','')|Where-Object ProcName -eq $ui.process|ForEach-Object {
-  @{instance=[int]$_.ProcInstID;task=[string]$_.ActivityDisplayName;user=[string]$_.Destination}})
+  @{instance=[int]$_.ProcInstID;task=[string]$_.ActivityDisplayName;user=[string]$_.Destination;folio=[string]$_.Folio}})
  $errors=@($wm.GetProcessInstancesAll($ui.process,'','')|Where-Object {"$($_.Status)" -eq 'Error'}).Count
  @{rows=$rows;tasks=$tasks;errors=$errors}|ConvertTo-Json -Depth 5 -Compress
 }finally{foreach($s in $so,$wm){if($s.Connection){$s.Connection.Close()}}}

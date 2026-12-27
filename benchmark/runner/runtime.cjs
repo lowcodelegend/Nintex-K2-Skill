@@ -32,7 +32,7 @@ async function until(fn,why,ms=7000){
 }
 async function render(p){
  check(same(p),'session changed');
- await p.locator('.runtime-form .view:visible,.runtime-form .WorklistItemGrid:visible').first().waitFor({timeout:25000});
+ await p.locator('.runtime-form .view:visible,.runtime-form .ControlPack-Worklist:visible').first().waitFor({timeout:25000});
 }
 async function verify(p,who){
  check(same(p),'session changed');

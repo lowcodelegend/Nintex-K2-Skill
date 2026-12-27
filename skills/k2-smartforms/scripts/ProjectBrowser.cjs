@@ -114,7 +114,7 @@ async function connect({runtime,code,people}){
   const settle=async(t,who)=>{
     check(inside(t),'Sign in to the dedicated Edge window first.');
     t.setDefaultTimeout(8000);
-    await t.locator('.runtime-form .view:visible,.runtime-form .WorklistItemGrid:visible').first().waitFor({timeout:25000});
+    await t.locator('.runtime-form .view:visible,.runtime-form .ControlPack-Worklist:visible').first().waitFor({timeout:25000});
     await t.waitForFunction(()=>Boolean(window.SourceCode?.Forms?.Settings?.User?.FQN),null,{timeout:12000});
     check(await t.evaluate(x=>window.SourceCode.Forms.Settings.User.FQN.toLowerCase()===x.toLowerCase(),people[who]),
       'The Edge window is signed in as someone else.');

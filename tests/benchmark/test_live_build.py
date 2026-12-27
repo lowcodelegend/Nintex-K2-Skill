@@ -21,7 +21,10 @@ const ui={process:'XABC.WFs\\XABC.Approve',entry:{form:'XABC.Home',tab:'Claims',
  inbox:{form:'XABC.Home',tab:'Tasks'},manager:{form:'XABC.Manager',approve:'btnApprove',decline:'btnDecline',lines:'XABC.Review'},
  finance:{form:'XABC.Finance',approve:'btnApprove',decline:'btnDecline'},data:{claim:'XABC_Claim',approved:'Approved',declined:'Declined'}};
 let next=1;const rows=[{title:'Demo',status:'Approved'}],tasks=[],claims=[];
+const folio=t=>flaw==='unclear'?'same':'F'+t.instance;
 const launch=c=>{c.status='Pending';tasks.push({instance:next++,task:'Manager',c})};
+const old={title:'Left open',lines:[]};
+if(['leftover','unclear'].includes(flaw)){rows.push(old);launch(old)}
 const page=()=>{
  const f={},lines=[];let c=null,shown=null;
  return {t:{isClosed:()=>false},tab:async()=>{},close:async()=>{},shot:async()=>{},attach:async()=>{},
@@ -35,8 +38,9 @@ const page=()=>{
    if(!lines.length&&flaw!=='empty')return 'Add a line.';
    c={title:f.txtTitle,lines};rows.push(c);claims.push(c);launch(c);return ''}};
 };
-const peer={open:async()=>page(),task:async(p,{form})=>{
- const role=form.split('.')[1],i=tasks.findIndex(t=>t.task===role);if(i<0)return null;
+const peer={open:async()=>page(),task:async(p,{form,text})=>{
+ const role=form.split('.')[1],found=tasks.filter(t=>t.task===role&&(!text||folio(t)===text)),i=tasks.indexOf(found[0]);if(i<0)return null;
+ if(found.length>1)throw Error('Expected one matching task');if(found[0].c===old)throw Error('Touched a task the build left open');
  const t=tasks[i],c=t.c;
  return {...page(),read:async()=>flaw==='blind'?c.title:c.lines.map(l=>l.Item+' '+l.Amount+' '+l.file).join('\n'),
   click:async n=>{
@@ -47,7 +51,7 @@ const peer={open:async()=>page(),task:async(p,{form})=>{
    else c.status='Approved';
    return ''}};
 }};
-const state=async()=>JSON.parse(JSON.stringify({rows:rows.map(r=>({title:r.title,status:r.status})),tasks:tasks.map(t=>({instance:t.instance,task:t.task}))}));
+const state=async()=>JSON.parse(JSON.stringify({rows:rows.map(r=>({title:r.title,status:r.status})),tasks:tasks.map(t=>({instance:t.instance,task:t.task,folio:folio(t)}))}));
 scenario({owner:{open:async()=>page()},peer,state,ui,stamp:'101112',shot:async()=>{},quiet:20,patience:20}).then(r=>
  console.log(JSON.stringify(Object.fromEntries(Object.entries(r).map(([k,v])=>[k,v.result])))));
 """
@@ -164,6 +168,26 @@ class LiveBuild(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "--code"):
             live.free_code("unknown", set())
 
+    def test_tool_time_counts_overlap_once_for_both_clients(self):
+        def call(a, b):
+            return json.dumps(dict(type="tool_use", part=dict(type="tool", state=dict(time=dict(start=a, end=b)))))
+        self.assertEqual(live.tool_seconds([call(1000, 4000), call(2000, 5000), call(9000, 10000), "cut"]), 5)
+        stream = [json.dumps(dict(timestamp=f"2026-01-01T00:00:{s}Z", message=dict(content=[block])))
+                  for s, block in (("01", dict(type="tool_use", id="a")), ("08", dict(type="tool_result", tool_use_id="a")))]
+        self.assertEqual(live.tool_seconds(stream), 7)
+        self.assertEqual(live.normalised(10, 5*live.SPEED), 15)
+
+    def test_another_code_must_be_reserved_during_the_run(self):
+        run = dict(skills=".", environment="lab", started="2026-01-01T10:00:00+00:00", finished="2026-01-01T11:00:00+00:00")
+        def shown(at):
+            return json.dumps(dict(SolutionCodes=[dict(Code="LAB", RegisteredUtc=at)]))
+        with patch.object(live, "k2env", return_value=shown("2026-01-01T10:05:00.6523141Z")):
+            live.wrong_code(run, "LAB", dict(process="LAB.WFs"))
+            with self.assertRaises(ValueError):
+                live.wrong_code(run, "LAB", dict(process="OLD.WFs"))
+        with patch.object(live, "k2env", return_value=shown("2025-12-01T10:05:00.6523141Z")), self.assertRaises(ValueError):
+            live.wrong_code(run, "LAB", dict(process="LAB.WFs"))
+
     def test_look_names_parts_left_at_the_default(self):
         page = dict(form="LAB.Home", parts=dict(page=True, buttons=False), errors=1, firstError="x is undefined")
         self.assertEqual(live.look_line(page), "LAB.Home: 1 of 2 parts styled, K2 default: buttons. 1 page script error(s): x is undefined")
@@ -175,11 +199,12 @@ class LiveBuild(unittest.TestCase):
             result = subprocess.run(["node", "-e", FAKE, str(live.LIVE/"checks.cjs"), flaw], capture_output=True, text=True, timeout=60)
             self.assertEqual(result.returncode, 0, result.stderr)
             return {k for k, v in json.loads(result.stdout).items() if v != "pass"}
-        expected = dict(none=set(), above={"exact", "finance"}, blind={"lines", "receipt"}, empty={"empty"},
+        expected = dict(none=set(), leftover=set(), above={"exact", "finance"}, blind={"lines", "receipt"}, empty={"empty"},
                         restart={"locked"}, decline={"decline"})
         with ThreadPoolExecutor(len(expected)) as pool:
             found = dict(zip(expected, pool.map(outcome, expected)))
-        for flaw in ("none", "above", "blind", "empty"):
+        self.assertIn("onlyManager", outcome("unclear"))
+        for flaw in ("none", "leftover", "above", "blind", "empty"):
             self.assertEqual(found[flaw], expected[flaw], flaw)
         # These two leave a task open, so later paths can also stop.
         for flaw in ("restart", "decline"):

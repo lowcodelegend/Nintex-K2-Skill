@@ -37,6 +37,8 @@ python -B $l report
 python -B $l remove CODE               # lists items; add --confirm to remove them
 ```
 
+The checks leave tasks that the build left open alone. If the agent used another code than the one it was given, add `--used-code CODE`. It is accepted only if this run reserved it. The report also gives a normalised time: the measured tool time plus output tokens at a fixed 100 per second. Use it to compare models on different hardware. It doesn't count prompt reading, so compare input tokens too.
+
 The runner loads a local model through the LM Studio API and waits for it, even if a gateway drops the request. It stops if another model is loaded, because sharing the GPU spoils the timing. Add `--unload` to unload every other model on that server first. A `claude-` model runs in Claude Code with your sign-in, only the packaged suite and Claude Code's built-in skills, and the same project notes. It can use files inside the run folder and a shell, and refuses anything else.
 
 Add `--reset` to restart the K2 website pool and the K2 Server service before the run, so no model inherits memory use from the one before. It then deploys and removes a small example, so K2's cold start is not counted in the run's time. The clock starts after both. This interrupts everyone using that K2 server for a few minutes and needs an elevated prompt. A run needs 3 GB of free memory. If something outside the model cuts off an OpenCode run, continue it with `resume CODE --origin URL --reason TEXT`. The report counts working time only and shows the interruption.

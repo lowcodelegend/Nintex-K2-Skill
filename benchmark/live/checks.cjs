@@ -17,8 +17,11 @@ const NAMES={
  empty:'A claim with no lines is refused'};
 const LINE={date:'2026-12-15',category:'',item:'Rail fare'};
 
-async function scenario({owner,peer,state,ui,stamp,shot,quiet=9000,patience=30000}){
+async function scenario({owner,peer,state:server,ui,stamp,shot,quiet=9000,patience=30000}){
  const results={};
+ // Tasks the build left open stay untouched. Only tasks started here count.
+ let left=null;
+ const state=async()=>{const s=await server();return left?{...s,tasks:s.tasks.filter(t=>!left.has(t.instance))}:s};
  const done=(key,ok,detail='')=>{results[key]={name:NAMES[key],result:ok?'pass':'fail',detail}};
  const swap=(v,x)=>String(v).replace(/\{(\w+)\}/g,(m,k)=>k in x?x[k]:m);
  const status=(s,title)=>s.rows.filter(r=>r.title===title).map(r=>r.status);
@@ -27,7 +30,8 @@ async function scenario({owner,peer,state,ui,stamp,shot,quiet=9000,patience=3000
  const go=async(user,where)=>{const p=await user.open(where.form);if(where.tab)await p.tab(where.tab);return p};
  const addLine=async(p,x)=>{
   const l=ui.lines;
-  if(l.add){
+  // Some builds name the list's own Add button here. Its columns are not controls, so the list steps apply.
+  if(l.add&&await p.visible(Object.keys(l.values)[0])){
    for(const [k,v] of Object.entries(l.values))await p.fill(k,swap(v,x));
    if(l.receipt)await p.attach(l.receipt,file);
    const said=await p.click(l.add);if(said)throw Error('Adding a line showed: '+said);
@@ -65,13 +69,18 @@ async function scenario({owner,peer,state,ui,stamp,shot,quiet=9000,patience=3000
   }
  };
  // The approver opens the one task that belongs to this claim.
- const task=async(role)=>{
+ const task=async(role,mine)=>{
+  let text;
+  if(left.size){
+   text=mine.length===1&&mine[0].folio;
+   if(!text||(await server()).tasks.some(t=>left.has(t.instance)&&t.folio===text))throw Error('The worklist cannot tell this claim from tasks the build left open.');
+  }
   const p=await go(peer,ui.inbox);
-  const t=await peer.task(p,{process:ui.process.split('\\').pop(),form:ui[role].form,wait:patience});
+  const t=await peer.task(p,{process:ui.process.split('\\').pop(),text,form:ui[role].form,wait:patience});
   return {p,t};
  };
  const decide=async(role,action,look)=>{
-  const before=await state(),{p,t}=await task(role);
+  const before=await state(),{p,t}=await task(role,before.tasks);
   try{
    if(!t)throw Error('No '+role+' task in the worklist.');
    if(look)await look(t);
@@ -89,10 +98,10 @@ async function scenario({owner,peer,state,ui,stamp,shot,quiet=9000,patience=3000
  const pathOf=async(key,fn)=>{
   try{await fn()}catch(e){if(!results[key])done(key,false,(e.message||'failed').split('\n')[0].slice(0,220))}
  };
- const start=await state();
+ const start=await state();left=new Set(start.tasks.map(t=>t.instance));
  done('demo',start.rows.length>0,start.rows.length+' rows');
  await pathOf('home',async()=>{const p=await go(owner,ui.entry);await p.read();await shot(p,'home');await p.close();done('home',true)});
- if(results.home.result==='pass'&&!start.tasks.length){
+ if(results.home.result==='pass'){
   const A='Below '+stamp,B='Exact '+stamp,C='Declined '+stamp,D='Empty '+stamp;
   let approved=false;
   await pathOf('below',async()=>{
@@ -174,7 +183,7 @@ async function look(context,runtime,form,shot){
   try{
    if(!styled)await t.route(u=>/\.(css|js)$/i.test(u.pathname)&&!u.pathname.toLowerCase().startsWith(own.toLowerCase()),r=>{blocked++;return r.abort()});
    await t.goto(base+'/Form/'+encodeURIComponent(form)+'/',{waitUntil:'domcontentloaded',timeout:45000});
-   await t.locator('.runtime-form .view:visible,.runtime-form .WorklistItemGrid:visible').first().waitFor({timeout:30000});
+   await t.locator('.runtime-form .view:visible,.runtime-form .ControlPack-Worklist:visible').first().waitFor({timeout:30000});
    await wait(5000);
    if(styled)await t.screenshot({path:shot,fullPage:true}).catch(()=>{});
    return {parts:await t.evaluate(paint,PARTS),errors,blocked};
@@ -190,7 +199,7 @@ async function look(context,runtime,form,shot){
 }
 async function main(){
  const [file]=process.argv.slice(2),run=JSON.parse(fs.readFileSync(file,'utf8'));
- const {connect}=require(path.join(run.skills,'k2-smartforms/scripts/ProjectBrowser.cjs'));
+ const {connect}=require('../../skills/k2-smartforms/scripts/ProjectBrowser.cjs');
  const ui=JSON.parse(fs.readFileSync(run.locators,'utf8').replace(/^\uFEFF/,''));
  for(const f of [ui.entry,ui.reopen,ui.inbox,ui.manager,ui.finance])if(!f?.form?.startsWith(run.code+'.'))throw Error('A locator is outside this run.');
  const state=async()=>{
@@ -214,5 +223,5 @@ async function main(){
   for(const r of Object.values(results))console.log(r.result.padEnd(8),r.name,r.result==='pass'?'':'- '+r.detail);
  }finally{await k2.close()}
 }
-module.exports={scenario,NAMES};
+module.exports={scenario,look,NAMES};
 if(require.main===module)main().catch(e=>{console.error((e.message||'failed').split('\n')[0]);process.exit(1)});
