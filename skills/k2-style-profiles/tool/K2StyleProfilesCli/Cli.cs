@@ -19,6 +19,18 @@ namespace K2StyleProfilesCli
             if (command == "selftest") { SelfTests.Run(); return 0; }
 
             var manifest = StyleProfileManifest.Load(GetOption(options, "manifest", true));
+            if (command == "plan" || command == "doctor" || command == "deploy")
+            {
+                var css = manifest.GetHostedAssets().Where(x => x.Type == "css").ToArray();
+                // A sheet served from elsewhere cannot be read here, so say nothing about it.
+                if (css.All(x => !string.IsNullOrWhiteSpace(x.Source) && System.IO.File.Exists(manifest.ResolveSource(x))))
+                {
+                    var missing = CssValidationContract.UnstyledParts(string.Join(" ", css.Select(x => System.IO.File.ReadAllText(manifest.ResolveSource(x))).ToArray()));
+                    if (missing.Length > 0)
+                        Console.WriteLine("WARNING: No K2 colours are set for: " + string.Join(", ", missing) +
+                            ". Unless other CSS covers them, these keep K2's default look. For a full application style, generate the colour sheet described in references/color-schemes.md and load it first.");
+                }
+            }
             var manager = new StyleProfileManager(manifest);
             switch (command)
             {
@@ -129,7 +141,7 @@ namespace K2StyleProfilesCli
             return value == "help" || value == "--help" || value == "-h" || value == "/?";
         }
 
-        private static void PrintVersion() { Console.WriteLine("k2style 0.27.0"); }
+        private static void PrintVersion() { Console.WriteLine("k2style 0.27.1"); }
 
         private static void PrintHelp()
         {

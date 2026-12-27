@@ -47,7 +47,7 @@ assert.throws(()=>bind({...config,callback:'https://other.test/Runtime/account/s
 async function test(states,manual=false,fail=false){
  const events=[];
  const call=async(method,p)=>{
-   if(method==='Runtime.evaluate')return {result:{value:states.shift()}};
+   if(method==='Runtime.evaluate'){const next=states.shift();if(next==='gone')throw Error('context destroyed');return {result:{value:next}}}
    assert.equal(method,'Input.dispatchMouseEvent');assert.equal(p.x,60);assert.equal(p.y,40);
    events.push(p.type);if(fail)throw Error('uncertain');
  };
@@ -64,5 +64,7 @@ async function test(states,manual=false,fail=false){
  assert.deepEqual(await test([eligible,'mfa']),['mfa','']);
  assert.deepEqual(await test([eligible,eligible],false,true),['attend','mousePressed']);
  assert.deepEqual(await test(['ready']),['ready','']);
+ assert.deepEqual(await test(['gone','waiting',eligible,'gone',eligible,eligible,'gone','ready']),['submitted-ready',pair]);
+ assert.deepEqual(await test(Array(9).fill('gone')),['attend','']);
  console.log('PASS one pinned Edge submission, manual mode, focus, origin, rejection, MFA, changed target, uncertainty and Runtime');
 })().catch(e=>{console.error(e.message);process.exitCode=1});

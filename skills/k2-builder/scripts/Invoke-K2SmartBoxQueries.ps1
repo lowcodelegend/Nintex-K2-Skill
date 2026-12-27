@@ -156,6 +156,7 @@ try{
   Write-Output "Verified $target via K2 Query."
  }
  if($Operation -eq 'Verify'){
-  @{code=$code;queries=$results}|ConvertTo-Json -Depth 10|Out-File "$dir/evidence/queries.json" -NoClobber -Encoding utf8
+  [void][IO.Directory]::CreateDirectory("$dir/evidence")
+  @{code=$code;queries=$results}|ConvertTo-Json -Depth 10|Out-File "$dir/evidence/queries.json" -Encoding utf8
  }
 }finally{foreach($c in $client,$so){if($c.Connection){$c.Connection.Close()}}}

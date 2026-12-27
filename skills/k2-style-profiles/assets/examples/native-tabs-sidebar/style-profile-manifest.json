@@ -17,6 +17,11 @@
     "files": [
       {
         "type": "css",
+        "source": "dist/k2-colours.min.css",
+        "target": "k2-colours.min.css"
+      },
+      {
+        "type": "css",
         "source": "dist/tabs-sidebar-critical.min.css",
         "target": "tabs-sidebar-critical.min.css"
       },

@@ -193,7 +193,7 @@ $contextPairs = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ord
 $outputLines.Add('/*')
 $outputLines.Add(" * $SchemeName")
 $outputLines.Add(' * Generated from the installed K2 Variables_Dynamic.css contract.')
-$outputLines.Add(" * Source SHA-256: $((Get-FileHash -LiteralPath $sourcePath -Algorithm SHA256).Hash.ToLowerInvariant())")
+$outputLines.Add(" * Source SHA-256: $(([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([IO.File]::ReadAllBytes($sourcePath))).Replace('-','')).ToLowerInvariant())")
 $outputLines.Add(' * Regenerate and revalidate after every K2 upgrade.')
 $outputLines.Add(' */')
 $outputLines.Add('html:not(.designer) .theme-entry {')
@@ -254,7 +254,7 @@ $utf8 = [Text.UTF8Encoding]::new($false)
 [ordered]@{
     output = $outputPath
     variablesCss = $sourcePath
-    sourceSha256 = (Get-FileHash -LiteralPath $sourcePath -Algorithm SHA256).Hash.ToLowerInvariant()
+    sourceSha256 = ([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([IO.File]::ReadAllBytes($sourcePath))).Replace('-','')).ToLowerInvariant()
     colourVariables = $sourceVariables.Count
     contextualDeclarations = $contextPairs.Count
     bytes = (Get-Item -LiteralPath $outputPath).Length

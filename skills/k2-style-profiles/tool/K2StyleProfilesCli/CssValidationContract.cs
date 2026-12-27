@@ -36,6 +36,21 @@ namespace K2StyleProfilesCli
             @"(?im)(?:^|;)\s*(transition(?:-duration)?|animation(?:-duration|-iteration-count)?|scroll-behavior)\s*:",
             RegexOptions.Compiled);
 
+        // K2 draws each of these parts from its own colour variable. A sheet that never sets one leaves K2's default there.
+        private static readonly string[][] NativeParts =
+        {
+            new[] { "page", "page-background-color" }, new[] { "view headers", "view-header-background-color" },
+            new[] { "list headers", "list-column-header-background-color" }, new[] { "selected rows", "list-item-selected-background-color" },
+            new[] { "fields", "input-border-color" }, new[] { "buttons", "button-background-color" },
+            new[] { "main buttons", "primary-button-background-color" }
+        };
+
+        internal static string[] UnstyledParts(string css)
+        {
+            return NativeParts.Where(part => !Regex.IsMatch(css, @"(?<![\w-])--" + part[1] + @"\s*:"))
+                .Select(part => part[0]).ToArray();
+        }
+
         public static void Validate(string css, string sourceName)
         {
             if (string.IsNullOrWhiteSpace(css)) return;

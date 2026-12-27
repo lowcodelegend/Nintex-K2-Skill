@@ -5,7 +5,6 @@ from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
-import random
 import re
 import shutil
 import subprocess
@@ -21,10 +20,12 @@ from warm_model import warm
 LIVE = HERE/"live"
 ROOT = Path.home()/"K2LiveBuild"
 SAMPLE = "AEXP"
+WARM = "WARM"
 CODE = re.compile(r"[A-Z]{4}")
 SHELLS = {"bash", "shell", "powershell"}
 FREE_GB = 3
 CLAUDE = re.compile(r"claude-[a-z0-9-]+")
+FAMILIES = ("qwen", "glimmer", "mistral", "sonnet", "opus", "haiku", "fable")
 
 
 def now():
@@ -56,6 +57,59 @@ def enough_memory():
     if free is not None and free < FREE_GB:
         raise ValueError(f"Only {free} GB of memory is free; {FREE_GB} GB is needed. A long-running K2 website process (w3wp) can hold several GB.")
     return free
+
+
+def free_code(model, taken):
+    """Three letters of the model family, then A to Z. QWEA is the first Qwen run."""
+    family = next((f for f in FAMILIES if f in model.lower()), None)
+    if not family:
+        raise ValueError("Supply --code for this model.")
+    for last in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
+        if family[:3].upper()+last not in taken:
+            return family[:3].upper()+last
+    raise ValueError("Every code for this model is in use. Remove old runs.")
+
+
+def reset(profile):
+    """Restart the K2 website pool and K2 Server, so no run inherits memory use from the one before."""
+    result = shell(["pwsh", "-NoProfile", "-NonInteractive", "-File", str(LIVE/"reset.ps1"), "-Runtime", profile["urls"]["Runtime"].rstrip("/")+"/",
+                    "-Port", str(profile["k2"]["ManagementPort"]), "-Confirmation", "confirm"], timeout=900)
+    if result.returncode:
+        raise ValueError("The server reset failed. "+(result.stderr or result.stdout).strip()[-400:])
+    return json.loads(result.stdout.strip().splitlines()[-1])
+
+
+def warm_server(environment, skills, connection, folder):
+    """Deploy and remove a small example, so the first deployments of a run do not pay for K2's cold start. Never timed as part of a run."""
+    clock = time.monotonic()
+    shutil.copytree(skills/"k2-builder/assets/examples/smartbox-approval", folder)
+    for path in folder.glob("*.json"):
+        value = json.loads(path.read_text(encoding="utf-8-sig").replace("EQP", WARM))
+        if "k2" in value:
+            value["k2"].update(connection)
+        if path.stem == "workflow":
+            value.pop("dataAccessManifest", None)
+            for step in value["workflow"]["smartBoxFlow"]["steps"]:
+                if step.get("task"):
+                    step["task"]["assignees"] = ["$originator"]
+        write(path, value)
+    run = dict(skills=str(skills), environment=environment, connection=str(folder/"connection.json"), record=str(folder), code=WARM)
+    write(folder/"connection.json", dict(k2=connection))
+    if inventory(run, "before.json")["items"]:
+        raise ValueError(f"The warm-up code {WARM} already has items on the server. Remove them first.")
+    data, forms, flow = (str(folder/(n+".json")) for n in ("data", "forms", "workflow"))
+    try:
+        for script, *rest in (("k2-smartbox-smartobjects/scripts/k2smartbox.ps1", "deploy", "--manifest", data, "--confirm"),
+                              ("k2-builder/scripts/Invoke-K2SmartBoxQueries.ps1", "Deploy", data, "confirm"),
+                              ("k2-smartforms/scripts/k2forms.ps1", "deploy", "--manifest", forms, "--confirm"),
+                              ("k2-workflows/scripts/k2wf.ps1", "deploy", flow, "--activate", "--confirm")):
+            k2env(skills, "invoke", "--name", environment, "--command", str(skills/script), *rest)
+    finally:
+        if inventory(run, "after.json")["items"]:
+            k2env(skills, "invoke", "--name", environment, "--command", str(LIVE/"remove.ps1"),
+                  "Apply", run["connection"], WARM, str(folder/"after.json"), str(skills), "confirm")
+    shutil.rmtree(folder)
+    return round(time.monotonic()-clock)
 
 
 def prompt(code):
@@ -182,7 +236,6 @@ def summarize(lines, folder):
 
 
 def start(args):
-    free = enough_memory()
     skills = args.skills.resolve(strict=True)
     hosted = CLAUDE.fullmatch(args.model) is not None
     if not hosted and args.model not in MODELS:
@@ -193,10 +246,11 @@ def start(args):
     if len(people) != 2 or len({v.lower() for v in people.values()}) != 2:
         raise ValueError("Supply two different accounts, owner and peer.")
     profile = json.loads(k2env(skills, "show", "--name", args.environment, "--summary", "--output", "json"))
-    code = args.code or next(c for c in ("X"+"".join(random.sample("ABCDEFGHJKLMNPRTUVW", 3)) for _ in range(99))
-                             if not (ROOT/c).exists())
-    if not CODE.fullmatch(code) or code == SAMPLE or any(r["Code"] == code for r in profile["reservedShortCodes"]):
+    reserved = {r["Code"] for r in profile["reservedShortCodes"]}
+    code = args.code or free_code(args.model, reserved | {p.name for p in ROOT.glob("*")})
+    if not CODE.fullmatch(code) or code in (SAMPLE, WARM) or code in reserved or (ROOT/code).exists():
         raise ValueError("Use a free four-letter code.")
+    fresh = reset(profile) if args.reset else None
     base = ROOT/code
     work, record = base/"work", base/"record"
     record.mkdir(parents=True)
@@ -204,8 +258,11 @@ def start(args):
     connection = dict(host=k["Host"], port=k["ManagementPort"], integrated=k["IntegratedAuthentication"], securityLabel=k["SecurityLabel"],
                       userName=k["UserName"], passwordEnvironmentVariable=k["PasswordEnvironmentVariable"])
     write(record/"connection.json", dict(k2=connection))
+    if fresh:
+        fresh["warmSeconds"] = warm_server(args.environment, skills, connection, base/"warm")
+    free = enough_memory()
     run = dict(schema=1, code=code, model=args.model, environment=args.environment, people=people, runtime=profile["urls"]["Runtime"],
-               freeGbAtStart=free, skills=str(skills), connection=str(record/"connection.json"), record=str(record), work=str(work),
+               freeGbAtStart=free, reset=fresh, skills=str(skills), connection=str(record/"connection.json"), record=str(record), work=str(work),
                suite=read(skills.parent/"release/skills.json")["suiteVersion"] if (skills.parent/"release/skills.json").exists() else args.suite)
     if inventory(run, "before.json")["items"]:
         raise ValueError("That code already has items on the server.")
@@ -319,6 +376,17 @@ def facts(run):
     return kinds
 
 
+def look_line(page):
+    """Which native parts the application's own style files change, against the same page without them."""
+    if page.get("problem"):
+        return f"{page['form']}: {page['problem']}"
+    changed = [k for k, v in page["parts"].items() if v]
+    plain = [k for k, v in page["parts"].items() if not v]
+    return (f"{page['form']}: {len(changed)} of {len(page['parts'])} parts styled"
+            + (f", K2 default: {', '.join(plain)}" if plain else "")
+            + (f". {page['errors']} page script error(s): {page['firstError']}" if page["errors"] else ""))
+
+
 def report(codes):
     for code in codes or sorted(p.name for p in ROOT.iterdir() if (p/"record/run.json").exists()):
         run = load(code)
@@ -339,6 +407,10 @@ def report(codes):
                     print(f"    {c['result']}: {c['name']}. {c['detail']}")
         else:
             print("  Browser: not run")
+        look = Path(run["checks"]).with_name("look.json") if checks else None
+        if look and look.exists():
+            for page in read(look):
+                print("  Look, not scored: "+look_line(page))
 
 
 def remove(args):
@@ -379,6 +451,7 @@ def main():
     p.add_argument("--environment", default="nintex-local")
     p.add_argument("--code")
     p.add_argument("--suite", default="unknown")
+    p.add_argument("--reset", action="store_true", help="Restart the K2 website pool and K2 Server first. Stops everyone's K2 work for a few minutes")
     p.add_argument("--minutes", type=int, default=180)
     p.add_argument("--confirm", action="store_true", help="The agent will deploy to this K2 server")
     p = commands.add_parser("resume", help="Continue an OpenCode run that something outside the model cut off")

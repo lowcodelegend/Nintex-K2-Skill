@@ -424,7 +424,7 @@ switch($Stage){
      foreach($actor in $step.task.assignees){
       if($actor -ceq '$originator'){continue}
       $prefix='$role:'+$c.code+'.'
-      if(!$actor.StartsWith($prefix) -or $actor.Substring($prefix.Length) -cnotin $c.roles){throw "Undeclared workflow role on $($step.id)."}
+      if(!$actor.StartsWith($prefix) -or $actor.Substring($prefix.Length) -cnotin $c.roles){throw "Task '$($step.id)' has assignee '$actor'. Use `$originator or `$role:$($c.code).ROLE with a role from the access file: $($c.roles -join ', ')."}
      }
     }
     if(!$step.call){continue}

@@ -97,7 +97,7 @@
             "assignees": [
               "$role:EQP.Managers"
             ],
-            "instructions": "Check the items and quotes, then decide.",
+            "instructions": "Check the items and files, then decide.",
             "formUrl": "https://localhost/Runtime/Form/EQP.Managers/",
             "requestIdParameter": "WorkId",
             "actions": [
@@ -153,7 +153,7 @@
             "assignees": [
               "$role:EQP.Finance"
             ],
-            "instructions": "Check the items and quotes, then decide.",
+            "instructions": "Check the items and files, then decide.",
             "formUrl": "https://localhost/Runtime/Form/EQP.Finance/",
             "requestIdParameter": "WorkId",
             "actions": [

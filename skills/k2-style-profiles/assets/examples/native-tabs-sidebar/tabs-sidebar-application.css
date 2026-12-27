@@ -1,29 +1,59 @@
 :root {
   --k2sp-tab-sidebar-width: 292px;
   --k2sp-tab-sidebar-collapsed-width: 84px;
-  --k2sp-tab-sidebar-bg: #0a1326;
-  --k2sp-tab-sidebar-bg-2: #17213a;
-  --k2sp-tab-sidebar-text: #aeb9cb;
-  --k2sp-tab-sidebar-active: #ffffff;
-  --k2sp-tab-sidebar-accent: #7c72ff;
-  --k2sp-tab-sidebar-line: rgba(255, 255, 255, .1);
   --k2sp-tab-sidebar-font: "Segoe UI Variable Text", "Segoe UI", Arial, sans-serif;
+}
+
+/* The palette is defined on the body by the generated colour sheet. Change palette.json, not these lines. */
+html:not(.designer) .theme-entry {
+  --k2sp-tab-sidebar-bg: var(--k2sp-accent-strong, #123f73);
+  --k2sp-tab-sidebar-text: rgba(255, 255, 255, .82);
+  --k2sp-tab-sidebar-active: #ffffff;
+  --k2sp-tab-sidebar-accent: var(--k2sp-accent-soft, #dceeff);
+  --k2sp-tab-sidebar-line: rgba(255, 255, 255, .16);
+}
+
+/* The body colour fills the whole window once the page itself has none. */
+html:not(.designer).k2sp-tabs-runtime {
+  background: transparent !important;
 }
 
 html:not(.designer).k2sp-tabs-runtime,
 html:not(.designer).k2sp-tabs-runtime body.theme-entry {
   min-height: 100%;
-  background: #f5f7fb !important;
   font-family: var(--k2sp-tab-sidebar-font) !important;
 }
 
+html:not(.designer).k2sp-tabs-runtime body.theme-entry {
+  background: var(--k2sp-page, #f5f7fb) !important;
+}
+
+/* The page, on every Form that uses this profile. Adjust these to suit the design. */
+html:not(.designer).k2sp-tabs-runtime .theme-entry :is(.form, .formpanel, .tab-box.form-tabs, .form-tabs > .tab-box-body, .form-tabs .tab-box-body-m-c) {
+  border: 0;
+  background: transparent;
+}
+
+html:not(.designer).k2sp-tabs-runtime .theme-entry .form .row > .view {
+  margin-bottom: 18px;
+}
+
+html:not(.designer).k2sp-tabs-runtime .theme-entry .form .row > .view > .innerpanel {
+  box-sizing: border-box;
+  padding: 14px 16px;
+  border: 1px solid var(--k2sp-border, #dfe4ec);
+  border-radius: 10px;
+  background: var(--k2sp-surface, #fff);
+}
+
+/* The gap leaves room for the collapse button, which overlaps the sidebar's edge. */
 html:not(.designer).k2sp-tabs-runtime body.k2sp-tabs-enhanced {
-  padding-left: var(--k2sp-tab-sidebar-width) !important;
+  padding-left: calc(var(--k2sp-tab-sidebar-width) + 24px) !important;
   transition: padding-left .18s ease;
 }
 
 html:not(.designer).k2sp-tabs-runtime body.k2sp-tabs-enhanced.k2sp-tabs-collapsed {
-  padding-left: var(--k2sp-tab-sidebar-collapsed-width) !important;
+  padding-left: calc(var(--k2sp-tab-sidebar-collapsed-width) + 24px) !important;
 }
 
 html:not(.designer).k2sp-tabs-runtime .k2sp-tab-sidebar {
@@ -35,9 +65,7 @@ html:not(.designer).k2sp-tabs-runtime .k2sp-tab-sidebar {
   width: var(--k2sp-tab-sidebar-width);
   overflow: hidden;
   color: var(--k2sp-tab-sidebar-text);
-  background:
-    radial-gradient(circle at 12% 4%, rgba(124, 114, 255, .24), transparent 20rem),
-    linear-gradient(165deg, var(--k2sp-tab-sidebar-bg), var(--k2sp-tab-sidebar-bg-2));
+  background: var(--k2sp-tab-sidebar-bg);
   box-shadow: 12px 0 36px rgba(16, 24, 40, .14);
   transition: width .18s ease;
 }
@@ -63,8 +91,7 @@ html:not(.designer).k2sp-tabs-runtime .k2sp-tab-brand-mark {
   height: 42px;
   border-radius: 13px;
   color: #fff;
-  background: linear-gradient(135deg, #8f84ff, #54d7bd);
-  box-shadow: 0 10px 26px rgba(87, 75, 214, .38);
+  background: var(--k2sp-accent, #1769c2);
   font-size: 19px;
   font-weight: 800;
 }
@@ -88,7 +115,7 @@ html:not(.designer).k2sp-tabs-runtime .k2sp-tab-brand-copy strong {
 
 html:not(.designer).k2sp-tabs-runtime .k2sp-tab-brand-copy small {
   margin-top: 3px;
-  color: #8290a7;
+  color: var(--k2sp-tab-sidebar-text);
   font-size: 11px;
 }
 
@@ -155,7 +182,7 @@ html:not(.designer).k2sp-tabs-runtime #k2sp-tab-sidebar ul.tab-box-tabs > li > a
   width: 28px;
   height: 28px;
   border-radius: 8px;
-  color: #8e9bb0;
+  color: inherit;
   background: rgba(255, 255, 255, .055);
   font-size: 15px;
 }
@@ -177,35 +204,35 @@ html:not(.designer).k2sp-tabs-runtime #k2sp-tab-sidebar .tab-text {
   white-space: nowrap;
 }
 
-html:not(.designer).k2sp-tabs-runtime #k2sp-tab-sidebar a[role="tab"]:hover,
-html:not(.designer).k2sp-tabs-runtime #k2sp-tab-sidebar a[role="tab"]:focus-visible {
+html:not(.designer).k2sp-tabs-runtime #k2sp-tab-sidebar ul.tab-box-tabs > li > a[role="tab"]:hover,
+html:not(.designer).k2sp-tabs-runtime #k2sp-tab-sidebar ul.tab-box-tabs > li > a[role="tab"]:focus-visible {
   color: #fff !important;
   background: rgba(255, 255, 255, .07) !important;
   outline: 2px solid transparent;
   transform: translateX(2px);
 }
 
-html:not(.designer).k2sp-tabs-runtime #k2sp-tab-sidebar a[role="tab"]:focus-visible {
-  box-shadow: inset 0 0 0 2px rgba(143, 132, 255, .8) !important;
+html:not(.designer).k2sp-tabs-runtime #k2sp-tab-sidebar ul.tab-box-tabs > li > a[role="tab"]:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--k2sp-focus, #ffbf47) !important;
 }
 
-html:not(.designer).k2sp-tabs-runtime #k2sp-tab-sidebar a.selected,
-html:not(.designer).k2sp-tabs-runtime #k2sp-tab-sidebar a[aria-selected="true"] {
+html:not(.designer).k2sp-tabs-runtime #k2sp-tab-sidebar ul.tab-box-tabs > li > a[role="tab"].selected,
+html:not(.designer).k2sp-tabs-runtime #k2sp-tab-sidebar ul.tab-box-tabs > li > a[role="tab"][aria-selected="true"] {
   color: var(--k2sp-tab-sidebar-active) !important;
-  background: linear-gradient(90deg, rgba(124, 114, 255, .28), rgba(124, 114, 255, .08)) !important;
+  background: rgba(255, 255, 255, .16) !important;
   box-shadow: inset 3px 0 var(--k2sp-tab-sidebar-accent) !important;
 }
 
-html:not(.designer).k2sp-tabs-runtime #k2sp-tab-sidebar a[aria-selected="true"]::before {
+html:not(.designer).k2sp-tabs-runtime #k2sp-tab-sidebar ul.tab-box-tabs > li > a[role="tab"][aria-selected="true"]::before {
   color: #fff;
-  background: rgba(124, 114, 255, .32);
+  background: rgba(255, 255, 255, .18);
 }
 
 html:not(.designer).k2sp-tabs-runtime .k2sp-tab-sidebar-footer {
   padding: 16px 20px;
   overflow: hidden;
   border-top: 1px solid var(--k2sp-tab-sidebar-line);
-  color: #6f7e95;
+  color: var(--k2sp-tab-sidebar-text);
   font-size: 10px;
   white-space: nowrap;
 }
@@ -220,10 +247,10 @@ html:not(.designer).k2sp-tabs-runtime .k2sp-tab-sidebar-toggle {
   width: 36px;
   height: 36px;
   padding: 0;
-  border: 1px solid #dfe4ec;
+  border: 1px solid var(--k2sp-border, #dfe4ec);
   border-radius: 10px;
-  color: #344054;
-  background: #fff;
+  color: var(--k2sp-text, #344054);
+  background: var(--k2sp-surface, #fff);
   box-shadow: 0 7px 20px rgba(16, 24, 40, .12);
   cursor: pointer;
   transition: left .18s ease, transform .15s ease;
@@ -236,7 +263,7 @@ html:not(.designer).k2sp-tabs-runtime body.k2sp-tabs-collapsed .k2sp-tab-sidebar
 html:not(.designer).k2sp-tabs-runtime .k2sp-tab-sidebar-toggle:hover,
 html:not(.designer).k2sp-tabs-runtime .k2sp-tab-sidebar-toggle:focus-visible {
   transform: translateY(-1px);
-  outline: 2px solid #7c72ff;
+  outline: 2px solid var(--k2sp-focus, #ffbf47);
   outline-offset: 2px;
 }
 
@@ -266,7 +293,7 @@ html:not(.designer).k2sp-tabs-runtime body.k2sp-tabs-switching::after {
   left: var(--k2sp-tab-sidebar-width);
   width: 28%;
   height: 3px;
-  background: linear-gradient(90deg, transparent, #7c72ff, #54d7bd, transparent);
+  background: linear-gradient(90deg, transparent, var(--k2sp-accent, #1769c2), transparent);
   animation: k2sp-tab-progress .75s ease-in-out infinite;
 }
 
@@ -352,8 +379,8 @@ html:not(.designer).k2sp-tabs-runtime body.k2sp-tabs-collapsed.k2sp-tabs-switchi
     text-align: center;
   }
 
-  html:not(.designer).k2sp-tabs-runtime #k2sp-tab-sidebar a.selected,
-  html:not(.designer).k2sp-tabs-runtime #k2sp-tab-sidebar a[aria-selected="true"] {
+  html:not(.designer).k2sp-tabs-runtime #k2sp-tab-sidebar ul.tab-box-tabs > li > a[role="tab"].selected,
+  html:not(.designer).k2sp-tabs-runtime #k2sp-tab-sidebar ul.tab-box-tabs > li > a[role="tab"][aria-selected="true"] {
     box-shadow: inset 0 -2px var(--k2sp-tab-sidebar-accent) !important;
   }
 

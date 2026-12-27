@@ -31,6 +31,9 @@ namespace K2SmartFormsCli
             var authoring = command == "validate" || command == "plan" || command == "doctor" || command == "deploy";
             foreach (var form in manifest.Application.Forms)
                 FormPreFillRules.CheckChartCoverage(form, manifest.Application.Views, authoring);
+            if (authoring)
+                foreach (var warning in manifest.Application.Views.SelectMany(RuntimeState.PanelWarnings))
+                    Console.WriteLine("WARNING: " + warning);
             if (command == "validate")
             {
                 if (options.Count != 1) throw new CliException("Use validate --manifest <path>.");
@@ -263,7 +266,7 @@ namespace K2SmartFormsCli
 
         private static void PrintVersion()
         {
-            Console.WriteLine("k2forms 0.82.0");
+            Console.WriteLine("k2forms 0.82.1");
         }
 
         private static void PrintHelp()

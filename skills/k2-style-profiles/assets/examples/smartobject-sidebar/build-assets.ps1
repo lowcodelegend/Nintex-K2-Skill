@@ -18,6 +18,6 @@ Get-ChildItem -LiteralPath $output -File | ForEach-Object {
     [pscustomobject]@{
         file = $_.Name
         bytes = $_.Length
-        sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash
+        sha256 = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([IO.File]::ReadAllBytes($_.FullName))).Replace('-', '')
     }
 }

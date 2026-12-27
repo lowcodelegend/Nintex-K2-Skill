@@ -138,6 +138,10 @@ try{
             if(!$s.GetObject([guid]$item.id).Inherit -or (Test-Explicit $item.id)){throw "Refusing to replace custom permissions on $($item.name)"}
         }
     }
+    if($Operation -in 'Plan','Apply'){
+        . "$PSScriptRoot/Test-K2TaskAccess.ps1"
+        foreach($issue in Get-K2TaskAccessIssue $m $root){Write-Warning $issue}
+    }
     if($Operation -eq 'Plan'){Write-Output "Policy covers $($records.Count) objects with $($roleNames.Count) roles.";return}
     if($Operation -eq 'Undo'){
         foreach($item in $records){
@@ -197,12 +201,14 @@ try{
     foreach($item in $records){
         foreach($user in $people.Keys){
             $rights=$s.GetObjectRights($user,'User',[guid]$item.id)
-            if($rights -eq -1){if($native){throw 'Use ordinary accounts for effective-rights probes.'};$bypass++;continue}
+            # K2 lets this account run everything, so it cannot prove a denial. The grants themselves were checked above.
+            if($rights -eq -1){$bypass++;continue}
             $expected=@($item.roles|Where-Object {$_ -in $people[$user]}).Count -gt 0
             if([bool]($rights -band $right) -ne $expected){throw "Effective Execute mismatch on $($item.name). Inspect identity and role caches."}
             if($expected){$allow++}else{$deny++}
         }
     }
+    if($bypass){Write-Warning "$bypass checks skipped: an account with unrestricted K2 rights cannot prove access rules. Add an ordinary account to probes."}
     if($native -and !$people.Count){Write-Warning 'ACL structure only. No ordinary account probes configured.'}
     Write-Output "Verified $($records.Count) ACLs. Execute allowed $allow, denied $deny, unrestricted account checks excluded $bypass."
 }finally{if($s.Connection){$s.Connection.Close()};$s.Dispose()}

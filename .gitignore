@@ -39,3 +39,6 @@ TestResults/
 # OS files
 Thumbs.db
 Desktop.ini
+
+# Built from the K2 version on each server.
+skills/k2-style-profiles/assets/examples/native-tabs-sidebar/dist/k2-colours.min.css

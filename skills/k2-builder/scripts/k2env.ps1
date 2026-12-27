@@ -258,6 +258,28 @@ function Invoke-WithEnvironmentProfile {
     }
 }
 
+# Splatting an array passes '-Manifest' as plain text. Bind the script's own parameter names instead.
+# Anything else, including --options, stays in order.
+function Split-ScriptArguments {
+    param([string]$Path, [object[]]$Tokens)
+    $known = @{}
+    foreach ($item in (Get-Command -Name $Path -ErrorAction Stop).Parameters.Values) {
+        foreach ($label in @($item.Name) + @($item.Aliases)) { $known[$label] = $item }
+    }
+    $named = @{}
+    $rest = @()
+    for ($i = 0; $i -lt $Tokens.Count; $i++) {
+        $token = [string]$Tokens[$i]
+        if ($token -notmatch '^-(?<name>[A-Za-z][A-Za-z0-9]*)$' -or -not $known.ContainsKey($Matches.name)) { $rest += $Tokens[$i]; continue }
+        $target = $known[$Matches.name]
+        if ($named.ContainsKey($target.Name)) { throw "Parameter -$($target.Name) was given twice." }
+        if ($target.ParameterType -eq [Management.Automation.SwitchParameter]) { $named[$target.Name] = $true; continue }
+        if ($i + 1 -ge $Tokens.Count) { throw "Parameter -$($target.Name) needs a value." }
+        $named[$target.Name] = $Tokens[++$i]
+    }
+    return $named, $rest
+}
+
 function Invoke-K2EnvironmentExecutable {
     param([string[]]$Tokens, [PSCredential]$Credential)
     $skillRoot = Split-Path -Parent $PSScriptRoot
@@ -315,17 +337,22 @@ if ($command -eq 'invoke') {
     else {
         throw "invoke requires '--command PATH' followed by deployment arguments."
     }
+    # Keep this on the error stream, so a command's own output stays readable by other programs.
+    $free = try { [math]::Round((Get-CimInstance Win32_OperatingSystem -ErrorAction Stop).FreePhysicalMemory / 1MB, 1) } catch { $null }
+    if ($null -ne $free -and $free -lt 2) { [Console]::Error.WriteLine("WARNING: Only $free GB of memory is free on this computer. If K2 runs here, a deployment can fail part way. A long-running K2 website process (w3wp) can hold several GB; ask before restarting it.") }
+    $childNamed = @{}
+    if ($childCommand -like '*.ps1') { $childNamed, $childArguments = Split-ScriptArguments $childCommand $childArguments }
     $name = Resolve-EnvironmentName $wrapperArguments $root -Required
     $profile = Read-EnvironmentProfile $root $name
     Invoke-WithEnvironmentProfile $profile $name {
         if ($profile.k2.integratedAuthentication) {
-            & $childCommand @childArguments
+            & $childCommand @childNamed @childArguments
         }
         else {
             $credentialPath = Get-CredentialPath $root ([string]$profile.k2.credentialReference)
             $credential = Import-DeploymentCredential $credentialPath ([string]$profile.k2.userName) ([string]$profile.k2.securityLabel)
             Invoke-WithDeploymentCredential $credential ([string]$profile.k2.passwordEnvironmentVariable) {
-                & $childCommand @childArguments
+                & $childCommand @childNamed @childArguments
             }
         }
     }

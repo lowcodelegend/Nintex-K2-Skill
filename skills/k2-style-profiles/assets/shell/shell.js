@@ -367,13 +367,17 @@
 
     function views() {
       form.querySelectorAll(".panel[name],.grid[name]").forEach(function (el) {
-        var name = el.getAttribute("name"), spec = options.views[name];
+        var name = el.getAttribute("name"), spec = options.views[name] || options.views[name.replace(/\d+$/, "")];
+        // K2 adds a number when a View shares its name with something else on the Form.
         if (!spec) return;
         var view = el.closest(".view"), row = view && view.closest(".row"), shown = true;
         if (!view || view.hasAttribute("data-shell-header")) return;
         set(view, "kind", spec.kind);
         if (spec.kind === "cards") cards(view);
-        else if (el.matches(".grid")) {
+        else if (el.matches(".grid") && !spec.columns) {
+          // An editable list keeps K2's own columns and editors. It only needs the card around it.
+          flag(view, "editable", true);
+        } else if (el.matches(".grid")) {
           list(el, spec, view);
           shown = !(spec.hideEmpty && view.hasAttribute("data-no-rows"));
         } else if (spec.kind === "chart") chart(view, spec);

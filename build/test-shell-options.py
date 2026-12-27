@@ -31,6 +31,13 @@ options, css = shell.build(copy.deepcopy(FORMS), {"task": {"view": "Work", "titl
 assert options["views"]["LAB.Work"]["kind"] == "list" and options["views"]["LAB.Work"]["size"] == 8, options["views"]
 assert options["links"] == {"btnJobs": "lab.jobs"} and options["task"] == {"view": "LAB.Work", "title": "Folio"}
 refused(lambda s: s.update(colour="red"), "unknown colour")
+# An editable list has no column map. The script must not read one, and the list belongs in a card.
+editable = copy.deepcopy(FORMS)
+editable["application"]["views"].append({"name": "LAB.Lines", "type": "capture-list", "properties": ["Item"]})
+assert shell.build(editable, {})[0]["views"]["LAB.Lines"] == {"kind": "panel", "area": "main"}
+script = (ROOT / "assets/shell/shell.js").read_text(encoding="utf-8")
+assert script.index('el.matches(".grid") && !spec.columns') < script.index("list(el, spec, view);"), "editable lists reach list()"
+assert 'name.replace(/\\d+$/, "")' in script, "a View renamed by K2 loses its layout"
 clash = copy.deepcopy(FORMS)
 clash["application"]["forms"].append({"name": "LAB.Work"})
 try:

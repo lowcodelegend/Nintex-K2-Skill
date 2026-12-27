@@ -50,6 +50,8 @@ namespace K2StyleProfilesCli
             manifest.NormalizeAndValidate();
             Assert(manifest.GetHostedAssets().Count() == 3, "Additional hosted asset contract");
             Assert(manifest.StyleProfile.Files.Count == 2, "Additional hosted asset excluded from K2 file order");
+            Assert(CssValidationContract.UnstyledParts(".sidebar { background:var(--page-background-color); }").Length == 7, "Sidebar-only sheet leaves every native part");
+            Assert(CssValidationContract.UnstyledParts(".theme-entry {--page-background-color:#fff;--primary-button-background-color:#00f}").Length == 5, "Partly coloured sheet");
             CssValidationContract.Validate(
                 ".journey input { border:1px solid #ddd !important; background:#fff !important; }" +
                 ".journey input.invalid { border-color:#c00 !important; background:#fee !important; }",

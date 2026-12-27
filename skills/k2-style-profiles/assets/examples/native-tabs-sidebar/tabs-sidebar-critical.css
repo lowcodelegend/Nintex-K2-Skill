@@ -4,7 +4,7 @@
  */
 html:not(.designer):has(> body.theme-entry),
 html:not(.designer).k2sp-tabs-runtime {
-  --k2sp-tabs-boot-background: #091225;
+  --k2sp-tabs-boot-background: #f5f7fb;
   --k2sp-tabs-boot-foreground: #ffffff;
   min-height: 100%;
   background: var(--k2sp-tabs-boot-background) !important;
@@ -22,9 +22,7 @@ html:not(.designer) body.theme-entry::after {
 html:not(.designer) body.theme-entry::before {
   content: "";
   inset: 0;
-  background:
-    radial-gradient(circle at 45% 40%, rgba(84, 104, 255, .22), transparent 28rem),
-    linear-gradient(145deg, #07101f, #111c34);
+  background: var(--k2sp-accent-strong, #123f73);
 }
 
 html:not(.designer) body.theme-entry::after {

@@ -146,6 +146,7 @@ if (Test-Path -LiteralPath $solutionManifestPath -PathType Leaf) {
     }
 }
 $feedbackInitializer = Join-Path $PSScriptRoot 'initialize-skill-feedback.ps1'
+$global:LASTEXITCODE = 0
 & $feedbackInitializer -ProjectRoot $destinationPath -SkillOwner $owners | Out-Null
 if ($LASTEXITCODE -ne 0) {
     throw "Skill-feedback initialization failed with exit code $LASTEXITCODE."

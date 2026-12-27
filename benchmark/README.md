@@ -22,10 +22,11 @@ The observer uses `records.claim` or a separately mapped `records.draft` for edi
 
 The scored benchmark above gives an agent four guided tasks. The live-build test asks one unattended agent for a whole application, with the [short request](live/Prompt.md) a person would type. It measures whether the skills lead to a working, deployed result.
 
-- The request never mentions testing, accounts or known weak points. The runner replaces the code `AEXP` with a new code for each run.
+- The request never mentions testing, accounts or known weak points. The runner replaces the code `AEXP` with one that names the model: `QWEA` is the first Qwen run, `SONB` the second Sonnet run.
 - [Project notes](live/Agents.md) supply the accounts and permission to deploy. [Locators](live/Locators.md) asks for a small file that names the controls. Every model gets the same text.
 - The agent works in its own folder with a private copy of the packaged skills. OpenCode refuses to open other folders with its file tools. A shell can still reach them, so the report names any other home folder that appeared in a command.
 - [Browser checks](live/checks.cjs) run afterwards with two accounts: below 500, exactly 500, a decline, a repeat submission, an empty claim, and whether approvers see lines and receipts. A step that could not run is reported as not run.
+- The report also lists script errors on the start page and the task list page, and which native parts (page, headers, fields, buttons and others) look different from the same page without the application's style files. This is information, not a score. Judge the design from the screenshots.
 
 ```powershell
 $l = '.\benchmark\live_build.py'
@@ -38,7 +39,7 @@ python -B $l remove CODE               # lists items; add --confirm to remove th
 
 The runner loads a local model through the LM Studio API and waits for it, even if a gateway drops the request. It stops if another model is loaded, because sharing the GPU spoils the timing. Add `--unload` to unload every other model on that server first. A `claude-` model runs in Claude Code with your sign-in, only the packaged suite and Claude Code's built-in skills, and the same project notes. It can use files inside the run folder and a shell, and refuses anything else.
 
-A run needs 3 GB of free memory. If something outside the model cuts off an OpenCode run, continue it with `resume CODE --origin URL --reason TEXT`. The report counts working time only and shows the interruption.
+Add `--reset` to restart the K2 website pool and the K2 Server service before the run, so no model inherits memory use from the one before. It then deploys and removes a small example, so K2's cold start is not counted in the run's time. The clock starts after both. This interrupts everyone using that K2 server for a few minutes and needs an elevated prompt. A run needs 3 GB of free memory. If something outside the model cuts off an OpenCode run, continue it with `resume CODE --origin URL --reason TEXT`. The report counts working time only and shows the interruption.
 
 Use an extracted release package for `--skills`, so the test covers what users install. A build has a three-hour limit. The agent has full shell access under your account, so use a disposable development server. `remove` works only on a code that had no items before the run. Files, event logs and screenshots stay in `K2LiveBuild` under your home folder. Results from the two benchmarks are not comparable.
 

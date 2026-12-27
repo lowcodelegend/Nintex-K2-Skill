@@ -396,7 +396,7 @@
                 {
                   "name": "lblQuote",
                   "kind": "Label",
-                  "label": "Select an item above to open its quote."
+                  "label": "Select an item above to open its file."
                 }
               ]
             },
@@ -762,7 +762,6 @@
                 "lblState": "#Sent to K2. A request without priced items returns to Drafts with a note."
               },
               "refresh": {
-                "EQP.Drafts": "",
                 "EQP.Submitted": ""
               }
             },

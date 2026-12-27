@@ -140,7 +140,8 @@ try{
    $reference=Read-Definition seed
    foreach($def in $m.smartObjects){
     $sys=$def.systemName
-    if(!$reference.$sys.Count){continue}
+    # Seed files hold either one list per object or a shared rows list.
+    if(!$reference.$sys.Count -and !@($reference.rows|Where-Object object -ceq $sys).Count){continue}
     $list=$client.GetSmartObject($sys)
     $list.MethodToExecute='GetList'
     $rows=$client.ExecuteListDataTable($list)
@@ -177,7 +178,9 @@ try{
    }
    if(!$denied){throw 'Reference Save allowed for the read-only operator.'}
   }
-  @{code=$code;entries=$evidence;operatorSaveDenied=$denied;checked=[datetime]::UtcNow.ToString('o')}|ConvertTo-Json -Depth 8|Out-File -LiteralPath "$dir/evidence/permissions.json" -Encoding utf8 -NoClobber
+  [void][IO.Directory]::CreateDirectory("$dir/evidence")
+  if($null -eq $denied){Write-Warning 'No seeded reference row, so a refused Save was not tested.'}
+  @{code=$code;entries=$evidence;operatorSaveDenied=$denied;checked=[datetime]::UtcNow.ToString('o')}|ConvertTo-Json -Depth 8|Out-File -LiteralPath "$dir/evidence/permissions.json" -Encoding utf8
  }
  "Checked $($targets.Count) object-level permission sets."
 }finally{foreach($service in $client,$mgmt){if($service.Connection){$service.Connection.Close()}}}

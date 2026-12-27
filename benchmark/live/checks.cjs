@@ -152,6 +152,42 @@ async function scenario({owner,peer,state,ui,stamp,shot,quiet=9000,patience=3000
  for(const [key,name] of Object.entries(NAMES))results[key]??={name,result:'not run',detail:'An earlier step did not finish.'};
  return results;
 }
+// Information only, never a score. The same page is drawn with and without the application's own style files.
+const PARTS={page:['body','.runtime-form'],sections:['.view > .innerpanel'],'section headers':['.panel-header','.grid-header'],
+ 'list headers':['.grid-column-headers'],fields:['input.SFC','.input-control-m-c','.input-control'],buttons:['a.SourceCode-Forms-Controls-Web-Button'],
+ text:['.runtime-form .SFC']};
+function paint(parts){
+ const seen=e=>{const r=e.getBoundingClientRect();return r.width>1&&r.height>1};
+ const out={};
+ for(const [part,list] of Object.entries(parts)){
+  const found=list.map(q=>[...document.querySelectorAll(q)].find(seen)).filter(Boolean);
+  if(found.length)out[part]=found.map(e=>{const c=getComputedStyle(e);
+   return [c.backgroundColor,c.backgroundImage,c.color,c.borderTopColor,c.borderRadius,c.fontFamily,c.fontSize].join('|')}).join(' ; ');
+ }
+ return out;
+}
+async function look(context,runtime,form,shot){
+ const base=runtime.replace(/\/$/,''),own=new URL(base).pathname+'/';
+ const draw=async styled=>{
+  const t=await context.newPage(),errors=[];let blocked=0;
+  t.on('pageerror',e=>errors.push(String(e.message).split('\n')[0].slice(0,160)));
+  try{
+   if(!styled)await t.route(u=>/\.(css|js)$/i.test(u.pathname)&&!u.pathname.toLowerCase().startsWith(own.toLowerCase()),r=>{blocked++;return r.abort()});
+   await t.goto(base+'/Form/'+encodeURIComponent(form)+'/',{waitUntil:'domcontentloaded',timeout:45000});
+   await t.locator('.runtime-form .view').first().waitFor({state:'visible',timeout:30000});
+   await wait(5000);
+   if(styled)await t.screenshot({path:shot,fullPage:true}).catch(()=>{});
+   return {parts:await t.evaluate(paint,PARTS),errors,blocked};
+  }finally{await t.close()}
+ };
+ try{
+  const styled=await draw(true),plain=await draw(false);
+  if(!plain.blocked)return {form,problem:'No separate style files were loaded.',errors:styled.errors.length};
+  const parts={};
+  for(const k of Object.keys(PARTS))if(styled.parts[k]&&plain.parts[k])parts[k]=styled.parts[k]!==plain.parts[k];
+  return {form,parts,errors:styled.errors.length,firstError:styled.errors[0]||''};
+ }catch(e){return {form,problem:'Could not be read. '+String(e.message).split('\n')[0].slice(0,140)}}
+}
 async function main(){
  const [file]=process.argv.slice(2),run=JSON.parse(fs.readFileSync(file,'utf8'));
  const {connect}=require(path.join(run.skills,'k2-smartforms/scripts/ProjectBrowser.cjs'));
@@ -168,6 +204,13 @@ async function main(){
   const shot=(p,name)=>p.shot(path.join(run.out,name+'.png')).catch(()=>{});
   const results=await scenario({owner,peer,state,ui,stamp:run.stamp,shot});
   fs.writeFileSync(path.join(run.out,'checks.json'),JSON.stringify(results,null,1));
+  const forms=[[owner,ui.entry.form],[peer,ui.inbox.form]].filter(([,f],i,all)=>all.findIndex(x=>x[1]===f)===i);
+  const pages=await Promise.all(forms.map(async([who,form],i)=>{
+   const p=await who.open(form).catch(()=>null);
+   if(!p)return {form,problem:'Did not open for this person.'};
+   try{return await look(p.t.context(),run.runtime,form,path.join(run.out,'look-'+(i+1)+'.png'))}finally{await p.close()}
+  }));
+  fs.writeFileSync(path.join(run.out,'look.json'),JSON.stringify(pages,null,1));
   for(const r of Object.values(results))console.log(r.result.padEnd(8),r.name,r.result==='pass'?'':'- '+r.detail);
  }finally{await k2.close()}
 }

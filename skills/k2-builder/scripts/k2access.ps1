@@ -17,7 +17,7 @@ if($m.role){
     [void][Reflection.Assembly]::LoadFrom("$bin\$ns.dll")
     $s=New-Object "$ns.UserRoleManager"
     $name=$m.role.name
-    if($name -notmatch '^[A-Z]{3,4}\.[a-z][a-z0-9 .-]+$'){throw 'Use an application-qualified role name.'}
+    if($name -notmatch '^[A-Z]{3,4}\.[A-Za-z][A-Za-z0-9 .-]+$'){throw "Use an application-qualified role name such as ABC.Managers, not '$name'."}
     $receipt=$path+'.role-id'
     try {
         Open-K2Service $s

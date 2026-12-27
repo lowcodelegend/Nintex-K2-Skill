@@ -156,6 +156,14 @@ namespace K2SmartFormsCli
                 throw new CliException("List-backed information panels may contain only static labels.");
             CheckPanelChoices(v);
         }
+        // A button in the middle of three cells appears in the centre of the page, tied to nothing.
+        internal static IEnumerable<string> PanelWarnings(ViewDefinition v)
+        {
+            if(v.CommandPanel==null || v.CommandPanel.Rows==null || PanelControls(v).Any(c=>c.Name=="dlbApplicationTitle"))yield break;
+            foreach(var row in v.CommandPanel.Rows)
+                if(row.Cells.Count==3 && row.Cells[1].Kind=="Button")
+                    yield return v.Name+" shows '"+row.Cells[1].Label+"' in the middle of the page. Put two buttons in a row, one at each edge, or give it its own row.";
+        }
         static XElement PanelElement(XElement v,PanelControl c)
         {
             var props=new List<XElement>{P("IsVisible",c.VisibleWhen==null?"true":"false")};

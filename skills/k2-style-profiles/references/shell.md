@@ -40,6 +40,16 @@ Defaults come from forms.json. Views named as lists, charts, panels and headers 
 - Tracker: put the steps list first on the record Form with `kind: tracker`, and keep stages to about five.
 - Vary layouts between applications in one portfolio. Colour and logo alone read as the same product.
 
+## A page that only holds the task list
+
+A Form needs at least two tabs, so give an approver page a Worklist tab and a second tab holding the shared header View, and set `"tabs": false` for that page:
+
+```json
+{"pages": {"Tasks": {"title": "My tasks", "tabs": false}}}
+```
+
+Give each approver role the Form and every View on it, the header included.
+
 ## Rules learned on K2 5.1
 
 - Never move or wrap native rows. K2 shows and sizes a View through its original parents, and a moved list stays hidden. Place rows with CSS grid.

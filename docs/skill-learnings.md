@@ -4,7 +4,7 @@ This project-local log captures reusable evidence for improving the K2 skills th
 
 - Initialized: 2026-10-28
 - Last reviewed: 2026-12-27
-- Next learning ID: `K2L-0198`
+- Next learning ID: `K2L-0201`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -2042,24 +2042,26 @@ Reviewed the open items K2L-0005, K2L-0008, K2L-0011, K2L-0013, K2L-0113, K2L-01
 ### K2L-0191 - Say which task assignees are accepted
 
 - Owner: $k2-builder
-- Status: observed
-- Disposition: undecided
+- Status: implemented-locally
+- Disposition: local-commit
 - Evidence: The approval example was deployed with a named user as task assignee. The access check stopped with "Undeclared workflow role on manager." A named user is refused by design, but the message does not say so. The data, Forms and seed rows were already deployed.
 - Acceptance: The message names the rejected assignee and the accepted forms, `$originator` or `$role:CODE.Role` from the access file. The custom application guide lists role creation before the workflow.
+- Result: The access check names the assignee and the accepted forms. The SmartBox guide states them.
 
 ### K2L-0192 - Report a button in a middle cell
 
 - Owner: $k2-smartforms
-- Status: observed
-- Disposition: undecided
+- Status: implemented-locally
+- Disposition: local-commit
 - Evidence: The shipped approval example placed Save draft in the middle of three cells. It appeared in the centre of the page, which the user has already rejected under K2L-0181. The guide forbids it but validation passed. The example now uses the two edges. Its Drafts list also still shows a request just after submission, because the list refreshes before the workflow changes the status.
 - Acceptance: `k2forms validate` warns about a button in a middle cell. The example does not show a submitted request as a draft.
+- Result: k2forms warns during validate, plan, doctor and deploy.
 
 ### K2L-0193 - Remove small script traps in the SmartBox route
 
 - Owner: $k2-builder, $k2-style-profiles
-- Status: observed
-- Disposition: undecided
+- Status: implemented-locally
+- Disposition: local-commit
 - Evidence: Found in live builds on suite 1.18.0. Qwen4 35B took 27 minutes and Glimmer 30B Q8 took 11. Both passed all 11 browser checks. An earlier Glimmer run reached the three-hour limit, probably because Qwen was still loaded beside it. The runner now refuses to start while another model is loaded.
   - `Set-K2SmartBoxMethods.ps1 Verify` passes its checks, then fails because it does not create the `evidence` folder.
   - `k2env.ps1 invoke` passes `-Manifest` to a script as plain text, so named parameters fail or bind wrongly. Reproduced. Both models hit it. Qwen wrote a wrapper script to run the final `k2build` check.
@@ -2069,38 +2071,68 @@ Reviewed the open items K2L-0005, K2L-0008, K2L-0011, K2L-0013, K2L-0113, K2L-01
   - Example wording survives copying. The Glimmer rerun's receipt panel still says "open its quote."
   - The role name pattern in `k2access.ps1` is written in lowercase but ignores case. Glimmer read it as "lowercase only" and spent its last minutes writing its own role script.
 - Acceptance: Both Verify commands work in a new project folder. The guide says to set the `k2` blocks from the profile before the first live call. The example uses neutral wording for its file panel. `invoke` accepts named script parameters or rejects them with the correct form. The asset build ends without an error from both PowerShell editions. The role pattern shows that capitals are allowed.
+- Result: Evidence folders are created and repeat runs work, `rows` seeds are read, named parameters bind through `k2env invoke`, the example copy and asset builds no longer report false errors.
 
 ### K2L-0194 - Do not report a slow page as a failed sign-in
 
 - Owner: $k2-smartforms
-- Status: observed
-- Disposition: undecided
+- Status: implemented-locally
+- Disposition: local-commit
 - Evidence: `Start-K2SavedSignIn.ps1 -UseSavedSignIn` did not report both accounts ready, yet both new tabs had opened the landing page and showed no login error. A second look without the switch reported both ready. The live-build check now takes that second look, which never signs in.
 - Acceptance: The helper keeps observing through a page change and reports ready when the landing page loads. It still clicks at most once.
+- Result: A lost page context counts as waiting, up to eight in a row, within a 45 second limit. At most one submission is unchanged.
 
 ### K2L-0195 - Check server memory before a long build
 
 - Owner: $k2-builder
-- Status: observed
-- Disposition: undecided
+- Status: implemented-locally
+- Disposition: local-commit
 - Evidence: After four days of repeated builds the `K2_net4` IIS worker held about 7 GB of a 16 GB server and 32 leftover `less_minify.js` node processes. Its application pool had no timed recycle or memory limit. The shortage ended an unattended build. An ordinary recycle left the old worker running past its 90 second shutdown limit. Stopping and starting the pool cleared it and free memory rose from about 1 GB to 7.5 GB. The cause of the growth was not established.
 - Acceptance: Environment checks report free memory and the K2 worker size, and warn when little is free. They never recycle a pool themselves, because that interrupts everyone using K2.
+- Result: `k2env invoke` warns below 2 GB. The benchmark can reset the pool and K2 Server first.
 
 ### K2L-0196 - Warn when approvers cannot open their task list
 
 - Owner: $k2-builder, $k2-smartforms
-- Status: observed
-- Disposition: undecided
+- Status: implemented-locally
+- Disposition: local-commit
 - Evidence: A live build granted its Home Form to Claimants only, while Home also held the Tasks tab. The structural access audit passed all 13 grants. Runtime told the approver that the Form could not be found, so 8 of 11 checks could not pass. With the task opened by direct link and nothing changed, all 11 passed.
 - Acceptance: `Set-K2RolePolicy.ps1` Plan, or solution validation, compares workflow assignee roles with the Form that holds the worklist and with every View on it, and warns when a role has no access. The guidance suggests a separate Tasks Form or access for approver roles.
+- Result: Plan and Apply warn. Checked against the failed live build's own files: both approver roles were named, and the corrected policy gave no warning.
 
 ### K2L-0197 - Shell script stops on a Form with an editable list
 
 - Owner: $k2-style-profiles
-- Status: observed
-- Disposition: undecided
+- Status: implemented-locally
+- Disposition: local-commit
 - Evidence: `assets/shell/shell.js` calls `list()` for every `.grid`. `shell_options.py` gives a capture-list the kind `plain` with no `columns`, so `Object.keys(spec.columns)` throws. The entry Form of a live build raised the error on every update and never got its sidebar, while Forms without an editable list were correct. Functional checks passed 11 of 11, so they do not detect it.
 - Acceptance: A Form with a staged editable list gets its sidebar and raises no script error in Runtime. A test covers a `plain` grid without columns. The live-build checks report uncaught page script errors.
+- Result: Verified live on a temporary application: no script errors, sidebar and cards present. The same test showed that K2 adds a digit to a View name that clashes on a Form, which also lost its layout. Both are fixed.
+
+### K2L-0198 - Style the whole application, not only the sidebar
+
+- Owner: $k2-style-profiles
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: Three of four live builds were asked for a custom corporate blue profile with a sidebar and recoloured only the sidebar example. Headers, lists and buttons kept K2's default grey. The example had no colour sheet for native parts, its guide said task Forms "get the colours", and the skill never said what a full profile covers. The selected tab was also never highlighted, because a base rule was more specific.
+- Acceptance: The guide says what a full profile covers without choosing a look. The sidebar example colours every native part from one palette. `k2style` warns, without failing, when a profile leaves parts at K2's defaults.
+- Result: Verified live at desktop width on a temporary application with both layouts.
+
+### K2L-0199 - Verify role policies when a test account is unrestricted
+
+- Owner: $k2-builder
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: `Set-K2RolePolicy.ps1` applied a policy and then failed because one test account had unrestricted K2 rights. The model read this as a failed deployment.
+- Acceptance: Such an account is reported as unable to prove access and no longer stops the run. A warning asks for an ordinary account.
+
+### K2L-0200 - Do not show a submitted request as a draft
+
+- Owner: $k2-builder
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: Submit refreshed the drafts list before the workflow changed the status, so the submitted request appeared as a draft until the next page load. All builds based on the example copied this.
+- Acceptance: The example does not refresh drafts after a first submission, and the guide says why. Not yet repeated live with a submission.
 
 ## Review history - 2026-12-25 Staged lines, button edges and example limits
 
@@ -2134,4 +2166,12 @@ Implemented K2L-0184 through K2L-0190 and added the live-build benchmark. Other 
 
 1. **Local commit for $k2-builder.** K2L-0186 and K2L-0189. Run the browser checks on the approval example with two accounts. Accept when every route passes.
 2. **Local commit for $k2-builder.** K2L-0190. Compare time to first manifest across the three live-build runs with the AEXP session.
+3. **Local commit for $k2-smartforms.** K2L-0182. Give editable lists a usable phone layout.
+
+## Review history - 2026-12-27 Release 1.18.1
+
+Implemented K2L-0191 through K2L-0200 after four live builds. Other open items were not rechecked.
+
+1. **Local commit for $k2-style-profiles.** K2L-0198. Rerun the live builds. Accept when each application is styled beyond its navigation and pages raise no script errors.
+2. **Local commit for $k2-builder.** K2L-0200. Submit a request on the example live. Accept when it never appears as a draft.
 3. **Local commit for $k2-smartforms.** K2L-0182. Give editable lists a usable phone layout.

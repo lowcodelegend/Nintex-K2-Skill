@@ -160,10 +160,9 @@
 
     var tabsHost = create("div", "k2sp-tab-list-host");
     tabsHost.id = "k2sp-tab-list-host";
-    var footer = create("div", "k2sp-tab-sidebar-footer", "Powered by native K2 tabs");
     sidebar.appendChild(brand);
     sidebar.appendChild(tabsHost);
-    sidebar.appendChild(footer);
+    if (config.footerText) sidebar.appendChild(create("div", "k2sp-tab-sidebar-footer", config.footerText));
 
     var toggle = create("button", "k2sp-tab-sidebar-toggle");
     toggle.type = "button";

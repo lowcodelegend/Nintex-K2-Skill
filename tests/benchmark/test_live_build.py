@@ -156,6 +156,19 @@ class LiveBuild(unittest.TestCase):
         with patch.object(live, "free_gb", return_value=None):
             self.assertIsNone(live.enough_memory())
 
+    def test_codes_name_the_model(self):
+        for model, code in (("qwen/qwen4-35b-a3b", "QWEA"), ("muse-glimmer-1.5-30b@q8_0", "GLIA"),
+                            ("mistralai/mistral-5-nano-preview", "MISA"), ("claude-sonnet-5-6", "SONA")):
+            self.assertEqual(live.free_code(model, set()), code)
+        self.assertEqual(live.free_code("claude-sonnet-5-6", {"SONA", "SONB"}), "SONC")
+        with self.assertRaisesRegex(ValueError, "--code"):
+            live.free_code("unknown", set())
+
+    def test_look_names_parts_left_at_the_default(self):
+        page = dict(form="LAB.Home", parts=dict(page=True, buttons=False), errors=1, firstError="x is undefined")
+        self.assertEqual(live.look_line(page), "LAB.Home: 1 of 2 parts styled, K2 default: buttons. 1 page script error(s): x is undefined")
+        self.assertIn("Could not", live.look_line(dict(form="LAB.Home", problem="Could not be read.")))
+
     @unittest.skipUnless(shutil.which("node"), "Node.js is not installed")
     def test_each_flaw_fails_its_own_check(self):
         def outcome(flaw):

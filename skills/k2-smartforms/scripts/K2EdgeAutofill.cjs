@@ -65,12 +65,20 @@ function step(sent,manual) {
 // Use one ordinary browser click after two matching observations. Never resubmit an
 // ambiguous attempt. The only eligible tab was created for this invocation.
 async function observe(call,expression,manual,wait){
-  let sent=false;
+  let sent=false,lost=0;
   const inspect=async()=> {
-    const reply=await call('Runtime.evaluate',{expression:expression(sent,manual),returnByValue:true,userGesture:false});
-    return reply?.result?.value;
+    // The page context disappears while a page changes. That is a reason to look again, not a failure.
+    // Too many in a row means the tab itself is gone.
+    try{
+      const reply=await call('Runtime.evaluate',{expression:expression(sent,manual),returnByValue:true,userGesture:false});
+      lost=0;
+      return reply?.result?.value;
+    }catch(e){
+      if(++lost>8)throw e;
+      return 'waiting';
+    }
   };
-  for(let i=0;i<60;i++){
+  for(let i=0;i<150;i++){
     const state=await inspect();
     if(state==='ready')return sent?'submitted-ready':'ready';
     if(['attend','mfa','rejected'].includes(state))return state;
@@ -78,6 +86,7 @@ async function observe(call,expression,manual,wait){
        Number.isFinite(state.x)&&Number.isFinite(state.y)&&state.x>0&&state.y>0){
       await wait(850);
       const current=await inspect();
+      if(current==='waiting')continue;
       if(!current || current.x!==state.x || current.y!==state.y)return ['rejected','mfa'].includes(current)?current:'attend';
       const args={x:state.x,y:state.y,button:'left',clickCount:1};
       sent=true;
@@ -136,6 +145,6 @@ async function main() {
 }
 module.exports={bind,observe};
 if(require.main===module){
- const stop=setTimeout(()=>{console.log('attend');process.exit(0)},24000);
+ const stop=setTimeout(()=>{console.log('attend');process.exit(0)},50000);
  main().then(s=>console.log(s),()=>console.log('attend')).finally(()=>clearTimeout(stop));
 }
