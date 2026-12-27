@@ -136,9 +136,12 @@ def settings(origin, model, home):
     return config
 
 
-def claude_command(model, request, project_notes):
+def claude_command(model, request, project_notes, folder):
     """Claude Code with this folder's skills only. Anything not allowed here is refused without a prompt."""
-    tools = ["Bash", "PowerShell", "Skill", "Glob", "Grep", "Read(./**)", "Edit(./**)", "Write(./**)", "TodoWrite", "WebFetch", "WebSearch"]
+    # A full path: a relative rule follows the agent's own cd and then refuses files in the run folder.
+    drive, rest = str(folder).replace("\\", "/").split(":", 1)
+    mine = f"//{drive.lower()}{rest}/**"
+    tools = ["Bash", "PowerShell", "Skill", "Glob", "Grep", f"Read({mine})", f"Edit({mine})", f"Write({mine})", "TodoWrite", "WebFetch", "WebSearch"]
     return [shutil.which("claude") or "claude", "-p", request, "--model", model, "--output-format", "stream-json", "--verbose",
             "--setting-sources", "project",
             # OpenCode reads AGENTS.md by itself. Project files were not loaded in a Claude Code trial with these options.
@@ -276,7 +279,7 @@ def start(args):
         # A clean session: nothing inherited from a Claude session that started this script, and no saved memory.
         env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDECODE", "CLAUDE_CODE_"))}
         env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = "1"
-        command = claude_command(args.model, prompt(code), notes(args.environment, people))
+        command = claude_command(args.model, prompt(code), notes(args.environment, people), work)
     else:
         run["warm"] = warm(args.origin, args.model, lambda n: None, unload=args.unload)
         env = dict(os.environ, OPENCODE_DISABLE_CLAUDE_CODE_SKILLS="1")

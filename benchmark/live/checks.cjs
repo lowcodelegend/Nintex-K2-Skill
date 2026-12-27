@@ -174,7 +174,7 @@ async function look(context,runtime,form,shot){
   try{
    if(!styled)await t.route(u=>/\.(css|js)$/i.test(u.pathname)&&!u.pathname.toLowerCase().startsWith(own.toLowerCase()),r=>{blocked++;return r.abort()});
    await t.goto(base+'/Form/'+encodeURIComponent(form)+'/',{waitUntil:'domcontentloaded',timeout:45000});
-   await t.locator('.runtime-form .view').first().waitFor({state:'visible',timeout:30000});
+   await t.locator('.runtime-form .view:visible,.runtime-form .WorklistItemGrid:visible').first().waitFor({timeout:30000});
    await wait(5000);
    if(styled)await t.screenshot({path:shot,fullPage:true}).catch(()=>{});
    return {parts:await t.evaluate(paint,PARTS),errors,blocked};
