@@ -8,6 +8,12 @@ if($PSVersionTable.PSEdition -eq 'Core'){
     return
 }
 if($Operation -ne 'verify' -and $Confirmation -cne 'confirm'){throw 'Mutation requires confirm'}
+$known='k2','role','process','startUser','runtimeStartUser','viewParticipate','schemaVersion','$schema'
+$read=Get-Content -LiteralPath $Manifest -Raw -Encoding UTF8|ConvertFrom-Json
+foreach($key in $read.PSObject.Properties.Name){
+    if($key -notin $known){throw "The access file has an unknown setting '$key'. Use $($known[0..5] -join ', ')."}
+}
+if($null -ne $read.viewParticipate -and $read.viewParticipate -isnot [bool]){throw 'viewParticipate must be true or false.'}
 . "$PSScriptRoot/case-connection.ps1"
 function Get-Membership($role){
     @($role.RoleItems | ForEach-Object { $_.GetType().Name+'='+$_.Name } | Sort-Object)

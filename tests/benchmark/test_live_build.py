@@ -16,43 +16,46 @@ import live_build as live
 FAKE = r"""
 const {scenario}=require(process.argv[1]);
 const flaw=process.argv[2];
-const ui={process:'XABC.WFs\\XABC.Approve',entry:{form:'XABC.Home',tab:'Claims',header:{txtTitle:'{title}'},order:['btnNew','header','lines','btnSubmit']},
- lines:{view:'XABC.Lines',values:{Item:'{item}',Amount:'{amount}'},receipt:'Receipt'},reopen:{form:'XABC.Home',tab:'History',view:'XABC.All'},
- inbox:{form:'XABC.Home',tab:'Tasks'},manager:{form:'XABC.Manager',approve:'btnApprove',decline:'btnDecline',lines:'XABC.Review'},
- finance:{form:'XABC.Finance',approve:'btnApprove',decline:'btnDecline'},data:{claim:'XABC_Claim',approved:'Approved',declined:'Declined'}};
-let next=1;const rows=[{title:'Demo',status:'Approved'}],tasks=[],claims=[];
-const folio=t=>flaw==='unclear'?'same':'F'+t.instance;
-const launch=c=>{c.status='Pending';tasks.push({instance:next++,task:'Manager',c})};
-const old={title:'Left open',lines:[]};
-if(['leftover','unclear'].includes(flaw)){rows.push(old);launch(old)}
+// A small booking application. Each flaw breaks one rule.
+const ui={processes:['XABC.WFs\\XABC.Approve'],start:{form:'XABC.Home'},choices:{'Check A':{day:'1 Mar'},'Check B':{day:'2 Mar'},'Check C':{day:'3 Mar'}},
+ book:{form:'XABC.New',steps:[{fill:'ddlCourse',with:'{course}'},{fill:'ddlDay',with:'{day}'},{fill:'txtNote',with:'{note}'},{attendees:true},{click:'btnSend'}]},
+ attendee:{list:'XABC.People',columns:{Name:'{person}'}},cancel:{form:'XABC.Mine',steps:[{select:'{reference}',in:'XABC.Mine'},{click:'btnCancel'}]},
+ inbox:{form:'XABC.Tasks'},decide:{form:'XABC.Decide',approve:'btnApprove',decline:'btnDecline'},
+ records:{object:'XABC_Booking',key:'Id',status:'Status',confirmed:'Confirmed',waiting:'Waiting',declined:'Declined'}};
+const separate=flaw==='separate';if(separate)ui.waitingList={object:'XABC_Queue',key:'Id',status:'State',waiting:'Queued'};
+let next=1;const places={'Check A':10,'Check B':3,'Check C':2},rows=[{key:'0',status:'Confirmed',who:[],course:'Old'}],queue=[],tasks=[];
+const used=c=>rows.filter(r=>r.course===c&&['Confirmed','Pending'].includes(r.status)).reduce((s,r)=>s+r.who.length,0);
+const ask=r=>{r.status='Pending';tasks.push({instance:next++,task:'Manager',user:'KC:boss',process:ui.processes[0],folio:flaw==='unclear'?'same':'F'+next,r})};
+const wait1=r=>{r.status=separate?'On hold':'Waiting';if(separate)queue.push({key:'q'+r.key,status:'Queued',r})};
+if(['leftover','unclear'].includes(flaw))ask(rows[0]);
 const page=()=>{
- const f={},lines=[];let c=null,shown=null;
- return {t:{isClosed:()=>false},tab:async()=>{},close:async()=>{},shot:async()=>{},attach:async()=>{},
-  fill:async(k,v)=>{f[k]=v},visible:async n=>n!=='btnSubmit'||!shown||flaw==='restart',enabled:async()=>true,
-  read:async()=>shown?shown.title:'',
-  list:()=>{let row={};return {add:async()=>{row={}},set:async(k,v)=>{row[k]=v},attach:async(k,x)=>{row.file=x.name},accept:async()=>{lines.push(row);return true}}},
-  select:async(v,t)=>{shown=claims.find(x=>x.title===t)},
+ const f={},who=[];let pick=null;
+ return {t:{isClosed:()=>false},tab:async()=>{},close:async()=>{},shot:async()=>{},visible:async()=>true,enabled:async()=>true,read:async()=>'',
+  fill:async(k,v)=>{if(v.includes('{'))throw Error('Unfilled word '+v);f[k]=v},
+  list:()=>{let row;return {add:async()=>{row={}},set:async(k,v)=>{row[k]=v},accept:async()=>{who.push(row.Name);return true}}},
+  select:async(v,t)=>{pick=rows.find(r=>r.key===t)},
   click:async n=>{
-   if(n!=='btnSubmit')return '';
-   if(shown){launch(shown);return ''}
-   if(!lines.length&&flaw!=='empty')return 'Add a line.';
-   c={title:f.txtTitle,lines};rows.push(c);claims.push(c);launch(c);return ''}};
-};
-const peer={open:async()=>page(),task:async(p,{form,text})=>{
- const role=form.split('.')[1],found=tasks.filter(t=>t.task===role&&(!text||folio(t)===text)),i=tasks.indexOf(found[0]);if(i<0)return null;
- if(found.length>1)throw Error('Expected one matching task');if(found[0].c===old)throw Error('Touched a task the build left open');
- const t=tasks[i],c=t.c;
- return {...page(),read:async()=>flaw==='blind'?c.title:c.lines.map(l=>l.Item+' '+l.Amount+' '+l.file).join('\n'),
-  click:async n=>{
-   tasks.splice(i,1);
-   if(n==='btnDecline'&&flaw!=='decline'){c.status='Declined';return ''}
-   const sum=c.lines.reduce((s,l)=>s+Number(l.Amount),0);
-   if(role==='Manager'&&(flaw==='above'?sum>500:sum>=500))tasks.push({instance:t.instance,task:'Finance',c});
-   else c.status='Approved';
+   if(n==='btnSend'){
+    if(!who.length&&flaw!=='empty')return 'Add an attendee.';
+    const r={key:String(next++),course:f.ddlCourse,who};rows.push(r);
+    const free=places[r.course]-used(r.course);
+    if(flaw!=='overbook'&&(flaw==='edge'?who.length>=free:who.length>free))wait1(r);else ask(r);
+    return '';
+   }
+   if(flaw==='stuck')return '';
+   pick.status='Cancelled';
+   if(flaw!=='forget'){const w=rows.find(r=>['Waiting','On hold'].includes(r.status)&&r.course===pick.course);if(w){ask(w);const q=queue.findIndex(x=>x.r===w);if(q>=0)queue.splice(q,1)}}
    return ''}};
+};
+const peer={open:async()=>page(),task:async(p,{text})=>{
+ const found=tasks.filter(t=>!text||t.folio===text);if(!found.length)return null;if(found.length>1)throw Error('Expected one matching task');
+ const t=found[0];if(t.r===rows[0])throw Error('Touched a task the build left open');
+ return {...page(),read:async()=>t.r.course+' '+(flaw==='blind'?t.r.who.slice(0,1):t.r.who).join(' '),
+  click:async n=>{tasks.splice(tasks.indexOf(t),1);t.r.status=n==='btnApprove'||flaw==='decline'?'Confirmed':'Declined';return ''}};
 }};
-const state=async()=>JSON.parse(JSON.stringify({rows:rows.map(r=>({title:r.title,status:r.status})),tasks:tasks.map(t=>({instance:t.instance,task:t.task,folio:folio(t)}))}));
-scenario({owner:{open:async()=>page()},peer,state,ui,stamp:'101112',shot:async()=>{},quiet:20,patience:20}).then(r=>
+const state=async()=>JSON.parse(JSON.stringify({rows:rows.map(r=>({key:r.key,status:r.status})),waiting:queue.map(q=>({key:q.key,status:q.status})),
+ tasks:tasks.map(({r,...t})=>t)}));
+scenario({owner:{open:async()=>page()},peer,state,ui,stamp:'101112',shot:async()=>{},people:{peer:'KC:boss'},quiet:20,patience:20}).then(r=>
  console.log(JSON.stringify(Object.fromEntries(Object.entries(r).map(([k,v])=>[k,v.result])))));
 """
 
@@ -125,7 +128,7 @@ class LiveBuild(unittest.TestCase):
     def test_notes_are_complete_and_stay_out_of_the_request(self):
         text = live.notes("lab", dict(owner="KC:one", peer="KC:two"))
         self.assertNotIn("{", text)
-        for value in ("`lab`", "KC:one", "KC:two", "locators.json"):
+        for value in ("`lab`", "KC:one", "KC:two"):
             self.assertIn(value, text)
 
     def test_permissions_refuse_other_folders_and_questions(self):
@@ -182,11 +185,11 @@ class LiveBuild(unittest.TestCase):
         def shown(at):
             return json.dumps(dict(SolutionCodes=[dict(Code="LAB", RegisteredUtc=at)]))
         with patch.object(live, "k2env", return_value=shown("2026-01-01T10:05:00.6523141Z")):
-            live.wrong_code(run, "LAB", dict(process="LAB.WFs"))
+            live.wrong_code(run, "LAB", dict(processes=["LAB.WFs"]))
             with self.assertRaises(ValueError):
-                live.wrong_code(run, "LAB", dict(process="OLD.WFs"))
+                live.wrong_code(run, "LAB", dict(processes=["OLD.WFs"]))
         with patch.object(live, "k2env", return_value=shown("2025-12-01T10:05:00.6523141Z")), self.assertRaises(ValueError):
-            live.wrong_code(run, "LAB", dict(process="LAB.WFs"))
+            live.wrong_code(run, "LAB", dict(processes=["LAB.WFs"]))
 
     def test_look_names_parts_left_at_the_default(self):
         page = dict(form="LAB.Home", parts=dict(page=True, buttons=False), errors=1, firstError="x is undefined")
@@ -199,16 +202,38 @@ class LiveBuild(unittest.TestCase):
             result = subprocess.run(["node", "-e", FAKE, str(live.LIVE/"checks.cjs"), flaw], capture_output=True, text=True, timeout=60)
             self.assertEqual(result.returncode, 0, result.stderr)
             return {k for k, v in json.loads(result.stdout).items() if v != "pass"}
-        expected = dict(none=set(), leftover=set(), above={"exact", "finance"}, blind={"lines", "receipt"}, empty={"empty"},
-                        restart={"locked"}, decline={"decline"})
-        with ThreadPoolExecutor(len(expected)) as pool:
+        expected = dict(none=set(), leftover=set(), separate=set(), blind={"attendees"}, empty={"empty"}, edge={"exact"}, decline={"decline"},
+                        overbook={"full", "cancel", "offer"}, stuck={"cancel", "offer"}, forget={"offer"}, unclear={"approve"})
+        with ThreadPoolExecutor(4) as pool:
             found = dict(zip(expected, pool.map(outcome, expected)))
-        self.assertIn("onlyManager", outcome("unclear"))
-        for flaw in ("none", "leftover", "above", "blind", "empty"):
-            self.assertEqual(found[flaw], expected[flaw], flaw)
-        # These two leave a task open, so later paths can also stop.
-        for flaw in ("restart", "decline"):
-            self.assertLessEqual(expected[flaw], found[flaw], flaw)
+        for flaw in expected:
+            if flaw == "unclear":
+                self.assertLessEqual(expected[flaw], found[flaw])
+            else:
+                self.assertEqual(found[flaw], expected[flaw], flaw)
+
+    def test_test_details_stay_out_of_the_build(self):
+        build = live.prompt("XQRS")+live.notes("lab", dict(owner="KC:one", peer="KC:two"))
+        for word in ("locators", "Check A", "tab", "txt", "btn"):
+            self.assertNotIn(word, build.replace("tables", ""))
+        for name in live.LIVE.glob("*.md"):
+            self.assertIn(name.name, ("Prompt.md", "Agents.md", "Handoff.md"))
+
+    def test_the_session_is_found_for_both_clients(self):
+        self.assertEqual(live.session_of(['{"sessionID":"ses_1"}', "cut", '{"sessionID":"ses_1"}']), "ses_1")
+        self.assertEqual(live.session_of(['{"session_id":"a-1"}']), "a-1")
+        with self.assertRaises(ValueError):
+            live.session_of([])
+
+    def test_overlap_names_the_most_similar_manifest(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as temp:
+            work, skills = Path(temp)/"work", Path(temp)/"skills"
+            for path, names in ((work/"data.json", ["Title", "Seats", "Status"]), (skills/"a/data.json", ["Title", "Status"]), (skills/"b/data.json", ["Title"]),
+                                (work/".claude/skills/data.json", ["X"]*9)):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(json.dumps(dict(smartObjects=[dict(properties=[dict(name=n, type="Text") for n in names])])), encoding="utf-8")
+            self.assertEqual(live.overlap(work, skills), dict(objects=1, fields=3, shared=2, example="a/data.json"))
 
 
 if __name__ == "__main__":

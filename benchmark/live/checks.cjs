@@ -4,158 +4,156 @@ const fs=require('node:fs'),path=require('node:path'),{execFileSync}=require('no
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const fold=s=>String(s).normalize('NFKC').replace(/\s+/g,' ').toLowerCase();
 const NAMES={
- demo:'Demo claims exist before testing',
- home:'The start page opens for the claimant',
- below:'A claim below 500 reaches the manager',
- lines:'The manager sees the expense lines',
- receipt:'The manager sees the receipt',
- onlyManager:'Below 500, the manager alone completes it',
- locked:'An approved claim cannot be submitted again',
- exact:'A claim of exactly 500 also reaches Finance',
- finance:'Finance can complete the claim',
- decline:'A declined claim stops',
- empty:'A claim with no lines is refused'};
-const LINE={date:'2026-12-15',category:'',item:'Rail fare'};
+ demo:'Demo bookings exist before testing',
+ home:'The start page opens for the person who books',
+ book:'A booking with two attendees reaches the manager',
+ attendees:'The manager sees every attendee',
+ course:'The manager sees which course it is',
+ approve:'An approved booking is confirmed',
+ decline:'A declined booking is not confirmed',
+ empty:'A booking without attendees is refused',
+ exact:'A booking that exactly fills a date is confirmed',
+ full:'A booking that does not fit joins the waiting list',
+ cancel:'A confirmed booking can be cancelled',
+ offer:'The freed places are offered to the waiting booking'};
+const PEOPLE=['Asha Lindqvist','Tomas Okafor'];
 
-async function scenario({owner,peer,state:server,ui,stamp,shot,quiet=9000,patience=30000}){
+async function scenario({owner,peer,state:server,ui,stamp,shot,people={},quiet=12000,patience=30000}){
  const results={};
  // Tasks the build left open stay untouched. Only tasks started here count.
- let left=null;
+ let left=null,count=0;
  const state=async()=>{const s=await server();return left?{...s,tasks:s.tasks.filter(t=>!left.has(t.instance))}:s};
  const done=(key,ok,detail='')=>{results[key]={name:NAMES[key],result:ok?'pass':'fail',detail}};
  const swap=(v,x)=>String(v).replace(/\{(\w+)\}/g,(m,k)=>k in x?x[k]:m);
- const status=(s,title)=>s.rows.filter(r=>r.title===title).map(r=>r.status);
- const file={name:'receipt-'+stamp+'.png',mimeType:'image/png',
-  buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGOQj19BEmIY1TCqYfhqAADEXyYQTnVA6wAAAABJRU5ErkJggg==','base64')};
+ const same=(a,b)=>fold(a??'')===fold(b??'');
  const go=async(user,where)=>{const p=await user.open(where.form);if(where.tab)await p.tab(where.tab);return p};
- const addLine=async(p,x)=>{
-  const l=ui.lines;
-  // Some builds name the list's own Add button here. Its columns are not controls, so the list steps apply.
-  if(l.add&&await p.visible(Object.keys(l.values)[0])){
-   for(const [k,v] of Object.entries(l.values))await p.fill(k,swap(v,x));
-   if(l.receipt)await p.attach(l.receipt,file);
-   const said=await p.click(l.add);if(said)throw Error('Adding a line showed: '+said);
+ const enter=async(p,x)=>{
+  const l=ui.attendee;
+  if(l.controls){
+   for(const [k,v] of Object.entries(l.controls))await p.fill(k,swap(v,x));
+   const said=await p.click(l.add);if(said)throw Error('Adding an attendee showed: '+said);
    return;
   }
-  const list=p.list(l.view);
-  await list.add();
-  for(const [k,v] of Object.entries(l.values))await list.set(k,swap(v,x));
-  if(l.receipt)await list.attach(l.receipt,file);
-  if(!await list.accept())throw Error('The list refused a complete line.');
+  const list=p.list(l.list);await list.add();
+  for(const [k,v] of Object.entries(l.columns))await list.set(k,swap(v,x));
+  if(!await list.accept())throw Error('The list refused a complete attendee.');
  };
- // Runs the claimant's steps once. A message is returned, never retried.
- const claim=async(title,amounts)=>{
-  const p=await go(owner,ui.entry);let said='';
+ // Runs the person's steps once. A message is returned, never retried.
+ const steps=async(where,x,attendees,name)=>{
+  const p=await go(owner,where);let said='';
   try{
-   for(const step of ui.entry.order){
-    if(step==='header'){for(const [k,v] of Object.entries(ui.entry.header))await p.fill(k,swap(v,{title}))}
-    else if(step==='lines'){for(const [i,amount] of amounts.entries())await addLine(p,{...LINE,title,amount,item:LINE.item+' '+(i+1)})}
-    else{
-     if(!await p.visible(step)){said='Button not available: '+step;break}
-     said=await p.click(step);
-     if(said&&amounts.length===0)break;
+   for(const step of where.steps){
+    if(step.tab)await p.tab(swap(step.tab,x));
+    else if(step.select)await p.select(step.in,swap(step.select,x));
+    else if(step.fill)await p.fill(step.fill,swap(step.with,x));
+    else if(step.attendees){for(const [i,person] of attendees.entries())await enter(p,{person,number:i+1,email:person.toLowerCase().replace(' ','.')+'@example.test'})}
+    else if(step.click){
+     if(!await p.visible(step.click)){said='Button not available: '+step.click;break}
+     if(await p.enabled(step.click)===false){said='Button disabled: '+step.click;break}
+     said=await p.click(step.click);if(said&&!attendees?.length)break;
     }
    }
-   await shot(p,'claim-'+title.split(' ')[0].toLowerCase());
+   await shot(p,name);
    return said;
   }finally{await p.close()}
  };
- const newTasks=async(before,ms)=>{
-  const known=new Set(before.tasks.map(t=>t.instance+'|'+t.task)),end=Date.now()+ms;
-  for(;;){
-   const now=await state(),fresh=now.tasks.filter(t=>!known.has(t.instance+'|'+t.task));
-   if(fresh.length||Date.now()>end)return {now,fresh};
-   await wait(1500);
-  }
+ const until=async(test,ms)=>{const end=Date.now()+ms;for(;;){const s=await state(),hit=test(s);if(hit||Date.now()>end)return {s,hit};await wait(1500)}};
+ const fresh=(s,before)=>{const known=new Set(before.tasks.map(t=>t.instance+'|'+t.task));return s.tasks.filter(t=>!known.has(t.instance+'|'+t.task))};
+ const added=(s,before,list='rows')=>{const known=new Set((before[list]||[]).map(r=>r.key));return (s[list]||[]).filter(r=>!known.has(r.key))};
+ const status=(s,key)=>s.rows.find(r=>r.key===key)?.status??'';
+ const waits=(s,made)=>made.waiting!==undefined?(s.waiting||[]).some(r=>r.key===made.waiting&&same(r.status,ui.waitingList.waiting))
+  :same(status(s,made.key),ui.records.waiting);
+ // Sends one booking and names the record, the waiting entry and the task it created.
+ const book=async(course,attendees,name)=>{
+  const before=await state(),note='Check '+stamp+'-'+(++count);
+  const said=await steps(ui.book,{...ui.choices?.[course],course,note},attendees,name);
+  const settled=s=>fresh(s,before).length||added(s,before).some(r=>same(r.status,ui.records.waiting))||added(s,before,'waiting').length;
+  const {s}=await until(settled,attendees.length?patience:quiet);
+  const rows=added(s,before),queue=added(s,before,'waiting');
+  return {before,said,s,note,tasks:fresh(s,before),rows,key:rows[0]?.key,...(queue.length?{waiting:queue[0].key}:{})};
  };
- // The approver opens the one task that belongs to this claim.
- const task=async(role,mine)=>{
-  let text;
-  if(left.size){
-   text=mine.length===1&&mine[0].folio;
-   if(!text||(await server()).tasks.some(t=>left.has(t.instance)&&t.folio===text))throw Error('The worklist cannot tell this claim from tasks the build left open.');
-  }
-  const p=await go(peer,ui.inbox);
-  const t=await peer.task(p,{process:ui.process.split('\\').pop(),text,form:ui[role].form,wait:patience});
-  return {p,t};
- };
- const decide=async(role,action,look)=>{
-  const before=await state(),{p,t}=await task(role,before.tasks);
+ const decide=async(t,action,look)=>{
+  const all=(await server()).tasks,text=all.filter(x=>x.folio===t.folio).length===1&&t.folio||undefined;
+  if(!text&&all.length>1)throw Error('The task list cannot tell this booking from other open tasks.');
+  const p=await go(peer,ui.inbox);let d;
   try{
-   if(!t)throw Error('No '+role+' task in the worklist.');
-   if(look)await look(t);
-   const said=await t.click(ui[role][action]);
-   if(!t.t.isClosed())await shot(t,role+'-'+action);
-   return {before,said};
-  }finally{if(t)await t.close();await p.close()}
- };
- const settled=async(title,want)=>{
-  const end=Date.now()+quiet;let s;
-  do{s=await state();if(status(s,title).includes(want)&&!s.tasks.length)return s;await wait(1200)}while(Date.now()<end);
-  return s;
+   d=await peer.task(p,{process:t.process.split('\\').pop(),text,form:ui.decide.form,wait:patience});
+   if(!d)throw Error('The task is not in the manager\'s list.');
+   if(look)await look(d);
+   const said=await d.click(ui.decide[action]);
+   if(!d.t.isClosed())await shot(d,'manager-'+action+'-'+count);
+   return said;
+  }finally{if(d)await d.close();await p.close()}
  };
  // One failed step stops its own path only. Later checks on that path stay "not run".
  const pathOf=async(key,fn)=>{
   try{await fn()}catch(e){if(!results[key])done(key,false,(e.message||'failed').split('\n')[0].slice(0,220))}
  };
+ const need=b=>{if(b.tasks.length!==1)throw Error(b.said||b.tasks.length+' manager task(s), status '+status(b.s,b.key));return b.tasks[0]};
+ const confirm=async(b,key)=>{
+  await decide(need(b),'approve');
+  const {s,hit}=await until(s=>same(status(s,b.key),ui.records.confirmed),patience);
+  done(key,Boolean(hit),'status '+status(s,b.key));return Boolean(hit);
+ };
  const start=await state();left=new Set(start.tasks.map(t=>t.instance));
  done('demo',start.rows.length>0,start.rows.length+' rows');
- await pathOf('home',async()=>{const p=await go(owner,ui.entry);await p.read();await shot(p,'home');await p.close();done('home',true)});
+ await pathOf('home',async()=>{const p=await go(owner,ui.start);await p.read();await shot(p,'home');await p.close();done('home',true)});
  if(results.home.result==='pass'){
-  const A='Below '+stamp,B='Exact '+stamp,C='Declined '+stamp,D='Empty '+stamp;
-  let approved=false;
-  await pathOf('below',async()=>{
-   const before=await state(),said=await claim(A,['499.99']),{fresh}=await newTasks(before,patience);
-   done('below',fresh.length===1,said||fresh.length+' task(s)');
-   if(fresh.length!==1)return;
-   await pathOf('onlyManager',async()=>{
-    await decide('manager','approve',async t=>{
-     let text=fold(await t.read());
-     done('lines',text.includes(fold(LINE.item+' 1'))&&text.includes('499.99'));
-     if(!text.includes(fold(file.name))&&ui.manager.lines&&text.includes(fold(LINE.item+' 1'))){
-      await t.select(ui.manager.lines,LINE.item+' 1').catch(()=>{});text=fold(await t.read());
-     }
-     done('receipt',text.includes(fold(file.name)));
+  await pathOf('book',async()=>{
+   const b=await book('Check A',PEOPLE,'booking');
+   done('book',b.tasks.length===1&&b.rows.length===1,b.said||b.tasks.length+' task(s), '+b.rows.length+' record(s)');
+   if(b.tasks.length!==1)return;
+   await pathOf('approve',async()=>{
+    await decide(b.tasks[0],'approve',async t=>{
+     const text=fold(await t.read()),seen=PEOPLE.filter(n=>text.includes(fold(n))||n.split(' ').every(w=>text.includes(fold(w))));
+     done('attendees',seen.length===PEOPLE.length,seen.length+' of '+PEOPLE.length);
+     done('course',text.includes('check a'));
      await shot(t,'manager-task');
     });
-    const end=await settled(A,ui.data.approved);
-    approved=!end.tasks.length&&status(end,A).includes(ui.data.approved);
-    done('onlyManager',approved,'status '+status(end,A).join()+', open tasks '+end.tasks.length);
-   });
-   if(approved)await pathOf('locked',async()=>{
-    const before=await state(),p=await go(owner,ui.reopen),submit=ui.entry.order.at(-1);
-    try{
-     await p.select(ui.reopen.view,A);
-     if(ui.reopen.tab!==ui.entry.tab&&ui.reopen.form===ui.entry.form&&!await p.visible(submit)&&ui.entry.tab)await p.tab(ui.entry.tab);
-     const holds=fold(await p.read()).includes(fold(A));
-     if(holds&&await p.visible(submit)&&await p.enabled(submit))await p.click(submit);
-     await shot(p,'reopened');
-    }finally{await p.close()}
-    const {now,fresh}=await newTasks(before,quiet);
-    done('locked',!fresh.length&&status(now,A).includes(ui.data.approved),fresh.length?'a new task started':'status '+status(now,A).join());
+    const {s,hit}=await until(s=>same(status(s,b.key),ui.records.confirmed),patience);
+    done('approve',Boolean(hit),'status '+status(s,b.key));
    });
   });
-  const clear=async()=>!(await state()).tasks.length;
-  if(await clear())await pathOf('exact',async()=>{
-   const before=await state(),said=await claim(B,['200.00','300.00']),{fresh}=await newTasks(before,patience);
-   if(fresh.length!==1)throw Error(said||'no manager task');
-   const {before:mid}=await decide('manager','approve'),next=await newTasks(mid,patience);
-   done('exact',next.fresh.length===1,next.fresh.length+' further task(s)');
-   if(next.fresh.length===1)await pathOf('finance',async()=>{
-    await decide('finance','approve');const end=await settled(B,ui.data.approved);
-    done('finance',!end.tasks.length&&status(end,B).includes(ui.data.approved),'status '+status(end,B).join());
+  await pathOf('decline',async()=>{
+   const b=await book('Check A',PEOPLE,'booking-declined');
+   await decide(need(b),'decline');
+   const {s,hit}=await until(s=>same(status(s,b.key),ui.records.declined),patience);
+   done('decline',Boolean(hit),'status '+status(s,b.key));
+  });
+  await pathOf('empty',async()=>{
+   const b=await book('Check A',[],'booking-empty');
+   done('empty',!b.tasks.length&&!b.rows.some(r=>same(r.status,ui.records.confirmed)||same(r.status,ui.records.waiting)),b.tasks.length?'a task started':b.said||'no task');
+  });
+  await pathOf('exact',async()=>{await confirm(await book('Check C',PEOPLE,'booking-exact'),'exact')});
+  await pathOf('full',async()=>{
+   const first=await book('Check B',PEOPLE,'booking-first');
+   await decide(need(first),'approve');
+   if(!(await until(s=>same(status(s,first.key),ui.records.confirmed),patience)).hit)throw Error('The first booking was not confirmed.');
+   const second=await book('Check B',[...PEOPLE].reverse(),'booking-waiting');
+   // Some designs ask the manager first and check the places afterwards.
+   if(second.tasks.length===1&&!waits(second.s,second)){
+    await decide(second.tasks[0],'approve');
+    const later=await until(s=>waits(s,second)||added(s,second.before,'waiting').length,patience);
+    const queue=added(later.s,second.before,'waiting');if(queue.length)second.waiting=queue[0].key;
+    second.s=later.s;
+   }
+   done('full',waits(second.s,second),second.said||'status '+status(second.s,second.key));
+   if(results.full.result!=='pass')return;
+   await pathOf('cancel',async()=>{
+    const before=await state(),said=await steps(ui.cancel,{...ui.choices?.['Check B'],course:'Check B',reference:first.key,note:first.note},null,'cancelled');
+    const gone=s=>!same(status(s,first.key),ui.records.confirmed);
+    let now=await until(s=>gone(s)||fresh(s,before).length,patience);
+    // A cancellation may need the manager as well.
+    if(!now.hit||!gone(now.s)){
+     const t=fresh(now.s,before);if(t.length!==1)throw Error(said||'The booking stayed confirmed.');
+     await decide(t[0],'approve');now=await until(gone,patience);
+    }
+    done('cancel',gone(now.s),'status '+status(now.s,first.key));
+    if(!gone(now.s))return;
+    const offered=await until(s=>!waits(s,second)||fresh(s,before).length,patience),t=fresh(offered.s,before);
+    done('offer',Boolean(offered.hit)&&!same(status(offered.s,second.key),ui.records.declined),
+     'status '+status(offered.s,second.key)+(t.length?', new task for '+(same(t[0].user,people.peer)?'the manager':'the person who booked'):''));
    });
-  });
-  if(await clear())await pathOf('decline',async()=>{
-   const before=await state(),said=await claim(C,['700.00']),{fresh}=await newTasks(before,patience);
-   if(fresh.length!==1)throw Error(said||'no manager task');
-   await decide('manager','decline');
-   const end=await settled(C,ui.data.declined);
-   done('decline',!end.tasks.length&&status(end,C).includes(ui.data.declined),'status '+status(end,C).join()+', open tasks '+end.tasks.length);
-  });
-  if(await clear())await pathOf('empty',async()=>{
-   const before=await state(),said=await claim(D,[]),{now,fresh}=await newTasks(before,quiet);
-   done('empty',!fresh.length&&!status(now,D).includes(ui.data.approved),fresh.length?'a task started for an empty claim':said||'no task');
   });
  }
  for(const [key,name] of Object.entries(NAMES))results[key]??={name,result:'not run',detail:'An earlier step did not finish.'};
@@ -201,7 +199,7 @@ async function main(){
  const [file]=process.argv.slice(2),run=JSON.parse(fs.readFileSync(file,'utf8'));
  const {connect}=require('../../skills/k2-smartforms/scripts/ProjectBrowser.cjs');
  const ui=JSON.parse(fs.readFileSync(run.locators,'utf8').replace(/^\uFEFF/,''));
- for(const f of [ui.entry,ui.reopen,ui.inbox,ui.manager,ui.finance])if(!f?.form?.startsWith(run.code+'.'))throw Error('A locator is outside this run.');
+ for(const f of [ui.start,ui.book,ui.cancel,ui.inbox,ui.decide])if(!f?.form?.startsWith(run.code+'.'))throw Error('A locator is outside this run.');
  const state=async()=>{
   const text=execFileSync('pwsh',['-NoProfile','-NonInteractive','-File',path.join(run.skills,'k2-builder/scripts/k2env.ps1'),'invoke','--name',run.environment,
    '--command',path.join(__dirname,'state.ps1'),run.connection,run.locators,run.skills,run.code],{encoding:'utf8',timeout:60000,windowsHide:true});
@@ -211,9 +209,9 @@ async function main(){
  try{
   const owner=await k2.as('owner'),peer=await k2.as('peer');
   const shot=(p,name)=>p.shot(path.join(run.out,name+'.png')).catch(()=>{});
-  const results=await scenario({owner,peer,state,ui,stamp:run.stamp,shot});
+  const results=await scenario({owner,peer,state,ui,stamp:run.stamp,shot,people:run.people});
   fs.writeFileSync(path.join(run.out,'checks.json'),JSON.stringify(results,null,1));
-  const forms=[[owner,ui.entry.form],[peer,ui.inbox.form]].filter(([,f],i,all)=>all.findIndex(x=>x[1]===f)===i);
+  const forms=[[owner,ui.start.form],[owner,ui.book.form],[peer,ui.inbox.form],[peer,ui.decide.form]].filter(([,f],i,all)=>all.findIndex(x=>x[1]===f)===i);
   const pages=await Promise.all(forms.map(async([who,form],i)=>{
    const p=await who.open(form).catch(()=>null);
    if(!p)return {form,problem:'Did not open for this person.'};

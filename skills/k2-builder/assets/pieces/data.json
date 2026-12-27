@@ -1,0 +1,87 @@
+{
+ "schemaVersion": 1,
+ "name": "LAB.Jobs",
+ "application": {
+  "rootCategoryPath": "K2 Skills\\LAB.Jobs"
+ },
+ "dataAccessManifest": "k2-data-access.json",
+ "k2": {
+  "host": "localhost",
+  "port": 5555,
+  "integrated": true,
+  "securityLabel": "K2"
+ },
+ "deployment": {
+  "updateExisting": false
+ },
+ "smartObjects": [
+  {
+   "systemName": "LAB_Job",
+   "displayName": "LAB.Job",
+   "properties": [
+    {
+     "name": "JobId",
+     "type": "AutoNumber",
+     "key": true
+    },
+    {
+     "name": "Title",
+     "type": "Text",
+     "required": true,
+     "maxLength": 120
+    },
+    {
+     "name": "Status",
+     "type": "Text",
+     "maxLength": 40
+    }
+   ]
+  },
+  {
+   "systemName": "LAB_Line",
+   "displayName": "LAB.Line",
+   "properties": [
+    {
+     "name": "LineId",
+     "type": "AutoNumber",
+     "key": true
+    },
+    {
+     "name": "JobId",
+     "type": "Number",
+     "required": true
+    },
+    {
+     "name": "Part",
+     "type": "Text",
+     "required": true,
+     "maxLength": 100
+    },
+    {
+     "name": "Document",
+     "type": "File"
+    }
+   ]
+  },
+  {
+   "systemName": "LAB_Policy",
+   "displayName": "LAB.Policy",
+   "properties": [
+    {
+     "name": "PolicyKey",
+     "type": "Text",
+     "key": true,
+     "maxLength": 40
+    },
+    {
+     "name": "PartLimit",
+     "type": "Number",
+     "required": true
+    }
+   ]
+  }
+ ],
+ "verification": {
+  "smokeTestLists": true
+ }
+}

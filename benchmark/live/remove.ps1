@@ -71,7 +71,7 @@ try{
   # k2wf removes the Designer draft and every runtime version. It only needs a valid manifest with this name.
   $folder=Join-Path ([IO.Path]::GetTempPath()) ('K2Remove-'+[guid]::NewGuid().ToString('N'));[void][IO.Directory]::CreateDirectory($folder)
   try{
-   $sample="$Skills/k2-builder/assets/examples/smartbox-approval"
+   $sample="$PSScriptRoot/sample"
    $parts=$w.name.Split('\')
    $spec=(Get-Content -LiteralPath "$sample/workflow.json" -Raw -Encoding UTF8).Replace('EQP',$Code)|ConvertFrom-Json
    $spec.name=$parts[1];$spec.workflow.name=$parts[1]

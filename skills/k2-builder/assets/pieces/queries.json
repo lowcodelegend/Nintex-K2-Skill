@@ -1,0 +1,38 @@
+{
+ "code": "LAB",
+ "queries": [
+  {
+   "name": "LAB_Drafts",
+   "source": "LAB_Job",
+   "parameters": {},
+   "where": "[Status]='Draft'",
+   "columns": {
+    "JobId": "[JobId]",
+    "Title": "[Title]"
+   }
+  },
+  {
+   "name": "LAB_Count",
+   "source": "LAB_Line",
+   "parameters": {
+    "ParentKey": "Number"
+   },
+   "where": "[JobId]=@ParentKey",
+   "columns": {
+    "Lines": "COUNT(*)",
+    "HasLines": "CASE WHEN COUNT(*)>0 THEN 'Yes' ELSE 'No' END"
+   }
+  },
+  {
+   "name": "LAB_Limit",
+   "source": "LAB_Policy",
+   "parameters": {
+    "Lines": "Number"
+   },
+   "where": "[PolicyKey]='Default'",
+   "columns": {
+    "OverLimit": "CASE WHEN @Lines>=[PartLimit] THEN 'Yes' ELSE 'No' END"
+   }
+  }
+ ]
+}

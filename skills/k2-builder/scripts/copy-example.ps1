@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('corporate-workflow', 'expense-claim', 'request-management', 'smartbox-request', 'smartbox-approval')]
+    [ValidateSet('corporate-workflow', 'expense-claim', 'request-management', 'smartbox-request')]
     [string]$Name,
 
     [Parameter(Mandatory = $true)]
@@ -132,7 +132,6 @@ if ($Name -like 'smartbox-*') {
 } else {
     $owners += 'k2-sql-smartobjects'
 }
-if ($Name -eq 'smartbox-approval') { $owners += 'k2-smartforms', 'k2-workflows' }
 $solutionManifestPath = Join-Path $destinationPath 'solution-manifest.json'
 if (Test-Path -LiteralPath $solutionManifestPath -PathType Leaf) {
     $solutionManifest = Get-Content -LiteralPath $solutionManifestPath -Raw | ConvertFrom-Json

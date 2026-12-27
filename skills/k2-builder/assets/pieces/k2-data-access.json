@@ -1,0 +1,140 @@
+{
+ "schemaVersion": 1,
+ "code": "LAB",
+ "singleClaimantPilot": true,
+ "roles": [
+  "Requesters",
+  "Deciders",
+  "Engine"
+ ],
+ "objects": [
+  {
+   "name": "LAB_Job",
+   "key": "JobId",
+   "store": "SmartBox",
+   "boundary": "SmartBoxMethods",
+   "scope": "all",
+   "operations": [
+    {
+     "method": "GetList",
+     "action": "read",
+     "allow": [
+      "Requesters",
+      "Deciders",
+      "Engine"
+     ]
+    },
+    {
+     "method": "Load",
+     "action": "read",
+     "allow": [
+      "Requesters",
+      "Deciders",
+      "Engine"
+     ]
+    },
+    {
+     "method": "Create",
+     "action": "create",
+     "allow": [
+      "Requesters"
+     ]
+    },
+    {
+     "method": "Save",
+     "action": "update",
+     "allow": [
+      "Requesters",
+      "Engine"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "LAB_Line",
+   "key": "LineId",
+   "store": "SmartBox",
+   "boundary": "SmartBoxMethods",
+   "scope": "all",
+   "operations": [
+    {
+     "method": "GetList",
+     "action": "read",
+     "allow": [
+      "Requesters",
+      "Deciders",
+      "Engine"
+     ]
+    },
+    {
+     "method": "Load",
+     "action": "read",
+     "allow": [
+      "Requesters",
+      "Deciders",
+      "Engine"
+     ]
+    },
+    {
+     "method": "Create",
+     "action": "create",
+     "allow": [
+      "Requesters"
+     ]
+    },
+    {
+     "method": "Save",
+     "action": "update",
+     "allow": [
+      "Requesters"
+     ]
+    },
+    {
+     "method": "Delete",
+     "action": "delete",
+     "allow": [
+      "Requesters"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "LAB_Policy",
+   "key": "PolicyKey",
+   "store": "SmartBox",
+   "boundary": "SmartBoxMethods",
+   "scope": "all",
+   "operations": [
+    {
+     "method": "GetList",
+     "action": "read",
+     "allow": [
+      "Requesters",
+      "Deciders",
+      "Engine"
+     ]
+    }
+   ]
+  }
+ ],
+ "reports": [
+  {
+   "name": "LAB_Drafts",
+   "source": "LAB_Job",
+   "method": "List",
+   "sourceMethod": "GetList"
+  },
+  {
+   "name": "LAB_Count",
+   "source": "LAB_Line",
+   "method": "List",
+   "sourceMethod": "GetList"
+  },
+  {
+   "name": "LAB_Limit",
+   "source": "LAB_Policy",
+   "method": "List",
+   "sourceMethod": "GetList"
+  }
+ ]
+}

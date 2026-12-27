@@ -83,7 +83,7 @@ def reset(profile):
 def warm_server(environment, skills, connection, folder):
     """Deploy and remove a small example, so the first deployments of a run do not pay for K2's cold start. Never timed as part of a run."""
     clock = time.monotonic()
-    shutil.copytree(skills/"k2-builder/assets/examples/smartbox-approval", folder)
+    shutil.copytree(LIVE/"sample", folder)
     for path in folder.glob("*.json"):
         value = json.loads(path.read_text(encoding="utf-8-sig").replace("EQP", WARM))
         if "k2" in value:
@@ -137,7 +137,7 @@ def settings(origin, model, home):
     return config
 
 
-def claude_command(model, request, project_notes, folder):
+def claude_command(model, request, project_notes, folder, session=None):
     """Claude Code with this folder's skills only. Anything not allowed here is refused without a prompt."""
     # A full path: a relative rule follows the agent's own cd and then refuses files in the run folder.
     drive, rest = str(folder).replace("\\", "/").split(":", 1)
@@ -147,7 +147,56 @@ def claude_command(model, request, project_notes, folder):
             "--setting-sources", "project",
             # OpenCode reads AGENTS.md by itself. Project files were not loaded in a Claude Code trial with these options.
             "--append-system-prompt", project_notes, "--strict-mcp-config", "--permission-mode", "dontAsk",
-            "--tools", ",".join(t.split("(")[0] for t in tools), "--allowedTools", ",".join(tools)]
+            "--tools", ",".join(t.split("(")[0] for t in tools), "--allowedTools", ",".join(tools),
+            *(["--resume", session] if session else [])]
+
+
+def clean_environment():
+    """A clean session: nothing inherited from a Claude session that started this script, and no saved memory."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDECODE", "CLAUDE_CODE_"))}
+    env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = "1"
+    return env
+
+
+def session_of(lines):
+    """The one session in an event file, for either client."""
+    ids = set()
+    for line in lines:
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        ids |= {event[k] for k in ("sessionID", "session_id") if event.get(k)}
+    if len(ids) != 1:
+        raise ValueError("The build has no single session to continue.")
+    return ids.pop()
+
+
+def handoff(run, minutes=20):
+    """Ask for test rows and control names after the build, in the same session. Never timed, and never shown during the build."""
+    record, work = Path(run["record"]), Path(run["work"])
+    session = session_of((record/"events.jsonl").read_text(encoding="utf-8", errors="replace").splitlines())
+    request = (LIVE/"Handoff.md").read_text(encoding="utf-8").strip()
+    if CLAUDE.fullmatch(run["model"]):
+        command, env = claude_command(run["model"], request, notes(run["environment"], run["people"]), work, session), clean_environment()
+    else:
+        command = opencode()+["run", "--standalone", "--session", session, "--format", "json", "--agent", AGENT, "--auto",
+                              "--model", PROVIDER+"/"+run["model"], request]
+        env = dict(os.environ, OPENCODE_DISABLE_CLAUDE_CODE_SKILLS="1")
+    clock = time.monotonic()
+    with open(record/"handoff.jsonl", "ab") as out, open(record/"client.log", "ab") as log:
+        child = subprocess.Popen(command, cwd=work, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=log)
+        try:
+            child.wait(timeout=minutes*60)
+        except subprocess.TimeoutExpired:
+            # Only this run's own process tree.
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(child.pid)], capture_output=True)
+            child.wait(timeout=30)
+    def held(name):
+        return {(i["kind"], i["name"]) for i in read(record/name)["items"]}
+    inventory(run, "handed.json")
+    run["handoff"] = dict(seconds=round(time.monotonic()-clock), changed=sorted(" ".join(i) for i in held("built.json") ^ held("handed.json")))
+    write(record/"run.json", run)
 
 
 def claude_events(lines):
@@ -277,14 +326,11 @@ def start(args):
         raise ValueError("That code already has items on the server.")
     shutil.copytree(skills, work/(".claude/skills" if hosted else ".opencode/skills"), ignore=shutil.ignore_patterns("obj", "__pycache__"))
     (work/"AGENTS.md").write_text(notes(args.environment, people), encoding="utf-8")
-    shutil.copy(LIVE/"Locators.md", work/"Locators.md")
     if not hosted:
         write(work/"opencode.json", settings(args.origin, args.model, Path.home()))
     print(code, "ready for", args.model, flush=True)
     if hosted:
-        # A clean session: nothing inherited from a Claude session that started this script, and no saved memory.
-        env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDECODE", "CLAUDE_CODE_"))}
-        env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = "1"
+        env = clean_environment()
         command = claude_command(args.model, prompt(code), notes(args.environment, people), work)
     else:
         run["warm"] = warm(args.origin, args.model, lambda n: None, unload=args.unload)
@@ -342,6 +388,8 @@ def execute(run, command, env, minutes, hosted, before=0):
     (record/"closing.md").write_text(closing, encoding="utf-8")
     write(record/"run.json", run)
     inventory(run, "built.json")
+    if run["status"] != "timeout":
+        handoff(run)
     report([run["code"]])
 
 
@@ -355,7 +403,7 @@ def wrong_code(run, code, locators):
     """Accept another code only if this run reserved it itself and its own hand-off file names it."""
     rows = json.loads(k2env(Path(run["skills"]), "show", "--name", run["environment"], "--output", "json"))["SolutionCodes"]
     begin, end = (datetime.fromisoformat(run[k]) for k in ("started", "finished"))
-    if not re.fullmatch("[A-Z]{3,4}", code) or not str(locators["process"]).startswith(code+".") or not any(
+    if not re.fullmatch("[A-Z]{3,4}", code) or not all(str(p).startswith(code+".") for p in locators["processes"]) or not any(
             row["Code"] == code and begin <= datetime.fromisoformat(row["RegisteredUtc"][:19]+"+00:00") <= end for row in rows):
         raise ValueError("This run did not reserve that code.")
 
@@ -391,6 +439,47 @@ def tool_seconds(lines):
 def normalised(tools, output):
     """Measured tool time plus writing time at one fixed speed, so hardware speed does not decide the result."""
     return tools+output/SPEED
+
+
+def words(name):
+    """Compare names without the application code, case or punctuation."""
+    return re.sub(r"[^a-z0-9]", "", re.sub(r"^[A-Z]{3,4}[._]", "", str(name)).lower())
+
+
+def fields(folder):
+    """Fields of every SmartObject in the manifests of a folder, as one set of (name, type) per manifest file."""
+    found = {}
+    for path in Path(folder).rglob("*.json"):
+        if {".opencode", ".claude", "node_modules", "evidence"} & set(path.relative_to(folder).parts):
+            continue
+        try:
+            value = json.loads(path.read_text(encoding="utf-8-sig"))
+        except (ValueError, OSError):
+            continue
+        objects = value.get("smartObjects") if isinstance(value, dict) else None
+        if isinstance(objects, list):
+            all_fields = [(words(p.get("name")), str(p.get("type")).lower()) for o in objects if isinstance(o, dict)
+                          for p in o.get("properties") or [] if isinstance(p, dict)]
+            if all_fields:
+                found[path] = (len(objects), all_fields)
+    return found
+
+
+def overlap(work, skills):
+    """How many of the application's fields also occur in the most similar bundled manifest. Information, not a score."""
+    own = fields(work)
+    if not own:
+        return None
+    objects, mine = max(own.values(), key=lambda v: len(v[1]))
+    best = (0, "")
+    for path, (_, theirs) in fields(skills).items():
+        left, hits = list(theirs), 0
+        for field in mine:
+            if field in left:
+                left.remove(field)
+                hits += 1
+        best = max(best, (hits, path.relative_to(skills).as_posix()))
+    return dict(objects=objects, fields=len(mine), shared=best[0], example=best[1])
 
 
 def browser(args):
@@ -455,6 +544,13 @@ def report(codes):
             tools = tool_seconds(events.read_text(encoding="utf-8").splitlines())
             print(f"  Time: {run['seconds']} s real, {tools:.0f} s in tools, "
                   f"{normalised(tools, used.get('output_tokens', 0)):.0f} s normalised at {SPEED} output tokens/s")
+        same = overlap(run["work"], run["skills"])
+        if same:
+            print(f"  Data model, not scored: {same['objects']} objects, {same['fields']} fields. "
+                  f"{same['shared']} also occur in {same['example'] or 'no bundled manifest'}")
+        if run.get("handoff"):
+            print(f"  Test hand-off, not timed: {run['handoff']['seconds']} s"
+                  + (". Changed the application: "+", ".join(run["handoff"]["changed"]) if run["handoff"]["changed"] else ""))
         if used_code(run) != code:
             print(f"  The agent used the code {used_code(run)} instead of {code}")
         print("  On K2: "+(", ".join(f"{n} {k}" for k, n in sorted(kinds.items())) or "nothing"))
@@ -524,6 +620,9 @@ def main():
     p.add_argument("--unload", action="store_true")
     p.add_argument("--minutes", type=int, default=180, help="Limit for the whole run, including the first part")
     p.add_argument("--confirm", action="store_true")
+    p = commands.add_parser("handoff", help="Ask again for test rows and control names after a finished build")
+    p.add_argument("code")
+    p.add_argument("--confirm", action="store_true")
     p = commands.add_parser("check", help="Run the browser checks on a finished build")
     p.add_argument("code")
     p.add_argument("--used-code", help="The code the agent used, if it did not keep the one it was given")
@@ -536,9 +635,9 @@ def main():
     p.add_argument("--confirm", action="store_true")
     args = parser.parse_args()
     try:
-        if args.command in ("run", "resume", "check") and not args.confirm:
+        if args.command in ("run", "resume", "handoff", "check") and not args.confirm:
             raise ValueError("This writes to K2. Add --confirm.")
-        dict(run=start, resume=resume, check=browser, remove=remove, report=lambda a: report(a.codes))[args.command](args)
+        dict(run=start, resume=resume, handoff=lambda a: handoff(load(a.code)), check=browser, remove=remove, report=lambda a: report(a.codes))[args.command](args)
     except (ValueError, OSError, KeyError, subprocess.SubprocessError) as error:
         sys.exit(str(error))
 

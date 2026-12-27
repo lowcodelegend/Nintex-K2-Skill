@@ -23,15 +23,18 @@ The observer uses `records.claim` or a separately mapped `records.draft` for edi
 The scored benchmark above gives an agent four guided tasks. The live-build test asks one unattended agent for a whole application, with the [short request](live/Prompt.md) a person would type. It measures whether the skills lead to a working, deployed result.
 
 - The request never mentions testing, accounts or known weak points. The runner replaces the code `AEXP` with one that names the model: `QWEA` is the first Qwen run, `SONB` the second Sonnet run.
-- [Project notes](live/Agents.md) supply the accounts and permission to deploy. [Locators](live/Locators.md) asks for a small file that names the controls. Every model gets the same text.
+- [Project notes](live/Agents.md) supply the accounts and permission to deploy. Every model gets the same text. It names no fields, pages or tabs.
+- After the build, with the clock stopped, a [hand-off request](live/Handoff.md) in the same session asks for three test courses and a file that names the controls. The agent never sees it while building. The report says how long it took and names any item it added or removed.
 - The agent works in its own folder with a private copy of the packaged skills. OpenCode refuses to open other folders with its file tools. A shell can still reach them, so the report names any other home folder that appeared in a command.
-- [Browser checks](live/checks.cjs) run afterwards with two accounts: below 500, exactly 500, a decline, a repeat submission, an empty claim, and whether approvers see lines and receipts. A step that could not run is reported as not run.
+- [Browser checks](live/checks.cjs) run afterwards with two accounts: several attendees in one booking, an approval, a decline, a booking without attendees, one that exactly fills a date, one that does not fit, and a cancellation that offers the places to the next booking. A step that could not run is reported as not run.
 - The report also lists script errors on the start page and the task list page, and which native parts (page, headers, fields, buttons and others) look different from the same page without the application's style files. This is information, not a score. Judge the design from the screenshots.
+- The report counts how many of the application's fields have the same name and type as in the most similar bundled manifest. A high share suggests that the agent copied an example instead of designing. Renamed fields are not counted. This is not a score.
 
 ```powershell
 $l = '.\benchmark\live_build.py'
 python -B $l run qwen/qwen4-35b-a3b --origin $origin --skills PACKAGED_SKILLS --accounts $actors --confirm
 python -B $l run claude-sonnet-5-6 --skills PACKAGED_SKILLS --accounts $actors --confirm
+python -B $l handoff CODE --confirm    # only to ask again; run does this by itself
 python -B $l check CODE --confirm      # add --saved only with permission for this run
 python -B $l report
 python -B $l remove CODE               # lists items; add --confirm to remove them

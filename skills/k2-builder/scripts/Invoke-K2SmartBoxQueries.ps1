@@ -10,6 +10,7 @@ if($PSVersionTable.PSEdition -eq 'Core'){
 }
 . "$PSScriptRoot/case-connection.ps1"
 $dir=Split-Path $path
+if(!(Test-Path -LiteralPath "$dir/trial.json")){throw "Add trial.json beside the data manifest. Copy assets/pieces/trial.json and set its code."}
 $trial=Get-Content -LiteralPath "$dir/trial.json" -Raw -Encoding UTF8|ConvertFrom-Json
 $authored=$trial.kind -ceq 'smartbox-project'
 if($authored){

@@ -4,7 +4,7 @@ This project-local log captures reusable evidence for improving the K2 skills th
 
 - Initialized: 2026-10-28
 - Last reviewed: 2026-12-27
-- Next learning ID: `K2L-0206`
+- Next learning ID: `K2L-0209`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -2187,26 +2187,29 @@ Implemented K2L-0191 through K2L-0200 after four live builds. Other open items w
 ### K2L-0202 - Give the example a proper page title and one button row
 
 - Owner: $k2-builder
-- Status: proposed
+- Status: superseded
 - Disposition: local-commit
 - Evidence: Three of four builds kept the example's layout. Its page title is plain text in a large empty card, "Start again" sits alone on a second row, and the approval pages have no sidebar or status colour.
 - Acceptance: The example has a clear page title and one button row, and its approval pages match the start page. The guide still leaves the design open.
+- Update 2026-12-27: K2L-0206 removed the complete example from the skill, so it no longer sets a layout.
 
 ### K2L-0203 - Document starting and testing a smartbox-flow on the server
 
 - Owner: $k2-workflows
-- Status: proposed
+- Status: implemented-locally
 - Disposition: local-commit
 - Evidence: All four builds logged part of this. `k2wf start --item` is refused and `--data LaunchRef=KEY` works. Tasks are named by EventName. The deployment account sees no role-assigned tasks and cannot act on them (error 24411).
 - Acceptance: `smartbox-flow.md` shows a start command that works and says that approval needs the assignee.
+- Update 2026-12-27: `smartbox-flow.md` now gives the start command and the assignee rule.
 
 ### K2L-0204 - Reject unknown keys in the workflow rights file
 
 - Owner: $k2-builder
-- Status: proposed
+- Status: implemented-locally
 - Disposition: local-commit
 - Evidence: One build wrote `view` instead of `viewParticipate` in `rights.json`. Start was granted and View Participate was silently left out.
 - Acceptance: `k2access.ps1` refuses an unknown key and names the accepted ones.
+- Update 2026-12-27: `k2access.ps1` refuses unknown keys before it connects. Covered by the offline test.
 
 ### K2L-0205 - Keep the application code the user gave
 
@@ -2223,3 +2226,34 @@ Reviewed K2L-0191 through K2L-0205 after four live builds. All four passed 11 of
 1. **Local commit for $k2-builder.** K2L-0202. Improve the example's title, buttons and approval pages.
 2. **Local commit for $k2-workflows.** K2L-0203. Document the server-side start and the assignee rule.
 3. **Local commit for $k2-builder.** K2L-0204. Refuse unknown rights keys.
+
+### K2L-0206 - Design the data before opening an example
+
+- Owner: $k2-builder
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: All four 1.18.1 expense builds had the example's three objects and the same 17 fields after renaming two of them. Three read the example's data within 45 seconds. The fourth wrote its own model first, then replaced it with the example's. Two kept the example's demo totals.
+- Acceptance: The guide asks what the business must record before any example is opened. The complete approval application is replaced by single-mechanic manifests with minimal neutral fields. On the next live builds, data models differ from each other and from bundled manifests, and quality does not drop.
+
+### K2L-0207 - Keep test details out of a build benchmark
+
+- Owner: $k2-builder
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: The live-build runner gave every model a filled-in sample file with tab, field and page names before the build. Two models used its three tabs exactly.
+- Acceptance: The request for control names is sent after the build ends. A unit test checks that build-time text contains none of it.
+
+### K2L-0208 - Say which marker file the query script needs
+
+- Owner: $k2-builder
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: `Invoke-K2SmartBoxQueries.ps1` failed with a bare path error when `trial.json` was missing. The guide never mentioned the file, because the old example contained it. Found by deploying the new pieces live.
+- Acceptance: The script names the missing file and the pieces include it. The pieces deploy live, start a workflow and create a task. Confirmed on 2026-12-27.
+
+## Review history - 2026-12-27 Release 1.18.2
+
+Implemented K2L-0201, K2L-0203, K2L-0204 and K2L-0206 through K2L-0208. Other open items were not rechecked.
+
+1. **Local commit for $k2-builder.** K2L-0206. Run the live builds on a different application. Accept when the data models are not renamed copies of a bundled manifest.
+2. **Local commit for $k2-smartforms.** K2L-0182. Give editable lists a usable phone layout.

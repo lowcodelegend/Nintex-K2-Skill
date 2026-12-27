@@ -2,25 +2,42 @@
 
 Use this route for a new application with native storage, a workflow and custom Forms.
 
-## Write files early
+## Design the data first
 
-Settle the design choices first. Then write two files before reading further guides:
+Do this before you open an example or an asset folder. Answer from the request and from what you know of this kind of work, in `PROGRESS.md`:
 
-- `PROGRESS.md`: code, decisions, files written, what is deployed and the next step. Update it after each step below. Trust it over memory after a long session or a context summary.
-- `data.json`: a draft data manifest. Validate it and correct it as you learn more.
+- Who uses it, and what does each person need to see to do their part or decide?
+- What does the business have to record about each thing, and what would someone ask about it months later?
+- What has many of something else? Which values come from a list that someone maintains?
+- What happens over time: who did what, when and why?
+- Which rules need a stored value to work, such as a limit, a count or a date?
 
-Read each specialist guide when its step starts. Work only from this project's files. Another application's folder is not evidence.
+Then write `data.json` from those answers and validate it. A short request leaves the fields to you. It does not ask for the fewest. Add a field only if a page, a rule or a report uses it. Name fields, statuses, pages and tabs in the words of this business. If the result has the same fields as an example, look at the answers again.
 
-## Start from the approval example
+Keep code, decisions, deployed items and the next step in `PROGRESS.md`. Trust it over memory after a long session or a context summary. Read each specialist guide when its step starts. Work only from this project's files. Another application's folder is not evidence.
 
-`scripts/copy-example.ps1 -Name smartbox-approval -Destination NEW_DIRECTORY` copies a complete equipment request application. Its Forms, queries, workflow, seed rows and Start right validate together. Change the code, names and fields. The example assumes integrated sign-in, so first set the `k2` block in every manifest from `k2env.ps1 show --name ENV --output json` (host, port, integrated, securityLabel, userName, passwordEnvironmentVariable). Keep these rules:
+## Use the pieces for K2 mechanics
 
-- The workflow loads the record and continues only from `Draft`. A repeat or late start ends without a task.
-- A Query counts priced lines before the first task. An empty request returns to Drafts with a note.
-- The limit is a row in the policy object, compared in a Query. A total equal to the limit goes to Finance.
-- Submit is available without saving a draft. Drafts and submitted requests are separate lists, so a submitted request opens read-only.
-- Approvers see the header, every line and the attached file.
-- Status text is written only by the workflow, apart from `Draft` on Create. After Submit, do not refresh the drafts list: K2 updates the status a moment later, so the submitted request would still show as a draft.
+Each file in `assets/pieces` is a small manifest that validates by itself. It shows how K2 does one thing, with as few fields as possible. It is not a design: take the rule structure and put your own data, pages and wording in it.
+
+| Need | Piece |
+|---|---|
+| Save and reopen a draft | `save-draft.json` |
+| Enter several child rows with a file, saved with their parent | `lines-with-file.json` |
+| Create a record and start its workflow | `start-workflow.json` |
+| Approve or decline a task | `decide-task.json` |
+| Load, guard against a repeat start, assign, record the outcome | `guarded-flow.json` |
+| Data, queries that filter, count or compare with a stored limit, method access, Start right | `data.json`, `queries.json`, `k2-data-access.json`, `rights.json` |
+| Marker beside `data.json` that the query script requires | `trial.json` |
+
+Set the `k2` block in every manifest from `k2env.ps1 show --name ENV --output json` (host, port, integrated, securityLabel, userName, passwordEnvironmentVariable). Keep these rules:
+
+- The workflow loads the record and continues only from its starting status. A repeat or late start ends without a task.
+- Check on the server what the rules depend on, such as child rows, limits or remaining places. Hand an incomplete record back with a note.
+- Keep a limit as a row, compared in a Query. Decide what an exact match does.
+- Let people submit without saving first. A submitted record opens read-only.
+- Whoever decides sees the record, every child row and attached files.
+- Only the workflow writes status after the first save. It does so a moment after Submit, so do not refresh a list of drafts then.
 - Task assignees are `$originator` or `$role:CODE.Role`. Use a role of the application, not a person.
 
 ## Deploy in this order
