@@ -4,7 +4,7 @@ This project-local log captures reusable evidence for improving the K2 skills th
 
 - Initialized: 2026-10-28
 - Last reviewed: 2026-12-27
-- Next learning ID: `K2L-0209`
+- Next learning ID: `K2L-0215`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -2234,6 +2234,7 @@ Reviewed K2L-0191 through K2L-0205 after four live builds. All four passed 11 of
 - Disposition: local-commit
 - Evidence: All four 1.18.1 expense builds had the example's three objects and the same 17 fields after renaming two of them. Three read the example's data within 45 seconds. The fourth wrote its own model first, then replaced it with the example's. Two kept the example's demo totals.
 - Acceptance: The guide asks what the business must record before any example is opened. The complete approval application is replaced by single-mechanic manifests with minimal neutral fields. On the next live builds, data models differ from each other and from bundled manifests, and quality does not drop.
+- Update 2026-12-27: Met. Four live builds of a course booking app made four different data models of 3 to 5 objects. Each shared two fields with its closest bundled file, against 9 to 11 in the previous round.
 
 ### K2L-0207 - Keep test details out of a build benchmark
 
@@ -2257,3 +2258,61 @@ Implemented K2L-0201, K2L-0203, K2L-0204 and K2L-0206 through K2L-0208. Other op
 
 1. **Local commit for $k2-builder.** K2L-0206. Run the live builds on a different application. Accept when the data models are not renamed copies of a bundled manifest.
 2. **Local commit for $k2-smartforms.** K2L-0182. Give editable lists a usable phone layout.
+
+## Live course booking builds - 2026-12-27
+
+### K2L-0209 - Name the workflow account before limiting data rights
+
+- Owner: $k2-smartbox-smartobjects, $k2-workflows, $k2-builder
+- Status: proposed
+- Disposition: local-commit
+- Evidence: In one of four live builds the model gave SmartBox method rights to its roles and the deployment account. Its workflows then failed at their first SmartBox step. K2 ran them as `K2SQL:Administrator`. Finding and fixing this took about 55 of 171 minutes. The other three builds kept the default open rights. The guidance exists only in `work-dispatch.md` and `target-setup.md`.
+- Acceptance: The method rights guide says how to find the workflow account and to put it in the engine role first. It asks for one workflow start straight after the rights change.
+
+### K2L-0210 - Check what the approver reads
+
+- Owner: $k2-smartforms, $k2-builder
+- Status: proposed
+- Disposition: local-commit
+- Evidence: Three of four approval pages had a fault: a course ID in place of a name, a raw UTC time on the wrong day with a blank count, and labels for course, date, count and requester with no values. Server checks passed in each case. One build also gave every task the same title.
+- Acceptance: The approval guidance asks for a read of one real task record and its bound fields. Names, dates and counts must have readable values, and each task title must identify its record.
+
+### K2L-0211 - Reduce the sidebar example to its mechanics
+
+- Owner: $k2-style-profiles
+- Status: proposed
+- Disposition: local-commit
+- Evidence: Three of four builds had nearly the same sidebar and dark section bars, taken from the native-tabs-sidebar example. Their data models differed, so splitting the data example worked and the style example is now the main source of sameness.
+- Acceptance: The example keeps the tab mechanics and leaves colours, spacing and headers to the project. Repeated builds no longer share one look.
+
+### K2L-0212 - Browser helper faults on long and scrolling pages
+
+- Owner: $k2-smartforms
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: `ProjectBrowser.cjs` and `EditableList.cjs` lost a dropdown when the page scrolled. Row selection ignored later list pages. Tasks with the same title could not be told apart, and a task opening in the same window was missed.
+- Acceptance: The helper scrolls before it opens a dropdown, turns list pages, and finds a task by its instance number. Confirmed by the browser helper test and four live check runs. Not in the installed 1.18.2 package.
+
+### K2L-0213 - Fill typed references in the live checks
+
+- Owner: $k2-builder
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: The test map can name a reference that the person types. The live checks typed the literal word `{reference}`, so four working steps looked broken. Captions in place of control names had the same effect.
+- Acceptance: The checks fill the reference with a unique text and turn captions into control names. The unit test fails on an unfilled word.
+
+### K2L-0214 - Allow a deployed project query to change
+
+- Owner: $k2-smartbox-smartobjects
+- Status: observed
+- Disposition: local-commit
+- Evidence: `Invoke-K2SmartBoxQueries.ps1` refused to replace a query that its own receipt covers, and Cleanup refused once the file had changed. The model had to restore the old text, clean up, then deploy again. Two builds also found that a query column with bare arithmetic is rejected live but accepted by the local check.
+- Acceptance: A query with a matching receipt can be updated in one step. The local check reports bare arithmetic columns.
+
+## Review history - 2026-12-27 Course booking builds
+
+Reviewed K2L-0206 through K2L-0214. Two builds passed 12 of 12 browser checks and two passed 11. Other open items were not rechecked.
+
+1. **Local commit for $k2-smartbox-smartobjects.** K2L-0209. Name the workflow account before limiting data rights.
+2. **Local commit for $k2-smartforms.** K2L-0210. Check what the approver reads.
+3. **Local commit for $k2-style-profiles.** K2L-0211. Reduce the sidebar example to its mechanics.

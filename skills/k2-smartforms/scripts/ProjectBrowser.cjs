@@ -45,6 +45,8 @@ function page(t,options={}){
   const fill=async(name,value)=>{
     const host=seen(t.locator(named(name+' host'))),drop=host.locator('a.dropdown');
     if(await drop.first().isVisible()){
+      // K2 closes an open menu when the page scrolls, so scroll first.
+      await drop.first().scrollIntoViewIfNeeded();await wait(300);
       await drop.first().click();
       await seen(t.getByText(String(value),{exact:true})).waitFor();
       await t.getByText(String(value),{exact:true}).filter({visible:true}).last().click();
@@ -87,10 +89,20 @@ function page(t,options={}){
     return await f.isVisible()&&await f.evaluate(e=>!e.disabled&&!/\bdisabled\b/.test(e.className)&&e.getAttribute('aria-disabled')!=='true');
   };
   const select=async(view,value)=>{
-    const row=seen(t.locator('.grid'+named(view)+':visible').getByText(String(value),{exact:true}));
-    await row.waitFor();await row.click();await wait(800);
+    const grid=t.locator('.grid'+named(view)+':visible').first();
+    const hits=grid.getByText(String(value),{exact:true}).filter({visible:true}),next=grid.locator('a.paging-right:not(.disabled):visible');
+    await hits.first().waitFor({timeout:3000}).catch(()=>{});
+    // Long lists have pages.
+    for(let i=0;i<20&&!await hits.count()&&await next.count();i++){await next.first().click();await wait(900)}
+    check(await hits.count(),'No list row shows '+value);
+    // A number can also be a count in another row. Prefer the row that starts with it.
+    const at=await hits.evaluateAll((all,v)=>Math.max(0,all.findIndex(e=>
+      [...(e.closest('tr')?.cells||[])].map(c=>c.innerText.trim()).find(Boolean)===v)),String(value));
+    await hits.nth(at).click();await wait(800);
   };
-  return {t,tab,fill,value,click,attach,enabled,select,message,uncovered,
+  // Some designs hide the tab strip and use a sidebar instead.
+  const hasTabs=async()=>await t.locator('.tab-text:visible').count()>0;
+  return {t,tab,hasTabs,fill,value,click,attach,enabled,select,message,uncovered,
     list:view=>editableList(t,view,StepError),
     visible:name=>field(name).isVisible(),
     // Page text plus the values of visible inputs. A cover fails here rather than passing on hidden text.
@@ -137,24 +149,30 @@ async function connect({runtime,code,people}){
       return settle(t,who);
     };
     // Find one task by workflow name and row text, then open it the way a person does.
-    const task=async(p,{process,text,form,wait:patience=30000})=>{
+    const task=async(p,{process,text,instance,form,wait:patience=30000})=>{
       check(opened.includes(p.t),'Open the worklist page with this helper.');
       const rows=p.t.locator('.WorklistItemGridRow:visible').filter({hasText:process});
-      const mine=text?rows.filter({hasText:text}):rows,end=Date.now()+patience;
+      // A short folio such as 36 also occurs in a time or a longer number. Prefer a whole cell.
+      const whole=text?rows.filter({has:p.t.getByText(String(text),{exact:true})}):rows,part=text?rows.filter({hasText:String(text)}):rows;
+      // The workflow instance number is exact, also when all tasks share one title.
+      let mine=instance?p.t.locator('.WorklistItemGridRow[data-serial^="'+Number(instance)+'_"]:visible'):whole;const end=Date.now()+patience;
       while(!await mine.count()&&Date.now()<end){
         const refresh=p.t.locator('.RefreshInput:visible').first();
         if(await refresh.isVisible())await refresh.click();
         await wait(1500);
       }
+      if(!instance&&!await mine.count()&&!/^\d+$/.test(text||''))mine=part;
       const count=await mine.count();
       if(!count)return null;
       check(count===1,'Expected one matching task, found '+count);
-      const popup=p.t.waitForEvent('popup',{timeout:16500}).catch(()=>null);
+      // A Worklist can open the task in a new window or in this one.
+      const from=p.t.url(),popup=Promise.race([p.t.waitForEvent('popup',{timeout:16500}).catch(()=>null),
+        p.t.waitForURL(u=>u.href!==from&&u.href.startsWith(root.href+'Form/'),{timeout:16500,waitUntil:'commit'}).then(()=>p.t,()=>null)]);
       // The link needs a real mouse click on its text. A click on the row only selects it.
       await mine.locator('.WorklistItemFirstCell span').first().click();
       const t=await popup;
-      check(t,'The task did not open a window.');
-      opened.push(t);
+      check(t,'The task did not open.');
+      if(t!==p.t)opened.push(t);
       await t.waitForURL(u=>u.href.startsWith(root.href+'Form/')&&decodeURIComponent(u.pathname.slice(root.pathname.length+5)).startsWith(form||code+'.'),
         {timeout:20000,waitUntil:'domcontentloaded'}).catch(()=>{throw new StepError('The task opened a different page.')});
       return settle(t,who);

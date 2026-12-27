@@ -18,7 +18,7 @@ const {scenario}=require(process.argv[1]);
 const flaw=process.argv[2];
 // A small booking application. Each flaw breaks one rule.
 const ui={processes:['XABC.WFs\\XABC.Approve'],start:{form:'XABC.Home'},choices:{'Check A':{day:'1 Mar'},'Check B':{day:'2 Mar'},'Check C':{day:'3 Mar'}},
- book:{form:'XABC.New',steps:[{fill:'ddlCourse',with:'{course}'},{fill:'ddlDay',with:'{day}'},{fill:'txtNote',with:'{note}'},{attendees:true},{click:'btnSend'}]},
+ book:{form:'XABC.New',steps:[{fill:'ddlCourse',with:'{course}'},{fill:'ddlDay',with:'{day}'},{fill:'txtNote',with:'{note}'},{fill:'txtCount',with:'{number}'},{fill:'txtBy',with:'{person}'},{fill:'txtRef',with:'{reference}'},{attendees:true},{click:'btnSend'}]},
  attendee:{list:'XABC.People',columns:{Name:'{person}'}},cancel:{form:'XABC.Mine',steps:[{select:'{reference}',in:'XABC.Mine'},{click:'btnCancel'}]},
  inbox:{form:'XABC.Tasks'},decide:{form:'XABC.Decide',approve:'btnApprove',decline:'btnDecline'},
  records:{object:'XABC_Booking',key:'Id',status:'Status',confirmed:'Confirmed',waiting:'Waiting',declined:'Declined'}};
@@ -30,7 +30,7 @@ const wait1=r=>{r.status=separate?'On hold':'Waiting';if(separate)queue.push({ke
 if(['leftover','unclear'].includes(flaw))ask(rows[0]);
 const page=()=>{
  const f={},who=[];let pick=null;
- return {t:{isClosed:()=>false},tab:async()=>{},close:async()=>{},shot:async()=>{},visible:async()=>true,enabled:async()=>true,read:async()=>'',
+ return {t:{isClosed:()=>false},tab:async()=>{},hasTabs:async()=>true,close:async()=>{},shot:async()=>{},visible:async()=>true,enabled:async()=>true,read:async()=>'',
   fill:async(k,v)=>{if(v.includes('{'))throw Error('Unfilled word '+v);f[k]=v},
   list:()=>{let row;return {add:async()=>{row={}},set:async(k,v)=>{row[k]=v},accept:async()=>{who.push(row.Name);return true}}},
   select:async(v,t)=>{pick=rows.find(r=>r.key===t)},
@@ -47,8 +47,8 @@ const page=()=>{
    if(flaw!=='forget'){const w=rows.find(r=>['Waiting','On hold'].includes(r.status)&&r.course===pick.course);if(w){ask(w);const q=queue.findIndex(x=>x.r===w);if(q>=0)queue.splice(q,1)}}
    return ''}};
 };
-const peer={open:async()=>page(),task:async(p,{text})=>{
- const found=tasks.filter(t=>!text||t.folio===text);if(!found.length)return null;if(found.length>1)throw Error('Expected one matching task');
+const peer={open:async()=>page(),task:async(p,{instance})=>{
+ const found=tasks.filter(t=>t.instance===instance);if(!found.length)return null;if(found.length>1)throw Error('Expected one matching task');
  const t=found[0];if(t.r===rows[0])throw Error('Touched a task the build left open');
  return {...page(),read:async()=>t.r.course+' '+(flaw==='blind'?t.r.who.slice(0,1):t.r.who).join(' '),
   click:async n=>{tasks.splice(tasks.indexOf(t),1);t.r.status=n==='btnApprove'||flaw==='decline'?'Confirmed':'Declined';return ''}};
@@ -203,14 +203,11 @@ class LiveBuild(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             return {k for k, v in json.loads(result.stdout).items() if v != "pass"}
         expected = dict(none=set(), leftover=set(), separate=set(), blind={"attendees"}, empty={"empty"}, edge={"exact"}, decline={"decline"},
-                        overbook={"full", "cancel", "offer"}, stuck={"cancel", "offer"}, forget={"offer"}, unclear={"approve"})
+                        overbook={"full", "cancel", "offer"}, stuck={"cancel", "offer"}, forget={"offer"}, unclear=set())
         with ThreadPoolExecutor(4) as pool:
             found = dict(zip(expected, pool.map(outcome, expected)))
         for flaw in expected:
-            if flaw == "unclear":
-                self.assertLessEqual(expected[flaw], found[flaw])
-            else:
-                self.assertEqual(found[flaw], expected[flaw], flaw)
+            self.assertEqual(found[flaw], expected[flaw], flaw)
 
     def test_test_details_stay_out_of_the_build(self):
         build = live.prompt("XQRS")+live.notes("lab", dict(owner="KC:one", peer="KC:two"))
@@ -224,6 +221,16 @@ class LiveBuild(unittest.TestCase):
         self.assertEqual(live.session_of(['{"session_id":"a-1"}']), "a-1")
         with self.assertRaises(ValueError):
             live.session_of([])
+
+    def test_a_caption_becomes_the_control_name(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as temp:
+            buttons = [dict(kind="Button", name=n, label=l) for n, l in (("btnSend", "Send"), ("btnA", "Same"), ("btnB", "Same"))]
+            (Path(temp)/"forms.json").write_text(json.dumps(buttons), encoding="utf-8")
+            found = live.button_names(dict(book=dict(steps=[dict(click="Send"), dict(tab="Send")]), cancel=dict(steps=[dict(click="Same")]),
+                                           decide=dict(approve="btnSend", decline="Other")), temp)
+            self.assertEqual(found, dict(book=dict(steps=[dict(click="btnSend"), dict(tab="Send")]), cancel=dict(steps=[dict(click="Same")]),
+                                         decide=dict(approve="btnSend", decline="Other")))
 
     def test_overlap_names_the_most_similar_manifest(self):
         import tempfile

@@ -19,8 +19,8 @@ The build is finished and its time is recorded. Do two more things so the browse
 }
 ```
 
-- `steps` is what the person does after the page opens, in order, up to and including the button that sends it. Each step is one of: `{"tab": "<caption>"}`, `{"select": "<text in the row>", "in": "<list view>"}`, `{"fill": "<control name>", "with": "<text or choice>"}`, `{"click": "<button name>"}` and `{"attendees": true}` where the attendees are entered.
-- In `book`, use `{course}` for the course name. If another control needs a different text for that course, such as its date, name it in `choices` and use that word in braces.
+- `steps` is what the person does after the page opens, in order, up to and including the button that sends it. Each step is one of: `{"tab": "<caption>"}`, `{"select": "<text in the row>", "in": "<list view>"}`, `{"fill": "<control name>", "with": "<text or choice>"}`, `{"click": "<button control name, not its caption>"}` and `{"attendees": true}` where the attendees are entered.
+- In `book`, use `{course}` for the course name. If another control needs a different text for that course, such as its date, name it in `choices` and use that word in braces. `{number}` is the number of attendees and `{person}` is the person who books. If the person types the booking's reference, use `{reference}`. Start with the first step on that form, not with the button that opens it.
 - In `cancel`, use `{reference}` for the booking's key. Use `{note}` if you also typed `{note}` into a text control in `book`: it is a unique text.
 - Attendee values can use `{person}` for a full name, `{email}` and `{number}`. If attendees have separate controls instead of an editable list, write `{"controls": {"<control name>": "<value>"}, "add": "<button>"}`.
 - Leave out `waitingList` if the waiting list is only a status of the booking.

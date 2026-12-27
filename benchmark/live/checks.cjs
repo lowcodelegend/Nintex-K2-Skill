@@ -26,7 +26,7 @@ async function scenario({owner,peer,state:server,ui,stamp,shot,people={},quiet=1
  const done=(key,ok,detail='')=>{results[key]={name:NAMES[key],result:ok?'pass':'fail',detail}};
  const swap=(v,x)=>String(v).replace(/\{(\w+)\}/g,(m,k)=>k in x?x[k]:m);
  const same=(a,b)=>fold(a??'')===fold(b??'');
- const go=async(user,where)=>{const p=await user.open(where.form);if(where.tab)await p.tab(where.tab);return p};
+ const go=async(user,where)=>{const p=await user.open(where.form);if(where.tab&&await p.hasTabs())await p.tab(where.tab);return p};
  const enter=async(p,x)=>{
   const l=ui.attendee;
   if(l.controls){
@@ -43,7 +43,7 @@ async function scenario({owner,peer,state:server,ui,stamp,shot,people={},quiet=1
   const p=await go(owner,where);let said='';
   try{
    for(const step of where.steps){
-    if(step.tab)await p.tab(swap(step.tab,x));
+    if(step.tab){if(await p.hasTabs())await p.tab(swap(step.tab,x))}
     else if(step.select)await p.select(step.in,swap(step.select,x));
     else if(step.fill)await p.fill(step.fill,swap(step.with,x));
     else if(step.attendees){for(const [i,person] of attendees.entries())await enter(p,{person,number:i+1,email:person.toLowerCase().replace(' ','.')+'@example.test'})}
@@ -66,18 +66,16 @@ async function scenario({owner,peer,state:server,ui,stamp,shot,people={},quiet=1
  // Sends one booking and names the record, the waiting entry and the task it created.
  const book=async(course,attendees,name)=>{
   const before=await state(),note='Check '+stamp+'-'+(++count);
-  const said=await steps(ui.book,{...ui.choices?.[course],course,note},attendees,name);
+  const said=await steps(ui.book,{number:attendees.length,person:PEOPLE[0],...ui.choices?.[course],course,note,reference:note},attendees,name);
   const settled=s=>fresh(s,before).length||added(s,before).some(r=>same(r.status,ui.records.waiting))||added(s,before,'waiting').length;
   const {s}=await until(settled,attendees.length?patience:quiet);
   const rows=added(s,before),queue=added(s,before,'waiting');
   return {before,said,s,note,tasks:fresh(s,before),rows,key:rows[0]?.key,...(queue.length?{waiting:queue[0].key}:{})};
  };
  const decide=async(t,action,look)=>{
-  const all=(await server()).tasks,text=all.filter(x=>x.folio===t.folio).length===1&&t.folio||undefined;
-  if(!text&&all.length>1)throw Error('The task list cannot tell this booking from other open tasks.');
   const p=await go(peer,ui.inbox);let d;
   try{
-   d=await peer.task(p,{process:t.process.split('\\').pop(),text,form:ui.decide.form,wait:patience});
+   d=await peer.task(p,{process:t.process.split('\\').pop(),instance:t.instance,form:ui.decide.form,wait:patience});
    if(!d)throw Error('The task is not in the manager\'s list.');
    if(look)await look(d);
    const said=await d.click(ui.decide[action]);
@@ -120,7 +118,8 @@ async function scenario({owner,peer,state:server,ui,stamp,shot,people={},quiet=1
    const {s,hit}=await until(s=>same(status(s,b.key),ui.records.declined),patience);
    done('decline',Boolean(hit),'status '+status(s,b.key));
   });
-  await pathOf('empty',async()=>{
+  // A refusal only counts when a normal booking works. Otherwise a missing button would pass here.
+  if(results.book?.result==='pass')await pathOf('empty',async()=>{
    const b=await book('Check A',[],'booking-empty');
    done('empty',!b.tasks.length&&!b.rows.some(r=>same(r.status,ui.records.confirmed)||same(r.status,ui.records.waiting)),b.tasks.length?'a task started':b.said||'no task');
   });

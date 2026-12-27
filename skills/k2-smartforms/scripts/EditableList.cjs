@@ -22,6 +22,7 @@ function editableList(t,view,Failure=Error){
   const set=async(caption,value)=>{
     const area=await cell(caption),choice=area.locator('a.dropdown:visible');
     if(await choice.count()){
+      await choice.first().scrollIntoViewIfNeeded();await wait(300);
       await choice.first().click();
       await t.getByText(value,{exact:true}).filter({visible:true}).last().click();
     }else{

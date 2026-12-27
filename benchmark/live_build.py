@@ -441,6 +441,36 @@ def normalised(tools, output):
     return tools+output/SPEED
 
 
+def button_names(locators, work):
+    """Replace a button caption by its control name when the application's own manifests give exactly one."""
+    names, captions = set(), {}
+    def walk(value):
+        if isinstance(value, dict):
+            if value.get("kind") == "Button" and value.get("name"):
+                names.add(value["name"])
+                captions.setdefault(str(value.get("label") or value.get("text")), set()).add(value["name"])
+            value = list(value.values())
+        if isinstance(value, list):
+            for item in value:
+                walk(item)
+    for path in Path(work).glob("**/*.json"):
+        if not {".opencode", ".claude", "node_modules", "evidence"} & set(path.relative_to(work).parts):
+            try:
+                walk(json.loads(path.read_text(encoding="utf-8-sig")))
+            except (ValueError, OSError):
+                continue
+    def fix(text):
+        found = captions.get(text, set())
+        return next(iter(found)) if text not in names and len(found) == 1 else text
+    for part in ("book", "cancel"):
+        for step in locators[part]["steps"]:
+            if step.get("click"):
+                step["click"] = fix(step["click"])
+    for key in ("approve", "decline"):
+        locators["decide"][key] = fix(locators["decide"][key])
+    return locators
+
+
 def words(name):
     """Compare names without the application code, case or punctuation."""
     return re.sub(r"[^a-z0-9]", "", re.sub(r"^[A-Z]{3,4}[._]", "", str(name)).lower())
@@ -501,8 +531,9 @@ def browser(args):
             raise ValueError("Edge sign-in did not finish. Sign in by hand, then run check without --saved.")
     out = record/("checks-"+datetime.now().strftime("%m%d%H%M%S"))
     out.mkdir()
+    write(out/"locators.json", button_names(read(found[0]), run["work"]))
     write(out/"request.json", dict(code=used_code(run), environment=run["environment"], people=run["people"], runtime=run["runtime"],
-        skills=run["skills"], connection=run["connection"], locators=str(found[0]), out=str(out), stamp=out.name[-6:]))
+        skills=run["skills"], connection=run["connection"], locators=str(out/"locators.json"), out=str(out), stamp=out.name[-6:]))
     modules = os.environ.get("NODE_PATH") or str(Path.home()/".cache/k2-runtime/node_modules")
     result = subprocess.run(["node", str(LIVE/"checks.cjs"), str(out/"request.json")], env=dict(os.environ, NODE_PATH=modules), timeout=1500)
     if result.returncode:
