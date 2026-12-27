@@ -4,7 +4,7 @@ This project-local log captures reusable evidence for improving the K2 skills th
 
 - Initialized: 2026-10-28
 - Last reviewed: 2026-12-27
-- Next learning ID: `K2L-0196`
+- Next learning ID: `K2L-0198`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -2085,6 +2085,22 @@ Reviewed the open items K2L-0005, K2L-0008, K2L-0011, K2L-0013, K2L-0113, K2L-01
 - Disposition: undecided
 - Evidence: After four days of repeated builds the `K2_net4` IIS worker held about 7 GB of a 16 GB server and 32 leftover `less_minify.js` node processes. Its application pool had no timed recycle or memory limit. The shortage ended an unattended build. An ordinary recycle left the old worker running past its 90 second shutdown limit. Stopping and starting the pool cleared it and free memory rose from about 1 GB to 7.5 GB. The cause of the growth was not established.
 - Acceptance: Environment checks report free memory and the K2 worker size, and warn when little is free. They never recycle a pool themselves, because that interrupts everyone using K2.
+
+### K2L-0196 - Warn when approvers cannot open their task list
+
+- Owner: $k2-builder, $k2-smartforms
+- Status: observed
+- Disposition: undecided
+- Evidence: A live build granted its Home Form to Claimants only, while Home also held the Tasks tab. The structural access audit passed all 13 grants. Runtime told the approver that the Form could not be found, so 8 of 11 checks could not pass. With the task opened by direct link and nothing changed, all 11 passed.
+- Acceptance: `Set-K2RolePolicy.ps1` Plan, or solution validation, compares workflow assignee roles with the Form that holds the worklist and with every View on it, and warns when a role has no access. The guidance suggests a separate Tasks Form or access for approver roles.
+
+### K2L-0197 - Shell script stops on a Form with an editable list
+
+- Owner: $k2-style-profiles
+- Status: observed
+- Disposition: undecided
+- Evidence: `assets/shell/shell.js` calls `list()` for every `.grid`. `shell_options.py` gives a capture-list the kind `plain` with no `columns`, so `Object.keys(spec.columns)` throws. The entry Form of a live build raised the error on every update and never got its sidebar, while Forms without an editable list were correct. Functional checks passed 11 of 11, so they do not detect it.
+- Acceptance: A Form with a staged editable list gets its sidebar and raises no script error in Runtime. A test covers a `plain` grid without columns. The live-build checks report uncaught page script errors.
 
 ## Review history - 2026-12-25 Staged lines, button edges and example limits
 
