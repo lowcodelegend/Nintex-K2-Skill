@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/"benchmark"))
@@ -140,6 +141,20 @@ class LiveBuild(unittest.TestCase):
         self.assertEqual(counts["homeFoldersNamedInShell"], ["OLDAPP"])
         self.assertNotIn("secret-name", json.dumps(counts))
         self.assertEqual((counts["toolErrors"], counts["usage"]["output_tokens"], closing), (1, 7, "Done."))
+
+    def test_only_a_cut_off_run_can_be_resumed(self):
+        lines = ['{"sessionID":"ses_1","timestamp":1000000}', '{"sessionID":"ses_1","timestamp":1090000}', '{"cut']
+        run = dict(started="1970-01-01T00:16:30+00:00")
+        self.assertEqual(live.interruption(run, lines), ("ses_1", 100))
+        for bad, events in ((dict(run, status="finished"), lines), (run, lines+['{"sessionID":"ses_2","timestamp":1}']), (run, [])):
+            with self.assertRaises(ValueError):
+                live.interruption(bad, events)
+
+    def test_low_memory_stops_a_run_before_it_starts(self):
+        with patch.object(live, "free_gb", return_value=1.0), self.assertRaisesRegex(ValueError, "memory"):
+            live.enough_memory()
+        with patch.object(live, "free_gb", return_value=None):
+            self.assertIsNone(live.enough_memory())
 
     @unittest.skipUnless(shutil.which("node"), "Node.js is not installed")
     def test_each_flaw_fails_its_own_check(self):

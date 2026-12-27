@@ -1,5 +1,6 @@
 """Live-build benchmark. One short request, one unattended agent, one deployed K2 application."""
 import argparse
+import ctypes
 from datetime import datetime, timezone
 import json
 import os
@@ -22,6 +23,7 @@ ROOT = Path.home()/"K2LiveBuild"
 SAMPLE = "AEXP"
 CODE = re.compile(r"[A-Z]{4}")
 SHELLS = {"bash", "shell", "powershell"}
+FREE_GB = 3
 CLAUDE = re.compile(r"claude-[a-z0-9-]+")
 
 
@@ -35,6 +37,25 @@ def read(path):
 
 def write(path, value):
     Path(path).write_text(json.dumps(value, indent=1)+"\n", encoding="utf-8")
+
+
+def free_gb():
+    """Free physical memory on Windows. None elsewhere."""
+    if os.name != "nt":
+        return None
+    class Status(ctypes.Structure):
+        _fields_ = [("length", ctypes.c_ulong), ("load", ctypes.c_ulong)]+[(n, ctypes.c_ulonglong) for n in
+                    ("total", "free", "commit", "commitFree", "virtual", "virtualFree", "extended")]
+    status = Status(length=ctypes.sizeof(Status))
+    ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status))
+    return round(min(status.free, status.commitFree)/2**30, 1)
+
+
+def enough_memory():
+    free = free_gb()
+    if free is not None and free < FREE_GB:
+        raise ValueError(f"Only {free} GB of memory is free; {FREE_GB} GB is needed. A long-running K2 website process (w3wp) can hold several GB.")
+    return free
 
 
 def prompt(code):
@@ -161,6 +182,7 @@ def summarize(lines, folder):
 
 
 def start(args):
+    free = enough_memory()
     skills = args.skills.resolve(strict=True)
     hosted = CLAUDE.fullmatch(args.model) is not None
     if not hosted and args.model not in MODELS:
@@ -183,7 +205,7 @@ def start(args):
                       userName=k["UserName"], passwordEnvironmentVariable=k["PasswordEnvironmentVariable"])
     write(record/"connection.json", dict(k2=connection))
     run = dict(schema=1, code=code, model=args.model, environment=args.environment, people=people, runtime=profile["urls"]["Runtime"],
-               skills=str(skills), connection=str(record/"connection.json"), record=str(record), work=str(work),
+               freeGbAtStart=free, skills=str(skills), connection=str(record/"connection.json"), record=str(record), work=str(work),
                suite=read(skills.parent/"release/skills.json")["suiteVersion"] if (skills.parent/"release/skills.json").exists() else args.suite)
     if inventory(run, "before.json")["items"]:
         raise ValueError("That code already has items on the server.")
@@ -204,26 +226,57 @@ def start(args):
         command = opencode()+["run", "--standalone", "--archived", "--title", "K2 live build "+code, "--format", "json",
                           "--agent", AGENT, "--auto", "--model", PROVIDER+"/"+args.model, prompt(code)]
     run["started"] = now()
+    execute(run, command, env, args.minutes, hosted)
+
+
+def interruption(run, lines):
+    """Session ID and working seconds of a run that was cut off before it could record its own end."""
+    events = [json.loads(line) for line in lines if line.startswith("{") and line.rstrip().endswith("}")]
+    ids = {e["sessionID"] for e in events if e.get("sessionID")}
+    if run.get("status") or len(ids) != 1:
+        raise ValueError("Only an OpenCode run that was cut off can be resumed.")
+    return ids.pop(), round(events[-1]["timestamp"]/1000-datetime.fromisoformat(run["started"]).timestamp())
+
+
+def resume(args):
+    """Continue a run that something outside the model stopped. The report marks it."""
+    run = load(args.code)
+    free = enough_memory()
+    lines = (Path(run["record"])/"events.jsonl").read_text(encoding="utf-8", errors="replace").split("\n")
+    session, before = interruption(run, lines)
+    stage = dict(reason=args.reason, secondsBefore=before, stepsBefore=summarize(lines, run["work"])[0]["steps"], freeGbAtStart=free)
+    stage["warm"] = warm(args.origin, run["model"], lambda n: None, unload=args.unload)
+    stage["resumed"] = now()
+    run["interrupted"] = stage
+    command = opencode()+["run", "--standalone", "--session", session, "--format", "json", "--agent", AGENT, "--auto",
+                          "--model", PROVIDER+"/"+run["model"], "The session was interrupted. Continue."]
+    execute(run, command, dict(os.environ, OPENCODE_DISABLE_CLAUDE_CODE_SKILLS="1"), args.minutes, False, before)
+
+
+def execute(run, command, env, minutes, hosted, before=0):
+    """Run the client to its end and record the result. Seconds count working time only."""
+    record, work = Path(run["record"]), Path(run["work"])
     write(record/"run.json", run)
     clock = time.monotonic()
-    with open(record/"events.jsonl", "wb") as out, open(record/"client.log", "wb") as log:
+    mode = "ab" if before else "wb"
+    with open(record/"events.jsonl", mode) as out, open(record/"client.log", mode) as log:
         child = subprocess.Popen(command, cwd=work, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=log)
         try:
-            run["exit"] = child.wait(timeout=args.minutes*60)
+            run["exit"] = child.wait(timeout=minutes*60-before)
             run["status"] = "finished" if run["exit"] == 0 else "failed"
         except subprocess.TimeoutExpired:
             run["status"] = "timeout"
             # Only this run's own process tree.
             subprocess.run(["taskkill", "/T", "/F", "/PID", str(child.pid)], capture_output=True)
             child.wait(timeout=30)
-    run["seconds"] = round(time.monotonic()-clock)
+    run["seconds"] = before+round(time.monotonic()-clock)
     run["finished"] = now()
     lines = (record/"events.jsonl").read_text(encoding="utf-8", errors="replace").split("\n")
     run["counts"], closing = summarize(claude_events(lines) if hosted else lines, work)
     (record/"closing.md").write_text(closing, encoding="utf-8")
     write(record/"run.json", run)
     inventory(run, "built.json")
-    report([code])
+    report([run["code"]])
 
 
 def load(code):
@@ -274,6 +327,8 @@ def report(codes):
         print(f"\n{code}  {run['model']}  {run.get('status', 'running')}  {run.get('seconds', 0)//60} min  "
               f"{counts.get('steps', 0)} steps  output {used.get('output_tokens', 0):,} tokens")
         print("  On K2: "+(", ".join(f"{n} {k}" for k, n in sorted(kinds.items())) or "nothing"))
+        if run.get("interrupted"):
+            print(f"  Interrupted after {run['interrupted']['secondsBefore']//60} min and resumed: {run['interrupted']['reason']}")
         if counts.get("homeFoldersNamedInShell"):
             print("  Named outside its folder in shell commands: "+", ".join(counts["homeFoldersNamedInShell"]))
         checks = read(run["checks"]) if run.get("checks") else None
@@ -326,6 +381,13 @@ def main():
     p.add_argument("--suite", default="unknown")
     p.add_argument("--minutes", type=int, default=180)
     p.add_argument("--confirm", action="store_true", help="The agent will deploy to this K2 server")
+    p = commands.add_parser("resume", help="Continue an OpenCode run that something outside the model cut off")
+    p.add_argument("code")
+    p.add_argument("--origin", required=True)
+    p.add_argument("--reason", required=True, help="What stopped it. Shown in the report")
+    p.add_argument("--unload", action="store_true")
+    p.add_argument("--minutes", type=int, default=180, help="Limit for the whole run, including the first part")
+    p.add_argument("--confirm", action="store_true")
     p = commands.add_parser("check", help="Run the browser checks on a finished build")
     p.add_argument("code")
     p.add_argument("--saved", action="store_true", help="Use saved Edge sign-in. Get permission for each run.")
@@ -337,9 +399,9 @@ def main():
     p.add_argument("--confirm", action="store_true")
     args = parser.parse_args()
     try:
-        if args.command in ("run", "check") and not args.confirm:
+        if args.command in ("run", "resume", "check") and not args.confirm:
             raise ValueError("This writes to K2. Add --confirm.")
-        dict(run=start, check=browser, remove=remove, report=lambda a: report(a.codes))[args.command](args)
+        dict(run=start, resume=resume, check=browser, remove=remove, report=lambda a: report(a.codes))[args.command](args)
     except (ValueError, OSError, KeyError, subprocess.SubprocessError) as error:
         sys.exit(str(error))
 

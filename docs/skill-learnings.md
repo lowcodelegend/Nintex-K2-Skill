@@ -3,8 +3,8 @@
 This project-local log captures reusable evidence for improving the K2 skills that created or maintained this solution. It is a handoff queue, not authorization to edit installed skills.
 
 - Initialized: 2026-10-28
-- Last reviewed: 2026-12-26
-- Next learning ID: `K2L-0195`
+- Last reviewed: 2026-12-27
+- Next learning ID: `K2L-0196`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -2077,6 +2077,14 @@ Reviewed the open items K2L-0005, K2L-0008, K2L-0011, K2L-0013, K2L-0113, K2L-01
 - Disposition: undecided
 - Evidence: `Start-K2SavedSignIn.ps1 -UseSavedSignIn` did not report both accounts ready, yet both new tabs had opened the landing page and showed no login error. A second look without the switch reported both ready. The live-build check now takes that second look, which never signs in.
 - Acceptance: The helper keeps observing through a page change and reports ready when the landing page loads. It still clicks at most once.
+
+### K2L-0195 - Check server memory before a long build
+
+- Owner: $k2-builder
+- Status: observed
+- Disposition: undecided
+- Evidence: After four days of repeated builds the `K2_net4` IIS worker held about 7 GB of a 16 GB server and 32 leftover `less_minify.js` node processes. Its application pool had no timed recycle or memory limit. The shortage ended an unattended build. An ordinary recycle left the old worker running past its 90 second shutdown limit. Stopping and starting the pool cleared it and free memory rose from about 1 GB to 7.5 GB. The cause of the growth was not established.
+- Acceptance: Environment checks report free memory and the K2 worker size, and warn when little is free. They never recycle a pool themselves, because that interrupts everyone using K2.
 
 ## Review history - 2026-12-25 Staged lines, button edges and example limits
 

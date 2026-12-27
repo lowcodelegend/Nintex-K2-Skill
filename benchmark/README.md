@@ -38,6 +38,8 @@ python -B $l remove CODE               # lists items; add --confirm to remove th
 
 The runner loads a local model through the LM Studio API and waits for it, even if a gateway drops the request. It stops if another model is loaded, because sharing the GPU spoils the timing. Add `--unload` to unload every other model on that server first. A `claude-` model runs in Claude Code with your sign-in, only the packaged suite and Claude Code's built-in skills, and the same project notes. It can use files inside the run folder and a shell, and refuses anything else.
 
+A run needs 3 GB of free memory. If something outside the model cuts off an OpenCode run, continue it with `resume CODE --origin URL --reason TEXT`. The report counts working time only and shows the interruption.
+
 Use an extracted release package for `--skills`, so the test covers what users install. A build has a three-hour limit. The agent has full shell access under your account, so use a disposable development server. `remove` works only on a code that had no items before the run. Files, event logs and screenshots stay in `K2LiveBuild` under your home folder. Results from the two benchmarks are not comparable.
 
 ## Run on your developer VM
