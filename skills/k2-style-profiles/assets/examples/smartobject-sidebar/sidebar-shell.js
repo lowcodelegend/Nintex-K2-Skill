@@ -18,18 +18,20 @@
     applicationCssUrl: window.location.origin + "/APPAssets/sidebar-application.min.css?v=1",
     navigationViewTitle: "Application navigation",
     formNamePrefix: "APP.",
-    brandMark: "A",
+    brandMark: "",
     brandLabel: "Application",
     bootTimeoutMilliseconds: 2500,
     navigationTimeoutMilliseconds: 1800,
     cacheVersionKey: "k2sp:navigation:version",
     cachePrefix: "k2sp:navigation:v:",
+    // Optional: IconToken in lower case, then one character.
+    iconByToken: {},
     fallbackNavigation: [
       {
         NavigationCode: "HOME",
-        SectionLabel: "Workspace",
+        SectionLabel: "",
         Label: "Home",
-        IconToken: "home",
+        IconToken: "",
         TargetFormName: "APP.Home",
         SortOrder: 10,
         IsActive: true,
@@ -129,15 +131,7 @@
   }
 
   function iconText(token) {
-    var icons = {
-      home: "\u2302",
-      work: "\u2713",
-      cases: "\u25a4",
-      actions: "\u2197",
-      reports: "\u25eb",
-      settings: "\u2699"
-    };
-    return icons[String(token || "").toLowerCase()] || "\u2022";
+    return (config.iconByToken || {})[String(token || "").toLowerCase()] || "";
   }
 
   function buildShell(formName, items) {
@@ -149,7 +143,7 @@
     var sidebar = create("aside", "k2sp-sidebar");
     sidebar.setAttribute("aria-label", "Application navigation");
     var brand = create("div", "k2sp-brand");
-    brand.appendChild(create("span", "k2sp-brand-mark", config.brandMark || "A"));
+    if (config.brandMark) brand.appendChild(create("span", "k2sp-brand-mark", config.brandMark));
     brand.appendChild(create("span", "k2sp-brand-label", config.brandLabel || "Application"));
     var navigation = create("nav", "k2sp-nav");
     navigation.setAttribute("aria-label", "Primary");
@@ -159,8 +153,7 @@
     var transition = create("div", "k2sp-transition");
     transition.setAttribute("aria-live", "polite");
     transition.setAttribute("aria-hidden", "true");
-    transition.appendChild(create("span", "k2sp-transition-mark", config.brandMark || "A"));
-    transition.appendChild(create("span", "k2sp-transition-text", "Opening workspace\u2026"));
+    transition.appendChild(create("span", "k2sp-transition-text", "Loading"));
 
     shell.appendChild(sidebar);
     shell.appendChild(transition);
@@ -193,9 +186,12 @@
         link.classList.add("active");
         link.setAttribute("aria-current", "page");
       }
-      var icon = create("span", "k2sp-nav-icon", iconText(item.IconToken));
-      icon.setAttribute("aria-hidden", "true");
-      link.appendChild(icon);
+      var symbol = iconText(item.IconToken);
+      if (symbol) {
+        var icon = create("span", "k2sp-nav-icon", symbol);
+        icon.setAttribute("aria-hidden", "true");
+        link.appendChild(icon);
+      }
       link.appendChild(create("span", "k2sp-nav-text", item.Label || item.TargetFormName));
       host.appendChild(link);
     });
@@ -317,7 +313,7 @@
       state.dirty = false;
       var transition = document.querySelector(".k2sp-transition");
       var text = transition && transition.querySelector(".k2sp-transition-text");
-      if (text) text.textContent = "Opening " + (link.textContent || target).replace(/\s+/g, " ").trim() + "\u2026";
+      if (text) text.textContent = "Opening " + ((link.querySelector(".k2sp-nav-text") || link).textContent || target).replace(/\s+/g, " ").trim() + "\u2026";
       if (transition) transition.setAttribute("aria-hidden", "false");
       document.body.classList.add("k2sp-leaving");
       window.setTimeout(function () { window.location.assign(link.href); }, 80);

@@ -1,6 +1,6 @@
 'use strict';
 // Test the same expression sent to Edge, without a live browser or any credentials.
-const {bind,observe}=require('./K2EdgeAutofill.cjs');
+const {bind,observe,release}=require('./K2EdgeAutofill.cjs');
 const vm=require('node:vm');
 const assert=require('node:assert/strict');
 const realm='https://id.example.test/realms/Test/';
@@ -66,5 +66,10 @@ async function test(states,manual=false,fail=false){
  assert.deepEqual(await test(['ready']),['ready','']);
  assert.deepEqual(await test(['gone','waiting',eligible,'gone',eligible,eligible,'gone','ready']),['submitted-ready',pair]);
  assert.deepEqual(await test(Array(9).fill('gone')),['attend','']);
+ for(const [mode,state,others,closed] of [['reuse','ready',1,true],['reuse','submitted-ready',1,true],['reuse','ready',0,false],['reuse','mfa',1,false],['reuse','attend',1,false],['fresh','ready',1,false]]){
+  const calls=[],api=async p=>{calls.push(p);return p==='/json/list'?[{type:'page',id:'a'},...(others?[{type:'page',id:'b'}]:[])]:''};
+  assert.equal(await release(api,mode,{id:'a'},state),closed);
+  assert.equal(calls.includes('/json/close/a'),closed);
+ }
  console.log('PASS one pinned Edge submission, manual mode, focus, origin, rejection, MFA, changed target, uncertainty and Runtime');
 })().catch(e=>{console.error(e.message);process.exitCode=1});

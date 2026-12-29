@@ -13,6 +13,7 @@ $reportFile=(Resolve-Path -LiteralPath $Report).Path
 $r=Get-Content -LiteralPath $reportFile -Raw -Encoding UTF8|ConvertFrom-Json
 $recipe=& "$PSScriptRoot/New-K2DashboardQuery.ps1" $reportFile|ConvertFrom-Json
 . "$PSScriptRoot/case-connection.ps1"
+. "$PSScriptRoot/query-folder.ps1"
 $name=$r.reportingObject
 $category=$m.application.rootCategoryPath
 $prefix=($category -split '\\')[-1].Split('.')[0]
@@ -66,7 +67,9 @@ try{
   if($Operation -eq 'Plan'){Write-Output "Native Query $name.$($r.method) from $($r.source), exists=$($so.CheckSmartObjectExists($name))";return}
   if($so.CheckSmartObjectExists($name) -or (Test-Path -LiteralPath $receipt)){throw 'Existing object or receipt. Refusing replacement.'}
   $id.ToString()|Out-File -FilePath $receipt -Encoding ascii -NoClobber
-  [void]$so.PublishSmartObject($doc.OuterXml,$category)
+  Set-K2QueryFolder $category
+  [void]$so.PublishSmartObject($doc.OuterXml,(Get-K2QueryFolder $category))
+  Set-K2QueryFolder $category $id
  }
  $id=[guid](Get-Content -LiteralPath $receipt -Raw).Trim()
  [xml]$live=$so.GetSmartObjectDefinition($name)
@@ -80,6 +83,7 @@ try{
   $so.DeleteSmartObject($id,$false)
   if($so.CheckSmartObjectExists($name)){throw 'Query still exists.'}
   Remove-Item -LiteralPath $receipt
+  Remove-K2QueryFolder $category
   Write-Output "Removed $name";return
  }
  if($Operation -eq 'Verify'){Open-K2Service $client}

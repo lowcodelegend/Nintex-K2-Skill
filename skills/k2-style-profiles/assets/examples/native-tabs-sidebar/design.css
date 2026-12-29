@@ -1,0 +1,45 @@
+/*
+ * The look of this application. It starts empty and build-assets.ps1 stops while a rule below is empty.
+ * Decide it from who uses the application and what they do in it. Add, split or change rules freely.
+ * Use the palette: var(--k2sp-accent), -accent-strong, -accent-soft, -page, -surface, -text, -muted, -border.
+ * Navigation items need !important where they replace K2's own tab style.
+ * tabs-sidebar-application.css holds position and behaviour, and rarely needs a change.
+ */
+
+/* Page: type and spacing around the content */
+html:not(.designer).k2sp-tabs-runtime body.theme-entry {
+}
+
+/* Sections: the box around each View */
+html:not(.designer).k2sp-tabs-runtime .theme-entry .form .row > .view > .innerpanel {
+}
+
+/* Section titles: colour comes from sectionHeader in palette.json */
+html:not(.designer).k2sp-tabs-runtime .theme-entry .panel-header {
+}
+
+/* Sidebar: surface, edge and type */
+html:not(.designer).k2sp-tabs-runtime .k2sp-tab-sidebar {
+}
+
+/* Application name */
+html:not(.designer).k2sp-tabs-runtime .k2sp-tab-brand {
+}
+
+/* Navigation item */
+html:not(.designer).k2sp-tabs-runtime #k2sp-tab-sidebar ul.tab-box-tabs > li > a[role="tab"] {
+}
+
+/* Navigation item, pointer over it */
+html:not(.designer).k2sp-tabs-runtime #k2sp-tab-sidebar ul.tab-box-tabs > li > a[role="tab"]:hover {
+}
+
+/* Current navigation item: must be clear without relying on colour alone */
+html:not(.designer).k2sp-tabs-runtime #k2sp-tab-sidebar ul.tab-box-tabs > li > a[role="tab"][aria-selected="true"] {
+}
+
+@media (max-width: 800px) {
+  /* Sidebar as a bottom bar on a phone */
+  html:not(.designer).k2sp-tabs-runtime .k2sp-tab-sidebar {
+  }
+}

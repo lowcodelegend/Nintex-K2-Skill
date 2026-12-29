@@ -88,7 +88,13 @@ namespace K2SmartFormsCli
                 throw new CliException(f.Name+" must bind outputs, visibleWhen and enabledWhen to existing controls or variables.");
             CheckDeferred(f,views,panels);
             var texts=panels.SelectMany(v=>v.HiddenVariables).Where(h=>h.DataType=="Text").Select(h=>h.Name).ToList();
-            foreach(var rule in flow.Rules.Where(r=>r.Current!=null || pickers.Contains(r.Source)))
+            // A lookup starts empty, so its rule runs whenever it holds a choice. Writing to itself would start it again.
+            var stored=panels.SelectMany(v=>PanelControls(v)).Where(c=>c.Lookup!=null).Select(c=>c.Name).ToList();
+            foreach(var rule in flow.Rules.Where(r=>stored.Contains(r.Source)))
+                if(rule.Current!=null || flow.Outputs.ContainsValue(rule.Source) && rule.Verb!=null || rule.Transfers!=null && rule.Transfers.ContainsKey(rule.Source) ||
+                   rule.Steps!=null && rule.Steps.Any(s=>s!=null && (s.Outputs!=null && s.Outputs.ContainsValue(rule.Source) || s.Transfers!=null && s.Transfers.ContainsKey(rule.Source))))
+                    throw new CliException(f.Name+" commandFlow.rules["+rule.Source+"] runs whenever a record is chosen or loaded. Omit current, and do not write to "+rule.Source+" in its own rule.");
+            foreach(var rule in flow.Rules.Where(r=>!stored.Contains(r.Source) && (r.Current!=null || pickers.Contains(r.Source))))
                 if(!pickers.Contains(rule.Source) || !texts.Contains(rule.Current??"") || flow.Outputs.ContainsValue(rule.Current))
                     throw new CliException(f.Name+" commandFlow.rules["+rule.Source+"] "+(pickers.Contains(rule.Source)?
                         "needs current, a Text hidden variable that no output fills directly. Without it the rule repeats each time a rule fills the DropDown.":"accepts current only for a DropDown."));
@@ -228,6 +234,21 @@ namespace K2SmartFormsCli
             var missed=false;
             try{ChangedOnly(handler.Element("Actions"),picker,known,true,"ddlRole");}catch(CliException){missed=true;}
             if(!missed)throw new Exception("Verification missed an unguarded DropDown rule.");
+            ChangedOnly(handler.Element("Actions"),picker,null,false,"ddlRole");
+            ChangedOnly(handler.Element("Actions"),picker,null,true,"ddlRole");
+            if(handler.Descendants("IsNotBlank").Count()!=1 || handler.Descendants("NotEquals").Any())throw new Exception("A lookup rule runs whenever it holds a choice.");
+            // A drop-down of stored records needs no current value, but must not fill itself.
+            var stored=bar.CommandPanel.Rows[0].Cells[0];
+            stored.Choices=null;stored.Lookup="Roles";form.CommandFlow.Outputs.Clear();form.CommandFlow.Outputs["NoteText"]="txtNote";change.Current=null;
+            check();
+            foreach(var bad in new Action[]{()=>change.Current="dlbRole",()=>change.Transfers["ddlRole"]="#1"})
+            {
+                bad();
+                var refused=false;
+                try{check();}catch(CliException){refused=true;}
+                if(!refused)throw new Exception("Validation accepted a lookup rule that repeats itself.");
+                change.Current=null;change.Transfers.Clear();
+            }
         }
 
         // Advanced SmartObjects can map an underlying string parameter to a File property.
@@ -373,7 +394,7 @@ namespace K2SmartFormsCli
         {
             Func<PanelReference,XElement> item=c=>new XElement("Item",A("SourceType","Control"),A("SourceID",c.Id),A("SourceInstanceID",c.Instance),
                 A("SourceName",c.Name),A("SourceDisplayName",c.Name),A("DataType","Text"));
-            var test=new XElement("And",new XElement("IsNotBlank",item(known)),new XElement("NotEquals",item(picker),item(known)));
+            var test=known==null?new XElement("IsNotBlank",item(picker)):new XElement("And",new XElement("IsNotBlank",item(known)),new XElement("NotEquals",item(picker),item(known)));
             if(!verify)
             {
                 actions.AddBeforeSelf(new XElement("Conditions",Rule("Condition",new XElement("Properties",P("Location","Form"),
@@ -472,7 +493,8 @@ namespace K2SmartFormsCli
                     actions=handlers[0].Element("Actions");
                     if(!verify && actions.HasElements)throw new CliException("Command would replace a live event on "+entry.Source);
                 }
-                if(entry.Current!=null)ChangedOnly(actions,source,field(entry.Current),verify,entry.Source);
+                if(entry.Current!=null || panels.Any(c=>c.Name==entry.Source && c.Lookup!=null))
+                    ChangedOnly(actions,source,entry.Current==null?null:field(entry.Current),verify,entry.Source);
                 var plan=new List<XElement>();
                 Func<string,XElement> input=value=>{
                     if(value.StartsWith("#"))return Literal(value.Substring(1));

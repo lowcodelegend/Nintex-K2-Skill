@@ -10,8 +10,8 @@ The Builder Style step performs the following work after native verification. Us
 
 ```powershell
 & ./scripts/New-K2WorkspaceProfile.ps1 -Forms $forms -Output $newStyle
-# A complete app layout, with choices in shell.json.
-& ./scripts/New-K2WorkspaceProfile.ps1 -Forms $forms -Output $newStyle -Layout Shell -Shell $shell -Palette $palette
+# A complete app layout. Its look comes from your design.css.
+& ./scripts/New-K2WorkspaceProfile.ps1 -Forms $forms -Output $newStyle -Layout Shell -Shell $shell -Palette $palette -Design $design
 # Or convert a previously generated three-file workspace without touching live assets.
 & ./scripts/ConvertTo-K2PackagedWorkspace.ps1 -Profile $oldProfile -Output $newStyle
 ```

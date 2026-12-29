@@ -97,6 +97,14 @@ async function observe(call,expression,manual,wait){
   }
   return 'attend';
 }
+// A tab opened only to check the sign-in has done its job. Keep it when a person has to act, or when it is the last one.
+async function release(api,mode,page,state){
+  if(mode!=='reuse'||!['ready','submitted-ready'].includes(state))return false;
+  const others=(await api('/json/list')).filter(p=>p.type==='page'&&p.id!==page.id);
+  if(!others.length)return false;
+  await api('/json/close/'+page.id,'GET',false);
+  return true;
+}
 async function main() {
   const file=path.join(process.env.LOCALAPPDATA,'K2Skills','Keycloak.json');
   const {landing,login,expression}=bind(JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,'')));
@@ -105,10 +113,10 @@ async function main() {
   if(!['9346','9347'].includes(port) || !['reuse','fresh'].includes(mode) || !['auto','manual'].includes(manual)) throw Error();
   const base='http://127.0.0.1:'+port;
   const wait=ms=>new Promise(r=>setTimeout(r,ms));
-  async function api(path, method='GET'){
+  async function api(path, method='GET', body=true){
     const res=await fetch(base+path,{method,redirect:'error',signal:AbortSignal.timeout(2500)});
     if(!res.ok) throw Error();
-    return res.json();
+    return body?res.json():res.text();
   }
   let page;
   if(mode==='reuse') {
@@ -140,10 +148,13 @@ async function main() {
       ws.send(JSON.stringify({id:++id,method,params}));
     });
     await call('Page.bringToFront',{});
-    return await observe(call,expression,manual==='manual',wait);
+    const state=await observe(call,expression,manual==='manual',wait);
+    // The sign-in result stands even if the tab cannot be closed.
+    await release(api,mode,page,state).catch(()=>{});
+    return state;
   } finally {ws.close()}
 }
-module.exports={bind,observe};
+module.exports={bind,observe,release};
 if(require.main===module){
  const stop=setTimeout(()=>{console.log('attend');process.exit(0)},50000);
  main().then(s=>console.log(s),()=>console.log('attend')).finally(()=>clearTimeout(stop));

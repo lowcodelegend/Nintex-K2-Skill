@@ -596,12 +596,19 @@ namespace K2SmartFormsCli
                 ValidateCompletionButton(form);
                 ValidatePreFill(form);
                 ValidateListClickTabNavigation(form, Application.Views);
+                ValidateListClickRules(form, Application.Views);
                 ValidateMasterDetail(form, Application.Views);
                 ValidateGuidedJourney(form);
             });
             if(failures.Count!=0)throw new CliException(String.Join(Environment.NewLine+"- ",failures));
+            ValidateLinkValues(Application);
+            ApplyPanelFlags(Application);
             SubformEditor.Validate(Application);
 
+            foreach (var view in Application.Views.Where(x => x.CommandPanel != null))
+                foreach (var control in RuntimeState.PanelControls(view).Where(x => x.Lookup != null))
+                    if (!lookupNames.Contains(control.Lookup))
+                        throw new CliException("View '" + view.Name + "' control " + control.Name + " uses lookup '" + control.Lookup + "'. Declare it in application.lookups: {\"name\":\"" + control.Lookup + "\",\"smartObject\":...,\"method\":\"GetList\",\"valueProperty\":...,\"displayProperty\":...}.");
             foreach (var lookup in Application.Lookups.Where(x => !string.IsNullOrWhiteSpace(x.AdminForm)))
             {
                 var form = Application.Forms.SingleOrDefault(x => string.Equals(x.Name, lookup.AdminForm, StringComparison.OrdinalIgnoreCase));
@@ -857,6 +864,59 @@ namespace K2SmartFormsCli
                 throw new CliException("Form '" + form.Name + "' tabs do not place declared view(s): " + string.Join(", ", omitted));
             if (worklistCount > 1)
                 throw new CliException("Form '" + form.Name + "' supports at most one Worklist tab.");
+        }
+
+        // K2 generates its own click event for a list and an editor of the same object. A rule on that list needs the same event.
+        internal static void ValidateListClickRules(FormDefinition form, IEnumerable<ViewDefinition> views)
+        {
+            if (form.CommandFlow == null || form.CommandFlow.Rules == null ||
+                !form.Behaviors.Contains("load-form-list-click", StringComparer.OrdinalIgnoreCase)) return;
+            var hosted = views.Where(x => form.Views.Contains(x.Name, StringComparer.OrdinalIgnoreCase)).ToList();
+            foreach (var list in hosted.Where(x => string.Equals(x.Type, "list", StringComparison.OrdinalIgnoreCase) && form.CommandFlow.Rules.Any(r => r.Source == x.Name)))
+                if (hosted.Any(x => string.Equals(x.Type, "capture", StringComparison.OrdinalIgnoreCase) && x.SmartObject == list.SmartObject))
+                    throw new CliException("Form '" + form.Name + "' handles a click on '" + list.Name + "' twice: behavior 'load-form-list-click' and a commandFlow rule. Remove the behavior. To change tab on a click, put showTab on the rule instead of listClickTabNavigation.");
+        }
+
+        // A value in the address reaches a commandFlow Form only through ?name. A plain name reads a control, which is still empty.
+        // K2 applies a flag only when a rule changes it. The control itself must carry the flag's default.
+        internal static void ApplyPanelFlags(ApplicationOptions app)
+        {
+            var flags = app.Views.SelectMany(v => v.HiddenVariables).ToLookup(h => h.Name, StringComparer.Ordinal);
+            Func<string, bool> starts = name => flags[name].Any(h => string.Equals((h.DefaultValue ?? "").Trim(), "true", StringComparison.OrdinalIgnoreCase));
+            var flows = app.Forms.Where(f => f.CommandFlow != null && f.CommandFlow.Rules != null).Select(f => f.CommandFlow).ToList();
+            var steps = flows.SelectMany(f => f.Rules).Where(r => r.Steps != null).SelectMany(r => r.Steps).Where(s => s != null).ToList();
+            var written = new HashSet<string>(flows.Where(f => f.Outputs != null).SelectMany(f => f.Outputs.Values)
+                .Concat(steps.Where(s => s.Outputs != null).SelectMany(s => s.Outputs.Values))
+                .Concat(flows.SelectMany(f => f.Rules).Where(r => r.Transfers != null).SelectMany(r => r.Transfers)
+                    .Concat(steps.Where(s => s.Transfers != null).SelectMany(s => s.Transfers))
+                    .Where(t => t.Value != "#" && !string.Equals(t.Value, "#false", StringComparison.OrdinalIgnoreCase)).Select(t => t.Key)), StringComparer.Ordinal);
+            foreach (var view in app.Views.Where(v => v.CommandPanel != null))
+            {
+                // Forms without rules, or with task rules, can set flags in other ways. Judge only Views used by command flows.
+                var used = app.Forms.Any(f => f.CommandFlow != null && f.Views.Contains(view.Name));
+                foreach (var control in RuntimeState.PanelControls(view))
+                {
+                    control.StartsVisible = control.VisibleWhen != null && starts(control.VisibleWhen);
+                    control.StartsEnabled = control.EnabledWhen != null && starts(control.EnabledWhen);
+                    foreach (var flag in new[] { control.VisibleWhen, control.EnabledWhen }.Where(n => n != null))
+                        if (used && !starts(flag) && !written.Contains(flag))
+                            throw new CliException("View '" + view.Name + "' control " + control.Name + " waits for " + flag + ", but no rule makes " + flag + " true. Nobody can use the control. Set \"" + flag + "\":\"#true\" in the Init transfers, or in the rule after which the control applies.");
+                }
+            }
+        }
+
+        internal static void ValidateLinkValues(ApplicationOptions app)
+        {
+            foreach (var form in app.Forms.Where(f => f.CommandFlow != null && f.CommandFlow.Rules != null))
+                foreach (var rule in form.CommandFlow.Rules.Where(r => r.Navigate != null && r.Query != null))
+                {
+                    var target = app.Forms.FirstOrDefault(f => string.Equals(f.Name, rule.Navigate, StringComparison.OrdinalIgnoreCase));
+                    if (target == null || target.CommandFlow == null) continue;
+                    var text = new JavaScriptSerializer().Serialize(target.CommandFlow);
+                    foreach (var name in rule.Query.Keys)
+                        if (!Regex.IsMatch(text, @"\?" + Regex.Escape(name) + "\"", RegexOptions.IgnoreCase))
+                            throw new CliException("Form '" + form.Name + "' sends " + name + " to '" + target.Name + "', but that Form never reads it. Use \"?" + name + "\" as the input value in its Init rule. Without the question mark the name means a control.");
+                }
         }
 
         private static void ValidateListClickTabNavigation(FormDefinition form, IEnumerable<ViewDefinition> views)

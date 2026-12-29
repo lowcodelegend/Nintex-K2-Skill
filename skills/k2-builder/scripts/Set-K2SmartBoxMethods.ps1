@@ -44,6 +44,16 @@ foreach($role in $contract.roles){
 }
 if($accounts.Claimants -ne $accounts.PolicyAdmins -or $accounts.Finance -ne $accounts.Managers -or
  @($accounts.Values|Sort-Object -Unique).Count -ne 3){throw 'Expected separate claimant, reviewer and engine.'}
+# K2 runs workflow steps as the account in its own settings, not as the deployment account.
+$workflowAccount=''
+$hostFile=Join-Path $folder 'K2HostServer.exe.config'
+if(Test-Path -LiteralPath $hostFile){
+ [xml]$hostConfig=Get-Content -LiteralPath $hostFile -Raw
+ $workflowAccount=[string]@($hostConfig.configuration.appSettings.add|Where-Object key -eq 'administratorFQN')[0].value
+}
+if($workflowAccount -and $accounts.Engine -ne $workflowAccount){
+ Write-Warning "Engine is $($accounts.Engine), but K2 is set to run workflow steps as $workflowAccount. Workflows can fail at their first SmartBox step."
+}
 $client=New-Object SourceCode.SmartObjects.Client.SmartObjectClientServer
 $admin='com_K2_System_SmartBox_SmartObject_ObjectAdmin'
 $columns='Create','Delete','GetList','Load','Save','ModifyObject'
@@ -183,4 +193,5 @@ try{
   @{code=$code;entries=$evidence;operatorSaveDenied=$denied;checked=[datetime]::UtcNow.ToString('o')}|ConvertTo-Json -Depth 8|Out-File -LiteralPath "$dir/evidence/permissions.json" -Encoding utf8
  }
  "Checked $($targets.Count) object-level permission sets."
+ if($Operation -eq 'Apply'){'Start one workflow now and read the stored result, before you build on these rights.'}
 }finally{foreach($service in $client,$mgmt){if($service.Connection){$service.Connection.Close()}}}

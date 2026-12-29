@@ -8,6 +8,7 @@ if($PSVersionTable.PSEdition -eq 'Core'){
 }
 if($Operation -in 'Deploy','Cleanup' -and $Confirmation -cne 'confirm'){throw 'Mutation requires confirm.'}
 . "$PSScriptRoot/case-connection.ps1"
+. "$PSScriptRoot/query-folder.ps1"
 if($m.code -cnotmatch '^[A-Z]{3,4}$'){throw 'Specify application code.'}
 $name=$m.code+'_CurrentRoles'
 $receipt=$path+'.roles-id'
@@ -39,8 +40,10 @@ try{
     if($Operation -eq 'Plan'){Write-Output "URM overlay $name, existing=$($so.CheckSmartObjectExists($name)), List, ConnectedUserFQN, Name only";return}
     if($Operation -eq 'Deploy'){
         if((Test-Path -LiteralPath $receipt) -or $so.CheckSmartObjectExists($name)){throw 'Existing name or receipt. Refusing replacement.'}
-        [void]$so.PublishSmartObject($doc.OuterXml,[string]$category)
+        Set-K2QueryFolder $category
+        [void]$so.PublishSmartObject($doc.OuterXml,(Get-K2QueryFolder $category))
         $id.ToString()|Out-File -FilePath $receipt -NoClobber -Encoding ascii
+        Set-K2QueryFolder $category $id
     }
     $id=[guid](Get-Content $receipt -Raw).Trim()
     $live=[xml]$so.GetSmartObjectDefinition($name)
@@ -49,6 +52,7 @@ try{
     if($Operation -eq 'Cleanup'){
         $so.DeleteSmartObject($id,$false)
         if($so.CheckSmartObjectExists($name)){throw 'Still registered.'}
+        Remove-K2QueryFolder $category
         Write-Output "Removed $name"
         return
     }

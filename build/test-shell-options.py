@@ -53,8 +53,21 @@ refused(lambda s: s.update(task={"view": "Work", "title": "Nope"}), "K2 task tit
 options2, _ = shell.build(copy.deepcopy(FORMS), {"task": {"view": "Work", "title": "Folio", "button": "btnJobs", "source": "dlbApplicationTitle"}})
 assert options2["task"]["button"] == "btnJobs"
 refused(lambda s: s.update(task={"view": "Work", "title": "Folio", "button": "btnJobs"}), "must both name controls")
-refused(lambda s: s.update(header="glass"), "solid or light")
-assert shell.build(copy.deepcopy(FORMS), {"header": "light"})[0]["header"] == "light"
+refused(lambda s: s.update(header="light"), "design.css")
+template = (ROOT / "assets/shell/design.css").read_text("utf-8")
+for text, words in ((template, "empty rules: Page"), ("a { color: red; }", "with __APP__"), ("__APP__ a, b { color: red; }", "start b with"),
+                    ("/* none */", "no rules"), ("@import 'x'; __APP__ { color: red; }", "import")):
+    try:
+        shell.look(text, "LAB")
+    except SystemExit as error:
+        assert words in str(error), error
+    else:
+        raise AssertionError("accepted a design without " + words)
+own = shell.look("@media (max-width: 9px) { __APP__ :is(a,b), __APP__ i { color: red; } }", "LAB")
+assert own.count('html:not(.designer) [data-k2-workspace="LAB"]') == 2, own
+# The shell leaves the look to the application.
+bare = (ROOT / "assets/shell/shell.css").read_text("utf-8")
+assert "gradient" not in bare and "font-family: \"" not in bare
 refused(lambda s: s.update(nav="bottom"), "nav needs")
 refused(lambda s: s.update(density="tiny"), "density needs")
 laid = shell.build(copy.deepcopy(FORMS), {"nav": "side", "width": "wide", "views": {"Work": {"area": "queue", "match": "lblHeading", "matrix": {"rows": "Title", "cols": "Status"}}}})[0]

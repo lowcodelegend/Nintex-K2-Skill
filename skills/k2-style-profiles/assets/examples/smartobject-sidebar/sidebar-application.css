@@ -1,13 +1,11 @@
-/* Full application styling, loaded asynchronously by sidebar-shell.js. */
+/* Position and behaviour only. The look belongs in design.css, which is loaded after this file. */
 html:not(.designer).k2sp-runtime {
   --k2sp-sidebar-width: 232px;
-  --k2sp-accent: #7c73e6;
-  --k2sp-nav-background: #0b1220;
-  --k2sp-nav-foreground: #aeb8ca;
-  --k2sp-nav-active: #ffffff;
-  --k2sp-page-background: #f5f7fb;
-  --k2sp-border: #e2e8f0;
-  --k2sp-font: "Segoe UI Variable Text", "Segoe UI", Arial, sans-serif;
+}
+
+/* The body colour fills the whole window once the page itself has none. */
+html:not(.designer).k2sp-runtime:has(> body.k2sp-enhanced) {
+  background: transparent !important;
 }
 
 html:not(.designer).k2sp-runtime body.k2sp-enhanced {
@@ -15,9 +13,7 @@ html:not(.designer).k2sp-runtime body.k2sp-enhanced {
   margin: 0 !important;
   padding-left: var(--k2sp-sidebar-width) !important;
   overflow-x: hidden;
-  color: #172033;
-  background: var(--k2sp-page-background) !important;
-  font-family: var(--k2sp-font);
+  background: var(--k2sp-page, #fff) !important;
 }
 
 html:not(.designer).k2sp-runtime .k2sp-shell {
@@ -28,90 +24,63 @@ html:not(.designer).k2sp-runtime .k2sp-sidebar {
   position: fixed;
   inset: 0 auto 0 0;
   z-index: 9999;
-  width: calc(var(--k2sp-sidebar-width) - 28px);
-  padding: 20px 14px;
+  box-sizing: border-box;
+  width: var(--k2sp-sidebar-width);
   overflow-y: auto;
-  color: var(--k2sp-nav-foreground);
-  background:
-    radial-gradient(circle at 18% 0, rgba(124, 115, 230, .24), transparent 18rem),
-    var(--k2sp-nav-background);
-  box-shadow: 8px 0 28px rgba(15, 23, 42, .1);
+  color: var(--k2sp-text, #222);
+  background: var(--k2sp-surface, #fff);
 }
 
 html:not(.designer).k2sp-runtime .k2sp-brand {
   display: flex;
-  gap: 11px;
+  gap: 8px;
   align-items: center;
-  padding: 0 10px 24px;
-  color: #fff;
-  font-weight: 750;
-}
-
-html:not(.designer).k2sp-runtime .k2sp-brand-mark {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 11px;
-  color: #fff;
-  background: linear-gradient(135deg, #8b82ef, #35c5ad);
+  min-height: 56px;
+  padding: 8px 16px;
 }
 
 html:not(.designer).k2sp-runtime .k2sp-nav-label {
-  padding: 17px 12px 7px;
-  color: #71809a;
-  font-size: 10px;
-  font-weight: 750;
-  letter-spacing: .12em;
-  text-transform: uppercase;
+  padding: 8px 16px;
 }
 
 html:not(.designer).k2sp-runtime .k2sp-nav-item {
+  box-sizing: border-box;
   display: flex;
-  gap: 11px;
+  gap: 8px;
   align-items: center;
-  margin: 3px 0;
-  padding: 11px 12px;
-  border-radius: 10px;
-  color: var(--k2sp-nav-foreground) !important;
-  font-size: 13px;
-  font-weight: 650;
+  min-height: 44px;
+  padding: 0 16px;
+  color: inherit !important;
   text-decoration: none !important;
 }
 
-html:not(.designer).k2sp-runtime .k2sp-nav-item:hover,
-html:not(.designer).k2sp-runtime .k2sp-nav-item:focus-visible {
-  color: #fff !important;
-  background: rgba(255, 255, 255, .07);
-  outline: 2px solid rgba(139, 130, 239, .7);
-  outline-offset: 1px;
+html:not(.designer).k2sp-runtime .k2sp-nav-item[aria-current="page"] {
+  font-weight: 700;
 }
 
-html:not(.designer).k2sp-runtime .k2sp-nav-item.active {
-  color: var(--k2sp-nav-active) !important;
-  background: rgba(255, 255, 255, .08);
-  box-shadow: inset 3px 0 var(--k2sp-accent);
+html:not(.designer).k2sp-runtime .k2sp-nav-item:focus-visible {
+  outline: 2px solid var(--k2sp-focus, #ffbf47);
+  outline-offset: -2px;
 }
 
 html:not(.designer).k2sp-runtime .k2sp-nav-icon {
-  display: grid;
-  place-items: center;
-  width: 18px;
-  color: #8996aa;
+  flex: 0 0 24px;
+  text-align: center;
 }
 
+/* Covers the page while the next one opens. */
 html:not(.designer).k2sp-runtime .k2sp-transition {
   position: fixed;
   inset: 0;
   z-index: 2147483500;
   display: flex;
-  gap: 12px;
+  gap: 8px;
   align-items: center;
   justify-content: center;
   opacity: 0;
   visibility: hidden;
-  color: #fff;
-  background: rgba(8, 15, 28, .96);
+  color: var(--k2sp-text, #222);
+  background: var(--k2sp-page, #fff);
   transition: opacity .12s ease, visibility .12s ease;
 }
 
@@ -120,55 +89,48 @@ html:not(.designer).k2sp-runtime body.k2sp-leaving .k2sp-transition {
   visibility: visible;
 }
 
-html:not(.designer).k2sp-runtime .k2sp-transition-mark {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 11px;
-  background: linear-gradient(135deg, #8b82ef, #35c5ad);
-  font-weight: 800;
-}
-
 @media (max-width: 800px) {
-  html:not(.designer).k2sp-runtime {
-    --k2sp-sidebar-width: 0px;
-  }
-
   html:not(.designer).k2sp-runtime body.k2sp-enhanced {
-    padding: 0 0 78px !important;
+    padding: 0 0 72px !important;
   }
 
   html:not(.designer).k2sp-runtime .k2sp-sidebar {
-    inset: auto 10px 10px;
+    inset: auto 0 0;
     width: auto;
-    height: 56px;
-    padding: 6px;
-    overflow: hidden;
-    border-radius: 15px;
+    height: 60px;
+    overflow-x: auto;
+    overflow-y: hidden;
   }
 
-  html:not(.designer).k2sp-runtime .k2sp-brand,
-  html:not(.designer).k2sp-runtime .k2sp-nav-label {
+  html:not(.designer).k2sp-runtime :is(.k2sp-brand, .k2sp-nav-label) {
     display: none;
   }
 
   html:not(.designer).k2sp-runtime .k2sp-nav {
     display: flex;
+    min-width: max-content;
     height: 100%;
   }
 
   html:not(.designer).k2sp-runtime .k2sp-nav-item {
-    flex: 1 1 0;
+    flex: 1 0 68px;
     flex-direction: column;
-    gap: 0;
+    gap: 2px;
     justify-content: center;
-    min-width: 0;
-    margin: 0;
-    padding: 4px 8px;
-    overflow: hidden;
-    font-size: 10px;
+    padding: 0 8px;
+    font-size: 11px;
     text-align: center;
+  }
+
+  html:not(.designer).k2sp-runtime .k2sp-nav-icon {
+    flex-basis: auto;
+  }
+
+  html:not(.designer).k2sp-runtime .k2sp-nav-text {
+    max-width: 96px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 

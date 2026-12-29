@@ -25,6 +25,19 @@ function Get-Path($cat){
  $n=if($cat.Metadata -and $cat.Metadata.DisplayName){$cat.Metadata.DisplayName}else{$cat.Name}
  if($cat.Path){$cat.Path.TrimEnd('\')+'\'+$n}else{$n}
 }
+# An agent may host from its own run folder. Then only the IIS entry goes and its files stay as evidence.
+$hosted="^[A-Z]:\\inetpub\\[^\\]*$Code[^\\]*$"
+$runWork=[IO.Path]::GetFullPath("$(Split-Path (Split-Path $Manifest))\work").TrimEnd('\')+'\'
+function Test-RunFolder($folder){[IO.Path]::GetFullPath($folder).StartsWith($runWork,[StringComparison]::OrdinalIgnoreCase)}
+# A misspelled folder still belongs to the run when its own style manifest names it and it is newer than the run.
+function Test-MadeByRun($folder){
+ if($folder -notmatch '^[A-Z]:\\inetpub\\[^\\]+$' -or !(Test-Path -LiteralPath $folder)){return $false}
+ if((Get-Item -LiteralPath $folder).CreationTime -lt (Get-Item -LiteralPath "$(Split-Path $Manifest)/before.json").LastWriteTime){return $false}
+ foreach($file in Get-ChildItem -LiteralPath $runWork -Recurse -File -Filter '*profile*.json'){
+  try{if((Get-Content -LiteralPath $file.FullName -Raw|ConvertFrom-Json).hosting.physicalPath -eq $folder){return $true}}catch{}
+ }
+ return $false
+}
 function Get-Owned{
  $items=@();$problems=@()
  $forms=@($fm.GetForms().Forms|Where-Object {$_.Name.StartsWith($dot)})
@@ -49,7 +62,7 @@ function Get-Owned{
  foreach($d in Get-WebVirtualDirectory|Where-Object {$_.path -match "^/$Code"}){
   $where=[Environment]::ExpandEnvironmentVariables($d.physicalPath)
   $items+=[ordered]@{kind='IIS';name=$d.path;id=$where}
-  if($where -notmatch "^[A-Z]:\\inetpub\\[^\\]*$Code[^\\]*$"){$problems+="Unexpected IIS folder: $where"}
+  if($where -notmatch $hosted -and !(Test-RunFolder $where) -and !(Test-MadeByRun $where)){$problems+="Unexpected IIS folder: $where"}
  }
  return @{items=@($items|Sort-Object {$_.kind},{$_.name});problems=$problems}
 }
@@ -103,7 +116,7 @@ try{
   # The IIS cmdlet prompts here. appcmd removes only this entry.
   & "$env:windir/System32/inetsrv/appcmd.exe" delete vdir "$site$($i.name)"
   if($LASTEXITCODE){throw "Could not remove $($i.name)."}
-  if(Test-Path -LiteralPath $i.id){Remove-Item -LiteralPath $i.id -Recurse}
+  if(($i.id -match $hosted -or (Test-MadeByRun $i.id)) -and (Test-Path -LiteralPath $i.id)){Remove-Item -LiteralPath $i.id -Recurse}
  }
  $now=Get-Owned
  foreach($k in $script:categories|Sort-Object {(Get-Path $_).Length} -Descending){

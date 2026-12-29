@@ -34,11 +34,34 @@ try{
  $queries|ConvertTo-Json -Depth 10|Set-Content -LiteralPath $temp -Encoding utf8
  $said=try{& "$PSScriptRoot/Resolve-K2ProjectQueries.ps1" "$pieces/data.json" $temp 2>&1|Out-String}catch{$_.Exception.Message}
  if($said -notmatch 'LAB\.Drafts'){throw "The query message must name the rejected value. $said"}
+ # Each case matches what K2 itself accepted or refused on 5.1021.
+ foreach($case in @(@('[JobId]+1',$false),@('([JobId]-1)',$false),@('SUM([JobId])-1',$false),@('ROUND([JobId]-1,0)',$true),
+   @('COALESCE([JobId]-1,0)',$true),@("CASE WHEN [JobId]>1 THEN [JobId]-1 ELSE 0 END",$true),@("CASE WHEN [Title]='A-B' THEN 'Yes' ELSE 'No' END",$true))){
+  $queries=Get-Content -LiteralPath "$pieces/queries.json" -Raw|ConvertFrom-Json
+  $queries.queries[0].columns=[pscustomobject]@{Total=$case[0]}
+  $queries|ConvertTo-Json -Depth 10|Set-Content -LiteralPath $temp -Encoding utf8
+  $said=try{& "$PSScriptRoot/Resolve-K2ProjectQueries.ps1" "$pieces/data.json" $temp|Out-Null;''}catch{$_.Exception.Message}
+  if([bool]$said -eq $case[1] -or ($said -and $said -notmatch 'ROUND\(')){throw "Column arithmetic check is wrong for $($case[0]). $said"}
+ }
+ # Number inputs reach K2 as text: two of them joined or failed on 5.1021, one beside a number or column worked.
+ foreach($case in @(@('@A+@B<=[JobId]',$false),@('[JobId]<=(@A-@B)',$false),@('@A*@B>[JobId]',$false),@('[JobId]+@A*@B>1',$false),
+   @('@A<=[JobId]-@B',$true),@('[JobId]+@A<=@B',$true),@('0+@A+@B<=[JobId]',$true),@('1*@A*@B>[JobId]',$true),@('@A+@B*2>1',$true))){
+  $queries=Get-Content -LiteralPath "$pieces/queries.json" -Raw|ConvertFrom-Json
+  $queries.queries=@([pscustomobject]@{name='LAB_Fit';source=$queries.queries[0].source;parameters=[pscustomobject]@{A='Number';B='Decimal'};where=$case[0];columns=[pscustomobject]@{Jobs='COUNT(*)'}})
+  $queries|ConvertTo-Json -Depth 10|Set-Content -LiteralPath $temp -Encoding utf8
+  $said=try{& "$PSScriptRoot/Resolve-K2ProjectQueries.ps1" "$pieces/data.json" $temp|Out-Null;''}catch{$_.Exception.Message}
+  if([bool]$said -eq $case[1] -or ($said -and $said -notmatch 'number inputs as text')){throw "Number input check is wrong for $($case[0]). $said"}
+ }
  $rights=Get-Content -LiteralPath "$pieces/rights.json" -Raw|ConvertFrom-Json
  $rights|Add-Member view $true
  $rights|ConvertTo-Json -Depth 5|Set-Content -LiteralPath $temp -Encoding utf8
  $said=& powershell.exe -NoProfile -NonInteractive -File "$PSScriptRoot/k2access.ps1" deploy $temp confirm 2>&1|Out-String
  if(!$LASTEXITCODE -or ($said -replace '\s+',' ') -notmatch "unknown setting 'view'"){throw "An unknown rights setting must stop before connecting. $said"}
+ @{role=@{name='LAB.Managers';users=@('LAB:one')}}|ConvertTo-Json -Depth 5|Set-Content -LiteralPath $temp -Encoding utf8
+ $said=& powershell.exe -NoProfile -NonInteractive -File "$PSScriptRoot/k2access.ps1" ensure-role $temp confirm 2>&1|Out-String
+ if(!$LASTEXITCODE -or ($said -replace '\s+',' ') -notmatch 'Add the k2 block'){throw "A role file without its k2 block must say so. $said"}
+ $said=& powershell.exe -NoProfile -NonInteractive -File "$PSScriptRoot/Test-K2ApprovalRecord.ps1" "$pieces/decide-task.json" 'LAB.Missing' 1 2>&1|Out-String
+ if(!$LASTEXITCODE -or ($said -replace '\s+',' ') -notmatch 'No task Form named'){throw "An unknown task Form must be named before connecting. $said"}
 }finally{if(Test-Path -LiteralPath $temp){Remove-Item -LiteralPath $temp}}
 $global:LASTEXITCODE=0
 'SmartBox pieces, seed, query and rights message checks passed.'

@@ -17,16 +17,29 @@ const NAMES={
  cancel:'A confirmed booking can be cancelled',
  offer:'The freed places are offered to the waiting booking'};
 const PEOPLE=['Asha Lindqvist','Tomas Okafor'];
+const times=text=>text.split(fold(PEOPLE[1])).length-1;
+const greeted=new Set();
+let first=0;
 
 async function scenario({owner,peer,state:server,ui,stamp,shot,people={},quiet=12000,patience=30000}){
  const results={};
  // Tasks the build left open stay untouched. Only tasks started here count.
  let left=null,count=0;
- const state=async()=>{const s=await server();return left?{...s,tasks:s.tasks.filter(t=>!left.has(t.instance))}:s};
+ // K2 lists one approval once per person who may take it. Count the approval, not the people.
+ const state=async()=>{
+  const s=await server();
+  // Some designs let the manager decide on an ordinary page. A record waiting for approval then takes the place of the task.
+  if(ui.approval)s.tasks=s.rows.filter(r=>same(r.status,ui.approval.pending)).map(r=>({instance:r.key,task:'page',user:people.peer}));
+  const one=new Map([...s.tasks].sort((a,b)=>same(a.user,people.peer)-same(b.user,people.peer)).map(t=>[t.instance+'|'+t.task,t]));
+  return {...s,tasks:[...one.values()].filter(t=>!left?.has(t.instance))};
+ };
  const done=(key,ok,detail='')=>{results[key]={name:NAMES[key],result:ok?'pass':'fail',detail}};
  const swap=(v,x)=>String(v).replace(/\{(\w+)\}/g,(m,k)=>k in x?x[k]:m);
  const same=(a,b)=>fold(a??'')===fold(b??'');
- const go=async(user,where)=>{const p=await user.open(where.form);if(where.tab&&await p.hasTabs())await p.tab(where.tab);return p};
+ const go=async(user,where)=>{const p=await user.open(where.form);
+  // A page can greet people with a message. They close it and carry on, so note it and do the same.
+  const greeting=p.message?await p.message():'';if(greeting&&!greeted.has(where.form)){greeted.add(where.form);console.log('note     '+where.form+' opens with a message: '+greeting)}
+  if(where.tab&&await p.hasTabs())await p.tab(where.tab);return p};
  const enter=async(p,x)=>{
   const l=ui.attendee;
   if(l.controls){
@@ -36,7 +49,9 @@ async function scenario({owner,peer,state:server,ui,stamp,shot,people={},quiet=1
   }
   const list=p.list(l.list);await list.add();
   for(const [k,v] of Object.entries(l.columns))await list.set(k,swap(v,x));
-  if(!await list.accept())throw Error('The list refused a complete attendee.');
+  // A list with one column can keep its row open after Enter. The next Add or the submit button then takes the row, as it does for a person.
+  // The saved booking and the manager's page show whether every attendee arrived.
+  await list.accept();
  };
  // Runs the person's steps once. A message is returned, never retried.
  const steps=async(where,x,attendees,name)=>{
@@ -66,28 +81,51 @@ async function scenario({owner,peer,state:server,ui,stamp,shot,people={},quiet=1
  // Sends one booking and names the record, the waiting entry and the task it created.
  const book=async(course,attendees,name)=>{
   const before=await state(),note='Check '+stamp+'-'+(++count);
-  const said=await steps(ui.book,{number:attendees.length,person:PEOPLE[0],...ui.choices?.[course],course,note,reference:note},attendees,name);
+  const said=await steps(ui.book,{number:attendees.length,person:PEOPLE[0],people:attendees.join('\n'),...ui.choices?.[course],course,note,reference:note},attendees,name);
   const settled=s=>fresh(s,before).length||added(s,before).some(r=>same(r.status,ui.records.waiting))||added(s,before,'waiting').length;
   const {s}=await until(settled,attendees.length?patience:quiet);
   const rows=added(s,before),queue=added(s,before,'waiting');
   return {before,said,s,note,tasks:fresh(s,before),rows,key:rows[0]?.key,...(queue.length?{waiting:queue[0].key}:{})};
  };
- const decide=async(t,action,look)=>{
-  const p=await go(peer,ui.inbox);let d;
+ const onPage=async(t,action,look)=>{
+  const where=ui.approval[action],p=await go(peer,where);
   try{
-   d=await peer.task(p,{process:t.process.split('\\').pop(),instance:t.instance,form:ui.decide.form,wait:patience});
+   for(const step of where.steps){
+    if(step.tab){if(await p.hasTabs())await p.tab(step.tab)}
+    else if(step.select)await p.select(step.in,swap(step.select,{reference:t.instance}));
+    else if(step.fill)await p.fill(step.fill,swap(step.with,{reference:t.instance}));
+    else if(step.click){
+     if(look)await look(p);
+     const said=await p.click(step.click);await shot(p,'manager-'+action+'-'+count);return said;
+    }
+   }
+   throw Error('No button ends the '+action+' steps.');
+  }finally{await p.close()}
+ };
+ const decide=async(t,action,look)=>{
+  if(ui.approval)return onPage(t,action,look);
+  // Without a task list in the application, open the task by its own link, as K2's own list or a message would.
+  const p=ui.inbox?await go(peer,ui.inbox):null;let d;
+  try{
+   d=!p?await peer.open(ui.decide.form,{SN:t.serial,WorkId:t.record}):await peer.task(p,{process:t.process.split('\\').pop(),instance:t.instance,form:ui.decide.form,wait:patience});
    if(!d)throw Error('The task is not in the manager\'s list.');
    if(look)await look(d);
+   if(ui.decide.comment){await show(d,ui.decide.comment);await d.fill(ui.decide.comment,'Browser check: '+action)}
+   await show(d,ui.decide[action]);
    const said=await d.click(ui.decide[action]);
    if(!d.t.isClosed())await shot(d,'manager-'+action+'-'+count);
    return said;
-  }finally{if(d)await d.close();await p.close()}
+  }finally{if(d)await d.close();if(p)await p.close()}
  };
+ // A task page can spread over tabs. A person looks through them, so reading and finding a button do too.
+ const tabsOf=async p=>p.t.locator&&await p.hasTabs()?(await p.t.locator('.tab-text:visible').allTextContents()).map(x=>x.trim()):[];
+ const readAll=async p=>{let text=await p.read();for(const name of (await tabsOf(p)).slice(1)){await p.tab(name);text+=' '+await p.read()}return text};
+ const show=async(p,control)=>{for(const name of await tabsOf(p)){if(await p.visible(control))return;await p.tab(name)}};
  // One failed step stops its own path only. Later checks on that path stay "not run".
  const pathOf=async(key,fn)=>{
   try{await fn()}catch(e){if(!results[key])done(key,false,(e.message||'failed').split('\n')[0].slice(0,220))}
  };
- const need=b=>{if(b.tasks.length!==1)throw Error(b.said||b.tasks.length+' manager task(s), status '+status(b.s,b.key));return b.tasks[0]};
+ const need=b=>{if(b.tasks.length!==1)throw Error(b.said||b.tasks.length+' manager task(s), status '+status(b.s,b.key));return {...b.tasks[0],record:b.key}};
  const confirm=async(b,key)=>{
   await decide(need(b),'approve');
   const {s,hit}=await until(s=>same(status(s,b.key),ui.records.confirmed),patience);
@@ -102,11 +140,12 @@ async function scenario({owner,peer,state:server,ui,stamp,shot,people={},quiet=1
    done('book',b.tasks.length===1&&b.rows.length===1,b.said||b.tasks.length+' task(s), '+b.rows.length+' record(s)');
    if(b.tasks.length!==1)return;
    await pathOf('approve',async()=>{
-    await decide(b.tasks[0],'approve',async t=>{
-     const text=fold(await t.read()),seen=PEOPLE.filter(n=>text.includes(fold(n))||n.split(' ').every(w=>text.includes(fold(w))));
-     done('attendees',seen.length===PEOPLE.length,seen.length+' of '+PEOPLE.length);
-     done('course',text.includes('check a'));
+    await decide(need(b),'approve',async t=>{
      await shot(t,'manager-task');
+     const text=fold(await readAll(t)),seen=PEOPLE.filter(n=>text.includes(fold(n))||n.split(' ').every(w=>text.includes(fold(w))));
+     done('attendees',seen.length===PEOPLE.length,seen.length+' of '+PEOPLE.length);
+     first=times(text);
+     done('course',text.includes('check a'));
     });
     const {s,hit}=await until(s=>same(status(s,b.key),ui.records.confirmed),patience);
     done('approve',Boolean(hit),'status '+status(s,b.key));
@@ -114,7 +153,10 @@ async function scenario({owner,peer,state:server,ui,stamp,shot,people={},quiet=1
   });
   await pathOf('decline',async()=>{
    const b=await book('Check A',PEOPLE,'booking-declined');
-   await decide(need(b),'decline');
+   await decide(need(b),'decline',async t=>{
+    // The same people booked twice. Seeing them more often now means the page lists other bookings too.
+    if(!ui.approval&&first&&results.attendees?.result==='pass'&&times(fold(await readAll(t)))>first)done('attendees',false,'also shows attendees of other bookings');
+   });
    const {s,hit}=await until(s=>same(status(s,b.key),ui.records.declined),patience);
    done('decline',Boolean(hit),'status '+status(s,b.key));
   });
@@ -131,7 +173,7 @@ async function scenario({owner,peer,state:server,ui,stamp,shot,people={},quiet=1
    const second=await book('Check B',[...PEOPLE].reverse(),'booking-waiting');
    // Some designs ask the manager first and check the places afterwards.
    if(second.tasks.length===1&&!waits(second.s,second)){
-    await decide(second.tasks[0],'approve');
+    await decide(need(second),'approve');
     const later=await until(s=>waits(s,second)||added(s,second.before,'waiting').length,patience);
     const queue=added(later.s,second.before,'waiting');if(queue.length)second.waiting=queue[0].key;
     second.s=later.s;
@@ -144,7 +186,7 @@ async function scenario({owner,peer,state:server,ui,stamp,shot,people={},quiet=1
     let now=await until(s=>gone(s)||fresh(s,before).length,patience);
     // A cancellation may need the manager as well.
     if(!now.hit||!gone(now.s)){
-     const t=fresh(now.s,before);if(t.length!==1)throw Error(said||'The booking stayed confirmed.');
+     const t=fresh(now.s,before).filter(x=>x.instance!==second.key);if(t.length!==1)throw Error(said||'The booking stayed confirmed.');
      await decide(t[0],'approve');now=await until(gone,patience);
     }
     done('cancel',gone(now.s),'status '+status(now.s,first.key));
@@ -198,25 +240,27 @@ async function main(){
  const [file]=process.argv.slice(2),run=JSON.parse(fs.readFileSync(file,'utf8'));
  const {connect}=require('../../skills/k2-smartforms/scripts/ProjectBrowser.cjs');
  const ui=JSON.parse(fs.readFileSync(run.locators,'utf8').replace(/^\uFEFF/,''));
- for(const f of [ui.start,ui.book,ui.cancel,ui.inbox,ui.decide])if(!f?.form?.startsWith(run.code+'.'))throw Error('A locator is outside this run.');
+ for(const f of [ui.start,ui.book,ui.cancel,...(ui.approval?[ui.approval.approve,ui.approval.decline]:[...(ui.inbox?[ui.inbox]:[]),ui.decide])])if(!f?.form?.startsWith(run.code+'.'))throw Error('A locator is outside this run.');
  const state=async()=>{
   const text=execFileSync('pwsh',['-NoProfile','-NonInteractive','-File',path.join(run.skills,'k2-builder/scripts/k2env.ps1'),'invoke','--name',run.environment,
    '--command',path.join(__dirname,'state.ps1'),run.connection,run.locators,run.skills,run.code],{encoding:'utf8',timeout:60000,windowsHide:true});
   return JSON.parse(text.split(/\r?\n/).find(l=>l.startsWith('{')));
  };
- const k2=await connect({runtime:run.runtime,code:run.code,people:run.people});
+ const k2=await connect({runtime:run.runtime,code:run.code,people:run.people,localhost:true});
  try{
   const owner=await k2.as('owner'),peer=await k2.as('peer');
   const shot=(p,name)=>p.shot(path.join(run.out,name+'.png')).catch(()=>{});
   const results=await scenario({owner,peer,state,ui,stamp:run.stamp,shot,people:run.people});
   fs.writeFileSync(path.join(run.out,'checks.json'),JSON.stringify(results,null,1));
-  const forms=[[owner,ui.start.form],[owner,ui.book.form],[peer,ui.inbox.form],[peer,ui.decide.form]].filter(([,f],i,all)=>all.findIndex(x=>x[1]===f)===i);
+  const forms=[[owner,ui.start.form],[owner,ui.book.form],...(ui.approval?[[peer,ui.approval.approve.form]]:[...(ui.inbox?[[peer,ui.inbox.form]]:[]),[peer,ui.decide.form]])].filter(([,f],i,all)=>all.findIndex(x=>x[1]===f)===i);
   const pages=await Promise.all(forms.map(async([who,form],i)=>{
    const p=await who.open(form).catch(()=>null);
    if(!p)return {form,problem:'Did not open for this person.'};
    try{return await look(p.t.context(),run.runtime,form,path.join(run.out,'look-'+(i+1)+'.png'))}finally{await p.close()}
   }));
   fs.writeFileSync(path.join(run.out,'look.json'),JSON.stringify(pages,null,1));
+  if(!ui.approval&&!ui.inbox)console.log('note     No page shows the manager their tasks. The checks opened each task by its link.');
+  if(ui.approval)console.log('note     The manager decides on a page. No K2 task is created.');
   for(const r of Object.values(results))console.log(r.result.padEnd(8),r.name,r.result==='pass'?'':'- '+r.detail);
  }finally{await k2.close()}
 }

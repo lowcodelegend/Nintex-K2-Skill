@@ -32,7 +32,7 @@ namespace K2SmartFormsCli
             foreach (var form in manifest.Application.Forms)
                 FormPreFillRules.CheckChartCoverage(form, manifest.Application.Views, authoring);
             if (authoring)
-                foreach (var warning in manifest.Application.Views.SelectMany(RuntimeState.PanelWarnings))
+                foreach (var warning in manifest.Application.Views.SelectMany(RuntimeState.PanelWarnings).Concat(RuntimeState.TypedKeyWarnings(manifest.Application)).Concat(RuntimeState.TaskListWarnings(manifest.Application)).Concat(RuntimeState.UnlinkedFormWarnings(manifest.Application)))
                     Console.WriteLine("WARNING: " + warning);
             if (command == "validate")
             {
@@ -266,7 +266,7 @@ namespace K2SmartFormsCli
 
         private static void PrintVersion()
         {
-            Console.WriteLine("k2forms 0.82.2");
+            Console.WriteLine("k2forms 0.82.8");
         }
 
         private static void PrintHelp()

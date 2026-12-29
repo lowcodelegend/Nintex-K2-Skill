@@ -142,6 +142,15 @@ function Get-DefaultSecurityLabel {
     return 'K2'
 }
 
+# K2 runs workflow steps as this account unless the host was changed without a restart.
+function Get-WorkflowAccount {
+    param([string]$InstallDirectory)
+    $configPath = Join-Path $InstallDirectory 'Host Server\Bin\K2HostServer.exe.config'
+    if (-not (Test-Path -LiteralPath $configPath -PathType Leaf)) { return '' }
+    try { [xml]$config = Get-Content -LiteralPath $configPath -Raw } catch { return '' }
+    return [string]@($config.configuration.appSettings.add | Where-Object { $_.key -ieq 'administratorFQN' } | Select-Object -First 1).value
+}
+
 function Normalize-K2UserName {
     param([string]$UserName, [string]$SecurityLabel)
     $value = $UserName.Trim()
@@ -308,6 +317,7 @@ if ($command -eq 'detect-auth') {
         securityLabel = $label
         integratedAuthentication = $label -ieq 'K2'
         credentialRequired = $label -ine 'K2'
+        workflowAccount = Get-WorkflowAccount $installDirectory
         source = 'installed K2 configuration'
     }
     if ((Get-OptionValue $Arguments 'output') -ieq 'json') {
@@ -316,6 +326,7 @@ if ($command -eq 'detect-auth') {
     else {
         Write-Output "K2 default security label: $label"
         Write-Output "Deployment authentication: $(if ($result.integratedAuthentication) { 'Windows Integrated' } else { 'captured credential required' })"
+        Write-Output "Workflow account: $(if ($result.workflowAccount) { $result.workflowAccount } else { 'not found' })"
     }
     return
 }

@@ -30,6 +30,14 @@ function Get-WorkingDate([int]$days){
  }
  "CAST(DATEADD(day,CASE DATEDIFF(day, CAST('20000103' AS DATE), GETDATE())%7 $($cases -join ' ') END,GETDATE()) AS DATE)"
 }
+# K2 accepts a column only when its outermost part is a field, value, function or CASE.
+function Test-OuterArithmetic([string]$value){
+ $rest=[regex]::Replace($value,"'[^']*'",'0').Trim()
+ $open=$rest.StartsWith('(')
+ do{$before=$rest;$rest=[regex]::Replace($rest,'\([^()]*\)','#')}while($rest -cne $before)
+ do{$before=$rest;$rest=[regex]::Replace($rest,'(?i)\bCASE\b(?:(?!\b(?:CASE|END)\b).)*\bEND\b','#')}while($rest -cne $before)
+ ($rest -match '[+*/%-]') -or ($open -and $rest.Trim() -ceq '#')
+}
 function Test-Expression([string]$value,[switch]$Column){
  if($value.Length -gt $maxExpression -or !$value.Trim() -or $value -match '--|/\*|\*/'){throw "Invalid or oversized expression on $target."}
  if($Column -and $value -cmatch '^WORKDAY\(([0-9]{1,2})\)$'){return Get-WorkingDate ([int]$Matches[1])}
@@ -55,6 +63,20 @@ function Test-Expression([string]$value,[switch]$Column){
 }
 $words=('AND OR NOT IS NULL IN BETWEEN CASE WHEN THEN ELSE END COALESCE ISNULL NULLIF SUM MIN MAX COUNT AVG ROUND ABS CAST AS DATE GETDATE DATEADD DATEDIFF DAY MONTH YEAR LEN TRIM' -split ' ')
 $reader=[regex]'\G(?:\s+|\[[A-Za-z][A-Za-z0-9_]{0,59}\]|@[A-Za-z][A-Za-z0-9_]{0,47}|[a-zA-Z][a-zA-Z0-9_]*|''[A-Za-z0-9 _./&()-]{0,90}''|[0-9]+(?:\.[0-9]+)?|[+*/%<>=(),-])'
+# K2 passes Number and Decimal inputs as text, so @A+@B joins the digits and @A-@B fails.
+function Find-TextArithmetic([string]$value,$parameters){
+ $tokens=@([regex]::Matches($value,"'[^']*'|\[[^\]]*\]|@?[A-Za-z0-9_.]+|[^\s]")|ForEach-Object Value)
+ for($i=0;$i -lt $tokens.Count-2;$i++){
+  $a,$op,$b=$tokens[$i..($i+2)]
+  if($a[0] -ne '@' -or $b[0] -ne '@' -or $op -notin '+','-','*','/','%'){continue}
+  if($parameters[$a.Substring(1)] -eq 'Text' -or $parameters[$b.Substring(1)] -eq 'Text'){continue}
+  $strong='*','/','%'
+  $before=if($i){$tokens[$i-1]}else{''};$after=if($i+3 -lt $tokens.Count){$tokens[$i+3]}else{''}
+  # A number or column on the left, or a stronger operator on the right, already makes the sum numeric.
+  if($before -in $strong -or ($op -notin $strong -and ($before -in '+','-' -or $after -in $strong))){continue}
+  return "$a$op$b"
+ }
+}
 function Resolve-Definition($q){
  $target=$q.name
  $object=@($data.smartObjects|Where-Object systemName -ceq $q.source)
@@ -72,7 +94,7 @@ function Resolve-Definition($q){
  $object=$object[0]
  $parameters=[ordered]@{};$used=@{}
  foreach($p in $q.parameters.PSObject.Properties){
-  if($p.Name -cnotmatch '^[A-Za-z][A-Za-z0-9_]{0,47}$' -or $p.Name -in @('Ref','Keys','Values','Count')+$words -or
+  if($p.Name -cnotmatch '^[A-Za-z][A-Za-z0-9_]{0,47}$' -or $p.Name -in @('Ref','Free','Keys','Values','Count')+$words -or
    $p.Value -isnot [string] -or $p.Value -cnotin $parameterTypes){throw "Invalid parameter $($p.Name) on $target. Use $($parameterTypes -join ', ') and avoid reserved names."}
   $parameters[$p.Name]=$p.Value
  }
@@ -82,6 +104,7 @@ function Resolve-Definition($q){
   if($p.Name -cnotmatch '^[A-Za-z][A-Za-z0-9_]{0,47}$' -or $p.Value -isnot [string]){throw "Invalid output on $target."}
   $names+=$p.Name
   $expr=Test-Expression $p.Value -Column
+  if(Test-OuterArithmetic $expr){throw "K2 refuses arithmetic or brackets around a whole column. Write $($p.Name) on $target as ROUND($($p.Value),0), with the decimals you need."}
   if($expr -ceq "[$($p.Name)]"){$expr}else{"$expr AS [$($p.Name)]"}
  })
  if($items.Count -lt 1 -or $items.Count -gt $maxColumns -or $parameters.Count -gt $maxParameters){throw "Use 1 to $maxColumns Query fields and up to $maxParameters parameters."}
@@ -99,6 +122,13 @@ function Resolve-Definition($q){
   $text+=" GROUP BY $($columns -join ', ')"
  }
  if($used.Count -ne $parameters.Count){throw "Unused parameters on $target."}
+ foreach($expression in @($q.columns.PSObject.Properties.Value)+@($q.where|Where-Object {$_})){
+  $sum=Find-TextArithmetic $expression $parameters
+  if($sum){
+   $start=if($sum -match '[*/%]'){'1*'}else{'0+'}
+   throw "K2 passes number inputs as text, so $sum on $target joins the digits or fails. Start with a number or a stored column, e.g. $start$sum."
+  }
+ }
  [pscustomobject]@{name=$target;source=$q.source;method='List';parameters=$parameters;fields=$names;query=$text}
 }
 # Collect one precise error per definition before handing anything to the publisher.

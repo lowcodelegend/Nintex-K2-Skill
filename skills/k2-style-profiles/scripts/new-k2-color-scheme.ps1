@@ -9,6 +9,9 @@ param(
     [string]$AccentSoft = '#dceeff',
     [string]$AccentSubtle = '#f3f9ff',
     [string]$OnAccent = '#ffffff',
+    # The title bar of each View. Without a value it uses accentStrong and onAccent.
+    [string]$SectionHeader,
+    [string]$OnSectionHeader,
     [string]$Page = '#f3f9ff',
     [string]$Surface = '#ffffff',
     [string]$SurfaceAlt = '#f7fafc',
@@ -40,6 +43,7 @@ if (-not [string]::IsNullOrWhiteSpace($Palette)) {
     $paletteDocument = Get-Content -LiteralPath $palettePath -Raw | ConvertFrom-Json
     $supported = @(
         'schemeName', 'accent', 'accentStrong', 'accentSoft', 'accentSubtle', 'onAccent',
+        'sectionHeader', 'onSectionHeader',
         'page', 'surface', 'surfaceAlt', 'text', 'muted', 'border', 'focus', 'danger',
         'dangerSoft', 'warning', 'warningSoft', 'success', 'successSoft',
         'disabledSurface', 'disabledText', 'shadow', 'chartSeries'
@@ -54,6 +58,8 @@ if (-not [string]::IsNullOrWhiteSpace($Palette)) {
             'accentSoft' { $AccentSoft = [string]$property.Value }
             'accentSubtle' { $AccentSubtle = [string]$property.Value }
             'onAccent' { $OnAccent = [string]$property.Value }
+            'sectionHeader' { $SectionHeader = [string]$property.Value }
+            'onSectionHeader' { $OnSectionHeader = [string]$property.Value }
             'page' { $Page = [string]$property.Value }
             'surface' { $Surface = [string]$property.Value }
             'surfaceAlt' { $SurfaceAlt = [string]$property.Value }
@@ -74,6 +80,8 @@ if (-not [string]::IsNullOrWhiteSpace($Palette)) {
         }
     }
 }
+if ([bool]$SectionHeader -ne [bool]$OnSectionHeader) { throw 'Set sectionHeader and onSectionHeader together.' }
+if (-not $SectionHeader) { $SectionHeader = $AccentStrong; $OnSectionHeader = $OnAccent }
 if ($ChartSeries.Count -lt 1) { throw 'Palette chartSeries must contain at least one colour.' }
 
 function Resolve-VariablesCss {
@@ -167,7 +175,7 @@ function Get-MappedValue([string]$Name, [bool]$SelectedContext) {
     if ($borderColour) { return 'var(--k2sp-border)' }
     if ($background) {
         if ($transparentBase) { return 'transparent' }
-        if ($n -match 'view-header-background') { return 'var(--k2sp-accent-strong)' }
+        if ($n -match 'view-header-background') { return 'var(--k2sp-section-header)' }
         if ($n -match '(column-header|multi-select-header|list-box-header|worklist-header|tab-body|segmented-tab-bar)') { return 'var(--k2sp-accent-soft)' }
         if ($n -match '(even-zebra|surface-alt)') { return 'var(--k2sp-surface-alt)' }
         if ($n -match '^page-background') { return 'var(--k2sp-page)' }
@@ -175,7 +183,8 @@ function Get-MappedValue([string]$Name, [bool]$SelectedContext) {
         return 'var(--k2sp-surface)'
     }
     if ($textColour -or $n -match '(^|-)color(?:-\d+)?$') {
-        if ($n -match '(view-header-text|^button-text)') { return 'var(--k2sp-on-accent)' }
+        if ($n -match 'view-header-text') { return 'var(--k2sp-on-section-header)' }
+        if ($n -match '^button-text') { return 'var(--k2sp-on-accent)' }
         if ($n -match '(page-title|page-subtitle|heading[1-4])') { return 'var(--k2sp-accent-strong)' }
         if ($n -match '(watermark|description|day-header|secondary)') { return 'var(--k2sp-muted)' }
         return 'var(--k2sp-text)'
@@ -200,6 +209,7 @@ $outputLines.Add('html:not(.designer) .theme-entry {')
 $tokens = [ordered]@{
     accent = $Accent; 'accent-strong' = $AccentStrong; 'accent-soft' = $AccentSoft
     'accent-subtle' = $AccentSubtle; 'on-accent' = $OnAccent; page = $Page
+    'section-header' = $SectionHeader; 'on-section-header' = $OnSectionHeader
     surface = $Surface; 'surface-alt' = $SurfaceAlt; text = $Text; muted = $Muted
     border = $Border; focus = $Focus; danger = $Danger; 'danger-soft' = $DangerSoft
     warning = $Warning; 'warning-soft' = $WarningSoft; success = $Success

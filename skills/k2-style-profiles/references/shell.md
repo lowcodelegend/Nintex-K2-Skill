@@ -1,6 +1,12 @@
 # Give an app one consistent layout
 
-Use `-Layout Shell` for an app with several pages. It keeps native K2 Forms, Views, rules, lists, charts and the Worklist, and gives them a header with navigation, page headings, cards, aligned columns, status words and a phone layout. Without it the Forms still work.
+Use `-Layout Shell` for an app with several pages. It keeps native K2 Forms, Views, rules, lists, charts and the Worklist, and gives them a header with navigation, page headings, sections, aligned columns, status words and a phone layout. Without it the Forms still work.
+
+The shell supplies structure and has no look of its own. Copy `design.css` and `palette.json` from `assets/shell` and decide both for this application: who uses it, how often, and what they must notice first. The build stops while either is unchanged. Start each selector with `__APP__`. After the build look at a list, an entry Form and a task Form, not only the header.
+
+```powershell
+& ./scripts/New-K2WorkspaceProfile.ps1 -Forms forms.json -Output profile -Layout Shell -Shell shell.json -Palette palette.json -Design design.css
+```
 
 Defaults come from forms.json. Views named as lists, charts, panels and headers are recognised. Add shell.json only for choices the manifest cannot express. Unknown names stop the build.
 
@@ -8,9 +14,8 @@ Defaults come from forms.json. Views named as lists, charts, panels and headers 
 |---|---|
 | mark | One to three letters beside the app name |
 | logo | A small SVG beside shell.json, used instead of the letters |
-| header | `solid` (default) or `light` |
 | nav | `top` (default) or `side`, a menu down the left of a wide screen |
-| density | `normal`, `compact` for a data-heavy desk, or `roomy` for the public |
+| density | `normal`, `compact` for a data-heavy desk, or `roomy` for the public. Sets spacing only |
 | width | `normal`, `wide`, or `narrow` for one reading column |
 | pages | Title and one-line intro per Form. `tabs: false` hides a tab strip that only holds the Worklist |
 | views | Per View: `kind`, `area` (queue, top, main or aside), `empty` text, `hideEmpty`, `status`. Lists also take `match` and `matrix` |
@@ -28,10 +33,10 @@ Defaults come from forms.json. Views named as lists, charts, panels and headers 
 | steps | Stages in order with their state |
 | tracker | Large numbered stages across the page, for someone following their own case |
 | activity | History as a timeline |
-| list, panel, chart | The native View in a card |
+| list, panel, chart | The native View in a section |
 | tiles | A list drawn as a grid of cards, for a catalogue, service desk or portfolio. The wide columns head each card |
 | stack | A list drawn as large one-per-row cards, for checklists and phone-first work |
-| plain | The View with no card, such as a New button. A record card puts its first quiet button in the corner |
+| plain | The View with no section box, such as a New button. A record card puts its first quiet button in the corner |
 
 ## Layouts
 

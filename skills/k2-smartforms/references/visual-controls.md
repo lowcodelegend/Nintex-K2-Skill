@@ -112,3 +112,9 @@ Add `lifecycleTrackers` to a `capture` View and select the current-stage propert
 ```
 
 Stage codes must be unique and match the values persisted by the lifecycle model. At least two stages are required. The generated control is read-only and disabled; lifecycle changes must use governed commands rather than direct selection.
+
+## Filter a list from a chart
+
+For fixed categories, pair ChartClick with a Load panel and a DropDown plus Apply or preset buttons. On GetList refresh `{"APP.Items":"Region=ddlRegion"}` or `{"APP.Items":"Region=#North"}` and reset with `{"APP.Items":""}`. For a parameterized List set `formListParameter:"RegionIn"` on the target. Use `method:"List"` and `filterParameter:"RegionIn"` on ChartClick. Omit `fields`. Refresh with `RegionIn=@Region` from a summary list rule or `RegionIn=ddlRegion` from Apply.
+
+Add a Reset button. Match Init and Reset to the Query's all-permitted-rows value, e.g. `RegionIn=#Any` if the Query explicitly accepts Any. Use `RegionIn=#` only for a supported blank. Test reset, keyboard and denials.

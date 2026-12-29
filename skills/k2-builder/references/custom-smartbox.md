@@ -2,23 +2,25 @@
 
 Use this route for a new application with native storage, a workflow and custom Forms.
 
-## Design the data first
+## Think the work through first
 
-Do this before you open an example or an asset folder. Answer from the request and from what you know of this kind of work, in `PROGRESS.md`:
+Do this now, before you open another guide, an example or an asset folder. Those explain K2, not this business. The request is short and leaves out what anyone doing the work would expect. Answer in `PROGRESS.md`, in this order:
 
-- Who uses it, and what does each person need to see to do their part or decide?
-- What does the business have to record about each thing, and what would someone ask about it months later?
-- What has many of something else? Which values come from a list that someone maintains?
-- What happens over time: who did what, when and why?
-- Which rules need a stored value to work, such as a limit, a count or a date?
+1. **People.** Who does the work, who decides, who runs the app and who only looks something up? What brings each of them here?
+2. **Their work.** Walk through it as each person, once when all goes well and once when plans change. What do they see first? What do they choose, and from what? How do they notice that something waits for them? How do they learn the outcome and find it again later?
+3. **What keeps it running.** The app relies on lists, limits and settings that the main work does not create. Who adds, changes and retires them, without touching what past records show?
+4. **Pages.** Derive them from 1 to 3, not from the objects, workflows or pieces. Keep together what one person does in one sitting. For each job write the clicks from that person's first page to the result and back, naming the tab, button or row. Keep upkeep apart from daily work and limit it to the people responsible. Show the same menu throughout, or a clear way back. A page may have no link on purpose, such as one opened from a task or a message. Say which and why. See [where a feature belongs](application-pages.md).
+5. **Data.** What must be recorded about each thing, and what would someone ask about it months later? What has many of something else? Who did what, when and why? Which rules need a stored limit, count or date?
 
-Then write `data.json` from those answers and validate it. A short request leaves the fields to you. It does not ask for the fewest. Add a field only if a page, a rule or a report uses it. Name fields, statuses, pages and tabs in the words of this business. If the result has the same fields as an example, look at the answers again.
+Then read the plan back as each person. It is not finished while someone has to know an address, remember a number or ask a colleague what to do next. Add only what this work would miss, and write down what you leave out and why.
+
+Now write `data.json` from the plan and validate it. A short request leaves the fields to you. It does not ask for the fewest. Add a field only if a page, a rule or a report uses it. Name fields, statuses, pages and tabs in the words of this business. If the result has the same fields as an example, look at the answers again.
 
 Keep code, decisions, deployed items and the next step in `PROGRESS.md`. Trust it over memory after a long session or a context summary. Read each specialist guide when its step starts. Work only from this project's files. Another application's folder is not evidence.
 
 ## Use the pieces for K2 mechanics
 
-Each file in `assets/pieces` is a small manifest that validates by itself. It shows how K2 does one thing, with as few fields as possible. It is not a design: take the rule structure and put your own data, pages and wording in it.
+Each file in `assets/pieces` is a small manifest that validates by itself. It shows how K2 does one thing, with as few fields as possible. It is not a design and links to no other page: take the rule structure and put your own data, pages and wording in it.
 
 | Need | Piece |
 |---|---|
@@ -28,6 +30,7 @@ Each file in `assets/pieces` is a small manifest that validates by itself. It sh
 | Approve or decline a task | `decide-task.json` |
 | Load, guard against a repeat start, assign, record the outcome | `guarded-flow.json` |
 | Data, queries that filter, count or compare with a stored limit, method access, Start right | `data.json`, `queries.json`, `k2-data-access.json`, `rights.json` |
+| Role for task assignees | `role.json` |
 | Marker beside `data.json` that the query script requires | `trial.json` |
 
 Set the `k2` block in every manifest from `k2env.ps1 show --name ENV --output json` (host, port, integrated, securityLabel, userName, passwordEnvironmentVariable). Keep these rules:
@@ -38,6 +41,7 @@ Set the `k2` block in every manifest from `k2env.ps1 show --name ENV --output js
 - Let people submit without saving first. A submitted record opens read-only.
 - Whoever decides sees the record, every child row and attached files.
 - Only the workflow writes status after the first save. It does so a moment after Submit, so do not refresh a list of drafts then.
+- Let people choose what the app already stores. Never ask for an ID or for details the record can supply. For a few fixed values use a DropDown. For a short set of stored records use a DropDown with `lookup`, otherwise a searchable list on the same page that fills the fields from the chosen row. Take the person from `$user` and count child rows.
 - Task assignees are `$originator` or `$role:CODE.Role`. Use a role of the application, not a person.
 
 ## Deploy in this order
@@ -48,11 +52,12 @@ Set the `k2` block in every manifest from `k2env.ps1 show --name ENV --output js
 2. [Queries](../../k2-smartbox-smartobjects/references/project-queries.md) with `Invoke-K2SmartBoxQueries.ps1`.
 3. Demo rows with `Invoke-K2SmartBoxSeed.ps1`.
 4. The [Style Profile](../../k2-style-profiles/SKILL.md) and its hosted files, so Forms are created with it once. A custom profile styles every page, not only a header or sidebar.
-5. Forms with `k2forms.ps1`.
+5. Forms with `k2forms.ps1`. First read the pages in your plan again, and build those. When K2 forces a change, change the plan too.
    Create every role a task uses with `k2access.ps1 ensure-role` before the workflow.
 6. The workflow with `k2wf.ps1 deploy --activate`. Then `verify`, which warns when nobody can start it.
 7. The Start right with `k2access.ps1 deploy RIGHTS confirm`. Use `Everyone` for an open demo.
-8. A [browser check](../../k2-smartforms/references/project-browser.md) of each route, a decline and an empty request.
+8. Start one workflow and read its record as the approver will see it, with `Test-K2ApprovalRecord.ps1 forms.json "CODE.Task form" KEY`. It is read-only and marks blanks, bare IDs and raw dates. It also notes related rows missing from the page. A passed deployment does not show these. Store or load names, not only keys. Give each task a title that identifies its record (`FolioText`).
+9. A [browser check](../../k2-smartforms/references/project-browser.md) of each planned route, starting on the person's first page and using only its clicks. Add a decline and an empty request.
 
 Remove in reverse order.
 
@@ -76,6 +81,10 @@ K2 lists return columns under their display names. Map them back through the met
 ## Let approvers reach their tasks
 
 When Forms are restricted by role, each approver role needs the page with the task list and the task Form, plus every View on both. Put the task list on its own page if the start page is only for requesters. `Set-K2RolePolicy.ps1 Plan` warns about an approver who cannot open a task list. The person who tests access needs an ordinary K2 account. One with unrestricted rights can prove nothing.
+
+## Leave data rights open unless the request limits them
+
+K2 runs workflow steps as its own account, which is usually not the deployment account. `k2env.ps1 detect-auth` shows it as `Workflow account`. New SmartBox objects are open, so workflows work without extra grants. Any grant closes an object to everyone who is not listed. Before the first grant, by script or by hand, list this account for every object and query source the workflow uses. Then start one workflow and read the stored result before you continue. The setting can be out of date, so that start is the proof.
 
 ## One account in a demo
 

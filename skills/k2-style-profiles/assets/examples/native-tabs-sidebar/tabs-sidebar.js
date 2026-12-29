@@ -17,25 +17,13 @@
   var defaults = {
     version: "1",
     applicationCssUrl: window.location.origin + "/APPAssets/tabs-sidebar-application.min.css?v=1",
-    brandMark: "A",
+    brandMark: "",
     brandLabel: "Application",
-    brandSubtitle: "Workspace",
+    brandSubtitle: "",
     bootTimeoutMilliseconds: 2500,
     collapsedStorageKey: "k2sp:native-tabs:collapsed",
     allowExistingSidebar: false,
-    iconByLabel: {
-      "home": "\u2302",
-      "cases": "\u25a4",
-      "overview": "\u25c9",
-      "details": "\u2637",
-      "investigation": "\u2315",
-      "collaboration": "\u25ce",
-      "decisions & actions": "\u2713",
-      "activity & history": "\u25f7",
-      "analytics": "\u25eb",
-      "reports": "\u2261",
-      "my tasks": "\u2611"
-    }
+    iconByLabel: {}
   };
   Object.keys(defaults).forEach(function (key) {
     if (typeof config[key] === "undefined") config[key] = defaults[key];
@@ -152,10 +140,10 @@
     sidebar.setAttribute("aria-label", "Application sections");
 
     var brand = create("div", "k2sp-tab-brand");
-    brand.appendChild(create("span", "k2sp-tab-brand-mark", config.brandMark));
+    if (config.brandMark) brand.appendChild(create("span", "k2sp-tab-brand-mark", config.brandMark));
     var copy = create("span", "k2sp-tab-brand-copy");
     copy.appendChild(create("strong", "", config.brandLabel));
-    copy.appendChild(create("small", "", config.brandSubtitle));
+    if (config.brandSubtitle) copy.appendChild(create("small", "", config.brandSubtitle));
     brand.appendChild(copy);
 
     var tabsHost = create("div", "k2sp-tab-list-host");
@@ -202,7 +190,7 @@
   }
 
   function iconFor(label) {
-    return config.iconByLabel[String(label || "").toLowerCase()] || "\u2022";
+    return config.iconByLabel[String(label || "").toLowerCase()] || "";
   }
 
   function syncTabs() {
@@ -217,7 +205,9 @@
       anchor.setAttribute("aria-selected", active ? "true" : "false");
       anchor.setAttribute("tabindex", active ? "0" : "-1");
       anchor.setAttribute("data-k2sp-tab-label", label);
-      anchor.setAttribute("data-k2sp-tab-icon", iconFor(label));
+      var icon = iconFor(label);
+      anchor.setAttribute("data-k2sp-tab-icon", icon || label.charAt(0).toUpperCase());
+      anchor.toggleAttribute("data-k2sp-tab-initial", !icon);
       if (!anchor.getAttribute("aria-label")) anchor.setAttribute("aria-label", label);
 
       var pane = anchor.id && document.getElementById(anchor.id + "_form");
@@ -343,6 +333,7 @@
         anchor.setAttribute("tabindex", "-1");
         anchor.removeAttribute("data-k2sp-tab-label");
         anchor.removeAttribute("data-k2sp-tab-icon");
+        anchor.removeAttribute("data-k2sp-tab-initial");
       });
     }
     if (state.tabsObserver) state.tabsObserver.disconnect();

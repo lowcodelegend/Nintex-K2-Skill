@@ -61,6 +61,46 @@ namespace K2SmartFormsCli
             return document.ToString(SaveOptions.DisableFormatting);
         }
 
+        // Panel controls are not bound to a property, so they have no OriginalProperty. They start empty.
+        internal static string Panel(string xml, ViewDefinition view, IDictionary<string, LookupRuntimeSource> sources, bool verify)
+        {
+            if (view.CommandPanel == null) return xml;
+            var cells = RuntimeState.PanelControls(view).Where(x => x.Lookup != null).ToList();
+            if (cells.Count == 0) return xml;
+            var document = XDocument.Parse(xml, LoadOptions.PreserveWhitespace);
+            foreach (var cell in cells)
+            {
+                LookupRuntimeSource source;
+                if (!sources.TryGetValue(cell.Lookup, out source))
+                    throw new CliException("Lookup runtime metadata is missing: " + cell.Lookup);
+                var control = document.Descendants("Control").Single(x => (string)x.Attribute("Type") == "DropDown" && ChildValue(x, "Name") == cell.Name);
+                var properties = control.Element("Properties");
+                var expected = new Dictionary<string, string> { { "DataSourceType", "SmartObject" }, { "AssociationSO", source.SmartObjectGuid.ToString() },
+                    { "AssociationMethod", source.MethodName }, { "ValueProperty", source.ValuePropertyName }, { "AllowEmptySelection", "true" } };
+                if (verify)
+                {
+                    foreach (var pair in expected)
+                        if (!string.Equals(GetPropertyValue(properties, pair.Key), pair.Value, StringComparison.OrdinalIgnoreCase))
+                            throw new CliException("View '" + view.Name + "' drop-down " + cell.Name + " has the wrong " + pair.Key + ".");
+                    if ((GetPropertyValue(properties, "DisplayTemplate") ?? "").IndexOf("SourceID=\"" + source.DisplayPropertyName + "\"", StringComparison.OrdinalIgnoreCase) < 0)
+                        throw new CliException("View '" + view.Name + "' drop-down " + cell.Name + " has the wrong display template.");
+                    VerifyLookupSource(document, view, control, source);
+                    VerifyPopulationAction(document, view, control, source);
+                    continue;
+                }
+                SetProperty(properties, "WaterMarkText", "Select an item", "Select an item", null);
+                SetProperty(properties, "DataSourceType", "SmartObject", "SmartObject", null);
+                SetProperty(properties, "AssociationSO", source.SmartObjectGuid.ToString(), source.SmartObjectDisplayName, source.SmartObjectSystemName);
+                SetProperty(properties, "AssociationMethod", source.MethodName, source.MethodDisplayName, source.MethodName);
+                SetProperty(properties, "ValueProperty", source.ValuePropertyName, source.ValuePropertyDisplayName, source.ValuePropertyName);
+                SetProperty(properties, "DisplayTemplate", BuildTemplate(source), "[" + source.DisplayPropertyDisplayName + "]", null);
+                SetProperty(properties, "AllowEmptySelection", "true", "true", null);
+                EnsureLookupSource(document, control, source);
+                EnsurePopulationAction(document, view, control, source);
+            }
+            return verify ? xml : document.ToString(SaveOptions.DisableFormatting);
+        }
+
         public static void Verify(string xml, ViewDefinition view, IDictionary<string, LookupRuntimeSource> sources)
         {
             if (view.LookupControls.Count == 0 && view.ReadOnlyProperties.Count == 0 && view.DefaultValues.Count == 0) return;

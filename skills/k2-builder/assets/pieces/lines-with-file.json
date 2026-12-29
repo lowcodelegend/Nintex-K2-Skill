@@ -249,6 +249,6 @@
   ]
  },
  "verification": {
-  "runtimeBaseUrl": "https://localhost/Runtime"
+  "runtimeBaseUrl": "https://k2.example.test/Runtime"
  }
 }

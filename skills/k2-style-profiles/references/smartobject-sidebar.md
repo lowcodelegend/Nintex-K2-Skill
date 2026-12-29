@@ -15,20 +15,22 @@ Use this pattern when every K2 Form remains a native Runtime page but must prese
 
 ## Artifact set
 
-Copy `assets/examples/smartobject-sidebar` into the solution workspace. It contains:
+Copy `assets/examples/smartobject-sidebar` into the solution workspace. It supplies the mechanics. It has no look of its own, so decide one for this application: who uses it, how often, and what they must notice first. The build stops until `palette.json` and `design.css` hold your decisions. It contains:
 
 - `navigation-contract.sql.template`: reusable SQL data contract;
 - `smartforms-fragment.json`: required List View and Form composition;
+- `palette.json`: the only place to set colours, for every native K2 part, the sidebar and the loading screen;
+- `design.css`: empty rules for the page, sections, titles and navigation. Fill, split or remove them;
 - `sidebar-critical.css`: render-blocking anti-flash and native-source suppression;
-- `sidebar-application.css`: full shell, navigation, responsive, focus, and transition styling;
+- `sidebar-application.css`: position and behaviour of the sidebar at desktop and mobile sizes;
 - `sidebar-shell.js`: guarded boot coordinator, cache, reconciliation, routing, and transition behavior;
-- `style-profile-manifest.json`: two critical K2 references plus separately hosted application CSS;
+- `style-profile-manifest.json`: the colour sheet, two critical K2 references and separately hosted application CSS;
 - `runtime-validation.json`: browser-test configuration;
-- `build-assets.ps1`: deterministic minification.
+- `build-assets.ps1`: generates the colour sheet from this server's K2 version, joins the application CSS with `design.css`, then minifies everything into `dist`. Pass `-Skill` with this skill's folder when the example was copied elsewhere.
 
-Treat these as templates. Rename the `APP` prefix, K2 category, physical directory, virtual path, URLs, Forms, SmartObjects, and visual tokens. Keep the runtime/Designer guards, boot state machine, native-source fallback, and test assertions intact unless equivalent protection replaces them.
+Rename the `APP` prefix, K2 category, physical directory, virtual path, URLs, Forms, SmartObjects, and visual tokens. Keep the runtime/Designer guards, boot state machine, native-source fallback, and test assertions intact unless equivalent protection replaces them.
 
-For the case-management landing page, start from `assets/examples/northstar-native-homepage`. It reuses this governed navigation loader, adds the Northstar native-control visual system, and expects the semantic `Application navigation` View followed by `Command palette` and native dashboard Views. The profile owns presentation only: native K2 controls and View-owned rules continue to own actions, navigation, data, focus, validation, and accessibility. The full-page Northstar Web Component is a comparison oracle, not a production fallback.
+For the case-management landing page, start from `assets/examples/northstar-native-homepage`. It reuses this governed navigation loader, adds the Northstar native-control visual system, and expects the semantic `Application navigation` View followed by `Command palette` and native dashboard Views. The profile owns presentation only: native K2 controls and View-owned rules continue to own actions, navigation, data, focus, validation, and accessibility. 
 
 The Northstar shell may visually place the `Command palette` row in the top bar, but it must not move that live row or View to another DOM parent. Reparenting can deadlock K2 Runtime control initialization. Mark the original row idempotently and position it with runtime-scoped CSS so the View's K2 lifecycle, binding, rule events, and Designer model remain intact.
 
@@ -41,13 +43,13 @@ Expose a parameterless `List` method with properties in this exact order:
 | 1 | `NavigationCode` | text | Stable unique key used by cache and tests. |
 | 2 | `SectionLabel` | text, nullable | Optional visual group heading. |
 | 3 | `Label` | text | User-facing link label. |
-| 4 | `IconToken` | text, nullable | Allow-listed semantic icon token, not markup. |
+| 4 | `IconToken` | text, nullable | Short name, not markup. `iconByToken` in the shell configuration maps it to a character. Without an entry no icon is shown. |
 | 5 | `TargetFormName` | text | K2 Runtime Form system name. |
 | 6 | `SortOrder` | integer | Stable ascending order. |
 | 7 | `IsActive` | boolean | Server-side enablement flag. |
 | 8 | `ConfigurationVersion` | text | Increment when navigation rows or semantics change. |
 
-The database should enforce a nonblank code, label, and target; unique code; nonnegative order; and deterministic ordering. Apply authorization in the data/service layer when links differ by user. Never rely on CSS or JavaScript to secure a destination.
+The database should enforce nonblank code, label and target, a unique code and a deterministic order. Apply authorization in the data/service layer when links differ by user. Never rely on CSS or JavaScript to secure a destination.
 
 ## SmartForms contract
 
@@ -55,7 +57,7 @@ Create one native K2 List View over the navigation SmartObject. Include all eigh
 
 Set its Form View title to exactly `Application navigation`. The example CSS and JavaScript find the source using `[data-sf-title="Application navigation"]`; if the title changes, change that selector consistently in critical CSS, JavaScript configuration, and runtime validation.
 
-Keep the View native and populated by K2 rules. JavaScript reads rendered rows and links but does not call SQL, K2 management APIs, or an unsecured custom endpoint. If enhancement fails, the native View remains the usable fallback after the fail-safe deadline.
+Keep the View native and populated by K2 rules. JavaScript reads rendered rows and links but does not call SQL, K2 management APIs, or an unsecured custom endpoint. If enhancement fails, the native View remains usable after the deadline.
 
 ## Boot and anti-flash contract
 
@@ -81,9 +83,9 @@ JavaScript must:
 - clear the boot surface on success;
 - fail open by the same bounded deadline if prerequisites never arrive.
 
-Do not make the entire application stylesheet render-blocking. Do not remove the fail-open animation. A temporary DOM state before first contentful paint is not a visible flash; test actual painted exposure.
+Keep the application stylesheet asynchronous and the fail-open animation in place. Test painted exposure, not DOM state before first paint.
 
-For Form-to-Form navigation, activate a lightweight transition curtain synchronously in the click handler, then navigate after approximately 80 ms. This gives the current page a paint opportunity before K2 performs the full document load. Honor reduced motion and never trap navigation if animation fails.
+For Form-to-Form navigation, activate a lightweight transition curtain synchronously in the click handler, then navigate after approximately 80 ms. Honor reduced motion. Never trap navigation.
 
 ## Caching and reconciliation
 
@@ -91,7 +93,7 @@ Render version-matched navigation from `sessionStorage` immediately on warm load
 
 Store both rows and `ConfigurationVersion`. Discard malformed or version-mismatched cache content. A deployment that changes the application CSS or JavaScript should also change the hosted filename or URL version. A navigation data change should increment `ConfigurationVersion`.
 
-Observe only long enough to acquire the native rows. Disconnect the `MutationObserver` immediately after successful reconciliation or the bounded retry period. Do not leave a full-document observer running for the lifetime of the Form.
+Observe only long enough to acquire the native rows. Disconnect the `MutationObserver` immediately after successful reconciliation or the bounded retry period.
 
 Active-route highlighting is derived from the current Runtime Form URL, so direct links, browser history, and clicks inside Form content converge on the correct sidebar state after each page load.
 
@@ -104,9 +106,9 @@ Active-route highlighting is derived from the current Runtime Form URL, so direc
 5. Set `window.K2SP_SIDEBAR_CONFIG` before the boot asset when default names are unsuitable.
 6. Run `build-assets.ps1`; deploy only the generated `.min.css` and `.min.js` files.
 7. Deploy the Style Profile with `k2style`; select it on Forms with `$k2-smartforms`.
-8. Update `runtime-validation.json` and run the browser validation before handoff.
+8. Update `runtime-validation.json` and run the browser validation.
 
-The Style Profile manifest uses `hosting.additionalFiles` for application CSS. It is hosted, guarded, hashed, and HTTP-verified, but is intentionally absent from K2’s ordered file list because the boot coordinator loads it asynchronously.
+The Style Profile manifest uses `hosting.additionalFiles` for application CSS. It is absent from K2’s ordered file list because the boot coordinator loads it.
 
 ## Runtime validation
 
@@ -125,7 +127,7 @@ The script launches a disposable authenticated Edge session and tests:
 - a cache-cleared cold load with one ready shell, hidden native source, no overflow, and no native-source exposure after first contentful paint;
 - a warm Form transition with a curtain activated in under 100 ms, active-route reconciliation, and versioned navigation cache;
 - a blocked boot script, proving the CSS-only timeout reveals usable native SmartForms content;
-- unexpected browser exceptions and log errors.
+- browser errors.
 
 The output JSON preserves checks, paint samples, navigation timings, state snapshots, asset headers, and diagnostics. Run `-SelfTest` to validate a configuration without launching Edge or contacting K2.
 
@@ -134,9 +136,9 @@ The output JSON preserves checks, paint samples, navigation timings, state snaps
 - Every participating Form has exactly one enhanced shell and one native navigation source.
 - Cold and warm scenarios show no post-paint native navigation flash.
 - The transition curtain activates synchronously before full-page navigation.
-- Direct links and browser history select the correct route.
+- Direct links and history select the correct route.
 - Cache version and live SmartObject rows reconcile without duplicate links.
 - JavaScript failure exposes usable native content within the declared deadline.
 - K2 Designer remains entirely inert.
-- CSS/JS are minified, served compressed, and provide cache headers or validators.
+- CSS/JS are minified, compressed and cacheable.
 - Keyboard focus, visible focus, reduced motion, responsive sidebar/bottom navigation, native validation, and K2 task actions remain usable.

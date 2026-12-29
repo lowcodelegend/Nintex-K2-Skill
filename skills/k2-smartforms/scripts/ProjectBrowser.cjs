@@ -116,7 +116,8 @@ function page(t,options={}){
     close:()=>t.isClosed()?null:t.close()};
 }
 // runtime: the approved https Runtime URL. people: {owner:'LABEL:name',peer:'LABEL:name'}
-async function connect({runtime,code,people}){
+// localhost: this machine is the K2 server. A task link to localhost then opens at the signed-in Runtime address.
+async function connect({runtime,code,people,localhost}){
   const {chromium}=require('playwright-core');
   const root=new URL(runtime.replace(/\/+$/,'')+'/');
   check(root.protocol==='https:'&&!root.username&&!root.search&&!root.hash&&/\/Runtime\/$/i.test(root.pathname),'Use the approved HTTPS Runtime URL.');
@@ -140,6 +141,10 @@ async function connect({runtime,code,people}){
     check(s.runtimeOrigin===root.origin&&s.port===(who==='owner'?9346:9347)&&
       s.profilePath.toLowerCase()===path.join(cache,'BrowserProfiles',label).toLowerCase(),'That Edge window belongs to another environment.');
     const bridge=await chromium.connectOverCDP('http://127.0.0.1:'+s.port,{timeout:6500});
+    if(localhost)await bridge.contexts()[0].route(u=>u.origin==='https://localhost'&&/^\/Runtime\//i.test(u.pathname),r=>{
+      const u=new URL(r.request().url());
+      return r.request().isNavigationRequest()?r.fulfill({status:302,headers:{location:root.origin+u.pathname+u.search}}):r.continue();
+    });
     const open=async(form,params={},size)=>{
       check(form.startsWith(code+'.'),'Outside this application: '+form);
       const url=new URL('Form/'+encodeURIComponent(form)+'/',root);url.search=new URLSearchParams(params);

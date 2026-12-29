@@ -808,6 +808,7 @@ namespace K2SmartFormsCli
             definition = RuntimeState.DialogButtons(definition,view,_manifest.Application,false);
             definition = RuntimeState.QuotePanel(definition,view);
             definition = RuntimeState.ComposePanel(definition,view,false);
+            definition = ViewLookupDefinition.Panel(definition,view,lookupSources,false);
             definition = RuntimeState.Batch(definition,view,false);
             definition = RuntimeState.Workspace(definition,view,_manifest.Verification.RuntimeBaseUrl,false);
             definition = ViewLifecycleLayoutDefinition.Apply(definition, view);
@@ -835,6 +836,7 @@ namespace K2SmartFormsCli
             RuntimeState.FormDrivenList(definition, view, true);
             ListSearchRules.Verify(definition, view);
             ViewLookupDefinition.Verify(definition, view, lookupSources);
+            ViewLookupDefinition.Panel(definition, view, lookupSources, true);
             if (!HasSpecializedBodyLayout(view))
                 ViewPresentationDefinition.Verify(definition, view, isMaster, isDetail);
             ViewWebComponentLayoutDefinition.Verify(definition, view);
@@ -1291,6 +1293,7 @@ namespace K2SmartFormsCli
                     RuntimeState.ProjectLinks(definition,declaredView,_manifest.Verification.RuntimeBaseUrl,true);
                     ListSearchRules.Verify(definition, declaredView);
                     ViewLookupDefinition.Verify(definition, declaredView, lookupSources);
+                    ViewLookupDefinition.Panel(definition, declaredView, lookupSources, true);
                     var masterRelationships = _manifest.Application.Forms.Where(f => f.MasterDetail != null &&
                             string.Equals(f.MasterDetail.MasterView, declaredView.Name, StringComparison.OrdinalIgnoreCase))
                         .Select(f => f.MasterDetail).ToList();

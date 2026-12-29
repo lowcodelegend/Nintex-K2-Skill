@@ -344,6 +344,10 @@ namespace K2WorkflowCli
                 timed["nodes"][4]["configuration"]["deadline"]["expressMinutes"]["smartFields"][0]["dataFieldReference"]="other";
                 AssertThrows(()=>WorkflowJsonBuilder.VerifyDispatch(timed,workflow),"changed dispatch deadline");
             }
+            Assert(WorkflowManifest.FindLocalTaskLink(workflow)=="EXM.Review work","a task at localhost gets a note");
+            workflow.UserTask.FormUrl="https://k2.example.test/Runtime/Form/EXM.Task/";
+            Assert(WorkflowManifest.FindLocalTaskLink(workflow)==null,"a task at the Runtime address is fine");
+            workflow.UserTask.FormUrl="https://localhost/Runtime/Form/EXM.Task/";
             workflow.Dispatch.Due=null;
             Assert(JToken.DeepEquals(plain,JObject.Parse(WorkflowJsonBuilder.BuildDispatch(workflow,method("WorkId Assignee Finished")))),"dispatch without a deadline is unchanged");
         }

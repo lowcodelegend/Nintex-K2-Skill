@@ -1,14 +1,15 @@
 # Publish validated single-source project definitions or the frozen pilot queries.
-param([Parameter(Mandatory)][ValidateSet('Plan','Deploy','Resume','Verify','Cleanup')][string]$Operation,
+param([Parameter(Mandatory)][ValidateSet('Plan','Deploy','Update','Resume','Verify','Cleanup')][string]$Operation,
  [Parameter(Mandatory)][string]$Manifest,[string]$Confirmation)
 $ErrorActionPreference='Stop'
-if($Operation -in 'Deploy','Resume','Cleanup' -and $Confirmation -cne 'confirm'){throw 'Confirm the exact native query operation.'}
+if($Operation -in 'Deploy','Update','Resume','Cleanup' -and $Confirmation -cne 'confirm'){throw 'Confirm the exact native query operation.'}
 if($PSVersionTable.PSEdition -eq 'Core'){
  & powershell.exe -NoProfile -NonInteractive -File $PSCommandPath $Operation $Manifest $Confirmation
  if($LASTEXITCODE){throw 'SmartBox Query operation failed. Check saved object identities before recovery.'}
  return
 }
 . "$PSScriptRoot/case-connection.ps1"
+. "$PSScriptRoot/query-folder.ps1"
 $dir=Split-Path $path
 if(!(Test-Path -LiteralPath "$dir/trial.json")){throw "Add trial.json beside the data manifest. Copy assets/pieces/trial.json and set its code."}
 $trial=Get-Content -LiteralPath "$dir/trial.json" -Raw -Encoding UTF8|ConvertFrom-Json
@@ -28,6 +29,7 @@ if($authored){
  $batch=@{code=$code;queries=$queries}
  if(!$queries.Count){return}
 }else{
+if($Operation -eq 'Update'){throw 'Update applies to authored project queries.'}
 $spec=Get-Content -LiteralPath "$dir/brief.json" -Raw -Encoding UTF8|ConvertFrom-Json
 $code=$spec.shortCode
 $matrix=& "$PSScriptRoot/Get-K2ExpenseMatrix.ps1" -Brief $spec
@@ -86,6 +88,10 @@ try{
  if($service.Count -ne 1){throw 'Require one K2 Query service.'}
  $serviceId=[guid]$service[0].guid
  $results=@()
+ $root=$m.application.rootCategoryPath
+ if($Operation -in 'Deploy','Update','Resume'){Set-K2QueryFolder $root}
+ # Valid as text and as a date, so a filter on a date column can be probed.
+ $sampleText='2000-01-01'
  foreach($q in $queries){
   $target=$q.name
   $expected=@($batch.queries|Where-Object name -ceq $target)
@@ -98,8 +104,18 @@ try{
    continue
   }
   if($Operation -eq 'Cleanup' -and !$pending){throw "Missing Query identity receipt for $target."}
-  if($Operation -in 'Plan','Deploy' -or ($Operation -eq 'Resume' -and !$exists)){
-   if(($pending -and $Operation -ne 'Resume') -or $exists){throw "Refusing to replace $target."}
+  # The receipt proves that this project published the query. Its GUID stays the same, so Views and workflows keep their binding.
+  $mine=$false;$same=$false
+  if($authored -and $exists -and $pending){
+   [xml]$current=$so.GetSmartObjectDefinition($target)
+   $mine=[guid]$current.DocumentElement.guid -eq [guid](Get-Content -LiteralPath $file -Raw).Trim()
+   $texts=@($current.SelectNodes('//key[@name="adoquery"]'))
+   $same=$mine -and $texts.Count -eq 2 -and !@($texts|Where-Object {$_.InnerText -cne $q.query}).Count
+  }
+  if($same -and $Operation -in 'Plan','Update'){Write-Output "Unchanged $target.";if($Operation -eq 'Plan'){continue}}
+  elseif($Operation -in 'Plan','Deploy','Update' -or ($Operation -eq 'Resume' -and !$exists)){
+   if($exists -and !($mine -and $Operation -in 'Plan','Update')){throw "Refusing to replace $target.$(if($mine){' Use Update to publish your changed definition.'})"}
+   if($pending -and !$exists -and $Operation -notin 'Resume','Update'){throw "Refusing to replace $target. Its receipt exists, but the query does not. Use Resume."}
    $params=New-Object SourceCode.SmartObjects.Client.SmartObjectQueryUserParameterCollection
    foreach($key in $q.parameters.Keys){
     $p=New-Object SourceCode.SmartObjects.Client.SmartObjectQueryUserParameter
@@ -115,7 +131,7 @@ try{
    [Data.Common.DbParameter[]]$argsForQuery=@(foreach($key in $q.parameters.Keys){
     $arg=New-Object System.Data.SqlClient.SqlParameter
     $arg.ParameterName='@'+$key
-    if($q.parameters[$key] -eq 'Text'){$arg.DbType='String';$arg.Value='Sample'}
+    if($q.parameters[$key] -eq 'Text'){$arg.DbType='String';$arg.Value=$sampleText}
     elseif($q.parameters[$key] -eq 'Number'){$arg.DbType='Int32';$arg.Value=[int]0}
     else{$arg.DbType='Decimal';$arg.Value=[decimal]1}
     $arg
@@ -130,14 +146,15 @@ try{
    if($roundTrip.LoadErrors.Count){throw "SmartObject authoring rejected $target."}
    $candidate=$client.GetSmartObjectFromDefinition($def.OuterXml)
    if($candidate.ListMethods[$q.method].Parameters.Count -ne $params.Count){throw 'Unexpected published parameter signature.'}
-   if($Operation -eq 'Plan'){Write-Output "Ready $target / $($q.parameters.Count) typed parameters.";continue}
+   if($Operation -eq 'Plan'){Write-Output "$(if($mine){'Changed'}else{'Ready'}) $target / $($q.parameters.Count) typed parameters.";continue}
    if(!$pending){$id.ToString()|Out-File -LiteralPath $file -Encoding ascii -NoClobber}
-   [void]$so.PublishSmartObject($def.OuterXml,$m.application.rootCategoryPath)
+   [void]$so.PublishSmartObject($def.OuterXml,(Get-K2QueryFolder $root))
   }
   $id=[guid](Get-Content -LiteralPath $file -Raw).Trim()
   [xml]$live=$so.GetSmartObjectDefinition($target)
   $saved=@($live.SelectNodes('//key[@name="adoquery"]'))
-  if([guid]$live.DocumentElement.guid -ne $id -or $saved.Count -ne 2 -or @($saved|Where-Object {$_.InnerText -cne $q.query}).Count){throw "Query definition changed for $target."}
+  if([guid]$live.DocumentElement.guid -ne $id -or (!($authored -and $Operation -eq 'Cleanup') -and
+   ($saved.Count -ne 2 -or @($saved|Where-Object {$_.InnerText -cne $q.query}).Count))){throw "Query definition changed for $target.$(if($authored){' Use Update to publish the changed file.'})"}
   if($Operation -eq 'Cleanup'){
    $so.DeleteSmartObject($id,$false)
    if($so.CheckSmartObjectExists($target)){throw "Query remains $target."}
@@ -148,7 +165,7 @@ try{
   $actual=$obj.ListMethods[$q.method]
   if($actual.Parameters.Count -ne $q.parameters.Count){throw "Changed parameter count on $target."}
   foreach($key in $q.parameters.Keys){
-   $actual.Parameters[$key].Value=switch($q.parameters[$key]){'Text'{'Sample'} 'Decimal'{'1.00'} 'Number'{'0'} default{throw 'Unexpected Query type.'}}
+   $actual.Parameters[$key].Value=switch($q.parameters[$key]){'Text'{$sampleText} 'Decimal'{'1.00'} 'Number'{'0'} default{throw 'Unexpected Query type.'}}
   }
   $result=$client.ExecuteListDataTable($obj)
   foreach($key in $q.fields){if(!$result.Columns.Contains($key)){throw "Missing $target.$key."}}
@@ -156,6 +173,8 @@ try{
   $results+=@{name=$target;id=$id.ToString();method=$q.method;source=$q.source;fields=$q.fields;parameters=@($q.parameters.Keys);rows=$result.Rows.Count}
   Write-Output "Verified $target via K2 Query."
  }
+ if($Operation -in 'Deploy','Update','Resume'){Set-K2QueryFolder $root @($results|ForEach-Object {$_.id})}
+ if($Operation -eq 'Cleanup'){Remove-K2QueryFolder $root}
  if($Operation -eq 'Verify'){
   [void][IO.Directory]::CreateDirectory("$dir/evidence")
   @{code=$code;queries=$results}|ConvertTo-Json -Depth 10|Out-File "$dir/evidence/queries.json" -Encoding utf8

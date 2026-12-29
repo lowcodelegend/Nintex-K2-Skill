@@ -2,6 +2,7 @@
 $path=(Resolve-Path -LiteralPath $Manifest).Path
 $m=Get-Content -LiteralPath $path -Raw -Encoding UTF8|ConvertFrom-Json
 $k=$m.k2
+if(!$k.host -or !$k.port){throw "Add the k2 block to $(Split-Path $path -Leaf). Copy host, port, integrated, securityLabel, userName and passwordEnvironmentVariable from another manifest of this application."}
 $bin=Join-Path $env:ProgramFiles 'K2\Bin'
 [void][Reflection.Assembly]::LoadFrom("$bin\SourceCode.HostClientAPI.dll")
 $c=New-Object SourceCode.Hosting.Client.BaseAPI.SCConnectionStringBuilder

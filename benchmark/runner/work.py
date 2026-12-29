@@ -300,8 +300,10 @@ def make_turn(turn,packet,packet_hash,previous,provider,origin,model=None,effort
     shutil.copytree(packet,turn)
     put(turn/"out",previous)
     if provider=="opencode":
-        from setup_opencode import configuration
+        from setup_opencode import STRENGTH_FILE,configuration,strength
         write(turn/"opencode.json",configuration(origin,model,effort,lookup=lookup))
+        if model and strength(model,effort):
+            (turn/STRENGTH_FILE).write_text(strength(model,effort)+"\n",encoding="utf-8")
     return {k:v for k,v in inventory(turn).items() if not k.startswith("out/")}
 
 

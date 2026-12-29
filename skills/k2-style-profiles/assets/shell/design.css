@@ -1,0 +1,69 @@
+/*
+ * The look of this application. It starts empty and the build stops while a rule below is empty.
+ * Decide it from who uses the application and what they do in it. Fill, split, remove or add rules.
+ * Start every selector with __APP__, which stands for this application's pages in Runtime.
+ * Use the palette: var(--k2sp-accent), -accent-strong, -accent-soft, -page, -surface, -text, -muted, -border.
+ * shell.css holds position and behaviour, and rarely needs a change.
+ */
+
+/* Page: type and spacing around the content */
+__APP__ {
+}
+
+/* Page title */
+__APP__ [data-shell="title"] {
+}
+
+/* Page introduction */
+__APP__ [data-shell="intro"] {
+}
+
+/* Header or side menu: surface and edge */
+__APP__ [data-shell-header] {
+}
+
+/* Application name. Its ::before holds the letters or logo */
+__APP__ [name="dlbApplicationTitle"] {
+}
+
+/* Navigation item */
+__APP__ .editor-cell[data-part="nav"] a.SourceCode-Forms-Controls-Web-Button {
+}
+
+/* Navigation item, pointer over it */
+__APP__ .editor-cell[data-part="nav"] a.SourceCode-Forms-Controls-Web-Button:hover {
+}
+
+/* Current page: must be clear without relying on colour alone */
+__APP__ .editor-cell[data-part="nav"] a.SourceCode-Forms-Controls-Web-Button[aria-current="page"] {
+}
+
+/* Sections: the box around each View */
+__APP__ .view[data-kind] > .innerpanel {
+}
+
+/* Section titles */
+__APP__ .view[data-kind] :is(.panel-header-text,.grid-header-text,[data-sf-title]) {
+}
+
+/* Captions above fields and values */
+__APP__ [data-cell] > [name$=" caption"] {
+}
+
+/* Buttons */
+__APP__ [data-cell="action"] a.SourceCode-Forms-Controls-Web-Button {
+}
+
+/* List column headings */
+__APP__ .grid[name] .grid-column-header-text {
+}
+
+/* List rows */
+__APP__ .grid[name] .grid-content-table td {
+}
+
+@media (max-width: 720px) {
+  /* Phone: header and sections */
+  __APP__ .view[data-kind] > .innerpanel {
+  }
+}

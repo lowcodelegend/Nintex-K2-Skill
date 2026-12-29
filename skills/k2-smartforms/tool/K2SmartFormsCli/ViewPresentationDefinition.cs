@@ -935,7 +935,8 @@ namespace K2SmartFormsCli
             var control = document.Descendants().FirstOrDefault(x => x.Name.LocalName == "Control" && string.Equals((string)x.Attribute("FieldID"), fieldId, StringComparison.OrdinalIgnoreCase));
             var controlId = control == null ? null : (string)control.Attribute("ID");
             var row = document.Descendants().FirstOrDefault(x => x.Name.LocalName == "Row" && x.Descendants().Any(reference => reference.Name.LocalName == "Control" && string.Equals((string)reference.Attribute("ID"), controlId, StringComparison.OrdinalIgnoreCase)));
-            if (row == null) throw new CliException("View '" + view.Name + "' property '" + property + "' is not placed in the visible layout for label override.");
+            if (row == null) throw new CliException("View '" + view.Name + "' property '" + property + "' is not placed in the visible layout for label override." +
+                (view.Type == "list" ? " On a list, hide a column with selectionOnly instead of hiddenProperties." : ""));
             return row;
         }
 

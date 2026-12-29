@@ -4,10 +4,8 @@
  */
 html:not(.designer):has(> body.theme-entry),
 html.k2sp-runtime {
-  --k2sp-boot-background: #0b1220;
-  --k2sp-boot-foreground: #ffffff;
   min-height: 100%;
-  background: var(--k2sp-boot-background) !important;
+  background: #fff !important;
 }
 
 html:not(.designer) body.theme-entry::before,
@@ -22,22 +20,14 @@ html:not(.designer) body.theme-entry::after {
 html:not(.designer) body.theme-entry::before {
   content: "";
   inset: 0;
-  background:
-    radial-gradient(circle at 48% 42%, rgba(99, 102, 241, .18), transparent 28rem),
-    var(--k2sp-boot-background);
+  background: var(--k2sp-page, #fff);
 }
 
 html:not(.designer) body.theme-entry::after {
-  content: "OPENING WORKSPACE";
+  content: "Loading";
   top: 50%;
   left: 50%;
-  padding: 16px 20px;
-  border: 1px solid rgba(255, 255, 255, .14);
-  border-radius: 12px;
-  color: var(--k2sp-boot-foreground);
-  background: rgba(255, 255, 255, .08);
-  font: 700 12px/1 "Segoe UI", Arial, sans-serif;
-  letter-spacing: .15em;
+  color: var(--k2sp-text, #222);
   transform: translate(-50%, -50%);
 }
 

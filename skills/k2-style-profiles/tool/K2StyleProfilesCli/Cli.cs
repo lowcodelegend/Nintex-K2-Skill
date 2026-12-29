@@ -31,6 +31,9 @@ namespace K2StyleProfilesCli
                             ". Unless other CSS covers them, these keep K2's default look. For a full application style, generate the colour sheet described in references/color-schemes.md and load it first.");
                 }
             }
+            Uri address;
+            if (manifest.Hosting != null && Uri.TryCreate(manifest.Hosting.BaseUrl, UriKind.Absolute, out address) && address.IsLoopback)
+                Console.WriteLine("NOTE: hosting.baseUrl uses localhost. That is fine when people use K2 on this server. For other computers use the host of the Runtime address.");
             var manager = new StyleProfileManager(manifest);
             switch (command)
             {
@@ -141,7 +144,7 @@ namespace K2StyleProfilesCli
             return value == "help" || value == "--help" || value == "-h" || value == "/?";
         }
 
-        private static void PrintVersion() { Console.WriteLine("k2style 0.27.1"); }
+        private static void PrintVersion() { Console.WriteLine("k2style 0.27.5"); }
 
         private static void PrintHelp()
         {

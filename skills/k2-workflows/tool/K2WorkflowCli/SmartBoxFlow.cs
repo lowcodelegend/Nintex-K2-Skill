@@ -106,6 +106,19 @@ namespace K2WorkflowCli
                 "Load the status first, or read it through a Query that also counts the lines, and end the flow unless it is ready.");
         }
 
+        internal static string FindLocalTaskLink(WorkflowSettings workflow)
+        {
+            var tasks=new List<UserTaskSettings>{workflow.UserTask};
+            if(workflow.SmartBoxFlow!=null && workflow.SmartBoxFlow.Steps!=null)tasks.AddRange(workflow.SmartBoxFlow.Steps.Select(p=>p.Task));
+            Uri url;
+            return tasks.Where(t=>t!=null && Uri.TryCreate(t.FormUrl,UriKind.Absolute,out url) && url.IsLoopback).Select(t=>t.Name).FirstOrDefault();
+        }
+        internal static void ReportLocalTaskLinks(WorkflowSettings workflow)
+        {
+            var name=FindLocalTaskLink(workflow);
+            if(name!=null)Console.WriteLine("NOTE: "+name+" opens at localhost. That is fine when people use K2 on this server. For other computers use the Runtime address of the environment profile.");
+        }
+
         internal static void ValidateBoxFlow(WorkflowSettings workflow,string root)
         {
             var s=workflow.SmartBoxFlow;

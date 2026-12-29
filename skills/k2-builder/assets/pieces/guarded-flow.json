@@ -60,7 +60,7 @@
        "$role:LAB.Deciders"
       ],
       "instructions": "Check the job, then decide.",
-      "formUrl": "https://localhost/Runtime/Form/LAB.Decide/",
+      "formUrl": "https://k2.example.test/Runtime/Form/LAB.Decide/",
       "requestIdParameter": "WorkId",
       "actions": [
        "Approve",

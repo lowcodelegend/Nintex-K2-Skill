@@ -25,7 +25,7 @@ Discovery also queries the supported K2 `FormsManager` API for installed themes,
 
 When the installed default security label is `K2`, onboarding uses Windows Integrated authentication and stores no credential. When another label such as `K2SQL` is the default, `k2env.ps1` securely prompts for the reusable K2 deployment identity. It stores the resulting `PSCredential` under `credentials\` using Windows DPAPI, readable only by the capturing Windows identity; the environment JSON stores only the label, user name, `K2_DEPLOYMENT_PASSWORD` variable name, and opaque credential reference. No plaintext password is written to the profile, repository, command line, or persistent environment. Supply `--security-label LABEL --integrated true|false` only to override incorrect detection. Use `--user-name USER` to prefill the prompt. For unattended onboarding, an already protected orchestration process may supply `--capture-password-environment-variable NAME`; its value is imported into DPAPI storage and is not retained in the profile.
 
-Use `detect-auth --output json` to inspect that decision without connecting or prompting.
+Use `detect-auth --output json` to inspect that decision without connecting or prompting. It also reports `workflowAccount`, the account K2 is set to run workflow steps as.
 
 Run authentication detection from a process that can read the installed Designer configuration. Windows elevation, K2 management credentials and browser login are separate: a limited administrator token can be denied access to Program Files even while K2 management validation succeeds. An access-denied configuration or assembly read is not evidence that a password or DLL is missing. Confirm process elevation and file access before changing the profile or repairing a CLI; after correcting access, rerun detection before diagnosing workflow authoring.
 
@@ -37,6 +37,8 @@ After first discovery, inspect `smartForms.styleProfiles`. If `smartForms.styleP
 & '<k2-builder-root>\scripts\k2env.ps1' set-style-profile --name spk2-local --style-profile 'PSF UX v1'
 & '<k2-builder-root>\scripts\k2env.ps1' set-style-profile --name spk2-local --no-style-profile
 ```
+
+This default applies to every application in the environment. Change it only when the user asks. Name an application's own profile in that application's manifest.
 
 The selector accepts an unambiguous display name, system name, or GUID. `refresh` re-inventories the server and preserves a selected profile by GUID, or preserves an explicit `none`; if the selected profile disappeared, selection returns to `unselected`.
 

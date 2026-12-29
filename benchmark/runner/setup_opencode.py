@@ -10,7 +10,7 @@ from urllib.request import urlopen
 PROVIDER = "k2-author-lab"
 AGENT = "k2-author"
 MODELS = {
-    "qwen/qwen4-35b-a3b": "Qwen 4 35B A3B",
+    "qwen/qwen4-35b-a3b@q8_0": "Qwen 4 35B A3B Q8_0",
     "mistralai/mistral-5-nano-preview": "Mistral 5 Nano Preview 95B A7B",
     "unsloth/muse-glimmer-1.5-30b-gguf/muse-glimmer-1.5-30b-nvfp4.gguf": "Muse Glimmer 1.5 30B NVFP4",
     "muse-glimmer-1.5-30b@q8_0": "Muse Glimmer 1.5 30B Q8_0",
@@ -22,17 +22,30 @@ AGENT_STEPS = 60
 QWEN, MISTRAL, GLIMMER, GLIMMER_Q8 = MODELS
 # Explicit request bodies for OpenCode's OpenAI-compatible chat completions adapter.
 # These are requested settings. A server can accept a field without applying it.
+# Low is the default. It is the only level besides high that all three local models offer.
 PREFERENCES = {
-    QWEN: dict(reasoning_effort="high", temperature=1.0, top_p=0.95, top_k=20, min_p=0.0,
+    QWEN: dict(reasoning_effort="low", temperature=1.0, top_p=0.95, top_k=20, min_p=0.0,
                presence_penalty=0.0, repeat_penalty=1.0),
-    MISTRAL: dict(reasoning_effort="high", temperature=1.0, top_p=1.0, min_p=0.005),
-    GLIMMER: dict(reasoning_effort="high", temperature=1.0, top_p=0.95, top_k=64),
-    GLIMMER_Q8: dict(reasoning_effort="high", temperature=1.0, top_p=0.95, top_k=64),
+    MISTRAL: dict(reasoning_effort="low", temperature=1.0, top_p=1.0, min_p=0.005),
+    GLIMMER: dict(reasoning_effort="low", temperature=1.0, top_p=0.95, top_k=64),
+    GLIMMER_Q8: dict(reasoning_effort="low", temperature=1.0, top_p=0.95, top_k=64),
 }
 # The local Chat Completions endpoint accepts "none" for this specific Qwen
 # deployment. Its native API uses different terminology. Keep this opt-in.
 EFFORTS={QWEN:("none","low","high","xhigh"),MISTRAL:("low","high"),GLIMMER:("low","medium","high","xhigh"),
          GLIMMER_Q8:("low","medium","high","xhigh")}
+
+# LM Studio ignores the effort field for these Glimmer files and leaves them on extra high. Their chat
+# template also reads a line in the instructions, with a number for each level.
+STRENGTH={"low":8,"medium":32,"high":256,"xhigh":512}
+STRENGTH_FILE="reasoning.md"
+
+# Qwen's effort is only a sentence in its prompt, and long builds can ignore it. LM Studio obeys
+# thinking_budget_tokens, but a limit of 1,000 per answer saved no tokens in a full build (K2L-0230).
+
+def strength(key,effort=None):
+    """The instruction line that sets the effort of a Glimmer model. None for models that accept the field."""
+    return f"Reasoning strength: {STRENGTH[preferences(key,effort)['reasoning_effort']]}." if key in (GLIMMER,GLIMMER_Q8) else None
 
 
 def preferences(key,effort=None):
@@ -114,7 +127,12 @@ def configuration(origin,model=None,effort=None,*,lookup=None):
     models = {key: model_config(key,effort if key==model else None) for key in MODELS}
     provider = dict(name="K2 benchmark via LM Studio", package="@opencode/ai/providers/openai-compatible",
                     settings=dict(baseURL=root + "/v1"), models=models)
-    config={"$schema": SCHEMA, "providers": {PROVIDER: provider}, "agents": {AGENT: agent}}
+    # One prompt at a time: a summary written in the background is a second copy of a long
+    # conversation, and the two can push each other out of the server's shared context.
+    config={"$schema": SCHEMA, "providers": {PROVIDER: provider}, "agents": {AGENT: agent},
+            "compaction": dict(background=False)}
+    if model and strength(model,effort):
+        config["instructions"]=["./"+STRENGTH_FILE]
     if lookup is not None:
         rules.append(dict(action="k2schema_lookup",resource="*",effect="allow"))
         config["mcp"]=dict(servers=dict(k2schema=dict(type="local",command=lookup,codemode=False)))

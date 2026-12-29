@@ -59,7 +59,6 @@
       }
       set(view, "shellHeader", application);
       set(title, "mark", options.mark);
-      set(view, "header", options.header || "solid");
       set(view, "nav", options.nav || "top");
       set(form, "nav", options.nav || "top");
       set(form, "density", options.density || "normal");

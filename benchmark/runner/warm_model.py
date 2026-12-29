@@ -23,13 +23,15 @@ class Unfinished(ValueError):
 
 
 def window(state, model):
-    found = [m for m in state["models"] if m["key"] == model]
+    base = model.split("@")[0]
+    found = [m for m in state["models"] if m["key"] == model] or \
+            [m for m in state["models"] if m["key"] == base and model in (m.get("variants") or [])]
     if len(found) != 1 or found[0].get("max_context_length", 0) < CONTEXT:
         raise ValueError("Check the model key and available context window.")
     active = found[0].get("loaded_instances", [])
     if not active:
         return None
-    if len(active) != 1 or active[0]["id"] != model:
+    if len(active) != 1 or active[0]["id"] not in (model, base):
         raise ValueError("Multiple instances or an unexpected model alias. Check the server.")
     config = active[0]["config"]
     if config.get("context_length", 0) < CONTEXT:
@@ -38,7 +40,7 @@ def window(state, model):
                                     "offload_kv_cache_to_gpu", "parallel") if k in config}
     quant=(found[0].get("quantization") or {}).get("name")
     advertised=((found[0].get("capabilities") or {}).get("reasoning") or {}).get("allowed_options")
-    if quant:
+    if quant and found[0]["key"] == model:
         settings["quantization"]=quant
     if advertised:
         settings["advertisedEfforts"]=advertised
@@ -80,6 +82,7 @@ def warm(origin, model, progress, client=None, unload=False, wait=time.sleep):
     if model not in MODELS:
         raise ValueError("Use a configured model key.")
     root = origin.rstrip("/") + "/api/v1"
+    older = origin.rstrip("/") + "/api/v0"
     client = client or build_opener(Direct())
 
     def post(path, body, timeout):
@@ -91,18 +94,41 @@ def warm(origin, model, progress, client=None, unload=False, wait=time.sleep):
         with client.open(root + "/models", timeout=15) as response:
             return json.load(response)
 
+    def running():
+        # Version 1 of the API hides a loaded copy when it isn't the model's default quantization. Version 0 shows it.
+        with client.open(older + "/models", timeout=15) as response:
+            return {m["id"]: m.get("loaded_context_length") or 0 for m in json.load(response)["data"] if m.get("state") == "loaded"}
+
+    def quantization():
+        """The version that really answers. Listings name the default one."""
+        body = dict(model=model, messages=[dict(role="user", content="Return the word ready.")], max_tokens=2)
+        request = Request(older + "/chat/completions", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+        with client.open(request, timeout=300) as response:
+            return (json.load(response).get("model_info") or {}).get("quant") or ""
+
+    def right_version():
+        return "@" not in model or quantization().lower() == model.split("@")[1].lower()
+
+    names = [m["key"] for m in state()["models"]]
+    mine = model if model in names else model.split("@")[0]
+
     def active():
         # A second loaded model can push this one off the GPU and make every timing wrong.
-        now = state()
-        others = [m["key"] for m in now["models"] if m["key"] != model and m.get("loaded_instances")]
+        now = running()
+        others = [key for key in now if key != mine]
         if others:
             raise ValueError("Unload these models first, or use --unload: "+", ".join(others)+".")
-        return window(now, model)
+        settings = window(state(), model)
+        if mine not in now:
+            return None
+        if now[mine] < CONTEXT:
+            raise ValueError("Check the running model's context. No load settings were changed.")
+        return settings or dict(context_length=now[mine])
 
     if unload:
-        for other in state()["models"]:
-            for instance in other.get("loaded_instances", []) if other["key"] != model else []:
-                post("/models/unload", dict(instance_id=instance["id"]), 60)
+        for key in running():
+            if key != mine or not right_version():
+                post("/models/unload", dict(instance_id=key), 60)
     existing = active()
     if existing is None:
         try:
@@ -144,6 +170,10 @@ def warm(origin, model, progress, client=None, unload=False, wait=time.sleep):
     config = active()
     if not config:
         raise ValueError("Model absent after startup.")
+    if not right_version():
+        raise ValueError("The server answers with another quantization of this model. Use --unload.")
+    if "@" in model:
+        config["quantization"] = model.split("@")[1].upper()
     return dict(model=model, warmupSeconds=seconds, alreadyLoaded=existing is not None,
                 settings=config, statistics=stats)
 

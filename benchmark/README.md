@@ -26,13 +26,13 @@ The scored benchmark above gives an agent four guided tasks. The live-build test
 - [Project notes](live/Agents.md) supply the accounts and permission to deploy. Every model gets the same text. It names no fields, pages or tabs.
 - After the build, with the clock stopped, a [hand-off request](live/Handoff.md) in the same session asks for three test courses and a file that names the controls. The agent never sees it while building. The report says how long it took and names any item it added or removed.
 - The agent works in its own folder with a private copy of the packaged skills. OpenCode refuses to open other folders with its file tools. A shell can still reach them, so the report names any other home folder that appeared in a command.
-- [Browser checks](live/checks.cjs) run afterwards with two accounts: several attendees in one booking, an approval, a decline, a booking without attendees, one that exactly fills a date, one that does not fit, and a cancellation that offers the places to the next booking. A step that could not run is reported as not run.
+- [Browser checks](live/checks.cjs) run afterwards with two accounts: several attendees in one booking, an approval, a decline, a booking without attendees, one that exactly fills a date, one that does not fit, and a cancellation that offers the places to the next booking. A step that could not run is reported as not run. If managers decide on an ordinary page instead of a K2 task, the same checks use that page and say so.
 - The report also lists script errors on the start page and the task list page, and which native parts (page, headers, fields, buttons and others) look different from the same page without the application's style files. This is information, not a score. Judge the design from the screenshots.
 - The report counts how many of the application's fields have the same name and type as in the most similar bundled manifest. A high share suggests that the agent copied an example instead of designing. Renamed fields are not counted. This is not a score.
 
 ```powershell
 $l = '.\benchmark\live_build.py'
-python -B $l run qwen/qwen4-35b-a3b --origin $origin --skills PACKAGED_SKILLS --accounts $actors --confirm
+python -B $l run qwen/qwen4-35b-a3b@q8_0 --origin $origin --skills PACKAGED_SKILLS --accounts $actors --confirm
 python -B $l run claude-sonnet-5-6 --skills PACKAGED_SKILLS --accounts $actors --confirm
 python -B $l handoff CODE --confirm    # only to ask again; run does this by itself
 python -B $l check CODE --confirm      # add --saved only with permission for this run
@@ -41,6 +41,8 @@ python -B $l remove CODE               # lists items; add --confirm to remove th
 ```
 
 The checks leave tasks that the build left open alone. If the agent used another code than the one it was given, add `--used-code CODE`. It is accepted only if this run reserved it. The report also gives a normalised time: the measured tool time plus output tokens at a fixed 100 per second. Use it to compare models on different hardware. It doesn't count prompt reading, so compare input tokens too.
+
+A local server gets one prompt at a time. No model can start helper agents, and OpenCode summarises a long conversation only when it is due, not in the background. Sessions share one context window on the server, and once it is full whole prompts may be read again from the start. `run.json` records the reasoning effort. Use `--effort` to change it for one run, for any model.
 
 The runner loads a local model through the LM Studio API and waits for it, even if a gateway drops the request. It stops if another model is loaded, because sharing the GPU spoils the timing. Add `--unload` to unload every other model on that server first. A `claude-` model runs in Claude Code with your sign-in, only the packaged suite and Claude Code's built-in skills, and the same project notes. It can use files inside the run folder and a shell, and refuses anything else.
 
@@ -75,7 +77,7 @@ Install OpenCode 2 and point it at your own trusted LM Studio HTTPS origin. The 
 $origin = 'https://your-lm-studio-host'
 python -B $b models
 python -B .\benchmark\runner\setup_opencode.py $origin
-python -B $b run EACQ --provider opencode --model qwen/qwen4-35b-a3b --origin $origin --live @target --confirm --retire
+python -B $b run EACQ --provider opencode --model qwen/qwen4-35b-a3b@q8_0 --origin $origin --live @target --confirm --retire
 python -B $b report EACQ
 ```
 
@@ -93,14 +95,14 @@ Keep just the requested JSON files in `out/`. The runner reports misnamed files 
 
 | Model | Local ID | Request |
 |---|---|---|
-| Qwen 4 35B A3B | `qwen/qwen4-35b-a3b` | high, temperature 1, top-p 0.95, top-k 20 |
-| Mistral 5 Nano Preview 95B A7B | `mistralai/mistral-5-nano-preview` | high, temperature 1, top-p 1, min-p 0.005 |
-| Muse Glimmer 1.5 30B NVFP4 | `unsloth/muse-glimmer-1.5-30b-gguf/muse-glimmer-1.5-30b-nvfp4.gguf` | high, temperature 1, top-p 0.95, top-k 64 |
-| Muse Glimmer 1.5 30B Q8_0 | `muse-glimmer-1.5-30b@q8_0` | high, temperature 1, top-p 0.95, top-k 64 |
+| Qwen 4 35B A3B Q8 | `qwen/qwen4-35b-a3b@q8_0` | low, temperature 1, top-p 0.95, top-k 20 |
+| Mistral 5 Nano Preview 95B A7B | `mistralai/mistral-5-nano-preview` | low, temperature 1, top-p 1, min-p 0.005 |
+| Muse Glimmer 1.5 30B NVFP4 | `unsloth/muse-glimmer-1.5-30b-gguf/muse-glimmer-1.5-30b-nvfp4.gguf` | low, temperature 1, top-p 0.95, top-k 64 |
+| Muse Glimmer 1.5 30B Q8_0 | `muse-glimmer-1.5-30b@q8_0` | low, temperature 1, top-p 0.95, top-k 64 |
 
-For an isolated Qwen diagnostic, try `--effort low` or `--effort none`. The local Chat Completions endpoint accepted `none` and rejected `off` in a small tool-call test. Verify compatibility on the target server before using it. Keep this diagnostic separate from comparisons.
+For an isolated Qwen diagnostic, try `--effort none`. The local Chat Completions endpoint accepted `none` and rejected `off` in a small tool-call test. Verify compatibility on the target server before using it. Keep this diagnostic separate from comparisons.
 
-The default requested effort is high. To isolate effort, run a separate series with a supported `--effort` value. The model setup script reports advertised options. The warm-up captures the quantization and loaded context when available. A server accepting a field does not prove the underlying model used it. Check the actual quantization, MTP, GPU and dynamic MoE cache settings in LM Studio. Record these for each series. Codex and OpenCode are different agent stacks. Compare the end-to-end systems, and avoid extrapolating hardware results.
+The default requested effort is low for every local model. Qwen can ignore its level in a long build, so compare several runs before judging it. Pass `--effort low` for a cloud model that should match. LM Studio ignores the effort field for these Glimmer files, so the runner sends their level as an instruction line that their chat template reads. For a fair comparison run every model at the same named level. Low and high are the only two that Glimmer, Mistral and Qwen all have. The same name does not mean the same amount of reasoning, so report reasoning tokens too. To isolate effort, run a separate series with a supported `--effort` value. The model setup script reports advertised options. The warm-up captures the quantization and loaded context when available. A server accepting a field does not prove the underlying model used it. Check the actual quantization, MTP, GPU and dynamic MoE cache settings in LM Studio. Record these for each series. Codex and OpenCode are different agent stacks. Compare the end-to-end systems, and avoid extrapolating hardware results.
 
 ### Other agents
 

@@ -17,7 +17,7 @@
     "files": [
       {
         "type": "css",
-        "source": "../../../skills/k2-style-profiles/assets/examples/native-tabs-sidebar/dist/tabs-sidebar-critical.min.css",
+        "source": "assets/spt-critical.min.css",
         "target": "spt-critical.v1.css"
       },
       {
@@ -32,7 +32,7 @@
       },
       {
         "type": "js",
-        "source": "../../../skills/k2-style-profiles/assets/examples/native-tabs-sidebar/dist/tabs-sidebar.min.js",
+        "source": "assets/spt-shell.min.js",
         "target": "spt-shell.v1.js"
       }
     ]
@@ -48,7 +48,7 @@
     "additionalFiles": [
       {
         "type": "css",
-        "source": "../../../skills/k2-style-profiles/assets/examples/native-tabs-sidebar/dist/tabs-sidebar-application.min.css",
+        "source": "assets/spt-application.min.css",
         "target": "spt-application.v1.css"
       }
     ]

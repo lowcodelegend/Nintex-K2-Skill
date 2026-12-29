@@ -10,16 +10,13 @@
   window.K2SP_NATIVE_TABS_CONFIG = {
     version: "1",
     applicationCssUrl: window.location.origin + "/APPTabAssets/tabs-sidebar-application.min.css?v=1",
-    brandMark: "A",
+    brandMark: "",
     brandLabel: "Application",
-    brandSubtitle: "Workspace",
+    brandSubtitle: "",
     bootTimeoutMilliseconds: 2500,
     collapsedStorageKey: "k2sp:native-tabs:collapsed",
     allowExistingSidebar: false,
-    iconByLabel: {
-      "queue": "\u25a4",
-      "details": "\u2637",
-      "my tasks": "\u2611"
-    }
+    // Optional: tab name in lower case, then one character.
+    iconByLabel: {}
   };
 }());

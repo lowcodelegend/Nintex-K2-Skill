@@ -48,7 +48,10 @@ namespace K2SmartFormsCli
                 if(step==null){problems.Add(at+"Supply a SmartBox step.");continue;}
                 if(step.Transfers==null || step.Transfers.Any(t=>!targets.Contains(t.Key)||!valid(t.Value)))
                     problems.Add(at+"Transfers must map existing controls to a control, #literal or selected @property.");
-                if(step.Lines){CheckLinesStep(form,views,step,at,button&&rule.Required.Count>0,valid,problems);continue;}
+                // A link can carry the key of the record to open. Only Init reads the address, before anyone changes the page.
+                var reads=rule.Source=="Init" && (step.Method=="Load"||step.Method=="LoadLines");
+                Func<string,bool> usable=value=>valid(value) || reads && value!=null && System.Text.RegularExpressions.Regex.IsMatch(value,@"\A\?[A-Za-z][A-Za-z0-9]{0,30}\z");
+                if(step.Lines){CheckLinesStep(form,views,step,at,button&&rule.Required.Count>0,usable,problems);continue;}
                 var view=panels.SingleOrDefault(v=>v.Name==step.View);
                 if(view==null || view.CommandPanel.Method!="Load")
                     {problems.Add(at+"Choose a hosted panel View with method Load.");continue;}
@@ -56,7 +59,7 @@ namespace K2SmartFormsCli
                 if(step.Inputs==null || step.Inputs.Count==0) problems.Add(at+"Supply a nonempty inputs map.");
                 else foreach(var pair in step.Inputs){
                     if(!view.Properties.Contains(pair.Key)) problems.Add(at+"Unlisted input property "+view.Name+"."+pair.Key+".");
-                    else if(!valid(pair.Value)) problems.Add(at+"Map "+pair.Key+" to a control, #literal or selected @property.");
+                    else if(!usable(pair.Value)) problems.Add(at+"Map "+pair.Key+" to a control, #literal or selected @property. A Load in Init can also read the page address with ?name.");
                 }
                 if(step.Outputs==null) problems.Add(at+"Omit unused outputs or supply a map.");
                 else foreach(var pair in step.Outputs){
@@ -218,6 +221,14 @@ namespace K2SmartFormsCli
             rule.Required.Add("txtTitle");
             rule.Steps.Add(step);
             Action validate=()=>CheckSmartBoxRule(form,panels,rule,panels,targets,new List<string>{"btnSave"},targets.Contains);
+            var opened=new CommandRule{Source="Init"};
+            opened.Steps.Add(new SmartBoxStep{View=panels[0].Name,Method="Load",Inputs=new Dictionary<string,string>{{panels[0].Properties[0],"?Key"}}});
+            Action open=()=>CheckSmartBoxRule(form,panels,opened,panels,targets,new List<string>{"btnSave"},targets.Contains);
+            open();
+            opened.Source="btnSave";
+            var late=false;
+            try{open();}catch(CliException e){late=e.Message.Contains("?name");}
+            if(!late)throw new CliException("Only Init reads the page address.");
             validate();
             rule.Guidance=null;
             step.Inputs["WrongField"]="secret-placeholder";

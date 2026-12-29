@@ -23,7 +23,7 @@ Use a single claimant and a separate reviewer. Link every specialist manifest wi
 
 Include each actual SmartObject once. Declare only methods required by its consumers. Every capture command panel needs Load. Every workflow call needs Engine on that exact method, or GetList on a Query source. Readers of a projected Query need source GetList. Users with multiple roles receive the union. Role names in this contract have no application prefix. Use `$role:LAB.Managers` in task assignees. For Forms and Views, supply `screens.json` with `{"code":"LAB","grants":{"LAB.Home":["Claimants"],"LAB.My jobs":["Claimants"]}}` covering every Form and View. Method and screen grants are independent.
 
-Check the union of each user's roles. The owner holds Claimants and PolicyAdmins. The reviewer holds Managers and Finance. Engine is the workflow service.
+Check the union of each user's roles. The owner holds Claimants and PolicyAdmins. The reviewer holds Managers and Finance. Engine is the workflow account, which `k2env.ps1 detect-auth` reports. It is usually not the deployment account. `Set-K2SmartBoxMethods.ps1` warns when Engine differs from it. Start one workflow straight after `Apply` and read the stored result.
 
 | Store | Check every method, including Load and GetList |
 |---|---|

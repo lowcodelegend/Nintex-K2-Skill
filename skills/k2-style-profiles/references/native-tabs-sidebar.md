@@ -31,22 +31,23 @@ Use [smartobject-sidebar.md](smartobject-sidebar.md) for navigation between sepa
 - each selection loads another Runtime Form;
 - URL-derived active state and cross-page cache reconciliation are required.
 
-Do not apply two independent sidebar transforms to the same Form. A solution may use cross-Form navigation and native tabs together, but present one as primary navigation and the other as secondary in-content navigation rather than competing fixed sidebars.
+Do not apply two independent sidebar transforms to the same Form. If a solution uses both, make one primary and keep the other inside the content.
 
 ## Artifact set
 
-Copy `assets/examples/native-tabs-sidebar` into the solution workspace. The result styles the whole application, not only the sidebar: `palette.json` colours every native K2 part, the sidebar and the loading screen. It contains:
+Copy `assets/examples/native-tabs-sidebar` into the solution workspace. It supplies the mechanics. It has no look of its own, so decide one for this application: who uses it, how often, and what they must notice first. The build stops until `palette.json` and `design.css` hold your decisions. It contains:
 
-- `palette.json`: the only place to set colours;
+- `palette.json`: the only place to set colours, for every native K2 part, the sidebar and the loading screen. `sectionHeader` and `onSectionHeader` colour the title bar of each View;
+- `design.css`: empty rules for the page, sections, titles and navigation. Fill, split or remove them;
 - `smartforms-fragment.json`: a native tabbed Form with List, Details, and Worklist tabs;
 - `tabs-sidebar-critical.css`: render-blocking anti-flash and CSS-only fail-open behavior;
 - `tabs-sidebar-config.js`: solution-specific branding, asset URL, icon, and cache settings;
 - `tabs-sidebar.js`: runtime guard, relocation, selection synchronization, restoration, and accessibility behavior;
-- `tabs-sidebar-application.css`: page background, View cards, and the sidebar at desktop, collapsed and mobile sizes. Change its shapes, spacing and fonts freely;
+- `tabs-sidebar-application.css`: position and behaviour of the sidebar at desktop, collapsed and mobile sizes;
 - `style-profile-manifest.json`: ordered critical/config/boot references and asynchronous application CSS;
 - `fixture.html`: representative K2 Form-tab markup;
 - `test-fixture.ps1`: disposable Edge validation;
-- `build-assets.ps1`: generates the colour sheet from this server's K2 version, then minifies the rest.
+- `build-assets.ps1`: generates the colour sheet from this server's K2 version, joins the application CSS with `design.css`, then minifies everything into `dist`.
 
 Rename the `APP` prefix, K2 category, Style Profile, physical directory, virtual path, URLs, SmartObjects, Views, Forms, tab names, branding, and icon map. Preserve the ownership, runtime guard, restoration, and fail-open contracts.
 
@@ -63,7 +64,7 @@ Build tabs through `$k2-smartforms`; never hand-author a replacement tab system.
 
 The Style Profile owns presentation only. It moves the native strip, adds semantic attributes, listens for native selection changes, and reserves responsive layout space. It must not call private K2 tab functions or hide/replace native tab panels.
 
-Moving the existing node preserves K2’s element IDs, jQuery handlers, tab-to-panel mapping, rule actions, Worklist tab, and programmatic selection behavior. Cloning the anchors would lose those relationships and is prohibited.
+Moving the node keeps K2’s IDs, handlers, rules and Worklist tab. Never clone the anchors, which would lose them.
 
 ## DOM contract
 
@@ -96,7 +97,7 @@ Use this ordered loading model:
 4. After application CSS and native form tabs both exist, the script injects the shell and moves the strip.
 5. Two animation frames complete before the boot cover is removed.
 
-A Form without tabs, such as a task or entry Form, shows as soon as its content and the application CSS exist. It gets the same colours and cards but no sidebar. Assign the same profile to task Forms so the application looks consistent. If K2 adds tabs later, the script moves them then.
+A Form without tabs, such as a task or entry Form, shows as soon as its content and the application CSS exist. It gets the same colours and design but no sidebar. Assign the same profile to task Forms so the application looks consistent. If K2 adds tabs later, the script moves them then.
 
 Critical CSS restores both the cover and native tab visibility after 2.5 seconds if JavaScript is blocked. JavaScript also restores the strip and removes its injected shell when application CSS fails, tabs never appear, or another fixed sidebar already owns the Form.
 
@@ -121,8 +122,8 @@ Desktop uses a fixed sidebar and reserves body padding. Collapsed desktop keeps 
 1. Copy the example directory and replace placeholders.
 2. Merge `smartforms-fragment.json` into the solution manifest and use real existing SmartObjects.
 3. Keep `useLegacyTheme=false`; declare two or more native Form tabs.
-4. Edit `palette.json`, and `tabs-sidebar-config.js` with the hosted application CSS URL, branding, storage key, optional `footerText`, and an icon mapping for every tab label.
-5. Run `build-assets.ps1 -Skill <k2-style-profiles folder>`. Run it again after any colour change.
+4. Fill `palette.json` and `design.css`. Set the hosted application CSS URL, branding, storage key and optional `footerText` in `tabs-sidebar-config.js`. Icons are optional. A tab without one shows its first letter when the sidebar is collapsed.
+5. Run `build-assets.ps1 -Skill <k2-style-profiles folder>`. Run it again after any colour or design change. Look at a list, an entry Form and a task Form in the result, not only the sidebar.
 6. Run `test-fixture.ps1` and resolve every failed behavior before deployment.
 7. Deploy the Style Profile with `k2style`.
 8. Select the exact Style Profile on the tabbed Form through `$k2-smartforms`.
@@ -132,14 +133,7 @@ Keep the generated colour sheet first and the configuration file before the boot
 
 ## Validation
 
-Run:
-
-```powershell
-& '.\build-assets.ps1' -Skill '<k2-style-profiles folder>'
-& '.\test-fixture.ps1'
-```
-
-The fixture uses the native IDs/classes and tab/panel relationship observed in K2 Runtime. It verifies:
+`test-fixture.ps1` uses the native IDs/classes and tab/panel relationship observed in K2 Runtime. It verifies:
 
 - the original strip is moved exactly once;
 - there is one selected native tab and no cloned navigation;
@@ -151,13 +145,11 @@ The fixture uses the native IDs/classes and tab/panel relationship observed in K
 - Designer isolation;
 - CSS-only recovery when JavaScript is blocked.
 
-Fixture success is necessary but not sufficient. On a deployed Form also test real K2 rules and partial updates.
+Also test real K2 rules and partial updates on a deployed Form.
 
 ## Known limits
 
 - This is within-Form navigation; it does not provide routes to other Forms.
 - Tab order and visibility remain Form-definition concerns, not a SmartObject data contract.
-- Do not combine it with another Style Profile that already moves native tabs.
 - More tabs than fit on mobile scroll horizontally; prioritize concise names and a manageable section count.
-- The narrow selection observer intentionally remains attached to the relocated strip because K2 rules can change the active tab at any time.
 - If K2 replaces the strip during a partial update, the runtime observer relocates the replacement and discards the stale copy. Re-test unusually dynamic custom controls.

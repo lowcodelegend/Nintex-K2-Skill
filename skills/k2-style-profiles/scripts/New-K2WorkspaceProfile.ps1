@@ -3,9 +3,16 @@
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$Forms,[Parameter(Mandatory)][string]$Output,
  [object]$Presentation,[string]$Palette,[ValidateSet('Package','Iis')][string]$Delivery='Package',[string]$SiteName='K2',[string]$AssetRoot='C:\inetpub',
- [ValidateSet('Workspace','Shell')][string]$Layout='Workspace',[string]$Shell)
+ [ValidateSet('Workspace','Shell')][string]$Layout='Workspace',[string]$Shell,[string]$Design)
 $ErrorActionPreference='Stop'
 if($Shell -and $Layout -ne 'Shell'){throw 'Choose -Layout Shell to use a shell file.'}
+if($Design -and $Layout -ne 'Shell'){throw 'Choose -Layout Shell to use a design file.'}
+if($Layout -eq 'Shell'){
+ # The shell has no look of its own. Stop until this application has one.
+ if(!$Design -or !$Palette){throw 'The shell needs a look. Copy design.css and palette.json from assets/shell, decide both for this application, then pass -Design and -Palette.'}
+ $Design=(Resolve-Path -LiteralPath $Design).Path
+ if((Get-Content -LiteralPath $Palette -Raw|ConvertFrom-Json).accent -eq '#5f6368'){throw 'palette.json still has the grey placeholder colours. Choose colours for this application.'}
+}
 if($Layout -eq 'Shell' -and $Presentation){throw 'The shell reads its choices from -Shell. Leave out -Presentation.'}
 $formsSpec=Get-Content -LiteralPath $Forms -Raw -Encoding utf8|ConvertFrom-Json
 $code=$formsSpec.application.solutionCode
@@ -42,8 +49,9 @@ $manifestName="$code.Workspace"
 $files=@()
 if($Layout -eq 'Shell'){
  $choices=if($Shell){(Resolve-Path -LiteralPath $Shell).Path}else{'-'}
- & python.exe -I -B -S -X utf8 "$PSScriptRoot/shell_options.py" (Resolve-Path -LiteralPath $Forms).Path $choices (Resolve-Path "$PSScriptRoot/../assets/shell").Path $dest
- if($LASTEXITCODE){throw 'Check the shell file against forms.json.'}
+ & python.exe -I -B -S -X utf8 "$PSScriptRoot/shell_options.py" (Resolve-Path -LiteralPath $Forms).Path $choices (Resolve-Path "$PSScriptRoot/../assets/shell").Path $dest $Design
+ # This run made the folder. Remove it so the corrected run can use the same name.
+ if($LASTEXITCODE){Remove-Item -LiteralPath $dest -Recurse -Force;throw 'Check the shell file against forms.json, and design.css.'}
 }
 foreach($file in 'colours.min.css','workspace.css','workspace.js'){
  if($file -ne 'colours.min.css' -and $Layout -eq 'Workspace'){

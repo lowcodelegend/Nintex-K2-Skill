@@ -3,8 +3,8 @@
 This project-local log captures reusable evidence for improving the K2 skills that created or maintained this solution. It is a handoff queue, not authorization to edit installed skills.
 
 - Initialized: 2026-10-28
-- Last reviewed: 2026-12-27
-- Next learning ID: `K2L-0215`
+- Last reviewed: 2026-12-29
+- Next learning ID: `K2L-0252`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -2264,26 +2264,29 @@ Implemented K2L-0201, K2L-0203, K2L-0204 and K2L-0206 through K2L-0208. Other op
 ### K2L-0209 - Name the workflow account before limiting data rights
 
 - Owner: $k2-smartbox-smartobjects, $k2-workflows, $k2-builder
-- Status: proposed
+- Status: implemented-locally
 - Disposition: local-commit
 - Evidence: In one of four live builds the model gave SmartBox method rights to its roles and the deployment account. Its workflows then failed at their first SmartBox step. K2 ran them as `K2SQL:Administrator`. Finding and fixing this took about 55 of 171 minutes. The other three builds kept the default open rights. The guidance exists only in `work-dispatch.md` and `target-setup.md`.
 - Acceptance: The method rights guide says how to find the workflow account and to put it in the engine role first. It asks for one workflow start straight after the rights change.
+- Update 2026-12-27: `k2env.ps1 detect-auth` reports the workflow account. The build guide says to list it before the first grant and to start one workflow straight after. `Set-K2SmartBoxMethods.ps1` warns when Engine differs. The build that failed had written its own grant script, so the guide matters more than the warning. Not yet tried in a new live build.
 
 ### K2L-0210 - Check what the approver reads
 
 - Owner: $k2-smartforms, $k2-builder
-- Status: proposed
+- Status: implemented-locally
 - Disposition: local-commit
 - Evidence: Three of four approval pages had a fault: a course ID in place of a name, a raw UTC time on the wrong day with a blank count, and labels for course, date, count and requester with no values. Server checks passed in each case. One build also gave every task the same title.
 - Acceptance: The approval guidance asks for a read of one real task record and its bound fields. Names, dates and counts must have readable values, and each task title must identify its record.
+- Update 2026-12-27: `Test-K2ApprovalRecord.ps1` reads one record through the task Form's own Load steps and marks blanks, bare IDs and raw dates. On the four live builds it found the known fault in three and passed the fourth. It reads command panel task Forms only, and does not check task titles.
 
 ### K2L-0211 - Reduce the sidebar example to its mechanics
 
 - Owner: $k2-style-profiles
-- Status: proposed
+- Status: implemented-locally
 - Disposition: local-commit
 - Evidence: Three of four builds had nearly the same sidebar and dark section bars, taken from the native-tabs-sidebar example. Their data models differed, so splitting the data example worked and the style example is now the main source of sameness.
 - Acceptance: The example keeps the tab mechanics and leaves colours, spacing and headers to the project. Repeated builds no longer share one look.
+- Update 2026-12-27: The example now holds position and behaviour. `design.css` is empty and the build stops until it and the palette are filled. Section title bars have their own palette colours. A filled trial design rendered correctly on a live K2 page at desktop, collapsed and phone sizes, without deployment. Whether repeated builds now look different needs new live builds.
 
 ### K2L-0212 - Browser helper faults on long and scrolling pages
 
@@ -2304,10 +2307,11 @@ Implemented K2L-0201, K2L-0203, K2L-0204 and K2L-0206 through K2L-0208. Other op
 ### K2L-0214 - Allow a deployed project query to change
 
 - Owner: $k2-smartbox-smartobjects
-- Status: observed
+- Status: implemented-locally
 - Disposition: local-commit
 - Evidence: `Invoke-K2SmartBoxQueries.ps1` refused to replace a query that its own receipt covers, and Cleanup refused once the file had changed. The model had to restore the old text, clean up, then deploy again. Two builds also found that a query column with bare arithmetic is rejected live but accepted by the local check.
 - Acceptance: A query with a matching receipt can be updated in one step. The local check reports bare arithmetic columns.
+- Update 2026-12-27: Added `Update`, which keeps the query ID, and Cleanup after a local edit. The local check names bare arithmetic columns and reserves `Free` as a parameter. Date columns can be compared with a Text parameter. Checked live on 5.1021 with a disposable application, since removed.
 
 ## Review history - 2026-12-27 Course booking builds
 
@@ -2316,3 +2320,367 @@ Reviewed K2L-0206 through K2L-0214. Two builds passed 12 of 12 browser checks an
 1. **Local commit for $k2-smartbox-smartobjects.** K2L-0209. Name the workflow account before limiting data rights.
 2. **Local commit for $k2-smartforms.** K2L-0210. Check what the approver reads.
 3. **Local commit for $k2-style-profiles.** K2L-0211. Reduce the sidebar example to its mechanics.
+
+## Release 1.18.3 - 2026-12-27
+
+### K2L-0215 - Say early that a panel cannot use a lookup
+
+- Owner: $k2-smartforms
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: One live build spent about 23 minutes on `lookupControls` with a command panel. The local check accepted it and deployment failed with an unrelated layout message.
+- Acceptance: The local check rejects it and names the working route, a list View as rule source. Covered by a self-test.
+
+### K2L-0216 - Space scripted workflow starts
+
+- Owner: $k2-workflows
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: Several scripted starts within seconds passed K2's process instance threshold in a live build. The records stayed in their first status, which looked like a workflow fault.
+- Acceptance: The workflow guide says to start one instance at a time.
+
+## Review history - 2026-12-27 Release 1.18.3
+
+Implemented K2L-0209, K2L-0210, K2L-0211 and K2L-0214 through K2L-0216. Other open items were not rechecked.
+
+1. **Local commit for $k2-builder.** K2L-0209 to K2L-0211. Run the live builds again. Accept when no approval page has a blank, bare ID or raw date and the pages no longer share one look.
+2. **Local commit for $k2-smartforms.** K2L-0182. Give editable lists a usable phone layout.
+
+## Live build infrastructure - 2026-12-28
+
+### K2L-0217 - Close the tab used to check a saved sign-in
+
+- Owner: $k2-smartforms
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: Every saved sign-in check opened a new tab on the configured start page and left it open. Two browsers held about 70 dead tabs and 2 GB of memory. Three builds were then refused for low memory.
+- Acceptance: A successful check closes its own tab, keeps it when a person must act, and never closes the last tab. Unit test and one live check with two accounts passed.
+
+### K2L-0218 - Keep local model timings comparable
+
+- Owner: $k2-builder
+- Status: implemented-locally
+- Disposition: local-commit
+- Evidence: A gateway that closed silent connections after 50 seconds dropped 38 requests in one build and 25 in the next. With that fixed, helper agents and the main session together passed the 256,000-token context, and waits rose from seconds to 3 to 5 minutes. The link between the two is inferred from timing, not from a server log.
+- Evidence, effort: LM Studio left the prompt unchanged for every effort level sent to the Glimmer Q8 file, so earlier Glimmer runs used its default, extra high. An instruction line with its own number (8, 32, 256 or 512) works. Average reasoning over the same questions: Glimmer low 172, high 1,123; Mistral low 352, high 672; Qwen low 209, high 272, extra high 525, with 4 to 9 samples each.
+- Acceptance: Local live builds run without helper agents and record their reasoning effort. Check for dropped requests and long waits before comparing times. Prove that a model receives its level, and compare models at a level they all have.
+
+### K2L-0219 - Reduce the second sidebar example too
+
+- Owner: $k2-style-profiles
+- Status: verified in the 1.18.4 round
+- Disposition: local-commit
+- Evidence: In the 1.18.3 round one model copied the `smartobject-sidebar` style files with 93 to 98% identical lines. K2L-0211 reduced only `native-tabs-sidebar`. One model of four wrote its own design.
+- Acceptance: `smartobject-sidebar` carries mechanics only and its build refuses an unfilled design.
+- Change: The example keeps position, small-screen behaviour, focus, loading cover and fallback. Colours come from `palette.json` and look from an empty `design.css`, and the build stops until both are filled. A browser test at two sizes passed. `northstar-native-homepage` keeps its look on purpose, because it is a named design.
+
+### K2L-0220 - Require the child list on an approval page
+
+- Owner: $k2-smartforms
+- Status: partly verified in the 1.18.4 round, see K2L-0224
+- Disposition: local-commit
+- Evidence: Two of four approval pages in the 1.18.3 round showed no attendees. One of these passed `Test-K2ApprovalRecord.ps1`, which does not look for a missing child list.
+- Acceptance: The approval check reports a master record whose child rows are not shown.
+- Change: `Test-K2ApprovalRecord.ps1` now finds stored rows that carry the main record's key and notes those the page leaves out. It knows nothing about the subject. On three 1.18.3 apps it reported the one missing attendee list and accepted the two that were shown. It is a note, not a failure.
+
+### K2L-0221 - Create a K2 task for an approval by default
+
+- Owner: $k2-workflows
+- Status: verified in the 1.18.4 round
+- Disposition: local-commit
+- Evidence: One model built separate approve and decline pages without any K2 task, so nothing told the manager that a booking was waiting.
+- Acceptance: The guidance says that an approval normally creates a K2 task, and when a page alone is a fair choice.
+- Change: One line in the workflow skill: give a named decider a K2 task. A page alone suits a shared queue or own work.
+
+### K2L-0222 - Check role members after a role is recreated
+
+- Owner: $k2-builder
+- Status: observed
+- Disposition: local-commit
+- Evidence: K2 still offered new tasks to an account that had been removed when a role was deleted and recreated with the same name. It was not retested after a K2 restart.
+- Acceptance: Known whether a restart clears it, and the role guidance says what to do.
+
+### K2L-0223 - Keep query SmartObjects in their own folder
+
+- Owner: $k2-builder
+- Status: implemented after the 1.18.4 benchmark package. A live test of project queries passed: move, same IDs, fresh deploy, cleanup. Report and role queries share the helper but were not run
+- Disposition: local-commit
+- Evidence: Three scripts published query SmartObjects to the application root, beside its folders. Tables already went to `Data`.
+- Acceptance: Queries land in `<root>\Queries`. Update moves older ones without changing their ID. Cleanup removes the empty folder.
+
+### K2L-0224 - Report an unfiltered related list on an approval page
+
+- Owner: $k2-builder
+- Status: implemented after the 1.18.4 benchmark package
+- Disposition: local-commit
+- Evidence: In the 1.18.4 round `Test-K2ApprovalRecord.ps1` told one model that attendees were missing. It added a list without a filter, so the page showed the attendees of every booking. The check skipped lists without a filter, and the live browser check only looked for the expected names.
+- Acceptance: The approval check fails such a list and names the filter to add. The browser check fails when a second booking makes the same people appear more often.
+
+### K2L-0225 - Align side menu labels to the start in Shell
+
+- Owner: $k2-style-profiles
+- Status: implemented after the 1.18.4 benchmark package, not yet seen live
+- Disposition: local-commit
+- Evidence: With `nav: side` the menu labels were centred, because the native button centres its content.
+- Acceptance: Labels start at the same edge in left-to-right and right-to-left pages.
+
+### K2L-0226 - Let people choose stored records instead of typing IDs
+
+- Owner: $k2-smartforms, $k2-builder
+- Status: implemented after the 1.18.4 benchmark package, awaiting live builds
+- Disposition: local-commit
+- Evidence: In the 1.18.4 round one booking form asked for a session ID, a course ID, the course name, the date and the number of attendees. The records were listed on another page. Another model put the list on the same page and filled the fields from the chosen row.
+- Change: One general rule in the SmartBox guide. `k2forms` validate, plan, doctor and deploy warn when a text box supplies the ID of another stored record. Boxes filled from a chosen row are accepted. It warned about both ID boxes in that app and about nothing in the other app or the four bundled pieces with rules.
+- Acceptance: New apps offer a list or drop-down for stored records.
+
+### K2L-0227 - Fill a panel drop-down from a SmartObject
+
+- Owner: $k2-smartforms
+- Status: implemented-locally in 1.18.8
+- Disposition: local-commit
+- Result: A panel DropDown takes `lookup`, an entry of `application.lookups`. A signed-in trial passed: choose, refuse an empty choice, save the key, fill details from the chosen record, reopen from a list and reopen by link. The first version did not fill the details, because the guard for fixed choices waits for a current value. A lookup rule now runs whenever it holds a choice, and may not write to its own control.
+- Evidence: A drop-down on a command panel accepts only 2 to 40 fixed choices, so a short list of stored records needs a separate list View. Ordinary capture Views already support lookups.
+- Acceptance: A panel drop-down loads label and key from a SmartObject List method, works with rules and reopening a record, and is proven in Runtime and Designer.
+
+### K2L-0228 - Say that transfers accept a selected column
+
+- Owner: $k2-smartforms
+- Status: implemented after the 1.18.4 benchmark package
+- Disposition: local-commit
+- Evidence: The guide allowed `@Column` for inputs and did not mention transfers. One model spent 24,000 reasoning tokens on that question, then wrote a probe manifest to find out.
+- Acceptance: The panel guide states it once.
+
+### K2L-0229 - Say what a workflow Save does with optional properties left out
+
+- Owner: $k2-workflows
+- Status: implemented after the 1.18.4 benchmark package
+- Disposition: local-commit
+- Evidence: The flow guide said Save needs all required properties and was silent on the optional ones. Qwen on low debated whether they would be wiped, then mapped all nine properties on every Save. Paragraphs touching that question held about 8% of its 1.2 million reasoning characters. Sonnet's flows left optional session, department and seat fields out of their Saves, and the stored rows still held the values.
+- Acceptance: The guide states that omitted optional properties keep their values. A later build maps only the key, the required properties and what changes.
+
+### K2L-0230 - Low effort did not reduce reasoning on a long build
+
+- Owner: benchmark
+- Status: tried and removed
+- Disposition: local-commit
+- Evidence: Qwen used 280,779 reasoning tokens on low against 85,856 on high in the previous round, one run each on different packages. Its template only adds the sentence "Reasoning effort is set to low." to the prompt. Ten of 266 steps used 110,222. Replaying the step before the longest pause three times per setting, with a 6,000 token limit, gave 2,196, 5,964 and 4,345 on low and 5,943, 4,483 and 2,687 on high. A line asking for settled decisions did not help. Removing all earlier reasoning from the conversation gave no reasoning at all, and keeping the last three blocks still reached the limit once. LM Studio obeys `thinking_budget_tokens`: a limit of 200 stopped at 200, and limits of 1,000 and 2,000 at the replayed step led to ordinary next actions.
+- Result: A full build with a limit of 1,000 per answer obeyed it on every step. It used 230,076 reasoning and 366,979 total output tokens against 344,402 without the limit, in 533 steps instead of 266, and passed 9 of 12 checks instead of 11, after a Save click missing from its page map was added. By the first complete View deployment it had already used about 224,000 output tokens, against 229,000 for the earlier build through its complete Form deployment. About 120 further steps went to K2L-0232. From step 316 it also read the other builds, so it isn't a clean comparison.
+- Decision: The limit missed its target and was removed. Next, repeat low without the limit on a version that has K2L-0232 and K2L-0233, more than once, because single runs vary widely.
+- Acceptance: Repeated low builds use clearly fewer tokens and pass at least as many checks.
+
+### K2L-0231 - Fill a single attendee box with every name
+
+- Owner: benchmark
+- Status: implemented and retested
+- Disposition: local-commit
+- Evidence: Mistral's app takes all names in one text box. The page map could only offer the booker's name, so the checks typed one of two names and typed a name for the booking without attendees. Two checks failed wrongly. With the names typed properly both passed.
+- Acceptance: The page map offers `{people}`, one name per line and empty for no attendees.
+
+### K2L-0232 - Refuse a list click that is handled twice
+
+- Owner: $k2-smartforms
+- Status: implemented after the 1.18.4 benchmark package
+- Disposition: local-commit
+- Evidence: Both Qwen builds combined the behavior `load-form-list-click` with a `commandFlow` rule on the same list, on Forms that also host an editor of that object. Local validation passed. Deployment then stopped with "Command would replace a live event" in one build and K2's "ViewID 'Property' already exists" in the other, which took about 120 steps and 11 minutes to solve. Removing the behavior fixed both.
+- Acceptance: `k2forms validate` names the Form and list and gives the fix. It refuses the two Forms of the second build with the behavior put back, and accepts all five deployed apps.
+
+### K2L-0233 - Refuse arithmetic between two number inputs of a Query
+
+- Owner: $k2-smartbox-smartobjects, $k2-builder
+- Status: implemented after the 1.18.4 benchmark package
+- Disposition: local-commit
+- Evidence: K2 passes Number inputs to a Query as text. In one build `@TakenIn+@SeatsIn` gave "21" for 2 and 1, and the query check still passed. In another `@Capacity-@Approved` failed only at runtime, with the reason only in the server log.
+- Acceptance: The local query check refuses it and shows a form that starts with a number or column. The guide says so once. All queries of the four local-model apps still pass.
+
+### K2L-0234 - Report builds that read another build
+
+- Owner: benchmark
+- Status: implemented
+- Disposition: local-commit
+- Evidence: The capped Qwen build opened other builds' folders through the shell 21 times and copied their solution. The report only named the shared parent folder. The four published builds of the round opened none.
+- Acceptance: The report marks such a run as not comparable and names the builds. Keep other builds out of reach before a repeat.
+
+### K2L-0235 - Warn about pages that nothing opens
+
+- Owner: $k2-smartforms
+- Status: implemented after the 1.18.5 benchmark package
+- Disposition: local-commit
+- Evidence: The user found that the Glimmer app of the 1.18.4 round has no way to its new-booking page. Its workspace also lacks links to cancelling and to the catalogue. The Mistral app has no way to its cancel page. Nothing reported it.
+- Acceptance: `k2forms` validate, plan, doctor and deploy name the pages when more than one page that is not a task Form has no link. It names both apps above and is quiet on the other three. It also names pages in five bundled example manifests. Whether each needs a link there is not yet reviewed.
+
+### K2L-0237 - Plan the way through the app before its Forms
+
+- Owner: $k2-builder
+- Status: implemented after the 1.18.5 benchmark package, awaiting live builds
+- Disposition: local-commit
+- Evidence: The user suspected that the thread of a cohesive app is lost in planning, before any warning can help. The plans confirm it. Glimmer's `PROGRESS.md` lists six Forms by function and no route between them. Mistral lists three addresses as entry points. The custom app guide asked five questions about data and then moved to single-page pieces. The guide on navigation was not linked from it.
+- Acceptance: A plan written before the Forms names each person's first page and the clicks for each job. New apps need no unlinked-page warning (K2L-0235), and every page has a way back.
+
+### K2L-0238 - Plan how the app's own lists and settings are maintained
+
+- Owner: $k2-builder
+- Status: implemented after the 1.18.5 benchmark package, awaiting live builds
+- Disposition: local-commit
+- Evidence: The user noticed that courses cannot be added. In the 1.18.4 round four of five apps have no page that adds or changes courses or dates. The fifth has one, but nothing links to it (K2L-0235). The guide asked which lists someone maintains and never asked where.
+- Change: The planning step of K2L-0237 also asks who maintains what the app relies on, and on which page, and what else the people who run the app need. Leaving something out is allowed when the reason is recorded. It names no subject or page.
+- Acceptance: In new apps each maintained list has a reachable page for the people responsible, or the plan says why not.
+
+### K2L-0239 - One application must not change the environment's default style
+
+- Owner: $k2-builder, $k2-style-profiles, benchmark
+- Status: implemented in 1.18.7
+- Disposition: local-commit
+- Evidence: One unattended build of the 1.18.4 round set its own Style Profile as the default of the shared environment profile. The two Qwen builds after it (the capped one and the stopped one) started with that default. Removing the application left the default pointing at a deleted profile. The saved inventory also kept listing removed applications.
+- Change: The default was put back to none and the inventory refreshed before the 1.18.6 round. The benchmark run resets the default before each build.
+- Acceptance: The guides say to name the profile in the application's own manifest and change the shared default only on request. Removing a run leaves no default that points at it.
+
+### K2L-0240 - Reason about people and their work before K2 parts
+
+- Owner: $k2-builder
+- Status: implemented after the 1.18.6 benchmark package, awaiting live builds
+- Disposition: local-commit
+- Evidence: Glimmer's 1.18.6 build read the planning step of K2L-0237 and K2L-0238, then about 20 technical guides and pieces, and wrote its plan 28 tool calls after the step. The plan has no route between pages. Its reasoning derived the pages from the mechanics, one Form per workflow action. It never discussed a menu, a way back or where the manager finds tasks. It saw the unlinked-page warning three times. The guide itself started with data and put pages second.
+- Decision by the user: Do not block pages without a link, because valid cases exist. The failure is missing reasoning about the requirements. The warning stays a hint.
+- Change: One section, answered before any other guide is opened: people, their work, upkeep, pages, then data. Pages are derived from the first three. The plan is read back as each person and read again before the Forms.
+- Acceptance: The plan covers each person's work before any K2 object. Pages follow from it, waiting work can be found, and pages without a link are deliberate.
+
+### K2L-0241 - Refuse an address value that the linked Form never reads
+
+- Owner: $k2-smartforms
+- Status: implemented in 1.18.7, awaiting live builds
+- Disposition: local-commit
+- Evidence: Qwen's 1.18.6 build sent `CancelBookingId` to its cancel Form, whose Init rule read `CancelBookingId` instead of `?CancelBookingId`. The page opened empty, so no booking could be cancelled. The Form for returned bookings has the same fault.
+- Change: Validation refuses it and names the right input value.
+- Acceptance: The faulty manifest is refused. The other apps of the round and the bundled examples pass.
+
+### K2L-0242 - localhost is a valid address on the K2 server
+
+- Owner: $k2-workflows, $k2-style-profiles, benchmark
+- Status: implemented in 1.18.7, awaiting live builds
+- Disposition: local-commit
+- Evidence: Mistral's 1.18.6 build used `https://localhost` for its task Forms and its style files, as our examples did. The browser checks stopped at every task, because the test browser is signed in at the public address only and localhost needs its own sign-in. The app was not at fault.
+- Decision by the user: localhost is a valid path for K2 on this server and must not count against a build.
+- Change: The checks open a localhost task at the signed-in address of the same server. The tools print a note, not a warning. Examples show a placeholder host.
+- Acceptance: A build with localhost task links can pass every check.
+
+### K2L-0243 - The ready-made banner hid its title and fixed text
+
+- Owner: $k2-style-profiles
+- Status: implemented in 1.18.7, awaiting live builds
+- Disposition: local-commit
+- Evidence: On Sonnet's 1.18.6 start page the banner shows dark text on dark blue. The layout only made DataLabels light, not the View title or Labels.
+- Change: All text in a banner is white.
+- Acceptance: Title and Labels in a banner are readable.
+
+### K2L-0244 - A connected-user value does not record who made a request
+
+- Owner: $k2-smartbox-smartobjects
+- Status: implemented in 1.18.7, awaiting live builds
+- Disposition: local-commit
+- Evidence: Glimmer's 1.18.6 approval page names K2SQL:Administrator as the requester. The property takes the connected user on every save, and the workflow saved the row.
+- Change: The guide says so directly and names two alternatives.
+- Acceptance: After the workflow has saved a request, it still shows the person who made it.
+
+### K2L-0245 - Test pages with tabs and apps without a task list
+
+- Owner: benchmark
+- Status: implemented
+- Disposition: local-commit
+- Evidence: Glimmer's 1.18.6 checks could not run without a task list page, and then failed because its decision page uses tabs. The app itself passes 11 of 12.
+- Change: Without a task list the checks open the task by its own link and say so. They look through all tabs. The report also lists pages people cannot reach and objects no page adds.
+
+### K2L-0246 - Apply a flag's default to the controls it shows
+
+- Owner: $k2-smartforms
+- Status: implemented
+- Disposition: local-commit
+- Evidence: Mistral's 1.18.7 app gave `dlbNew` the default `true` and used it as `visibleWhen` on Save. The tool accepted the default, but created the button hidden and changed it only when a rule set the flag. Nobody could book or add a course date. Redeployed with the fix, the same manifest passed 12 of 12 browser checks.
+- Change: `visibleWhen` and `enabledWhen` controls start in the state of the flag's default. A control whose flag has no true default and that no rule sets is refused. Bundled examples and all four live manifests pass.
+
+### K2L-0247 - Keep the task list off the task page
+
+- Owner: $k2-smartforms
+- Status: implemented
+- Disposition: local-commit
+- Evidence: Mistral used one Form as task page and menu task list. Opened from the menu it showed "Worklist item could not be loaded" and a loading cover stayed for at least 24 seconds after OK. A task list on another page worked.
+- Change: `validate`, `plan`, `doctor` and `deploy` warn about a task Form with a Worklist tab. It is a warning, not a block.
+
+### K2L-0248 - One-column lists stay open after Enter
+
+- Owner: benchmark
+- Status: implemented
+- Disposition: local-commit
+- Evidence: Qwen's attendee list has one column. K2 kept its row open after Enter and after a click elsewhere, but Add and Submit both took the row. The checks scored 2 of 12 until they allowed this, then 12 with the app unchanged.
+- Change: The checks no longer require Enter to close a row. They judge the saved booking. They also close and note a message shown when a page opens.
+
+### K2L-0249 - Role names from the claims example spread to other apps
+
+- Owner: $k2-builder
+- Status: proposed
+- Disposition: local-commit
+- Evidence: Mistral's course booking app created roles named Claimants, PolicyAdmins and Finance. `smartbox-methods.md` uses those names. Its data grants also stopped the test hand-off from adding courses with the deployment account.
+- Proposed change: Use neutral role names in the guide and say to name roles after the people in the plan.
+
+### K2L-0250 - Let a SmartBox page read the record in its address
+
+- Owner: $k2-smartforms
+- Status: implemented-locally in 1.18.8
+- Disposition: local-commit
+- Evidence: The link check (K2L-0241) told authors to read a value with `?name`, but SmartBox steps refused it. No SmartBox page could open a chosen record from a link.
+- Result: Load and LoadLines in Init accept `?name`. A page opened without the value shows K2's own error, so the guide says to open it only by its link.
+
+### K2L-0251 - Shell gives structure only
+
+- Owner: $k2-style-profiles
+- Status: implemented-locally in 1.18.8
+- Disposition: local-commit
+- Evidence: Applications built with the shell shared its cards, type and header. The user asked for structure only, as in K2L-0219 for the sidebar.
+- Result: 249 decorative declarations are gone from `shell.css`. Layout, focus, invalid fields, field outlines and status words stay. The build needs a filled `design.css` and a chosen `palette.json`. The `header` choice is gone. A trial with its own design was checked at 1280 and 390 pixels.
+
+### K2L-0236 - Check that people can reach a page, not only that it works
+
+- Owner: benchmark
+- Status: proposed
+- Disposition: local-commit
+- Evidence: The browser checks open the booking and cancel pages by address, taken from the builder's own page map. Glimmer's map even named the booking page as the start page. Two apps passed booking and cancel checks although people cannot find those pages.
+- Acceptance: A check starts on the page people open first and fails when the booking or cancel page cannot be reached from it by links, tabs or menus.
+
+## Review history - 2026-12-28 Live builds on 1.18.3
+
+Reviewed K2L-0209 through K2L-0222. Browser checks passed: 12, 12 (two confirmed separately), 11 and 10 of 12. K2L-0209 was not exercised, because no model limited data rights. K2L-0210 helped with course names, but not with missing child lists or raw dates in every app. K2L-0211 needs K2L-0219. Other open items were not rechecked.
+
+1. **Local commit for $k2-style-profiles.** K2L-0219. Reduce the second sidebar example.
+2. **Local commit for $k2-smartforms.** K2L-0220. Require the child list on an approval page.
+3. **Local commit for $k2-workflows.** K2L-0221. Create a K2 task for an approval by default.
+
+## Review history - 2026-12-28 Live builds on 1.18.4
+
+Reviewed K2L-0219 through K2L-0234. Browser checks passed: Sonnet 12, Glimmer, Mistral and Qwen 11 of 12, all on low. All three local models styled the reduced sidebar example themselves (K2L-0219) and all four created a K2 task (K2L-0221). Three approval pages listed the attendees as records, one of them for every booking (K2L-0220, K2L-0224). Older open items were not rechecked.
+
+1. **Local commit for $k2-smartforms.** K2L-0232. Refuse a list click that is handled twice.
+2. **Local commit for $k2-smartbox-smartobjects.** K2L-0233. Refuse arithmetic between two number inputs.
+3. **Proposal for $k2-smartforms.** K2L-0227. Fill a panel drop-down from a SmartObject.
+
+## Review history - 2026-12-28 Live builds on 1.18.6
+
+Reviewed K2L-0231 through K2L-0245. Browser checks passed: Sonnet 12, Glimmer 11, Qwen 10 and Mistral 9 of 12, all on low. Mistral's first result was 3, because the test could not open its localhost tasks (K2L-0242). Sonnet, Qwen and Mistral linked all their pages. Glimmer left two unlinked, and Mistral has no page to add courses or dates (K2L-0237, K2L-0238). K2L-0240 replaces that planning text and has no live evidence yet. Older open items were not rechecked.
+
+1. **Local commit for $k2-builder.** K2L-0240. Reason about people and their work first.
+2. **Local commit for $k2-smartforms.** K2L-0241. Refuse address values that nothing reads.
+3. **Local commit for $k2-workflows.** K2L-0242. Accept localhost and say when another address is needed.
+
+## Review history - 2026-12-29 Live builds on 1.18.7
+
+Reviewed K2L-0236 through K2L-0249. Browser checks on low reasoning: Sonnet 12, Glimmer 11 and Qwen 12 of 12. Mistral scored 2 as built and 12 after the K2L-0246 fix, using the task list on its start page. K2L-0240 now has live evidence: all four planned and built course administration, and three linked every page. Glimmer left three pages unlinked and kept typed IDs despite both warnings, so the warnings stay warnings and the open question is planning. Older open items were not rechecked.
+
+1. **Local commit for $k2-smartforms.** K2L-0246. Honour the default of a visibility flag.
+2. **Local commit for $k2-smartforms.** K2L-0247. Warn about a task list on a task page.
+3. **Proposal for $k2-builder.** K2L-0249. Use neutral role names in the data access guide.
+
+## Review history - 2026-12-29 Release 1.18.8
+
+Reviewed K2L-0219, K2L-0227, K2L-0236 and K2L-0241 through K2L-0251. K2L-0227, K2L-0250 and K2L-0251 are done and were checked signed in on a small trial application, since removed. They have no benchmark evidence yet. Older open items were not rechecked.
+
+1. **Local commit for $k2-smartforms.** K2L-0227 and K2L-0250. Drop-downs of stored records, and record pages opened by a link.
+2. **Local commit for $k2-style-profiles.** K2L-0251. Shell structure without a look.
+3. **Proposal for $k2-builder.** K2L-0249. Use neutral role names in the data access guide.

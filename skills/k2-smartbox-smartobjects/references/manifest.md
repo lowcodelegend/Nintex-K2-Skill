@@ -78,7 +78,7 @@ The CLI publishes the native SmartBox methods `Create`, `Save`, `Delete`, `Load`
 
 ### Trusted editor
 
-On an audit object, use `{"name":"Editor","displayName":"Edited by","type":"Text","maxLength":512,"systemValue":"ConnectedUserFQN"}`. K2 supplies this non-key optional property on Create **and** Save. Omit it from all client inputs and seeds. Read the persisted identity after a direct user action. A workflow call can identify the engine. For the initiator, use the workflow originator. Preserve prior editors with separate append-only history. This binding alone does not enforce access.
+On an audit object, use `{"name":"Editor","displayName":"Edited by","type":"Text","maxLength":512,"systemValue":"ConnectedUserFQN"}`. K2 supplies this non-key optional property on Create **and** Save. Omit it from all client inputs and seeds. Read the persisted identity after a direct user action. A workflow that saves the row replaces the value with the engine account, so do not use it for who made a request. Store that person from `$user` in the Form, or use the workflow originator. Preserve prior editors with separate append-only history. This binding alone does not enforce access.
 
 ### Supplied keys
 

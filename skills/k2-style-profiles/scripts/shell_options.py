@@ -12,7 +12,7 @@ KINDS = {"list", "panel", "record", "figures", "hero", "cards", "chart", "steps"
 AREAS = {"queue", "top", "main", "aside"}
 CHOICES = {"nav": ("top", "side"), "density": ("normal", "compact", "roomy"), "width": ("normal", "narrow", "wide")}
 PILLS = ["Status", "TimeLeft", "Target", "AlertState", "Priority", "Risk"]
-TOP = {"mark", "logo", "header", "pages", "views", "tones", "pills", "key", "wide", "narrow", "weights", "task", "activity", "nav", "density", "width", "text", "languages", "verbatim"}
+TOP = {"mark", "logo", "pages", "views", "tones", "pills", "key", "wide", "narrow", "weights", "task", "activity", "nav", "density", "width", "text", "languages", "verbatim"}
 
 
 def fail(text):
@@ -39,6 +39,8 @@ def logo(path):
 
 def build(forms, shell):
     app = forms["application"]
+    if "header" in shell:
+        fail("header is no longer a choice. Style the header in design.css.")
     known(shell, TOP, "The file")
     views = {v["name"]: v for v in app["views"]}
     names = [f["name"] for f in app["forms"]]
@@ -127,9 +129,6 @@ def build(forms, shell):
     mark = shell.get("mark") or "".join(w[0] for w in prefix.split())[:2]
     if not re.fullmatch(r"\w{1,3}", mark):
         fail("mark needs one to three letters.")
-    header = shell.get("header", "solid")
-    if header not in ("solid", "light"):
-        fail("header needs solid or light.")
     layout = {}
     for choice, allowed in CHOICES.items():
         layout[choice] = shell.get(choice, allowed[0])
@@ -150,7 +149,7 @@ def build(forms, shell):
     languages = shell.get("languages", [])
     if not all(isinstance(l, dict) and set(l) == {"code", "name"} and re.fullmatch(r"[a-z]{2}-[A-Z]{2}", str(l["code"])) and str(l["name"]).strip() for l in languages):
         fail("languages needs a list of {code, name}, such as {\"code\": \"fr-FR\", \"name\": \"Fran\u00e7ais\"}.")
-    options = dict(**layout, text=text, languages=languages, verbatim=shell.get("verbatim", ["Subject", "Title"]), key=key, forms=names, mark=mark, header=header, links=links, pages=pages, views=result, task=task,
+    options = dict(**layout, text=text, languages=languages, verbatim=shell.get("verbatim", ["Subject", "Title"]), key=key, forms=names, mark=mark, links=links, pages=pages, views=result, task=task,
                    tones=shell.get("tones", {}), pills=shell.get("pills", PILLS), wide=wide,
                    narrow=shell.get("narrow", ["TimeLeft"]), weights=shell.get("weights", {}))
     css = {"__KEY__": key, "__WHAT__": activity["what"], "__NOTE__": activity["note"],
@@ -161,7 +160,36 @@ def build(forms, shell):
     return options, css
 
 
-def render(forms_path, shell_path, templates, output):
+def look(text, code):
+    """The application's own rules. The shell has no look, so an empty rule is an open decision."""
+    plain = text.replace("\r", "")
+    empty = [(m["part"] or m["selector"]).split(":")[0].strip() for m in
+             re.finditer(r"(?:/\*[ ]*(?P<part>[^*\n]+?)[ ]*\*/\s*)?(?P<selector>[^{}/*]+)\{\s*\}", plain)]
+    if empty:
+        raise SystemExit("design.css still has empty rules: " + "; ".join(empty) + ". Decide how this application looks, then fill or remove them.")
+    bare = re.sub(r"/\*.*?\*/", "", plain, flags=re.S)
+    if re.search(r"@import|<", bare):
+        raise SystemExit("design.css cannot import files or hold markup.")
+    selectors = [m.strip() for m in re.findall(r"([^{};]+)\{", bare) if not m.strip().startswith("@")]
+    if not selectors:
+        raise SystemExit("design.css has no rules. Decide how this application looks.")
+    for selector in selectors:
+        # Commas inside :is(...) do not start a new selector.
+        depth, part, parts = 0, "", []
+        for char in selector:
+            depth += (char == "(") - (char == ")")
+            if char == "," and not depth:
+                parts.append(part)
+                part = ""
+            else:
+                part += char
+        for one in parts + [part]:
+            if not re.fullmatch(r"\d+%|from|to", one.strip()) and not one.strip().startswith("__APP__"):
+                raise SystemExit(f"design.css: start {one.strip()} with __APP__, so it cannot change other applications or Designer.")
+    return plain.replace("__APP__", f'html:not(.designer) [data-k2-workspace="{code}"]')
+
+
+def render(forms_path, shell_path, templates, output, design_path):
     from pathlib import Path
     forms = json.loads(Path(forms_path).read_text("utf-8-sig"))
     shell = json.loads(Path(shell_path).read_text("utf-8-sig")) if shell_path else {}
@@ -175,6 +203,7 @@ def render(forms_path, shell_path, templates, output):
     sheet = (Path(templates) / "shell.css").read_text("utf-8").replace("__CODE__", code)
     for token, value in css.items():
         sheet = sheet.replace(token, value)
+    sheet += "\n" + look(Path(design_path).read_text("utf-8-sig"), code)
     out = Path(output)
     out.mkdir(parents=True, exist_ok=True)
     (out / "workspace.js").write_text(script, "utf-8", newline="\n")
@@ -182,6 +211,6 @@ def render(forms_path, shell_path, templates, output):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 5:
-        raise SystemExit("shell_options.py FORMS SHELL|- TEMPLATES OUTPUT")
-    render(sys.argv[1], None if sys.argv[2] == "-" else sys.argv[2], sys.argv[3], sys.argv[4])
+    if len(sys.argv) != 6:
+        raise SystemExit("shell_options.py FORMS SHELL|- TEMPLATES OUTPUT DESIGN")
+    render(sys.argv[1], None if sys.argv[2] == "-" else sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5])

@@ -31,7 +31,7 @@ try{
  $rows=@(Read-Rows $ui.records);$waiting=@(Read-Rows $ui.waitingList);$errors=0
  $tasks=@(foreach($process in $processes){
   $wm.GetWorklistItems('',$process,'','','','','')|Where-Object ProcName -eq $process|ForEach-Object {
-   @{instance=[int]$_.ProcInstID;task=[string]$_.ActivityDisplayName;user=[string]$_.Destination;folio=[string]$_.Folio;process=$process}}
+   @{instance=[int]$_.ProcInstID;task=[string]$_.ActivityDisplayName;user=[string]$_.Destination;serial="$($_.ProcInstID)_$($_.ActInstDestID)";folio=[string]$_.Folio;process=$process}}
   $errors+=@($wm.GetProcessInstancesAll($process,'','')|Where-Object {"$($_.Status)" -eq 'Error'}).Count
  })
  @{rows=$rows;waiting=$waiting;tasks=$tasks;errors=$errors}|ConvertTo-Json -Depth 5 -Compress

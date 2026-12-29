@@ -39,7 +39,7 @@ The generator preserves K2's context selectors and adds the Runtime/Designer gua
 
 ## Semantic roles
 
-Keep accent, strong/soft/subtle accent, on-accent, page, surface, alternate surface, text, muted text, border, focus, danger, warning, success, disabled, shadow, and chart-series roles distinct. Do not reduce every state to one brand colour. The adapter maps K2's platform names to those roles while preserving recognizable hover, focus, selected, error, warning, disabled, and read-only behavior.
+Keep accent, strong/soft/subtle accent, on-accent, page, surface, alternate surface, text, muted text, border, focus, danger, warning, success, disabled, shadow, and chart-series roles distinct. `sectionHeader` with `onSectionHeader` sets the title bar of each View. Without them it uses the strong accent. Do not reduce every state to one brand colour. The adapter maps K2's platform names to those roles while preserving recognizable hover, focus, selected, error, warning, disabled, and read-only behavior.
 
 Use direct selectors only after the adapter passes and the browser proves a remaining colour comes from a surface outside the variable contract—for example, solution content, a bitmap/logo, or a legacy/custom control. Record such selectors as explicit compatibility polish rather than treating them as the theme foundation.
 

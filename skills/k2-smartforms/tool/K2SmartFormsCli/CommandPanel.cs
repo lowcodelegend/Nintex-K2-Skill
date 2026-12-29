@@ -34,8 +34,10 @@ namespace K2SmartFormsCli
         [ManifestField(Help="Name of a Boolean hidden variable, e.g. dlbReady. Set it to #true or #false in transfers.")] public string EnabledWhen { get; set; }
         public bool ReadOnly { get; set; }
         [ManifestField(Min=0,Max=4000)] public int MaxLength { get; set; }
-        [ManifestField(Min=2,Max=40,Help="DropDown only. Use distinct visible values up to 90 characters.")] public List<string> Choices { get; set; }
+        [ManifestField(Min=2,Max=40,Help="DropDown only. A fixed set of distinct visible values up to 90 characters. Use lookup for stored records.")] public List<string> Choices { get; set; }
+        [ManifestField(Help="DropDown only. Name of an entry in application.lookups. The person sees its displayProperty and the control holds its valueProperty. Starts empty. Use instead of choices.")] public string Lookup { get; set; }
         public PanelVisibility HideWhen { get; set; }
+        internal bool StartsVisible,StartsEnabled;
     }
     public sealed class SmartBoxStep
     {
@@ -63,8 +65,8 @@ namespace K2SmartFormsCli
     public sealed class CommandRule
     {
         internal const string Decisions="Approve|Query|Decline|Respond|Withdraw";
-        [ManifestField(Required=true,Help="Init, a button, a DropDown or a list View name. A DropDown also needs current.")] public string Source { get; set; }
-        [ManifestField(Help="DropDown sources only. Text hidden variable holding the value already in force. K2 raises the change event when a rule fills the control too, so the rule runs only when the choice differs from this value. A command output bound to the DropDown fills it as well.")] public string Current { get; set; }
+        [ManifestField(Required=true,Help="Init, a button, a DropDown or a list View name. A DropDown with fixed choices also needs current.")] public string Source { get; set; }
+        [ManifestField(Help="Sources with fixed choices only, not lookup. Text hidden variable holding the value already in force. K2 raises the change event when a rule fills the control too, so the rule runs only when the choice differs from this value. A command output bound to the DropDown fills it as well.")] public string Current { get; set; }
         public string Verb { get; set; }
         public Dictionary<string,string> Inputs { get; set; }
         public Dictionary<string,string> Transfers { get; set; }
@@ -121,6 +123,9 @@ namespace K2SmartFormsCli
                 if(v.DefaultValues!=null && v.DefaultValues.Count>0)
                     issues.Add("Remove defaultValues. A panel replaces property controls. Set initial values in Create step inputs using #literal or a control.");
             }
+            // The generated property control is gone, so a lookup has nothing to attach to. This used to fail only during deployment.
+            if(!toolbar && v.LookupControls!=null && v.LookupControls.Count>0)
+                issues.Add("Remove lookupControls. In a panel use a DropDown with lookup, the name of an entry in application.lookups. For a long or detailed set show a list View on the same Form and use its name as a rule source, with '@Column' inputs or transfers.");
             if(v.QuoteSummary || v.RecordEditorKey!=null)issues.Add("Keep quote summaries and record editors separate from command panels.");
             if(v.Charts.Count>0)issues.Add("Use a separate View for charts. Keep chart actions on the Form and buttons on a panel.");
             if(panel.Rows==null || panel.Rows.Count==0)issues.Add("Specify commandPanel.rows.");
@@ -164,13 +169,139 @@ namespace K2SmartFormsCli
                 if(row.Cells.Count==3 && row.Cells[1].Kind=="Button")
                     yield return v.Name+" shows '"+row.Cells[1].Label+"' in the middle of the page. Put two buttons in a row, one at each edge, or give it its own row.";
         }
+        // Nobody knows the ID of another record. A box that asks for one should be a choice.
+        internal static IEnumerable<string> TypedKeyWarnings(ApplicationOptions app)
+        {
+            var objects=app.Views.Where(v=>v.SmartObject!=null).ToLookup(v=>v.SmartObject.Substring(v.SmartObject.IndexOf('_')+1)+"Id",v=>v.SmartObject,StringComparer.OrdinalIgnoreCase);
+            foreach(var form in app.Forms.Where(f=>f.CommandFlow!=null && f.CommandFlow.Rules!=null))
+            {
+                var hosted=app.Views.Where(v=>form.Views.Contains(v.Name) && v.CommandPanel!=null && v.CommandPanel.Rows!=null).ToList();
+                var rules=form.CommandFlow.Rules;
+                var chosen=new HashSet<string>(rules.Where(r=>r.Transfers!=null).SelectMany(r=>r.Transfers).Where(p=>p.Value!=null && p.Value.StartsWith("@")).Select(p=>p.Key));
+                var said=new HashSet<string>();
+                foreach(var step in rules.Where(r=>r.Steps!=null).SelectMany(r=>r.Steps).Where(s=>(s.Method=="Create" || s.Method=="Save") && s.Inputs!=null))
+                foreach(var input in step.Inputs)
+                {
+                    var box=hosted.SelectMany(PanelControls).FirstOrDefault(c=>c.Name==input.Value && c.Kind=="TextBox" && !c.ReadOnly);
+                    var target=app.Views.Where(v=>v.Name==step.View).Select(v=>v.SmartObject).FirstOrDefault();
+                    if(box==null || chosen.Contains(box.Name) || !objects.Contains(input.Key) || objects[input.Key].First()==target || !said.Add(box.Name))continue;
+                    yield return form.Name+" asks people to type '"+box.Label+"', the ID of a "+objects[input.Key].First()+" record. Let them choose: use kind DropDown with lookup, or put a list of those records on this page and fill the ID from the chosen row, e.g. a rule with the list as source and transfers {\"dlbKey\":\"@"+input.Key+"\"}.";
+                }
+            }
+        }
+        // People can't open a page that nothing links to. One such page is the start page. K2 tasks open task Forms.
+        internal static IEnumerable<string> UnlinkedFormWarnings(ApplicationOptions app)
+        {
+            var linked=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach(var form in app.Forms)
+            {
+                var targets=new List<string>{form.NavigateToForm};
+                if(form.SubformEditor!=null)targets.Add(form.SubformEditor.Target);
+                if(form.CommandFlow!=null && form.CommandFlow.Rules!=null)targets.AddRange(form.CommandFlow.Rules.Select(r=>r.Navigate));
+                foreach(var view in app.Views.Where(v=>form.Views.Contains(v.Name,StringComparer.OrdinalIgnoreCase)))
+                {
+                    if(view.ProjectLinks!=null)targets.AddRange(view.ProjectLinks.Values);
+                    if(view.RoleMenu!=null)targets.AddRange(view.RoleMenu.Values);
+                }
+                foreach(var target in targets)if(target!=null && !target.Equals(form.Name,StringComparison.OrdinalIgnoreCase))linked.Add(target);
+            }
+            var alone=app.Forms.Where(f=>(f.CommandFlow==null || !f.CommandFlow.Task) && !linked.Contains(f.Name)).Select(f=>f.Name).ToArray();
+            if(alone.Length>1)
+                yield return "Nothing in this manifest opens "+string.Join(", ",alone)+". One can be the start page. Give people a way to the others, e.g. a button rule with navigate, unless a menu, a workflow or another application opens them.";
+        }
+        // K2 loads the task as soon as a task Form opens. Without a task it shows an error.
+        internal static IEnumerable<string> TaskListWarnings(ApplicationOptions app)
+        {
+            foreach(var form in app.Forms.Where(f=>f.CommandFlow!=null && f.CommandFlow.Task && f.Tabs!=null && f.Tabs.Any(t=>t.Worklist!=null)))
+                yield return "Form '"+form.Name+"' is a task page and also holds a task list. Opened from a menu it has no task, so K2 shows \"Worklist item could not be loaded\" and the page stays blocked. Put the task list on another page.";
+        }
+        internal static void TestTaskLists()
+        {
+            var tasks=new FormDefinition{Name="T.Tasks",Tabs=new List<FormTabDefinition>{new FormTabDefinition{Name="Mine",Worklist=new WorklistDefinition()}}};
+            var app=new ApplicationOptions{Forms=new List<FormDefinition>{tasks}};
+            if(TaskListWarnings(app).Any())throw new CliException("A task list on an ordinary page is fine.");
+            tasks.CommandFlow=new CommandFlow{Task=true};
+            if(TaskListWarnings(app).Count()!=1)throw new CliException("A task list on a task page needs a warning.");
+        }
+        internal static void TestUnlinkedForms()
+        {
+            var home=new FormDefinition{Name="T.Home",Views=new List<string>()};
+            var task=new FormDefinition{Name="T.Review",Views=new List<string>(),CommandFlow=new CommandFlow{Task=true}};
+            var entry=new FormDefinition{Name="T.New",Views=new List<string>(),CommandFlow=new CommandFlow{Rules=new List<CommandRule>{new CommandRule{Source="btnAgain",Navigate="T.New"}}}};
+            var app=new ApplicationOptions{Views=new List<ViewDefinition>(),Forms=new List<FormDefinition>{home,task}};
+            if(UnlinkedFormWarnings(app).Any())throw new CliException("A start page and a task Form need no link.");
+            app.Forms.Add(entry);
+            if(!UnlinkedFormWarnings(app).Single().Contains("T.Home, T.New"))throw new CliException("A page that nothing opens needs a warning.");
+            home.CommandFlow=new CommandFlow{Rules=new List<CommandRule>{new CommandRule{Source="btnNew",Navigate="T.New"}}};
+            if(UnlinkedFormWarnings(app).Any())throw new CliException("A linked page is fine.");
+        }
+        internal static void TestLinkValues()
+        {
+            var read=new SmartBoxStep{View="T.Job",Method="Load",Inputs=new Dictionary<string,string>{{"JobId","JobId"}}};
+            var home=new FormDefinition{Name="T.Home",CommandFlow=new CommandFlow{Rules=new List<CommandRule>{
+                new CommandRule{Source="btnOpen",Navigate="T.Record",Query=new Dictionary<string,string>{{"JobId","dlbKey"}}}}}};
+            var record=new FormDefinition{Name="T.Record",CommandFlow=new CommandFlow{Rules=new List<CommandRule>{
+                new CommandRule{Source="Init",Steps=new List<SmartBoxStep>{read}}}}};
+            var app=new ApplicationOptions{Forms=new List<FormDefinition>{home,record}};
+            var refused=false;
+            try{SmartFormsManifest.ValidateLinkValues(app);}catch(CliException e){refused=e.Message.Contains("\"?JobId\"");}
+            if(!refused)throw new CliException("A value that the linked Form never reads must be refused.");
+            read.Inputs["JobId"]="?JobId";SmartFormsManifest.ValidateLinkValues(app);
+        }
+        internal static void TestPanelFlags()
+        {
+            var flag=new HiddenVariableDefinition{Name="dlbNew",DataType="Boolean"};
+            var save=new PanelControl{Kind="Button",Name="btnSave",Label="Save",VisibleWhen="dlbNew"};
+            var panel=new ViewDefinition{Name="T.Job",HiddenVariables=new List<HiddenVariableDefinition>{flag},CommandPanel=new CommandPanel{Rows=new List<PanelRow>{new PanelRow{Cells=new List<PanelControl>{save}}}}};
+            var press=new CommandRule{Source="btnSave"};press.Transfers["dlbNew"]="#false";
+            var app=new ApplicationOptions{Views=new List<ViewDefinition>{panel},Forms=new List<FormDefinition>{new FormDefinition{Name="T.New",Views=new List<string>{"T.Job"},
+                CommandFlow=new CommandFlow{Rules=new List<CommandRule>{new CommandRule{Source="Init"},press}}}}};
+            Func<string> shown=()=>{var x=new XElement("View",new XElement("Controls"),new XElement("Events"));PanelElement(x,save);return (string)x.Descendants("Property").Single(p=>(string)p.Element("Name")=="IsVisible").Element("Value");};
+            var refused=false;
+            try{SmartFormsManifest.ApplyPanelFlags(app);}catch(CliException e){refused=e.Message.Contains("btnSave")&&e.Message.Contains("dlbNew");}
+            if(!refused)throw new CliException("A button that no rule can show must be refused.");
+            press.Transfers["dlbNew"]="#true";SmartFormsManifest.ApplyPanelFlags(app);
+            if(shown()!="false")throw new CliException("A flag without a default starts hidden.");
+            press.Transfers["dlbNew"]="#false";flag.DefaultValue="true";SmartFormsManifest.ApplyPanelFlags(app);
+            if(shown()!="true")throw new CliException("A flag that is true by default must show its button at once.");
+        }
+        internal static void TestListClickRules()
+        {
+            var list=new ViewDefinition{Name="T.Jobs",Type="list",SmartObject="T_Job"};
+            var editor=new ViewDefinition{Name="T.Job",Type="capture",SmartObject="T_Job"};
+            var form=new FormDefinition{Name="T.Home",Views=new List<string>{"T.Jobs","T.Job"},Behaviors=new List<string>{"load-form-list-click"},
+                CommandFlow=new CommandFlow{Rules=new List<CommandRule>{new CommandRule{Source="Init"}}}};
+            var views=new[]{list,editor};
+            SmartFormsManifest.ValidateListClickRules(form,views);
+            form.CommandFlow.Rules.Add(new CommandRule{Source="T.Jobs"});
+            var refused=false;
+            try{SmartFormsManifest.ValidateListClickRules(form,views);}catch(CliException e){refused=e.Message.Contains("showTab");}
+            if(!refused)throw new CliException("A list click handled twice must be refused.");
+            editor.SmartObject="T_Other";SmartFormsManifest.ValidateListClickRules(form,views);
+            editor.SmartObject="T_Job";form.Behaviors.Clear();SmartFormsManifest.ValidateListClickRules(form,views);
+        }
+        internal static void TestTypedKeys()
+        {
+            var box=new PanelControl{Kind="TextBox",Name="txtOwner",Label="Customer ID"};
+            var order=new ViewDefinition{Name="T.Order",SmartObject="T_Order",CommandPanel=new CommandPanel{Rows=new List<PanelRow>{new PanelRow{Cells=new List<PanelControl>{box}}}}};
+            var save=new CommandRule{Source="btnSave",Steps=new List<SmartBoxStep>{new SmartBoxStep{View="T.Order",Method="Create"}}};
+            save.Steps[0].Inputs["CustomerId"]="txtOwner";save.Steps[0].Inputs["OrderId"]="txtOwner";save.Steps[0].Inputs["NationalId"]="txtOwner";
+            var form=new FormDefinition{Name="T.New",Views=new List<string>{"T.Order"},CommandFlow=new CommandFlow{Rules=new List<CommandRule>{save}}};
+            var app=new ApplicationOptions{Views=new List<ViewDefinition>{order},Forms=new List<FormDefinition>{form}};
+            if(TypedKeyWarnings(app).Any())throw new CliException("Only IDs of other stored records count.");
+            app.Views.Add(new ViewDefinition{Name="T.Customers",SmartObject="T_Customer"});
+            if(TypedKeyWarnings(app).Count()!=1 || !TypedKeyWarnings(app).First().Contains("Customer ID"))throw new CliException("A typed ID of another record needs one warning.");
+            var pick=new CommandRule{Source="T.Customers"};pick.Transfers["txtOwner"]="@CustomerId";form.CommandFlow.Rules.Add(pick);
+            if(TypedKeyWarnings(app).Any())throw new CliException("A box filled from a chosen row is fine.");
+        }
         static XElement PanelElement(XElement v,PanelControl c)
         {
-            var props=new List<XElement>{P("IsVisible",c.VisibleWhen==null?"true":"false")};
-            if(c.EnabledWhen!=null)props.Add(P("IsEnabled","false"));
+            var props=new List<XElement>{P("IsVisible",c.VisibleWhen==null||c.StartsVisible?"true":"false")};
+            if(c.EnabledWhen!=null&&!c.StartsEnabled)props.Add(P("IsEnabled","false"));
             if(c.Kind=="Label" || c.Kind=="Button")props.Add(P("Text",c.Label));
             if(c.Kind=="Button" && c.Style!=null && c.Style!="normal")props.Add(P("ButtonStyle",c.Style));
-            if(c.Kind=="DropDown")
+            // ViewLookupDefinition adds the source and the action that fills it.
+            if(c.Kind=="DropDown" && c.Lookup==null)
             {
                 props.Add(P("DataSourceType","Static"));
                 var options=P("FixedListItems",ChoiceData(c));
@@ -223,7 +354,7 @@ namespace K2SmartFormsCli
                 body=v.Descendants("Section").Single(s=>(string)s.Attribute("Type")=="ToolBar").Descendants("Cell").First();
                 if(!verify){
                     foreach(var upload in PanelControls(spec)){
-                        var caption=Add(v,"Label",upload.Name+" caption",P("Text",upload.Label),P("IsVisible",upload.VisibleWhen==null?"true":"false"));
+                        var caption=Add(v,"Label",upload.Name+" caption",P("Text",upload.Label),P("IsVisible",upload.VisibleWhen==null||upload.StartsVisible?"true":"false"));
                         ViewPresentationDefinition.SetBold(v.Element("Controls").Elements("Control").Single(labelNode=>(string)labelNode.Attribute("ID")==caption));
                         body.Add(new XElement("Control",A("ID",caption)),PanelElement(v,upload));
                     }
@@ -241,7 +372,7 @@ namespace K2SmartFormsCli
                     if(((cell.Kind=="Button" || cell.Kind=="Label") && property("Text")!=cell.Label) ||
                        (cell.Style!=null && cell.Style!="normal" && property("ButtonStyle")!=cell.Style)||
                        (cell.Kind=="DataLabel" && property("LiteralVal")!="false") ||
-                       (cell.Kind=="DropDown" && (property("DataSourceType")!="Static"||property("FixedListItems")!=ChoiceData(cell))) ||
+                       (cell.Kind=="DropDown" && cell.Lookup==null && (property("DataSourceType")!="Static"||property("FixedListItems")!=ChoiceData(cell))) ||
                        (cell.AccessibleName!=null && property("AccessibilityText")!=cell.AccessibleName) ||
                        (cell.AllowedTypes!=null && (property("AllowedTypes")!=cell.AllowedTypes || property("MaxSize")!=cell.MaxFileKiB+"KB")) ||
                        (cell.ReadOnly && property("IsReadOnly")!="true") ||
@@ -286,7 +417,7 @@ namespace K2SmartFormsCli
                     if(columns>row.Cells.Count)host.SetAttributeValue("ColumnSpan",columns/row.Cells.Count);
                     if(cell.Kind!="Label" && cell.Kind!="Button")
                     {
-                        var label=Add(v,"Label",cell.Name+" caption",P("Text",cell.Label),P("IsVisible",cell.VisibleWhen==null?"true":"false"));
+                        var label=Add(v,"Label",cell.Name+" caption",P("Text",cell.Label),P("IsVisible",cell.VisibleWhen==null||cell.StartsVisible?"true":"false"));
                         host.Add(new XElement("Control",A("ID",label)));
                     }
                     host.Add(PanelElement(v,cell));

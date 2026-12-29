@@ -121,7 +121,8 @@ try {
     selected: anchors.filter(function (a) { return a.getAttribute("aria-selected") === "true"; }).map(function (a) { return a.textContent.trim(); }),
     paneRoles: Array.from(document.querySelectorAll(".formpanel")).map(function (p) { return p.getAttribute("role"); }),
     horizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
-    bodyPaddingLeft: getComputedStyle(document.body).paddingLeft
+    bodyPaddingLeft: getComputedStyle(document.body).paddingLeft,
+    sidebarWidth: document.getElementById("k2sp-tab-sidebar").offsetWidth
   };
 }())
 '@
@@ -135,7 +136,8 @@ try {
         $initial.selected.Count -eq 1 -and $initial.selected[0] -eq 'Queue'
     ) $initial
     Add-Check 'desktop layout reserves sidebar space without overflow' (
-        -not $initial.horizontalOverflow -and [double]($initial.bodyPaddingLeft -replace 'px$', '') -gt 250
+        -not $initial.horizontalOverflow -and $initial.sidebarWidth -gt 100 -and
+        [double]($initial.bodyPaddingLeft -replace 'px$', '') -ge $initial.sidebarWidth
     ) $initial
 
     $clicked = Invoke-Js @'
@@ -206,12 +208,14 @@ try {
     orientation: document.getElementById("fixture_tabPanel").getAttribute("aria-orientation"),
     bottom: style.bottom,
     height: style.height,
+    windowHeight: innerHeight,
+    top: sidebar.getBoundingClientRect().top,
     horizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth
   };
 }())
 '@
     Add-Check 'mobile mode becomes a horizontal bottom navigation without page overflow' (
-        $mobile.orientation -eq 'horizontal' -and $mobile.bottom -eq '10px' -and
+        $mobile.orientation -eq 'horizontal' -and $mobile.top -gt ($mobile.windowHeight / 2) -and
         -not $mobile.horizontalOverflow
     ) $mobile
 

@@ -109,6 +109,12 @@ namespace K2SmartFormsCli
             RuntimeState.TestChangedPanelFlags();
             RuntimeState.TestPanelActionValidation();
             RuntimeState.TestPanelSources();
+            RuntimeState.TestTypedKeys();
+            RuntimeState.TestListClickRules();
+            RuntimeState.TestUnlinkedForms();
+            RuntimeState.TestLinkValues();
+            RuntimeState.TestPanelFlags();
+            RuntimeState.TestTaskLists();
             TestManifestErrors();
             Assert(decimal.Parse("6.25") == 6.25m,
                 "CLI numeric parsing uses K2 invariant wire format independently of Windows regional settings");
@@ -1446,12 +1452,34 @@ namespace K2SmartFormsCli
             Assert(edge("btnReset")==FormActionAlignment.Right,"a button in the last panel column ends at the right edge");
             Assert(edge("btnApply")==null && edge("btnAlone")==null,"other panel buttons keep their native alignment");
             filter.CommandPanel.Rows.RemoveAt(1);
+            // A drop-down filled from stored records.
+            AssertThrows(()=>{select.Lookup="Period";RuntimeState.ValidatePanel(filter);},"without choices");
+            select.Choices=null;RuntimeState.ValidatePanel(filter);
+            var periods=new Dictionary<string,LookupRuntimeSource>(StringComparer.OrdinalIgnoreCase){{"Period",new LookupRuntimeSource{
+                Name="Period",SmartObjectGuid=Guid.Parse("11111111-1111-1111-1111-111111111111"),SmartObjectSystemName="T_Period",SmartObjectDisplayName="T Period",
+                MethodName="GetList",MethodDisplayName="Get List",ValuePropertyName="PeriodId",ValuePropertyDisplayName="Period Id",ValuePropertyType="AutoNumber",
+                DisplayPropertyName="Title",DisplayPropertyDisplayName="Title",DisplayPropertyType="Text"}}};
+            var bare=RuntimeState.ComposePanel(
+                "<SourceCode.Forms><Views><View ID='v'><Name>v</Name><Controls><Control ID='c' Type='Column'><Name>c</Name><Properties/></Control></Controls>"+
+                "<Canvas><Sections><Section Type='Body'><Control ID='t'><Columns><Column ID='c' Size='100%'/></Columns><Rows/></Control></Section></Sections></Canvas>"+
+                "<Events/></View></Views></SourceCode.Forms>",filter,false);
+            AssertThrows(()=>ViewLookupDefinition.Panel(bare,filter,periods,true),"wrong DataSourceType");
+            var filled=ViewLookupDefinition.Panel(bare,filter,periods,false);
+            ViewLookupDefinition.Panel(filled,filter,periods,true);
+            RuntimeState.ComposePanel(filled,filter,true);
+            var unfilled=XDocument.Parse(filled);
+            unfilled.Descendants("Action").Single(a=>(string)a.Attribute("Type")=="Execute").Remove();
+            AssertThrows(()=>ViewLookupDefinition.Panel(unfilled.ToString(),filter,periods,true),"population actions");
+            select.Lookup=null;select.Choices=new List<string>{"Jan","Feb"};
             filter.Methods.Add("Load");
             AssertThrows(()=>RuntimeState.ValidatePanel(filter),"Set methods=[]");
             filter.Methods.Clear();
             filter.DefaultValues=new Dictionary<string,string>{{"ID","1"}};
             AssertThrows(()=>RuntimeState.ValidatePanel(filter),"Remove defaultValues");
             filter.DefaultValues.Clear();
+            filter.LookupControls=new List<LookupControlDefinition>{new LookupControlDefinition()};
+            AssertThrows(()=>RuntimeState.ValidatePanel(filter),"Remove lookupControls");
+            filter.LookupControls.Clear();
             filter.Charts.Add(new ViewChartDefinition());
             AssertThrows(()=>RuntimeState.ValidatePanel(filter),"separate View for charts");
             filter.Charts.Clear();

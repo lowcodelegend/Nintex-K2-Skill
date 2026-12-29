@@ -29,6 +29,8 @@ Declare each reusable lookup source once under `application.lookups`, then bind 
 }
 ```
 
+On a command panel use the same `lookups` entry through a [DropDown with `lookup`](smartbox-panels.md) instead of `lookupControls`.
+
 The lookup method must be a parameterless SmartObject List method. The target property and lookup `valueProperty` must have compatible K2 types (`Number`/`Autonumber` and `Guid`/`AutoGuid` are compatible pairs). `displayProperty` supplies the dropdown label.
 
 An editable property ending in `CountryCode` or `CountryId` is always a governed lookup. Declare it in both `lookupControls` and `lookupRequiredProperties`; a free-text country reference is rejected. Reuse a governed enterprise Country SmartObject when available, or use the reusable ISO 3166-1 country catalog supplied by `$k2-sql-smartobjects`.

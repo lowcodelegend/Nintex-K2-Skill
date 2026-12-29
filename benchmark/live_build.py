@@ -14,13 +14,15 @@ import time
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE/"runner"))
 from clients import opencode, usage
-from setup_opencode import AGENT, MODELS, PROVIDER, configuration
+import pages
+from setup_opencode import AGENT, MODELS, PROVIDER, STRENGTH_FILE, configuration, preferences, strength
 from warm_model import warm
 
 LIVE = HERE/"live"
 ROOT = Path.home()/"K2LiveBuild"
 SAMPLE = "AEXP"
 WARM = "WARM"
+CLAUDE_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 SPEED = 100  # output tokens per second used for the normalised time
 CODE = re.compile(r"[A-Z]{4}")
 SHELLS = {"bash", "shell", "powershell"}
@@ -125,19 +127,22 @@ def notes(environment, people):
     return text
 
 
-def settings(origin, model, home):
-    """Full tools inside the run folder. File tools cannot open other folders. Shell reads are reported."""
-    config = configuration(origin, model)
+def settings(origin, model, home, effort=None):
+    """Full tools inside the run folder. File tools cannot open other folders. Shell reads are reported.
+
+    No helper agents: their sessions share one local context window, and once it is full the server rereads every prompt."""
+    config = configuration(origin, model, effort)
     outside = [dict(action="external_directory", resource="*", effect="deny")]
     for folder in (Path(os.environ.get("TEMP", home/"tmp")), Path("C:/inetpub")):
         outside.append(dict(action="external_directory", resource=folder.as_posix()+"/*", effect="allow"))
     config["agents"] = {AGENT: dict(mode="primary", description="Build the requested application.",
         permissions=[dict(action="*", resource="*", effect="allow"),
-                     dict(action="question", resource="*", effect="deny"), *outside])}
+                     dict(action="question", resource="*", effect="deny"),
+                     dict(action="subagent", resource="*", effect="deny"), *outside])}
     return config
 
 
-def claude_command(model, request, project_notes, folder, session=None):
+def claude_command(model, request, project_notes, folder, session=None, effort=None):
     """Claude Code with this folder's skills only. Anything not allowed here is refused without a prompt."""
     # A full path: a relative rule follows the agent's own cd and then refuses files in the run folder.
     drive, rest = str(folder).replace("\\", "/").split(":", 1)
@@ -148,7 +153,7 @@ def claude_command(model, request, project_notes, folder, session=None):
             # OpenCode reads AGENTS.md by itself. Project files were not loaded in a Claude Code trial with these options.
             "--append-system-prompt", project_notes, "--strict-mcp-config", "--permission-mode", "dontAsk",
             "--tools", ",".join(t.split("(")[0] for t in tools), "--allowedTools", ",".join(tools),
-            *(["--resume", session] if session else [])]
+            *(["--effort", effort] if effort else []), *(["--resume", session] if session else [])]
 
 
 def clean_environment():
@@ -178,7 +183,7 @@ def handoff(run, minutes=20):
     session = session_of((record/"events.jsonl").read_text(encoding="utf-8", errors="replace").splitlines())
     request = (LIVE/"Handoff.md").read_text(encoding="utf-8").strip()
     if CLAUDE.fullmatch(run["model"]):
-        command, env = claude_command(run["model"], request, notes(run["environment"], run["people"]), work, session), clean_environment()
+        command, env = claude_command(run["model"], request, notes(run["environment"], run["people"]), work, session, run["effort"] if run.get("effort") in CLAUDE_EFFORTS else None), clean_environment()
     else:
         command = opencode()+["run", "--standalone", "--session", session, "--format", "json", "--agent", AGENT, "--auto",
                               "--model", PROVIDER+"/"+run["model"], request]
@@ -259,7 +264,8 @@ def inventory(run, name):
 
 def summarize(lines, folder):
     """Counters only. Prompts, reasoning and command text stay in the private event file."""
-    total, tools, errors, outside, texts = {}, {}, 0, set(), []
+    total, tools, errors, outside, texts, builds = {}, {}, 0, set(), [], set()
+    others = re.compile(re.escape(str(Path(folder).parent.parent).replace("\\", "/"))+r"/([A-Z][A-Z0-9]{1,5})/", re.I)
     steps = 0
     home = re.escape(str(Path.home()).replace("\\", "/"))
     mine = str(folder).replace("\\", "/").lower()
@@ -283,6 +289,8 @@ def summarize(lines, folder):
             tools[name] = tools.get(name, 0)+1
             state = part.get("state") or {}
             errors += int(state.get("status") == "error")
+            named = re.sub(r"\\+", "/", json.dumps(state.get("input") or {}))
+            builds.update(c.upper() for c in others.findall(named) if c.upper() != Path(folder).parent.name.upper())
             if name in SHELLS:
                 command = str((state.get("input") or {}).get("command", "")).replace("\\", "/")
                 for found in re.findall(home+r"/[^\s\"';|)]+", command, re.I):
@@ -290,7 +298,7 @@ def summarize(lines, folder):
                     if not found.lower().startswith(mine):
                         outside.add(found[len(str(Path.home()))+1:].split("/")[0])
     return dict(steps=steps, lastReason=last, usage=total, tools=tools, toolErrors=errors,
-                homeFoldersNamedInShell=sorted(outside)), texts[-1] if texts else ""
+                homeFoldersNamedInShell=sorted(outside), otherBuildsRead=sorted(builds)), texts[-1] if texts else ""
 
 
 def start(args):
@@ -298,6 +306,10 @@ def start(args):
     hosted = CLAUDE.fullmatch(args.model) is not None
     if not hosted and args.model not in MODELS:
         raise ValueError("Choose a claude- model or one of "+", ".join(MODELS))
+    if hosted and args.effort not in (None, *CLAUDE_EFFORTS):
+        raise ValueError("Choose an effort from "+", ".join(CLAUDE_EFFORTS))
+    if not hosted:
+        preferences(args.model, args.effort)
     if not hosted and not args.origin:
         raise ValueError("Supply --origin for a local model.")
     people = {k: v for k, v in read(args.accounts).items() if k in ("owner", "peer")}
@@ -327,11 +339,15 @@ def start(args):
     shutil.copytree(skills, work/(".claude/skills" if hosted else ".opencode/skills"), ignore=shutil.ignore_patterns("obj", "__pycache__"))
     (work/"AGENTS.md").write_text(notes(args.environment, people), encoding="utf-8")
     if not hosted:
-        write(work/"opencode.json", settings(args.origin, args.model, Path.home()))
+        write(work/"opencode.json", settings(args.origin, args.model, Path.home(), args.effort))
+        run["effort"] = preferences(args.model, args.effort)["reasoning_effort"]
+        if strength(args.model, args.effort):
+            (work/STRENGTH_FILE).write_text(strength(args.model, args.effort)+"\n", encoding="utf-8")
     print(code, "ready for", args.model, flush=True)
     if hosted:
         env = clean_environment()
-        command = claude_command(args.model, prompt(code), notes(args.environment, people), work)
+        run["effort"] = args.effort or "default"
+        command = claude_command(args.model, prompt(code), notes(args.environment, people), work, effort=args.effort)
     else:
         run["warm"] = warm(args.origin, args.model, lambda n: None, unload=args.unload)
         env = dict(os.environ, OPENCODE_DISABLE_CLAUDE_CODE_SKILLS="1")
@@ -462,11 +478,12 @@ def button_names(locators, work):
     def fix(text):
         found = captions.get(text, set())
         return next(iter(found)) if text not in names and len(found) == 1 else text
-    for part in ("book", "cancel"):
-        for step in locators[part]["steps"]:
+    paged = locators.get("approval") or {}
+    for part in (locators["book"], locators["cancel"], *(paged[k] for k in ("approve", "decline") if k in paged)):
+        for step in part["steps"]:
             if step.get("click"):
                 step["click"] = fix(step["click"])
-    for key in ("approve", "decline"):
+    for key in ("approve", "decline") if locators.get("decide") else ():
         locators["decide"][key] = fix(locators["decide"][key])
     return locators
 
@@ -579,6 +596,8 @@ def report(codes):
         if same:
             print(f"  Data model, not scored: {same['objects']} objects, {same['fields']} fields. "
                   f"{same['shared']} also occur in {same['example'] or 'no bundled manifest'}")
+        for line in pages.lines(run["work"]):
+            print("  "+line)
         if run.get("handoff"):
             print(f"  Test hand-off, not timed: {run['handoff']['seconds']} s"
                   + (". Changed the application: "+", ".join(run["handoff"]["changed"]) if run["handoff"]["changed"] else ""))
@@ -589,6 +608,8 @@ def report(codes):
             print(f"  Interrupted after {run['interrupted']['secondsBefore']//60} min and resumed: {run['interrupted']['reason']}")
         if counts.get("homeFoldersNamedInShell"):
             print("  Named outside its folder in shell commands: "+", ".join(counts["homeFoldersNamedInShell"]))
+        if counts.get("otherBuildsRead"):
+            print("  NOT COMPARABLE: it opened the folders of other builds: "+", ".join(counts["otherBuildsRead"]))
         checks = read(run["checks"]) if run.get("checks") else None
         if checks:
             print(f"  Browser: {sum(c['result']=='pass' for c in checks.values())} of {len(checks)}")
@@ -635,6 +656,7 @@ def main():
     p = commands.add_parser("run", help="Build one application with one model")
     p.add_argument("model")
     p.add_argument("--origin", help="LM Studio address. Not used for claude- models")
+    p.add_argument("--effort", help="Reasoning effort, instead of the model's default")
     p.add_argument("--unload", action="store_true", help="Unload every other model on the LM Studio server first")
     p.add_argument("--skills", type=Path, required=True, help="Skills folder of a packaged suite")
     p.add_argument("--accounts", type=Path, required=True)

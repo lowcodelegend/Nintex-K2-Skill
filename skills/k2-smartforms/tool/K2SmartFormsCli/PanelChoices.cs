@@ -25,13 +25,18 @@ namespace K2SmartFormsCli
             foreach(var item in controls)
             {
                 var allowed=item.Choices;
-                if(item.Kind=="DropDown")
+                if(item.Lookup!=null)
+                {
+                    if(item.Kind!="DropDown" || allowed!=null || item.MaxLength!=0 || item.HideWhen!=null || string.IsNullOrWhiteSpace(item.Lookup))
+                        throw new CliException("Use lookup only on a DropDown without choices, maxLength or hideWhen: "+item.Name);
+                }
+                else if(item.Kind=="DropDown")
                 {
                     if(allowed==null||allowed.Count<2||allowed.Count>40||allowed.Any(x=>string.IsNullOrWhiteSpace(x)||
                         x.Length>90 || x.Trim()!=x || x.IndexOfAny(new[]{'<','>','\r','\n'})>=0) ||
                         allowed.Distinct(StringComparer.OrdinalIgnoreCase).Count()!=allowed.Count ||
                         item.MaxLength!=0 || item.HideWhen!=null)
-                        throw new CliException("A fixed DropDown needs unique visible text values on "+item.Name);
+                        throw new CliException("A DropDown needs choices (2-40 unique visible values) or lookup (an entry in application.lookups) on "+item.Name);
                 }
                 else if(allowed!=null)throw new CliException("Only DropDown controls accept choices.");
                 var c=item.HideWhen;

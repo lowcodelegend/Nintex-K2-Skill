@@ -22,15 +22,19 @@ const ui={processes:['XABC.WFs\\XABC.Approve'],start:{form:'XABC.Home'},choices:
  attendee:{list:'XABC.People',columns:{Name:'{person}'}},cancel:{form:'XABC.Mine',steps:[{select:'{reference}',in:'XABC.Mine'},{click:'btnCancel'}]},
  inbox:{form:'XABC.Tasks'},decide:{form:'XABC.Decide',approve:'btnApprove',decline:'btnDecline'},
  records:{object:'XABC_Booking',key:'Id',status:'Status',confirmed:'Confirmed',waiting:'Waiting',declined:'Declined'}};
+if(flaw==='reason')ui.decide.comment='txtWhy';
+const paged=flaw.startsWith('page');
+if(paged){delete ui.inbox;delete ui.decide;const by=b=>({form:'XABC.Decide',steps:[{select:'{reference}',in:'XABC.Open'},{click:b}]});ui.approval={pending:'Pending',approve:by('btnApprove'),decline:by('btnDecline')}}
+if(flaw==='link')delete ui.inbox;
 const separate=flaw==='separate';if(separate)ui.waitingList={object:'XABC_Queue',key:'Id',status:'State',waiting:'Queued'};
 let next=1;const places={'Check A':10,'Check B':3,'Check C':2},rows=[{key:'0',status:'Confirmed',who:[],course:'Old'}],queue=[],tasks=[];
 const used=c=>rows.filter(r=>r.course===c&&['Confirmed','Pending'].includes(r.status)).reduce((s,r)=>s+r.who.length,0);
-const ask=r=>{r.status='Pending';tasks.push({instance:next++,task:'Manager',user:'KC:boss',process:ui.processes[0],folio:flaw==='unclear'?'same':'F'+next,r})};
+const ask=r=>{r.status='Pending';for(let i=0;i<(flaw==='twice'?2:1);i++)tasks.push({instance:next++,task:'Manager',user:'KC:boss',process:ui.processes[0],serial:'S'+next,folio:flaw==='unclear'?'same':'F'+next,r})};
 const wait1=r=>{r.status=separate?'On hold':'Waiting';if(separate)queue.push({key:'q'+r.key,status:'Queued',r})};
-if(['leftover','unclear'].includes(flaw))ask(rows[0]);
+if(['leftover','unclear','page-left'].includes(flaw))ask(rows[0]);
 const page=()=>{
  const f={},who=[];let pick=null;
- return {t:{isClosed:()=>false},tab:async()=>{},hasTabs:async()=>true,close:async()=>{},shot:async()=>{},visible:async()=>true,enabled:async()=>true,read:async()=>'',
+ return {t:{isClosed:()=>false},tab:async()=>{},hasTabs:async()=>true,close:async()=>{},shot:async()=>{},visible:async()=>true,enabled:async()=>true,read:async()=>pick?pick.course+' '+(flaw==='page-blind'?[]:pick.who).join(' '):'',
   fill:async(k,v)=>{if(v.includes('{'))throw Error('Unfilled word '+v);f[k]=v},
   list:()=>{let row;return {add:async()=>{row={}},set:async(k,v)=>{row[k]=v},accept:async()=>{who.push(row.Name);return true}}},
   select:async(v,t)=>{pick=rows.find(r=>r.key===t)},
@@ -42,19 +46,21 @@ const page=()=>{
     if(flaw!=='overbook'&&(flaw==='edge'?who.length>=free:who.length>free))wait1(r);else ask(r);
     return '';
    }
+   if(paged&&n!=='btnCancel'){if(pick===rows[0])throw Error('Touched an old booking');pick.status=n==='btnApprove'?'Confirmed':'Declined';return ''}
    if(flaw==='stuck')return '';
    pick.status='Cancelled';
    if(flaw!=='forget'){const w=rows.find(r=>['Waiting','On hold'].includes(r.status)&&r.course===pick.course);if(w){ask(w);const q=queue.findIndex(x=>x.r===w);if(q>=0)queue.splice(q,1)}}
    return ''}};
 };
-const peer={open:async()=>page(),task:async(p,{instance})=>{
+const peer={open:async(form,x)=>{if(!x?.SN)return page();const t=tasks.find(t=>t.serial===x.SN);if(!t||t.r.key!==x.WorkId)throw Error('Wrong task link');return peer.task(null,t)},task:async(p,{instance})=>{
  const found=tasks.filter(t=>t.instance===instance);if(!found.length)return null;if(found.length>1)throw Error('Expected one matching task');
  const t=found[0];if(t.r===rows[0])throw Error('Touched a task the build left open');
- return {...page(),read:async()=>t.r.course+' '+(flaw==='blind'?t.r.who.slice(0,1):t.r.who).join(' '),
-  click:async n=>{tasks.splice(tasks.indexOf(t),1);t.r.status=n==='btnApprove'||flaw==='decline'?'Confirmed':'Declined';return ''}};
+ return {...page(),read:async()=>t.r.course+' '+(flaw==='blind'?t.r.who.slice(0,1):flaw==='everyone'?rows.flatMap(r=>r.who):t.r.who).join(' '),
+  fill:async(k,v)=>{t.why=v},
+  click:async n=>{if(flaw==='reason'&&n==='btnDecline'&&!t.why)return 'Say why.';tasks.splice(tasks.indexOf(t),1);t.r.status=n==='btnApprove'||flaw==='decline'?'Confirmed':'Declined';return ''}};
 }};
 const state=async()=>JSON.parse(JSON.stringify({rows:rows.map(r=>({key:r.key,status:r.status})),waiting:queue.map(q=>({key:q.key,status:q.status})),
- tasks:tasks.map(({r,...t})=>t)}));
+ tasks:tasks.flatMap(({r,...t})=>flaw==='shared'?[t,{...t,user:'KC:other'}]:[t])}));
 scenario({owner:{open:async()=>page()},peer,state,ui,stamp:'101112',shot:async()=>{},people:{peer:'KC:boss'},quiet:20,patience:20}).then(r=>
  console.log(JSON.stringify(Object.fromEntries(Object.entries(r).map(([k,v])=>[k,v.result])))));
 """
@@ -67,10 +73,16 @@ class LiveBuild(unittest.TestCase):
         mine, other = list(MODELS)[:2]
         loaded = {other: [{"id": other}], mine: []}
         paths = []
+        quant = "Q8_0"
 
         class Client:
             def open(self, request, timeout):
                 url = request if isinstance(request, str) else request.full_url
+                if "/api/v0/" in url:
+                    if url.endswith("/completions"):
+                        return io.BytesIO(json.dumps({"model_info": {"quant": quant}}).encode())
+                    return io.BytesIO(json.dumps({"data": [{"id": k, "state": "loaded" if v else "not-loaded", "loaded_context_length": CONTEXT}
+                                                           for k, v in loaded.items()]}).encode())
                 paths.append(url.split("/api/v1")[1])
                 if url.endswith("/unload"):
                     loaded[json.loads(request.data)["instance_id"]] = []
@@ -88,6 +100,10 @@ class LiveBuild(unittest.TestCase):
         self.assertFalse(result["alreadyLoaded"])
         self.assertEqual(paths.count("/models/load"), 1)
         self.assertEqual(paths.count("/models/unload"), 1)
+        # The default quantization answers although Q8 was asked for.
+        quant = "Q6_K"
+        with self.assertRaisesRegex(ValueError, "another quantization"):
+            warm("https://models.example.test", mine, lambda n: None, Client(), wait=later)
 
     def test_claude_stream_gives_the_same_counts(self):
         def said(key, *blocks):
@@ -107,7 +123,7 @@ class LiveBuild(unittest.TestCase):
         import io
         from warm_model import MODELS, warm
         mine, other = list(MODELS)[:2]
-        state = {"models": [{"key": mine, "loaded_instances": []}, {"key": other, "loaded_instances": [{"id": other}]}]}
+        state = {"models": [{"key": mine, "loaded_instances": []}], "data": [{"id": mine, "state": "not-loaded"}, {"id": other, "state": "loaded"}]}
         calls = []
 
         class Client:
@@ -116,7 +132,7 @@ class LiveBuild(unittest.TestCase):
                 return io.BytesIO(json.dumps(state).encode())
         with self.assertRaisesRegex(ValueError, "Unload these models first.*"+re.escape(other)):
             warm("https://models.example.test", mine, lambda n: None, Client())
-        self.assertEqual(len(calls), 1)
+        self.assertFalse([c for c in calls if not isinstance(c, str)])
 
     def test_request_changes_only_the_code(self):
         text = live.prompt("XQRS")
@@ -134,8 +150,18 @@ class LiveBuild(unittest.TestCase):
     def test_permissions_refuse_other_folders_and_questions(self):
         config = live.settings("https://models.example", next(iter(live.MODELS)), Path.home())
         rules = config["agents"][live.AGENT]["permissions"]
+        self.assertIs(config["compaction"]["background"], False)
         refused = [(r["action"], r["resource"]) for r in rules if r["effect"] == "deny"]
-        self.assertEqual(refused, [("question", "*"), ("external_directory", "*")])
+        self.assertEqual(refused, [("question", "*"), ("subagent", "*"), ("external_directory", "*")])
+
+    def test_glimmer_gets_its_effort_as_an_instruction(self):
+        glimmer, others = "muse-glimmer-1.5-30b@q8_0", [m for m in live.MODELS if "glimmer" not in m]
+        self.assertEqual([live.strength(glimmer, e) for e in ("low", "medium", "high", "xhigh")],
+                         [f"Reasoning strength: {n}." for n in (8, 32, 256, 512)])
+        self.assertEqual(live.settings("https://models.example", glimmer, Path.home())["instructions"], ["./reasoning.md"])
+        for model in others:
+            self.assertIsNone(live.strength(model))
+            self.assertNotIn("instructions", live.settings("https://models.example", model, Path.home()))
 
     def test_summary_counts_and_names_outside_folders_only(self):
         home = str(Path.home())
@@ -147,6 +173,11 @@ class LiveBuild(unittest.TestCase):
         counts, closing = live.summarize([json.dumps(e) for e in events]+["not json"], work)
         self.assertEqual(counts["homeFoldersNamedInShell"], ["OLDAPP"])
         self.assertNotIn("secret-name", json.dumps(counts))
+        self.assertEqual(counts["otherBuildsRead"], [])
+        other = str(work).replace("XABC", "XDEF")
+        for tool, state in (("read", dict(input=dict(path=other+"\\forms.json"))), ("bash", dict(input=dict(command="cat "+other.replace("\\", "/")+"/forms.json")))):
+            event = json.dumps(dict(type="tool_use", part=dict(tool=tool, state=state)))
+            self.assertEqual(live.summarize([event], work)[0]["otherBuildsRead"], ["XDEF"])
         self.assertEqual((counts["toolErrors"], counts["usage"]["output_tokens"], closing), (1, 7, "Done."))
 
     def test_only_a_cut_off_run_can_be_resumed(self):
@@ -164,7 +195,7 @@ class LiveBuild(unittest.TestCase):
             self.assertIsNone(live.enough_memory())
 
     def test_codes_name_the_model(self):
-        for model, code in (("qwen/qwen4-35b-a3b", "QWEA"), ("muse-glimmer-1.5-30b@q8_0", "GLIA"),
+        for model, code in (("qwen/qwen4-35b-a3b@q8_0", "QWEA"), ("muse-glimmer-1.5-30b@q8_0", "GLIA"),
                             ("mistralai/mistral-5-nano-preview", "MISA"), ("claude-sonnet-5-6", "SONA")):
             self.assertEqual(live.free_code(model, set()), code)
         self.assertEqual(live.free_code("claude-sonnet-5-6", {"SONA", "SONB"}), "SONC")
@@ -202,8 +233,10 @@ class LiveBuild(unittest.TestCase):
             result = subprocess.run(["node", "-e", FAKE, str(live.LIVE/"checks.cjs"), flaw], capture_output=True, text=True, timeout=60)
             self.assertEqual(result.returncode, 0, result.stderr)
             return {k for k, v in json.loads(result.stdout).items() if v != "pass"}
-        expected = dict(none=set(), leftover=set(), separate=set(), blind={"attendees"}, empty={"empty"}, edge={"exact"}, decline={"decline"},
-                        overbook={"full", "cancel", "offer"}, stuck={"cancel", "offer"}, forget={"offer"}, unclear=set())
+        expected = dict(none=set(), leftover=set(), separate=set(), blind={"attendees"}, everyone={"attendees"}, empty={"empty"}, edge={"exact"}, decline={"decline"},
+                        overbook={"full", "cancel", "offer"}, stuck={"cancel", "offer"}, forget={"offer"}, unclear=set(), shared=set(), reason=set(), link=set(),
+                        **{"page": set(), "page-left": set(), "page-blind": {"attendees"}},
+                        twice={"book", "attendees", "course", "approve", "decline", "empty", "exact", "full", "cancel", "offer"})
         with ThreadPoolExecutor(4) as pool:
             found = dict(zip(expected, pool.map(outcome, expected)))
         for flaw in expected:

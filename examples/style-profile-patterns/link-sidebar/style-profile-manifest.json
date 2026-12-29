@@ -17,7 +17,7 @@
     "files": [
       {
         "type": "css",
-        "source": "../../../skills/k2-style-profiles/assets/examples/smartobject-sidebar/dist/sidebar-critical.min.css",
+        "source": "assets/sls-critical.min.css",
         "target": "spl-critical.v1.css"
       },
       {
@@ -32,7 +32,7 @@
       },
       {
         "type": "js",
-        "source": "../../../skills/k2-style-profiles/assets/examples/smartobject-sidebar/dist/sidebar-shell.min.js",
+        "source": "assets/sls-shell.min.js",
         "target": "spl-shell.v1.js"
       }
     ]
@@ -48,7 +48,7 @@
     "additionalFiles": [
       {
         "type": "css",
-        "source": "../../../skills/k2-style-profiles/assets/examples/smartobject-sidebar/dist/sidebar-application.min.css",
+        "source": "assets/sls-application.min.css",
         "target": "spl-application.v1.css"
       }
     ]
