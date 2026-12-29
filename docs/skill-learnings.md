@@ -3,8 +3,8 @@
 This project-local log captures reusable evidence for improving the K2 skills that created or maintained this solution. It is a handoff queue, not authorization to edit installed skills.
 
 - Initialized: 2026-10-28
-- Last reviewed: 2026-12-29
-- Next learning ID: `K2L-0252`
+- Last reviewed: 2026-12-30
+- Next learning ID: `K2L-0259`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -2637,6 +2637,111 @@ Implemented K2L-0209, K2L-0210, K2L-0211 and K2L-0214 through K2L-0216. Other op
 - Evidence: Applications built with the shell shared its cards, type and header. The user asked for structure only, as in K2L-0219 for the sidebar.
 - Result: 249 decorative declarations are gone from `shell.css`. Layout, focus, invalid fields, field outlines and status words stay. The build needs a filled `design.css` and a chosen `palette.json`. The `header` choice is gone. A trial with its own design was checked at 1280 and 390 pixels.
 
+### K2L-0252 - Two steps that read the same link value fail only at deployment
+
+- Status: implemented-locally in 1.18.9, awaiting live builds
+- Priority: high
+- Affected skill owners: $k2-smartforms
+- Disposition: local commit
+- Observed behavior: Three Init steps each read `?Booking`. `validate` passed. Deployment stopped with "Parameter collision on Booking" after two Forms were created.
+- Evidence: Live build SONG, suite 1.18.8. The build worked around it with one hidden variable.
+- Recommended skill change: Declare each link parameter once and reuse it in every step.
+- Acceptance criteria:
+  - A page whose Init reads one `?name` in two or more steps deploys and opens its record.
+  - A self-test covers it.
+- Result: Each link value is declared once, however many Init steps read it.
+- Feedback history:
+  - 2026-12-29 - Found by the model in a live build.
+
+### K2L-0253 - A Form can name a workflow with its category in front
+
+- Status: implemented-locally in 1.18.9, awaiting live builds
+- Priority: high
+- Affected skill owners: $k2-smartforms, $k2-builder
+- Disposition: local commit
+- Observed behavior: A Form's `commandFlow.process` was `K2 Skills\\<project> WFs\\<workflow>`. The published name has no `K2 Skills\\`. Validation, deployment and verification passed. Every submit then failed with "Process ... not found", so nobody could use the application.
+- Evidence: Live build GLIG, suite 1.18.8: 2 of 12 browser checks. The model reported the workflows as verified, because it had started them by script and not from the Form.
+- Recommended skill change: Refuse a process name that starts with the solution's category root. Let `verify` compare each Form's process with the published workflows and warn when one is missing.
+- Acceptance criteria:
+  - `validate` names the wrong part and shows the right name.
+  - `verify` reports a process that is not published. It stays a warning, since Forms can be deployed first.
+- Result: `validate` refuses a process name with the solution category in front and shows the right one. Comparing with the published workflows in `verify` is still open.
+- Feedback history:
+  - 2026-12-29 - Found in the browser checks of a live build.
+
+### K2L-0254 - Hosting style files led a model to restart the whole web server
+
+- Status: implemented-locally in 1.18.9, awaiting live builds
+- Priority: high
+- Affected skill owners: $k2-style-profiles
+- Disposition: local commit
+- Observed behavior: A model put its style folder under a website that answered with error 500. It then copied and edited the web server's configuration by hand and stopped the web server service, which other people use. It repaired the setup and nothing was lost.
+- Evidence: Live build GLIG, suite 1.18.8, minutes 5 to 8.
+- Recommended skill change: Give one command that adds the folder to the website that serves K2 and checks the public address. Say plainly not to stop the web server or edit its configuration file.
+- Acceptance criteria:
+  - The command works on a server with more than one website and leaves other folders alone.
+  - A live build hosts its files without stopping a service.
+- Result: Partly done. The guide says not to stop the web server or edit its configuration by hand. The single hosting command is still open.
+- Feedback history:
+  - 2026-12-29 - Found while reading a live build's commands.
+
+### K2L-0255 - Regional settings on the server can swap day and month
+
+- Status: implemented-locally in 1.18.9, awaiting live builds
+- Priority: high
+- Affected skill owners: $k2-builder, $k2-smartforms, benchmark
+- Disposition: local-commit
+- Observed behavior: The stored course date was 1 March 2027 and lists showed it correctly as 01/03/2027. A step that loads one record received 2027-01-03. GLIH saved that value with the booking, so the stored date became 3 January. A second load swapped it back, which hid the fault on the manager's page.
+- Evidence: Live builds SONG and GLIH, suite 1.18.8. The K2 server's own answer to the page held the swapped date, whatever language the browser asked for. The K2 service account uses month first and the account of the website's application pool uses day first. Reading the service's text with the website's settings gives the same swap, and it fails for days after the 12th, which looked right. Changing the server setting has not been tested.
+- Correction: The first version of this entry suspected the Form tool. It is not the cause.
+- Result: `k2env.ps1 validate`, `discover` and `refresh` compare the two accounts on a local server and warn. The warning asks for a report, not a change. The live build tests use a day that is also a month number and compare the date on every page.
+- Feedback history:
+  - 2026-12-29 - Found while comparing screenshots of live builds.
+  - 2026-12-30 - Cause traced to the server.
+
+### K2L-0256 - Several attendees were stored as one text value
+
+- Status: implemented-locally in 1.18.9, awaiting live builds
+- Priority: medium
+- Affected skill owners: $k2-builder, $k2-smartbox-smartobjects, benchmark
+- Disposition: local commit
+- Observed behavior: The request says that one booking covers several attendees. One build stored a typed count and all names in one memo field, with no attendee records. The count and the names can disagree. All 12 checks passed.
+- Evidence: Live build MISI, suite 1.18.8. Its notes give the choice as a default: "stored as one memo value rather than child rows". MISK did the same. MISJ stored attendee records, but also asks for a typed count, and it accepted a booking with a count and no attendees.
+- Recommended skill change: When reasoning over the data, treat "several X per Y" as related records, unless the request asks for free text. Report the data shape in the live build report, next to the checks.
+- Acceptance criteria:
+  - The live build report says whether attendees are records of their own. It stays a note, not a score, unless the user decides otherwise.
+- Result: The planning guide asks for related records and for totals that the application works out. The live build checks now fail when no object holds an attendee as a record of its own.
+- Feedback history:
+  - 2026-12-29 - Found while comparing screenshots of live builds.
+
+### K2L-0257 - A button can require a value that only its own start step returns
+
+- Status: implemented-locally in 1.18.9, awaiting live builds
+- Priority: high
+- Affected skill owners: $k2-smartforms
+- Disposition: local commit
+- Observed behavior: The cancel button required the reason and the hidden launch ticket. Only the workflow start in that same rule fills the ticket, so the button always answered "Enter a reason before cancelling the booking", with a reason on the page. Nobody could cancel. Validation, deployment and the model's own workflow test passed.
+- Evidence: Live build MISJ, suite 1.18.8: 9 of 12 browser checks.
+- Recommended skill change: Let `validate` refuse a rule whose `required` names a control that only its own later steps, or its own start, fill. Name the control in the message.
+- Acceptance criteria:
+  - The MISJ rule is refused with the control's name.
+  - A second rule that needs the ticket after the start still passes.
+- Result: Cause found in the tool: Start demanded the LaunchTicket control in `required` and never checked that anything fills it. `validate` now refuses such a button and says that LaunchTicket is the key of the saved record. The MISJ design is refused. Eleven designs that worked still pass.
+- Feedback history:
+  - 2026-12-29 - Found in the browser checks of a live build.
+
+### K2L-0258 - The workflow example started nothing from the ordinary page
+
+- Status: implemented-locally in 1.18.9, awaiting live builds
+- Priority: high
+- Affected skill owners: $k2-workflows
+- Disposition: local-commit
+- Observed behavior: The manifest example set `makeStartStateDefault` to false, and the guide advised it. The page people open then saves a record but starts no workflow. Only an address with `_state` does.
+- Evidence: Live build GLII, suite 1.18.8: 2 of 12 browser checks. Its manifest had the example's value, and its menu linked to the ordinary page.
+- Result: The example sets true. The guide says when to choose false and what else that needs. `validate` and `deploy` warn and name the address. It stays a warning, since a shared Form can use false on purpose.
+- Feedback history:
+  - 2026-12-30 - Found while preparing 1.18.9.
+
 ### K2L-0236 - Check that people can reach a page, not only that it works
 
 - Owner: benchmark
@@ -2684,3 +2789,11 @@ Reviewed K2L-0219, K2L-0227, K2L-0236 and K2L-0241 through K2L-0251. K2L-0227, K
 1. **Local commit for $k2-smartforms.** K2L-0227 and K2L-0250. Drop-downs of stored records, and record pages opened by a link.
 2. **Local commit for $k2-style-profiles.** K2L-0251. Shell structure without a look.
 3. **Proposal for $k2-builder.** K2L-0249. Use neutral role names in the data access guide.
+
+## Review history - 2026-12-30 Live builds on 1.18.8 and release 1.18.9
+
+Reviewed K2L-0252 through K2L-0258. Three builds per local model and one for Sonnet, all on low reasoning. All 12 browser checks passed in 1 of 1 Sonnet build, 3 of 3 Qwen, 2 of 3 Mistral and 1 of 3 Glimmer. Each of the three failed builds had a fault that our tools or examples allowed or caused: K2L-0253, K2L-0257 and K2L-0258. The new checks find all three in the saved designs. There are no live builds with them yet. Older open items were not rechecked.
+
+1. **Local commit for $k2-smartforms and $k2-workflows.** K2L-0253, K2L-0257 and K2L-0258. Find a button that can never start its workflow.
+2. **Local commit for $k2-builder.** K2L-0255. Warn when the server swaps day and month.
+3. **Proposal for $k2-style-profiles.** K2L-0254. One command that hosts style files safely.

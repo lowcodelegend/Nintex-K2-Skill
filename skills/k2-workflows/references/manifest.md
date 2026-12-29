@@ -58,7 +58,7 @@
       "startState": "Request Approval Start",
       "taskState": "Request Approval Task",
       "startRuleContains": "Create Button",
-      "makeStartStateDefault": false,
+      "makeStartStateDefault": true,
       "workflowStripLocation": "bottom"
     }
   }
@@ -85,7 +85,7 @@ Dynamic email/environment tokens include `$environment:<field>` and `$originator
 
 Set `email.enabled=false` only when the target environment has no working K2 Email activity. For non-SmartForms direct-routing workflows this removes the standalone email nodes while preserving pending status, task assignment, the two task-action decision branches, and approved/rejected status persistence. Record the missing mail capability as environment errata; disabling email is not evidence of successful delivery.
 
-When `smartForms` is omitted, `userTask.formUrl` is required and the CLI uses the older custom-URL/data-field mode. `startRuleContains` selects the form rule that receives StartProcess; use a stable distinctive fragment such as `Create Button` or a dedicated final submit control. A supplied selector must match; the CLI refuses to integrate an unrelated default rule. Leave `makeStartStateDefault=false` when adding a workflow to an existing form unless changing its default runtime state is intentional.
+When `smartForms` is omitted, `userTask.formUrl` is required and the CLI uses the older custom-URL/data-field mode. `startRuleContains` selects the form rule that receives StartProcess; use a stable distinctive fragment such as `Create Button` or a dedicated final submit control. A supplied selector must match; the CLI refuses to integrate an unrelated default rule. Set `makeStartStateDefault=true` when people use the form to send the request, which is usual in a new application. With `false` the button starts nothing unless the address contains `_state=<startState>`. Use `false` for a form others share, and link people to that address.
 
 The Start-state caption uses `smartForms.startButtonText`. Author requested success messages in the native rule. Verify title and body after check-in.
 

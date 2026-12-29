@@ -113,6 +113,19 @@ namespace K2WorkflowCli
             Uri url;
             return tasks.Where(t=>t!=null && Uri.TryCreate(t.FormUrl,UriKind.Absolute,out url) && url.IsLoopback).Select(t=>t.Name).FirstOrDefault();
         }
+        // A Start state that is not the Form's default is a separate version of the page. Its button starts the workflow, the ordinary page's button does not.
+        internal static string FindHiddenStart(WorkflowSettings workflow)
+        {
+            var s=workflow.SmartForms;
+            if(s==null || s.MakeStartStateDefault || string.IsNullOrWhiteSpace(s.StartState))return null;
+            return "People who open "+s.Form+" from a menu or an ordinary link cannot start "+workflow.Name+". Only the state '"+s.StartState+"' starts it, and it opens only with _state="+Uri.EscapeDataString(s.StartState)+" in the address. Set makeStartStateDefault to true when people use this Form to send the request. Otherwise put that address where they start.";
+        }
+        internal static void ReportHiddenStart(WorkflowSettings workflow)
+        {
+            var text=FindHiddenStart(workflow);
+            if(text!=null)Console.WriteLine("WARNING: "+text);
+        }
+
         internal static void ReportLocalTaskLinks(WorkflowSettings workflow)
         {
             var name=FindLocalTaskLink(workflow);

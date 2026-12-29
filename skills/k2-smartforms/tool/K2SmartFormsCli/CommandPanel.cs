@@ -265,6 +265,28 @@ namespace K2SmartFormsCli
             press.Transfers["dlbNew"]="#false";flag.DefaultValue="true";SmartFormsManifest.ApplyPanelFlags(app);
             if(shown()!="true")throw new CliException("A flag that is true by default must show its button at once.");
         }
+        internal static void TestRequiredSources()
+        {
+            var ticket=new HiddenVariableDefinition{Name="dlbTicket",DataType="Text"};
+            var why=new PanelControl{Kind="TextArea",Name="txtWhy",Label="Why"};
+            var panel=new ViewDefinition{Name="T.Job",HiddenVariables=new List<HiddenVariableDefinition>{ticket},CommandPanel=new CommandPanel{Rows=new List<PanelRow>{new PanelRow{Cells=new List<PanelControl>{why}}}}};
+            var read=new SmartBoxStep{View="T.Job",Method="Load"};
+            var init=new CommandRule{Source="Init",Steps=new List<SmartBoxStep>{read}};
+            var stop=new CommandRule{Source="btnStop",Start=true,Required=new List<string>{"txtWhy","dlbTicket"}};
+            var flow=new CommandFlow{SmartBox=true,Process="T.Jobs WFs\\T.Stop",Outputs=new Dictionary<string,string>{{"LaunchTicket","dlbTicket"}},Rules=new List<CommandRule>{init,stop}};
+            var app=new ApplicationOptions{RootCategoryPath="Apps\\T.Jobs",Views=new List<ViewDefinition>{panel},Forms=new List<FormDefinition>{new FormDefinition{Name="T.Stop",Views=new List<string>{"T.Job"},CommandFlow=flow}}};
+            Func<Action,string> says=run=>{try{run();return "";}catch(CliException e){return e.Message;}};
+            Action required=()=>SmartFormsManifest.ValidateRequiredSources(app),names=()=>SmartFormsManifest.ValidateProcessNames(app);
+            var text=says(required);
+            if(!text.Contains("dlbTicket")||!text.Contains("LaunchTicket is the key")||text.Contains("txtWhy"))throw new CliException("A button must not wait for a value nothing fills.");
+            stop.Steps.Add(new SmartBoxStep{View="T.Job",Method="Save",Outputs=new Dictionary<string,string>{{"JobId","dlbTicket"}}});
+            if(says(required)=="")throw new CliException("A rule cannot fill what it already requires.");
+            read.Outputs["JobId"]="dlbTicket";
+            if(says(required)!="")throw new CliException("A value that Init loads can be required.");
+            if(says(names)!="")throw new CliException("A folder and name is a full workflow name.");
+            flow.Process="Apps\\T.Jobs WFs\\T.Stop";
+            if(!says(names).Contains("\"T.Jobs WFs\\\\T.Stop\""))throw new CliException("The solution category is not part of a workflow name.");
+        }
         internal static void TestListClickRules()
         {
             var list=new ViewDefinition{Name="T.Jobs",Type="list",SmartObject="T_Job"};

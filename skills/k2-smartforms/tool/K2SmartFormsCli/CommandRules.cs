@@ -496,12 +496,14 @@ namespace K2SmartFormsCli
                 if(entry.Current!=null || panels.Any(c=>c.Name==entry.Source && c.Lookup!=null))
                     ChangedOnly(actions,source,entry.Current==null?null:field(entry.Current),verify,entry.Source);
                 var plan=new List<XElement>();
+                var addressed=new HashSet<string>(StringComparer.Ordinal);
                 Func<string,XElement> input=value=>{
                     if(value.StartsWith("#"))return Literal(value.Substring(1));
                     if(value.StartsWith("?"))
                     {
                         var key=value.Substring(1);
-                        if(!verify)Parameter(form,key,"Text",null);
+                        // Several Init steps can read the same link value. K2 needs it declared once.
+                        if(!verify){if(addressed.Add(key))Parameter(form,key,"Text",null);}
                         else if(!form.Elements("Parameters").Elements("Parameter").Any(p=>(string)p.Element("Name")==key))
                             throw new CliException("Missing page parameter "+key);
                         return new XElement("Parameter",A("SourceType","FormParameter"),A("SourceID",key),A("SourceName",key),A("SourceDisplayName",key));

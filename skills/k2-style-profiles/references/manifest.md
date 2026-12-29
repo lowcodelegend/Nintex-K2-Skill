@@ -83,7 +83,7 @@ K2 stores file URLs percent-encoded. Manifests always use normal decoded URLs.
 ## `hosting`
 
 - `enabled=false`: do not copy files or configure IIS; every file must provide `url`.
-- `configureIis` defaults to false. Use a pre-existing directory. Only select true for an approved mapping. New mappings also require `--allow-iis`. Stop on mismatched paths.
+- `configureIis` defaults to false. Use a pre-existing directory. Only select true for an approved mapping. New mappings also require `--allow-iis`. Stop on mismatched paths. Never stop or restart the web server, and do not edit its configuration file by hand: other sites use it. If an address fails, choose a directory that the K2 site already serves.
 - `applicationPath`: IIS application name, normally `K2/`.
 - `virtualPath`: application-relative path beginning with `/`.
 - `physicalPath`: dedicated absolute directory outside K2 installation folders.

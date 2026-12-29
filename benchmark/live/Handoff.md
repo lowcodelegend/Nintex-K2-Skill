@@ -1,6 +1,6 @@
 The build is finished and its time is recorded. Do two more things so the browser tests can use the application. Don't change its pages, workflow, style or data structure, and don't fix anything you notice now.
 
-1. Add test rows with the same method as your demo rows. Add three courses, each with one course date about two months ahead: `Check A` with 10 places, `Check B` with 3 places and `Check C` with 2 places. No bookings on them.
+1. Add test rows with the same method as your demo rows. Add three courses, each with one course date on {date} (year-month-day; give a time of 09:00 only if your dates have a time): `Check A` with 10 places, `Check B` with 3 places and `Check C` with 2 places. No bookings on them.
 2. Write `locators.json` in the project folder. It tells the tests how a person uses your application. Replace every `<...>` with exact names from your manifests, or remove what doesn't apply.
 
 ```json

@@ -115,6 +115,7 @@ namespace K2SmartFormsCli
             RuntimeState.TestLinkValues();
             RuntimeState.TestPanelFlags();
             RuntimeState.TestTaskLists();
+            RuntimeState.TestRequiredSources();
             TestManifestErrors();
             Assert(decimal.Parse("6.25") == 6.25m,
                 "CLI numeric parsing uses K2 invariant wire format independently of Windows regional settings");

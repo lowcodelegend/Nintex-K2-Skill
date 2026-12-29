@@ -177,11 +177,19 @@ def session_of(lines):
     return ids.pop()
 
 
+def test_date(now):
+    """A day about two months ahead that is also a month number, so a page that swaps them is found."""
+    month = (now.month+1)%12+1
+    return f"{now.year+(month<now.month):04d}-{month:02d}-{4 if month != 4 else 6:02d}"
+
+
 def handoff(run, minutes=20):
     """Ask for test rows and control names after the build, in the same session. Never timed, and never shown during the build."""
     record, work = Path(run["record"]), Path(run["work"])
     session = session_of((record/"events.jsonl").read_text(encoding="utf-8", errors="replace").splitlines())
-    request = (LIVE/"Handoff.md").read_text(encoding="utf-8").strip()
+    run["date"] = test_date(datetime.now())
+    write(record/"run.json", run)
+    request = (LIVE/"Handoff.md").read_text(encoding="utf-8").strip().replace("{date}", run["date"])
     if CLAUDE.fullmatch(run["model"]):
         command, env = claude_command(run["model"], request, notes(run["environment"], run["people"]), work, session, run["effort"] if run.get("effort") in CLAUDE_EFFORTS else None), clean_environment()
     else:
@@ -549,8 +557,12 @@ def browser(args):
     out = record/("checks-"+datetime.now().strftime("%m%d%H%M%S"))
     out.mkdir()
     write(out/"locators.json", button_names(read(found[0]), run["work"]))
-    write(out/"request.json", dict(code=used_code(run), environment=run["environment"], people=run["people"], runtime=run["runtime"],
-        skills=run["skills"], connection=run["connection"], locators=str(out/"locators.json"), out=str(out), stamp=out.name[-6:]))
+    # The repository's tool, so that older packaged suites are judged the same way.
+    swaps = bool(run.get("date")) and "reads dates" in shell(["pwsh", "-NoProfile", "-NonInteractive", "-File",
+        str(LIVE.parents[1]/"skills/k2-builder/scripts/k2env.ps1"), "validate", "--name", run["environment"]], timeout=600).stderr
+    write(out/"request.json", dict(serverSwaps=swaps, code=used_code(run), environment=run["environment"], people=run["people"], runtime=run["runtime"],
+        skills=run["skills"], connection=run["connection"], locators=str(out/"locators.json"), out=str(out), stamp=out.name[-6:],
+        built=str(record/"built.json"), **({"date": run["date"]} if run.get("date") else {})))
     modules = os.environ.get("NODE_PATH") or str(Path.home()/".cache/k2-runtime/node_modules")
     result = subprocess.run(["node", str(LIVE/"checks.cjs"), str(out/"request.json")], env=dict(os.environ, NODE_PATH=modules), timeout=1500)
     if result.returncode:
@@ -567,6 +579,12 @@ def facts(run):
     for item in items:
         kinds[item["kind"]] = kinds.get(item["kind"], 0)+1
     return kinds
+
+
+def score(checks):
+    """Passed and counted checks. A fault of the server is shown but not counted."""
+    counted = [c for c in checks.values() if c["result"] != "server"]
+    return sum(c["result"] == "pass" for c in counted), len(counted)
 
 
 def look_line(page):
@@ -612,7 +630,7 @@ def report(codes):
             print("  NOT COMPARABLE: it opened the folders of other builds: "+", ".join(counts["otherBuildsRead"]))
         checks = read(run["checks"]) if run.get("checks") else None
         if checks:
-            print(f"  Browser: {sum(c['result']=='pass' for c in checks.values())} of {len(checks)}")
+            print("  Browser: %d of %d" % score(checks))
             for c in checks.values():
                 if c["result"] != "pass":
                     print(f"    {c['result']}: {c['name']}. {c['detail']}")

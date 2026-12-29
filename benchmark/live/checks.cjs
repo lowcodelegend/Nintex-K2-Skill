@@ -9,6 +9,8 @@ const NAMES={
  book:'A booking with two attendees reaches the manager',
  attendees:'The manager sees every attendee',
  course:'The manager sees which course it is',
+ records:'Each attendee is a record of their own',
+ date:'The course date is the same on every page',
  approve:'An approved booking is confirmed',
  decline:'A declined booking is not confirmed',
  empty:'A booking without attendees is refused',
@@ -18,11 +20,23 @@ const NAMES={
  offer:'The freed places are offered to the waiting booking'};
 const PEOPLE=['Asha Lindqvist','Tomas Okafor'];
 const times=text=>text.split(fold(PEOPLE[1])).length-1;
+// How a page can write the course date, and how it looks with day and month swapped. The test browser puts the day first.
+const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const written=(y,m,d)=>{
+ const month='(?:'+MONTHS[m-1]+'|'+MONTHS[m-1].slice(0,3)+')',day='0?'+d,num='0?'+m;
+ return new RegExp('(?<!\\d)(?:'+[y+'[-/.]'+num+'[-/.]'+day,day+'[-/.]'+num+'[-/.]'+y,day+'(?:st|nd|rd|th)?[ -]'+month+',?[ -]'+y,month+' '+day+'(?:st|nd|rd|th)?,? '+y].join('|')+')(?!\\d)','i')};
+const dates=(texts,iso)=>{
+ const [y,m,d]=iso.split('-').map(Number),wrong=written(y,d,m),right=written(y,m,d);
+ const bad=texts.map(t=>[t.page,t.text.match(wrong)?.[0]]).find(x=>x[1]);
+ return bad?[false,bad[0]+' shows '+bad[1]+' for '+iso]:[texts.some(t=>right.test(t.text)),'no page shows '+iso];
+};
 const greeted=new Set();
 let first=0;
 
-async function scenario({owner,peer,state:server,ui,stamp,shot,people={},quiet=12000,patience=30000}){
+async function scenario({owner,peer,state:server,ui,stamp,shot,people={},quiet=12000,patience=30000,date=null,stored=null,serverSwaps=false}){
  const results={};
+ // What the pages say while the test uses them. The demo rows are on the start page before the first booking.
+ const texts=[],keep=async(p,page)=>{if(date)texts.push({page,text:await p.read().catch(()=>'')})};
  // Tasks the build left open stay untouched. Only tasks started here count.
  let left=null,count=0;
  // K2 lists one approval once per person who may take it. Count the approval, not the people.
@@ -42,25 +56,44 @@ async function scenario({owner,peer,state:server,ui,stamp,shot,people={},quiet=1
   if(where.tab&&await p.hasTabs())await p.tab(where.tab);return p};
  const enter=async(p,x)=>{
   const l=ui.attendee;
+  // Some designs take the names as one text, filled by another step. There is no list or row to add to then.
+  if(!l){if(ui.book.steps.some(s=>/\{(people|person)\}/.test(s.with||'')))return;throw Error('The page mapping does not say where attendees go.')}
   if(l.controls){
    for(const [k,v] of Object.entries(l.controls))await p.fill(k,swap(v,x));
    const said=await p.click(l.add);if(said)throw Error('Adding an attendee showed: '+said);
    return;
   }
   const list=p.list(l.list);await list.add();
-  for(const [k,v] of Object.entries(l.columns))await list.set(k,swap(v,x));
+  // The mapping can hold the property name, such as FullName, where the page shows Full Name.
+  const heads=p.t?.locator?(await p.t.locator('.grid[name='+JSON.stringify(l.list)+'] td[role=columnheader]:visible').allTextContents()).map(h=>h.replace(/\s+/g,' ').trim()):[];
+  const plain=h=>fold(h).replace(/[^\p{L}\p{N}]/gu,'');
+  const heading=k=>{const near=heads.filter(h=>plain(h)===plain(k));return heads.includes(k)||near.length!==1?k:near[0]};
+  for(const [k,v] of Object.entries(l.columns))await list.set(heading(k),swap(v,x));
   // A list with one column can keep its row open after Enter. The next Add or the submit button then takes the row, as it does for a person.
   // The saved booking and the manager's page show whether every attendee arrived.
   await list.accept();
  };
  // Runs the person's steps once. A message is returned, never retried.
+ // K2's generated lookup drop-down has no control name on the page. Find it in the cell of its label.
+ const fill=async(p,name,value)=>{
+  if(p.t?.locator&&!await p.t.locator('[name='+JSON.stringify(name)+']:visible,[name='+JSON.stringify(name+' host')+']:visible').count()){
+   const label='[name='+JSON.stringify(name.replace(/ (Text Box|Drop-?down( List)?)$/i,'')+' Label')+']';
+   const drop=p.t.locator('.editor-cell').filter({has:p.t.locator(label)}).locator('a.dropdown:visible');
+   if(await drop.count()===1){
+    await drop.scrollIntoViewIfNeeded();await wait(300);await drop.click();
+    const row=p.t.getByText(String(value),{exact:true}).filter({visible:true}).last();
+    await row.waitFor();await row.click();await wait(300);return;
+   }
+  }
+  await p.fill(name,value);
+ };
  const steps=async(where,x,attendees,name)=>{
   const p=await go(owner,where);let said='';
   try{
    for(const step of where.steps){
     if(step.tab){if(await p.hasTabs())await p.tab(swap(step.tab,x))}
     else if(step.select)await p.select(step.in,swap(step.select,x));
-    else if(step.fill)await p.fill(step.fill,swap(step.with,x));
+    else if(step.fill)await fill(p,step.fill,swap(step.with,x));
     else if(step.attendees){for(const [i,person] of attendees.entries())await enter(p,{person,number:i+1,email:person.toLowerCase().replace(' ','.')+'@example.test'})}
     else if(step.click){
      if(!await p.visible(step.click)){said='Button not available: '+step.click;break}
@@ -68,7 +101,7 @@ async function scenario({owner,peer,state:server,ui,stamp,shot,people={},quiet=1
      said=await p.click(step.click);if(said&&!attendees?.length)break;
     }
    }
-   await shot(p,name);
+   await shot(p,name);await keep(p,where.form);
    return said;
   }finally{await p.close()}
  };
@@ -142,7 +175,8 @@ async function scenario({owner,peer,state:server,ui,stamp,shot,people={},quiet=1
    await pathOf('approve',async()=>{
     await decide(need(b),'approve',async t=>{
      await shot(t,'manager-task');
-     const text=fold(await readAll(t)),seen=PEOPLE.filter(n=>text.includes(fold(n))||n.split(' ').every(w=>text.includes(fold(w))));
+     const whole=await readAll(t),text=fold(whole);if(date)texts.push({page:ui.decide?.form||ui.approval.approve.form,text:whole});
+     const seen=PEOPLE.filter(n=>text.includes(fold(n))||n.split(' ').every(w=>text.includes(fold(w))));
      done('attendees',seen.length===PEOPLE.length,seen.length+' of '+PEOPLE.length);
      first=times(text);
      done('course',text.includes('check a'));
@@ -197,7 +231,16 @@ async function scenario({owner,peer,state:server,ui,stamp,shot,people={},quiet=1
    });
   });
  }
- for(const [key,name] of Object.entries(NAMES))results[key]??={name,result:'not run',detail:'An earlier step did not finish.'};
+ // Older runs have no agreed date. They keep the checks they were built with.
+ if(results.book?.result==='pass'){
+  if(date){
+   done('date',...dates(texts,date));
+   // The server itself swaps a loaded date here. The page cannot show whether the application would do it too.
+   if(serverSwaps&&/ shows /.test(results.date.detail))results.date={...results.date,result:'server',detail:results.date.detail+'. This K2 server swaps day and month, so it is not counted.'};
+  }
+  if(stored)await pathOf('records',async()=>{const own=await stored();done('records',own.length>0,own.join(', ')||'the names are kept in one text')});
+ }
+ for(const [key,name] of Object.entries(NAMES))if((key!=='date'||date)&&(key!=='records'||stored))results[key]??={name,result:'not run',detail:'An earlier step did not finish.'};
  return results;
 }
 // Information only, never a score. The same page is drawn with and without the application's own style files.
@@ -250,7 +293,12 @@ async function main(){
  try{
   const owner=await k2.as('owner'),peer=await k2.as('peer');
   const shot=(p,name)=>p.shot(path.join(run.out,name+'.png')).catch(()=>{});
-  const results=await scenario({owner,peer,state,ui,stamp:run.stamp,shot,people:run.people});
+  const stored=()=>{
+   const text=execFileSync('pwsh',['-NoProfile','-NonInteractive','-File',path.join(run.skills,'k2-builder/scripts/k2env.ps1'),'invoke','--name',run.environment,
+    '--command',path.join(__dirname,'people.ps1'),run.connection,run.skills,run.code,run.built],{encoding:'utf8',timeout:60000,windowsHide:true});
+   return JSON.parse(text.split(/\r?\n/).find(l=>l.startsWith('{'))).own;
+  };
+  const results=await scenario({owner,peer,state,ui,stamp:run.stamp,shot,people:run.people,...(run.date?{date:run.date,stored,serverSwaps:run.serverSwaps}:{})});
   fs.writeFileSync(path.join(run.out,'checks.json'),JSON.stringify(results,null,1));
   const forms=[[owner,ui.start.form],[owner,ui.book.form],...(ui.approval?[[peer,ui.approval.approve.form]]:[...(ui.inbox?[[peer,ui.inbox.form]]:[]),[peer,ui.decide.form]])].filter(([,f],i,all)=>all.findIndex(x=>x[1]===f)===i);
   const pages=await Promise.all(forms.map(async([who,form],i)=>{
@@ -264,5 +312,5 @@ async function main(){
   for(const r of Object.values(results))console.log(r.result.padEnd(8),r.name,r.result==='pass'?'':'- '+r.detail);
  }finally{await k2.close()}
 }
-module.exports={scenario,look,NAMES};
+module.exports={scenario,look,dates,NAMES};
 if(require.main===module)main().catch(e=>{console.error((e.message||'failed').split('\n')[0]);process.exit(1)});

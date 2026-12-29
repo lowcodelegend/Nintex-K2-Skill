@@ -10,7 +10,7 @@ Do this now, before you open another guide, an example or an asset folder. Those
 2. **Their work.** Walk through it as each person, once when all goes well and once when plans change. What do they see first? What do they choose, and from what? How do they notice that something waits for them? How do they learn the outcome and find it again later?
 3. **What keeps it running.** The app relies on lists, limits and settings that the main work does not create. Who adds, changes and retires them, without touching what past records show?
 4. **Pages.** Derive them from 1 to 3, not from the objects, workflows or pieces. Keep together what one person does in one sitting. For each job write the clicks from that person's first page to the result and back, naming the tab, button or row. Keep upkeep apart from daily work and limit it to the people responsible. Show the same menu throughout, or a clear way back. A page may have no link on purpose, such as one opened from a task or a message. Say which and why. See [where a feature belongs](application-pages.md).
-5. **Data.** What must be recorded about each thing, and what would someone ask about it months later? What has many of something else? Who did what, when and why? Which rules need a stored limit, count or date?
+5. **Data.** What must be recorded about each thing, and what would someone ask about it months later? What has many of something else? Store them as their own records. Let the app total them. Who did what, when and why? Which rules need a stored limit, count or date?
 
 Then read the plan back as each person. It is not finished while someone has to know an address, remember a number or ask a colleague what to do next. Add only what this work would miss, and write down what you leave out and why.
 
@@ -20,7 +20,7 @@ Keep code, decisions, deployed items and the next step in `PROGRESS.md`. Trust i
 
 ## Use the pieces for K2 mechanics
 
-Each file in `assets/pieces` is a small manifest that validates by itself. It shows how K2 does one thing, with as few fields as possible. It is not a design and links to no other page: take the rule structure and put your own data, pages and wording in it.
+Each file in `assets/pieces` is a small manifest that validates by itself. It shows how K2 does one thing, with as few fields as possible. Take the rule structure, not the design or wording.
 
 | Need | Piece |
 |---|---|

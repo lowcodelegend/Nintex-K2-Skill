@@ -454,5 +454,10 @@ if ($code -eq 0 -and $command -in @('help', '--help', '-h', '/?')) {
     Write-Output '  invoke [--name NAME] --command PATH [ARGUMENT ...]'
     Write-Output 'Discovery wrapper options: --recapture-credential [--capture-password-environment-variable NAME]'
 }
+if ($code -eq 0 -and $command -in @('discover', 'refresh', 'validate')) {
+    . (Join-Path $PSScriptRoot 'date-order.ps1')
+    $mismatch = Get-DateOrderWarning (Get-K2DatePatterns)
+    if ($mismatch) { [Console]::Error.WriteLine($mismatch) }
+}
 $global:LASTEXITCODE = $code
 if ($code -ne 0) { Write-Error "k2env failed with exit code $code." -ErrorAction Continue }

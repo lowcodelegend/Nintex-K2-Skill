@@ -34,7 +34,7 @@ const wait1=r=>{r.status=separate?'On hold':'Waiting';if(separate)queue.push({ke
 if(['leftover','unclear','page-left'].includes(flaw))ask(rows[0]);
 const page=()=>{
  const f={},who=[];let pick=null;
- return {t:{isClosed:()=>false},tab:async()=>{},hasTabs:async()=>true,close:async()=>{},shot:async()=>{},visible:async()=>true,enabled:async()=>true,read:async()=>pick?pick.course+' '+(flaw==='page-blind'?[]:pick.who).join(' '):'',
+ return {t:{isClosed:()=>false},tab:async()=>{},hasTabs:async()=>true,close:async()=>{},shot:async()=>{},visible:async()=>true,enabled:async()=>true,read:async()=>'4 Mar 2027 '+(pick?pick.course+' '+(flaw==='page-blind'?[]:pick.who).join(' '):''),
   fill:async(k,v)=>{if(v.includes('{'))throw Error('Unfilled word '+v);f[k]=v},
   list:()=>{let row;return {add:async()=>{row={}},set:async(k,v)=>{row[k]=v},accept:async()=>{who.push(row.Name);return true}}},
   select:async(v,t)=>{pick=rows.find(r=>r.key===t)},
@@ -55,13 +55,13 @@ const page=()=>{
 const peer={open:async(form,x)=>{if(!x?.SN)return page();const t=tasks.find(t=>t.serial===x.SN);if(!t||t.r.key!==x.WorkId)throw Error('Wrong task link');return peer.task(null,t)},task:async(p,{instance})=>{
  const found=tasks.filter(t=>t.instance===instance);if(!found.length)return null;if(found.length>1)throw Error('Expected one matching task');
  const t=found[0];if(t.r===rows[0])throw Error('Touched a task the build left open');
- return {...page(),read:async()=>t.r.course+' '+(flaw==='blind'?t.r.who.slice(0,1):flaw==='everyone'?rows.flatMap(r=>r.who):t.r.who).join(' '),
+ return {...page(),read:async()=>(flaw==='swap'||flaw==='server'?'03/04/2027 ':'04/03/2027 ')+t.r.course+' '+(flaw==='blind'?t.r.who.slice(0,1):flaw==='everyone'?rows.flatMap(r=>r.who):t.r.who).join(' '),
   fill:async(k,v)=>{t.why=v},
   click:async n=>{if(flaw==='reason'&&n==='btnDecline'&&!t.why)return 'Say why.';tasks.splice(tasks.indexOf(t),1);t.r.status=n==='btnApprove'||flaw==='decline'?'Confirmed':'Declined';return ''}};
 }};
 const state=async()=>JSON.parse(JSON.stringify({rows:rows.map(r=>({key:r.key,status:r.status})),waiting:queue.map(q=>({key:q.key,status:q.status})),
  tasks:tasks.flatMap(({r,...t})=>flaw==='shared'?[t,{...t,user:'KC:other'}]:[t])}));
-scenario({owner:{open:async()=>page()},peer,state,ui,stamp:'101112',shot:async()=>{},people:{peer:'KC:boss'},quiet:20,patience:20}).then(r=>
+scenario({owner:{open:async()=>page()},peer,state,ui,stamp:'101112',shot:async()=>{},people:{peer:'KC:boss'},quiet:20,patience:20,date:'2027-03-04',serverSwaps:flaw==='server',stored:async()=>flaw==='text'?[]:['XABC_Person']}).then(r=>
  console.log(JSON.stringify(Object.fromEntries(Object.entries(r).map(([k,v])=>[k,v.result])))));
 """
 
@@ -233,14 +233,27 @@ class LiveBuild(unittest.TestCase):
             result = subprocess.run(["node", "-e", FAKE, str(live.LIVE/"checks.cjs"), flaw], capture_output=True, text=True, timeout=60)
             self.assertEqual(result.returncode, 0, result.stderr)
             return {k for k, v in json.loads(result.stdout).items() if v != "pass"}
-        expected = dict(none=set(), leftover=set(), separate=set(), blind={"attendees"}, everyone={"attendees"}, empty={"empty"}, edge={"exact"}, decline={"decline"},
+        expected = dict(none=set(), leftover=set(), separate=set(), blind={"attendees"}, everyone={"attendees"}, empty={"empty"}, edge={"exact"}, swap={"date"}, server={"date"}, text={"records"}, decline={"decline"},
                         overbook={"full", "cancel", "offer"}, stuck={"cancel", "offer"}, forget={"offer"}, unclear=set(), shared=set(), reason=set(), link=set(),
                         **{"page": set(), "page-left": set(), "page-blind": {"attendees"}},
-                        twice={"book", "attendees", "course", "approve", "decline", "empty", "exact", "full", "cancel", "offer"})
+                        twice={"book", "attendees", "course", "approve", "decline", "empty", "exact", "full", "cancel", "offer", "date", "records"})
         with ThreadPoolExecutor(4) as pool:
             found = dict(zip(expected, pool.map(outcome, expected)))
         for flaw in expected:
             self.assertEqual(found[flaw], expected[flaw], flaw)
+
+    def test_the_date_shows_a_swap(self):
+        from datetime import datetime
+        for now, expected in (((2026, 12, 30), "2027-02-04"), ((2026, 11, 5), "2027-01-04"), ((2027, 2, 1), "2027-04-06"), ((2027, 5, 9), "2027-07-04")):
+            self.assertEqual(live.test_date(datetime(*now)), expected)
+        cases = {"04/03/2027": True, "2027-03-04": True, "4 Mar 2027": True, "March 4, 2027": True, "Thu 4th March 2027": True,
+                 "03/04/2027": False, "2027-04-03": False, "3 April 2027": False, "14/03/2027": False, "2027-03-04 and 2027-04-03": False}
+        script = "const {dates}=require(process.argv[1]);console.log(JSON.stringify(JSON.parse(process.argv[2]).map(t=>dates([{page:'p',text:t}],'2027-03-04')[0])))"
+        found = subprocess.run(["node", "-e", script, str(live.LIVE/"checks.cjs"), json.dumps(list(cases))], capture_output=True, text=True, timeout=60)
+        self.assertEqual(json.loads(found.stdout), list(cases.values()), found.stderr)
+
+    def test_a_server_fault_is_shown_but_not_counted(self):
+        self.assertEqual(live.score({"a": {"result": "pass"}, "b": {"result": "server"}, "c": {"result": "not run"}}), (1, 2))
 
     def test_test_details_stay_out_of_the_build(self):
         build = live.prompt("XQRS")+live.notes("lab", dict(owner="KC:one", peer="KC:two"))

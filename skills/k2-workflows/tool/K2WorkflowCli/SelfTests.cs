@@ -167,6 +167,10 @@ namespace K2WorkflowCli
             var presentationXml = referenceXml
                 .Replace("<Form>", "<Form xmlns='urn:test'><Controls><Control ID='button' Type='Button'><Properties><Property><Name>Text</Name><Value>Submit</Value></Property></Properties></Control></Controls><Events><Event SourceType='Control' SourceID='button'><Handlers><Handler><Actions><Action Type='ShowMessage'><Parameters><Parameter TargetType='MessageProperty' TargetID='Body'><SourceValue><Source SourceType='Value'>Saved.</Source></SourceValue></Parameter></Parameters></Action>")
                 .Replace("</Form>", "</Actions></Handler></Handlers></Event></Events></Form>");
+            var hidden = new WorkflowSettings { Name = "Approval", SmartForms = new SmartFormsSettings { Form = "Requests", StartState = "Approval Start" } };
+            if (!(WorkflowManifest.FindHiddenStart(hidden) ?? "").Contains("_state=Approval%20Start")) throw new CliException("A start that ordinary links miss needs a warning.");
+            hidden.SmartForms.MakeStartStateDefault = true;
+            if (WorkflowManifest.FindHiddenStart(hidden) != null) throw new CliException("A default Start state needs no warning.");
             referenceWorkflow.SmartForms.StartButtonText = "Submit";
             referenceWorkflow.SmartForms.StartSuccessMessageBody = "Saved.";
             SmartFormsIntegrationManager.VerifyWorkflowReferenceBindings(presentationXml, referenceWorkflow);

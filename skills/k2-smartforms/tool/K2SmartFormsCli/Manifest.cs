@@ -603,6 +603,8 @@ namespace K2SmartFormsCli
             if(failures.Count!=0)throw new CliException(String.Join(Environment.NewLine+"- ",failures));
             ValidateLinkValues(Application);
             ApplyPanelFlags(Application);
+            ValidateRequiredSources(Application);
+            ValidateProcessNames(Application);
             SubformEditor.Validate(Application);
 
             foreach (var view in Application.Views.Where(x => x.CommandPanel != null))
@@ -917,6 +919,53 @@ namespace K2SmartFormsCli
                         if (!Regex.IsMatch(text, @"\?" + Regex.Escape(name) + "\"", RegexOptions.IgnoreCase))
                             throw new CliException("Form '" + form.Name + "' sends " + name + " to '" + target.Name + "', but that Form never reads it. Use \"?" + name + "\" as the input value in its Init rule. Without the question mark the name means a control.");
                 }
+        }
+
+        // A button cannot wait for a value that people cannot type and that no earlier rule supplies.
+        internal static void ValidateRequiredSources(ApplicationOptions app)
+        {
+            foreach (var form in app.Forms.Where(f => f.CommandFlow != null && f.CommandFlow.SmartBox && f.CommandFlow.Rules != null))
+            {
+                var flow = form.CommandFlow;
+                var views = app.Views.Where(v => form.Views.Contains(v.Name, StringComparer.OrdinalIgnoreCase)).ToList();
+                var hidden = views.SelectMany(v => v.HiddenVariables ?? new List<HiddenVariableDefinition>()).ToList();
+                var shown = new HashSet<string>(views.Where(v => v.CommandPanel != null).SelectMany(RuntimeState.PanelControls)
+                    .Where(c => c.ReadOnly || c.Kind == "Label" || c.Kind == "DataLabel").Select(c => c.Name), StringComparer.Ordinal);
+                var ready = new HashSet<string>(hidden.Where(h => !string.IsNullOrEmpty(h.DefaultValue)).Select(h => h.Name), StringComparer.Ordinal);
+                if (flow.Task) ready.Add("dlbWorkflowWork");
+                foreach (var rule in flow.Rules.Where(r => r.Required != null))
+                {
+                    var filled = new HashSet<string>(ready, StringComparer.Ordinal);
+                    foreach (var other in flow.Rules.Where(r => r != rule))
+                    {
+                        var steps = (other.Steps ?? new List<SmartBoxStep>()).Where(s => s != null).ToList();
+                        var moves = steps.Where(s => s.Transfers != null).SelectMany(s => s.Transfers);
+                        if (other.Transfers != null) moves = moves.Concat(other.Transfers);
+                        filled.UnionWith(moves.Where(t => t.Value != "#").Select(t => t.Key));
+                        filled.UnionWith(steps.Where(s => s.Outputs != null).SelectMany(s => s.Outputs.Values));
+                        if (other.Current != null) filled.Add(other.Current);
+                    }
+                    foreach (var name in rule.Required.Where(n => (shown.Contains(n) || hidden.Any(h => h.Name == n)) && !filled.Contains(n)))
+                    {
+                        string ticket;
+                        var launch = rule.Start && flow.Outputs != null && flow.Outputs.TryGetValue("LaunchTicket", out ticket) && ticket == name;
+                        throw new CliException("Form '" + form.Name + "' rule " + rule.Source + " requires " + name + ", but people cannot type in it and no other rule fills it. The button would always show its guidance and do nothing. " +
+                            (launch ? "LaunchTicket is the key of the saved record, not a value the workflow returns. Point it at the control that holds that key." : "Fill it in Init or in the rule that selects the record, or remove it from required."));
+                    }
+                }
+            }
+        }
+
+        // K2 publishes a workflow as folder\name. The solution's own category is not part of that name.
+        internal static void ValidateProcessNames(ApplicationOptions app)
+        {
+            var root = (app.RootCategoryPath ?? "").Split('\\')[0];
+            foreach (var form in app.Forms.Where(f => f.CommandFlow != null && !string.IsNullOrWhiteSpace(f.CommandFlow.Process)))
+            {
+                var parts = form.CommandFlow.Process.Split('\\');
+                if (parts.Length > 2 && root.Length > 0 && parts[0].Equals(root, StringComparison.OrdinalIgnoreCase))
+                    throw new CliException("Form '" + form.Name + "' commandFlow.process starts with the category " + parts[0] + ", which is not part of the workflow's name. K2 would answer that the process is not found. Use \"" + string.Join("\\\\", parts.Skip(parts.Length - 2)) + "\".");
+            }
         }
 
         private static void ValidateListClickTabNavigation(FormDefinition form, IEnumerable<ViewDefinition> views)
