@@ -2157,6 +2157,14 @@ namespace K2SmartFormsCli
 
         private static void TestHiddenPropertyComposition()
         {
+            foreach (var type in new[] { "list", "content", "capture-list" })
+            {
+                var lines = NewView("Lines", "Line", type, "LineId", "Item");
+                ViewPresentationDefinition.CheckHiddenProperties(lines);
+                lines.HiddenProperties.Add("LineId");
+                if (type == "capture-list") ViewPresentationDefinition.CheckHiddenProperties(lines);
+                else AssertThrows(() => ViewPresentationDefinition.CheckHiddenProperties(lines), "\"selectionOnly\": [\"LineId\"]");
+            }
             var view = NewView("Case Entry", "Case", "capture", "CaseId", "Title");
             view.Options.Add("labels-left");
             view.HiddenProperties.Add("CaseId");

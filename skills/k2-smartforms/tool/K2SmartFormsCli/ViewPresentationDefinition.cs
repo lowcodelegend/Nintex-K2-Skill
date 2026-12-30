@@ -494,6 +494,14 @@ namespace K2SmartFormsCli
             }
         }
 
+        // A read-only list keeps one heading row and one data row. Removing a field there removes every column.
+        internal static void CheckHiddenProperties(ViewDefinition view)
+        {
+            if (view.HiddenProperties.Count == 0 || (view.Type != "list" && view.Type != "content")) return;
+            throw new CliException("View '" + view.Name + "' is a read-only list. There hiddenProperties would empty the whole list. Use \"selectionOnly\": [" +
+                string.Join(", ", view.HiddenProperties.Select(x => "\"" + x + "\"")) + "] on a list View. It hides the column and keeps its value for rules.");
+        }
+
         private static void ApplyHiddenProperties(XDocument document, ViewDefinition view)
         {
             if (string.Equals(view.Type, "capture-list", StringComparison.OrdinalIgnoreCase))

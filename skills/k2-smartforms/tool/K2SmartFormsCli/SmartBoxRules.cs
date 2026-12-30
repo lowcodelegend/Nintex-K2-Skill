@@ -35,7 +35,7 @@ namespace K2SmartFormsCli
                 var ticket=flow.Outputs["LaunchTicket"];
                 var made=rule.Steps.Any(s=>s!=null && s.Method=="Create" && s.Outputs!=null && s.Outputs.ContainsValue(ticket));
                 if(!button || !made && !rule.Required.Contains(ticket))
-                    problems.Add("Start needs a button with the LaunchTicket output control in required, or a Create step that returns it.");
+                    problems.Add("Start needs a button and the key of the saved record (LaunchTicket). For a record that exists, such as one chosen in a list, add \""+ticket+"\" to required. For a new one return the key to it from a Create step in this rule.");
             }
             if(rule.Confirm && (!flow.Task||!button||!CommandRule.Decisions.Split('|').Contains(rule.Decision)))
                 problems.Add("Omit confirm on ordinary actions. Only a workflow task button can use confirm with a decision from "+CommandRule.Decisions+".");
@@ -161,7 +161,7 @@ namespace K2SmartFormsCli
             };
             rejected("saved parent key",()=>save.Inputs["ClaimId"]="#0",()=>save.Inputs["ClaimId"]="dlbKey");
             rejected("editable capture-list",()=>lines.Methods.Remove("Delete"),()=>lines.Methods.Add("Delete"));
-            rejected("LaunchTicket",()=>create.Outputs.Clear(),()=>create.Outputs["ClaimId"]="dlbKey");
+            rejected("add \"dlbKey\" to required",()=>create.Outputs.Clear(),()=>create.Outputs["ClaimId"]="dlbKey");
             rejected("Transfers",()=>create.Transfers["dlbSaved"]="missing",()=>create.Transfers["dlbSaved"]="#true");
             var details=MasterDetailRules.DeclaredDetails(form).ToList();
             if(details.Count!=1 || details[0].UpdateMethod!="Save" || details[0].ListMethod!="GetList")throw new Exception("Staged line contract.");

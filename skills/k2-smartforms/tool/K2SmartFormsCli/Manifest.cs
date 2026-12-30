@@ -395,6 +395,7 @@ namespace K2SmartFormsCli
                 foreach (var property in view.ReadOnlyProperties)
                     if (!view.Properties.Contains(property, StringComparer.OrdinalIgnoreCase))
                         throw new CliException("View '" + view.Name + "' readOnlyProperties entry is not selected in view.properties: " + property);
+                ViewPresentationDefinition.CheckHiddenProperties(view);
                 foreach (var property in view.HiddenProperties)
                     if (!view.Properties.Contains(property, StringComparer.OrdinalIgnoreCase))
                         throw new CliException("View '" + view.Name + "' hiddenProperties entry is not selected in view.properties: " + property);

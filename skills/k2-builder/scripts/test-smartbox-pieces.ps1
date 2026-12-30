@@ -13,7 +13,7 @@ foreach($name in 'save-draft','lines-with-file','start-workflow','decide-task'){
 $flow=(& "$skills/k2-workflows/scripts/k2wf.ps1" validate "$pieces/guarded-flow.json" 2>&1|Out-String)
 if($LASTEXITCODE -or $flow -match 'WARNING'){throw "The workflow piece must validate without a warning. $flow"}
 . "$PSScriptRoot/date-order.ps1"
-if((Get-DateOrderWarning @{service='M/d/yyyy';site='dd.MM.yyyy'}) -notmatch 'service account reads dates month first' -or
+if((Get-DateOrderWarning @{service='M/d/yyyy';site='dd.MM.yyyy'}) -notmatch 'service account writes dates month first' -or
  (Get-DateOrderWarning @{service='yyyy-MM-dd';site='M/d/yyyy'}) -or (Get-DateOrderWarning @{})){throw 'The date order warning is wrong.'}
 $rows='{"code":"LAB","rows":[{"object":"LAB_Policy","match":["PolicyKey"],"values":{"PolicyKey":"Default","PartLimit":"5"}},{"object":"LAB_Job","match":["Title"],"as":"pump","values":{"Title":"Pump service","Status":"Approved"}},{"object":"LAB_Line","match":["JobId","Part"],"values":{"JobId":"$pump","Part":"Seal"}}]}'
 $temp=Join-Path ([IO.Path]::GetTempPath()) ('K2Seed-'+[guid]::NewGuid().ToString('N')+'.json')

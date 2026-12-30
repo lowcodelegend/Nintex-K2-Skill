@@ -2688,7 +2688,7 @@ Implemented K2L-0209, K2L-0210, K2L-0211 and K2L-0214 through K2L-0216. Other op
   - 2026-12-29 - Found while reading a live build's commands.
   - 2026-12-30 - Nine live builds on 1.18.9: none stopped the web server or edited its configuration.
 
-### K2L-0255 - Regional settings on the server can swap day and month
+### K2L-0255 - A K2 website setting can swap day and month
 
 - Status: implemented-locally in 1.18.9, live builds done
 - Priority: high
@@ -2696,12 +2696,15 @@ Implemented K2L-0209, K2L-0210, K2L-0211 and K2L-0214 through K2L-0216. Other op
 - Disposition: local-commit
 - Observed behavior: The stored course date was 1 March 2027 and lists showed it correctly as 01/03/2027. A step that loads one record received 2027-01-03. GLIH saved that value with the booking, so the stored date became 3 January. A second load swapped it back, which hid the fault on the manager's page.
 - Evidence: Live builds SONG and GLIH, suite 1.18.8. The K2 server's own answer to the page held the swapped date, whatever language the browser asked for. The K2 service account uses month first and the account of the website's application pool uses day first. Reading the service's text with the website's settings gives the same swap, and it fails for days after the 12th, which looked right. Changing the server setting has not been tested.
-- Correction: The first version of this entry suspected the Form tool. It is not the cause.
-- Result: `k2env.ps1 validate`, `discover` and `refresh` compare the two accounts on a local server and warn. The warning asks for a report, not a change. The live build tests use a day that is also a month number and compare the date on every page.
+- Correction: Two earlier causes were wrong. The first version suspected the Form tool. 1.18.9 blamed the regional settings of the website's Windows account. Aligning that account and restarting the website changed nothing, so it was put back.
+- Cause: The K2 service sends one loaded date as text in its own account's format, here `2/15/2027 12:00:00 AM`. The website reads that text with `SmartObject.ExecutionCulture` from its Web.config, here `en-GB`. K2 setup writes this value from the language of the person who installs. Lists use another route and stay right.
+- Server fix: With `en-US` in the Runtime and Designer Web.config, both test pages show the stored date in four browser languages. The original files are kept.
+- Result: From 1.18.10, `k2env.ps1 validate`, `discover` and `refresh` compare the service account with that setting on a local server and warn. The warning asks for a report, not a change. The live build tests use a day that is also a month number and compare the date on every page.
 - Feedback history:
   - 2026-12-29 - Found while comparing screenshots of live builds.
   - 2026-12-30 - Cause traced to the server.
   - 2026-12-30 - Nine live builds on 1.18.9: the warning appeared in each. Six still showed a swapped date, because the server is unchanged. Two store course and date as one text and one shows no date to the manager.
+  - 2026-12-30 - Real cause found and corrected on the test server with the owner's approval.
 
 ### K2L-0256 - Several attendees were stored as one text value
 
@@ -2751,7 +2754,7 @@ Implemented K2L-0209, K2L-0210, K2L-0211 and K2L-0214 through K2L-0216. Other op
 
 ### K2L-0259 - Hiding a column on an ordinary list empties the whole list
 
-- Status: open
+- Status: implemented-locally in 1.18.10, awaiting live builds
 - Priority: high
 - Affected skill owners: $k2-smartforms
 - Disposition: local commit
@@ -2760,34 +2763,37 @@ Implemented K2L-0209, K2L-0210, K2L-0211 and K2L-0214 through K2L-0216. Other op
 - Recommended skill change: Refuse `hiddenProperties` on ordinary lists, or remove only the matching column. Name the setting that works.
 - Acceptance criteria:
   - The GLIK design is refused, or it shows its other columns. Capture and capture-list Views stay as they are.
+- Result: `validate` refuses `hiddenProperties` on `list` and `content` Views and shows the `selectionOnly` line to use. The GLIK design is refused.
 - Feedback history:
   - 2026-12-30 - Found in the live builds on 1.18.9.
 
 ### K2L-0260 - A booking counted against its own reserved places
 
-- Status: open
+- Status: implemented-locally in 1.18.10, awaiting live builds
 - Priority: medium
 - Affected skill owners: $k2-builder, $k2-workflows
-- Disposition: proposal
+- Disposition: local commit
 - Observed behavior: The workflow reserved places on submit and repeated the same capacity query after approval. The query counted the record itself, so a request for more than half of the free places never succeeded.
 - Evidence: Live build MISN, suite 1.18.9: 8 of 13 checks. The model tested only a request with plenty of room.
 - Recommended skill change: When a limit is checked again later, leave the current record out. Test a request that fits exactly.
 - Acceptance criteria:
   - The planning guide says this for any shared limit, without naming a use case.
+- Result: The planning guide says to leave the record itself out of a repeated limit check and to test an exact fit.
 - Feedback history:
   - 2026-12-30 - Found in the live builds on 1.18.9.
 
 ### K2L-0261 - An approval page showed only record numbers
 
-- Status: open
+- Status: implemented-locally in 1.18.10, awaiting live builds
 - Priority: medium
 - Affected skill owners: $k2-builder, $k2-smartforms
-- Disposition: proposal
+- Disposition: local commit
 - Observed behavior: The approver saw a parent record number and a count. The name, date and child records were missing.
 - Evidence: Live build QWEM, suite 1.18.9. The same build left out cancelling, which the request asks for, and said so.
 - Recommended skill change: Before finishing, compare each requested step with the pages, and ask whether an approver can decide from the page alone.
 - Acceptance criteria:
   - The final review step covers both points in general terms.
+- Result: The planning guide asks whether the approver can decide from that page alone, and ends with a comparison of the request with the pages.
 - Feedback history:
   - 2026-12-30 - Found in the live builds on 1.18.9.
 
@@ -2807,15 +2813,16 @@ Implemented K2L-0209, K2L-0210, K2L-0211 and K2L-0214 through K2L-0216. Other op
 
 ### K2L-0263 - The Start message about LaunchTicket stops most builds once
 
-- Status: open
+- Status: implemented-locally in 1.18.10, awaiting live builds
 - Priority: medium
 - Affected skill owners: $k2-smartforms
-- Disposition: proposal
+- Disposition: local commit
 - Observed behavior: Validation answered "Start needs a button with the LaunchTicket output control in required" in seven of nine builds. Each build then had to repair its design.
 - Evidence: Live builds QWEL, QWEN, GLIJ, GLIK, GLIL, MISL and MISM, suite 1.18.9.
 - Recommended skill change: Show the complete button in the first example people read, or let the tool add the requirement itself.
 - Acceptance criteria:
   - Most live builds pass this rule on the first validation.
+- Result: In five of the seven builds the button started a second workflow on an existing record, which the guide did not show. The guide now has that button. The message names the control to add.
 - Feedback history:
   - 2026-12-30 - Found in the live builds on 1.18.9.
 
@@ -2897,3 +2904,11 @@ Reviewed K2L-0252 through K2L-0264. Three builds per local model, all on low rea
 1. **Local commit for $k2-smartforms.** K2L-0259. Refuse a hidden column on an ordinary list.
 2. **Proposal for $k2-builder.** K2L-0260 to K2L-0262. General review questions about limits, approval pages and totals.
 3. **Proposal for $k2-smartforms.** K2L-0263. Show the complete Start button early.
+
+## Review history - 2026-12-30 Release 1.18.10
+
+Reviewed K2L-0255 and K2L-0259 to K2L-0263. The date fault had another cause than 1.18.9 reported, see K2L-0255. It is corrected on the test server, and the warning now checks the right setting. The new refusal catches the saved GLIK design. The other eight designs of that round still pass. No live builds with these changes yet. K2L-0262 and K2L-0264 are open.
+
+1. **Local commit for $k2-smartforms.** K2L-0259 and K2L-0263. Refuse hidden columns on read-only lists and show how a button starts a workflow for an existing record.
+2. **Local commit for $k2-builder.** K2L-0255, K2L-0260 and K2L-0261. Check the setting that swaps dates and add general review questions.
+3. **Proposal for the benchmark.** K2L-0264. Let the test add its own records through the application when rights refuse them.
