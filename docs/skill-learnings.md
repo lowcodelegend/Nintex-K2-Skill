@@ -4,7 +4,7 @@ This project-local log captures reusable evidence for improving the K2 skills th
 
 - Initialized: 2026-10-28
 - Last reviewed: 2026-12-30
-- Next learning ID: `K2L-0259`
+- Next learning ID: `K2L-0265`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -2639,7 +2639,7 @@ Implemented K2L-0209, K2L-0210, K2L-0211 and K2L-0214 through K2L-0216. Other op
 
 ### K2L-0252 - Two steps that read the same link value fail only at deployment
 
-- Status: implemented-locally in 1.18.9, awaiting live builds
+- Status: implemented-locally in 1.18.9, live builds done
 - Priority: high
 - Affected skill owners: $k2-smartforms
 - Disposition: local commit
@@ -2652,10 +2652,11 @@ Implemented K2L-0209, K2L-0210, K2L-0211 and K2L-0214 through K2L-0216. Other op
 - Result: Each link value is declared once, however many Init steps read it.
 - Feedback history:
   - 2026-12-29 - Found by the model in a live build.
+  - 2026-12-30 - No build stopped at deployment for this reason in nine live builds on 1.18.9.
 
 ### K2L-0253 - A Form can name a workflow with its category in front
 
-- Status: implemented-locally in 1.18.9, awaiting live builds
+- Status: implemented-locally in 1.18.9, live builds done
 - Priority: high
 - Affected skill owners: $k2-smartforms, $k2-builder
 - Disposition: local commit
@@ -2668,10 +2669,11 @@ Implemented K2L-0209, K2L-0210, K2L-0211 and K2L-0214 through K2L-0216. Other op
 - Result: `validate` refuses a process name with the solution category in front and shows the right one. Comparing with the published workflows in `verify` is still open.
 - Feedback history:
   - 2026-12-29 - Found in the browser checks of a live build.
+  - 2026-12-30 - Nine live builds on 1.18.9: every Form starts its workflow. The refusal never fired, so the builds do not prove it.
 
 ### K2L-0254 - Hosting style files led a model to restart the whole web server
 
-- Status: implemented-locally in 1.18.9, awaiting live builds
+- Status: implemented-locally in 1.18.9, live builds done
 - Priority: high
 - Affected skill owners: $k2-style-profiles
 - Disposition: local commit
@@ -2684,10 +2686,11 @@ Implemented K2L-0209, K2L-0210, K2L-0211 and K2L-0214 through K2L-0216. Other op
 - Result: Partly done. The guide says not to stop the web server or edit its configuration by hand. The single hosting command is still open.
 - Feedback history:
   - 2026-12-29 - Found while reading a live build's commands.
+  - 2026-12-30 - Nine live builds on 1.18.9: none stopped the web server or edited its configuration.
 
 ### K2L-0255 - Regional settings on the server can swap day and month
 
-- Status: implemented-locally in 1.18.9, awaiting live builds
+- Status: implemented-locally in 1.18.9, live builds done
 - Priority: high
 - Affected skill owners: $k2-builder, $k2-smartforms, benchmark
 - Disposition: local-commit
@@ -2698,10 +2701,11 @@ Implemented K2L-0209, K2L-0210, K2L-0211 and K2L-0214 through K2L-0216. Other op
 - Feedback history:
   - 2026-12-29 - Found while comparing screenshots of live builds.
   - 2026-12-30 - Cause traced to the server.
+  - 2026-12-30 - Nine live builds on 1.18.9: the warning appeared in each. Six still showed a swapped date, because the server is unchanged. Two store course and date as one text and one shows no date to the manager.
 
 ### K2L-0256 - Several attendees were stored as one text value
 
-- Status: implemented-locally in 1.18.9, awaiting live builds
+- Status: implemented-locally in 1.18.9, live builds done
 - Priority: medium
 - Affected skill owners: $k2-builder, $k2-smartbox-smartobjects, benchmark
 - Disposition: local commit
@@ -2713,10 +2717,11 @@ Implemented K2L-0209, K2L-0210, K2L-0211 and K2L-0214 through K2L-0216. Other op
 - Result: The planning guide asks for related records and for totals that the application works out. The live build checks now fail when no object holds an attendee as a record of its own.
 - Feedback history:
   - 2026-12-29 - Found while comparing screenshots of live builds.
+  - 2026-12-30 - Nine live builds on 1.18.9: eight keep attendees as records. MISN still uses one text field.
 
 ### K2L-0257 - A button can require a value that only its own start step returns
 
-- Status: implemented-locally in 1.18.9, awaiting live builds
+- Status: implemented-locally in 1.18.9, live builds done
 - Priority: high
 - Affected skill owners: $k2-smartforms
 - Disposition: local commit
@@ -2729,10 +2734,11 @@ Implemented K2L-0209, K2L-0210, K2L-0211 and K2L-0214 through K2L-0216. Other op
 - Result: Cause found in the tool: Start demanded the LaunchTicket control in `required` and never checked that anything fills it. `validate` now refuses such a button and says that LaunchTicket is the key of the saved record. The MISJ design is refused. Eleven designs that worked still pass.
 - Feedback history:
   - 2026-12-29 - Found in the browser checks of a live build.
+  - 2026-12-30 - Nine live builds on 1.18.9: cancelling works in the seven apps where it could be tested. The refusal never fired, so the builds do not prove it.
 
 ### K2L-0258 - The workflow example started nothing from the ordinary page
 
-- Status: implemented-locally in 1.18.9, awaiting live builds
+- Status: implemented-locally in 1.18.9, live builds done
 - Priority: high
 - Affected skill owners: $k2-workflows
 - Disposition: local-commit
@@ -2741,6 +2747,92 @@ Implemented K2L-0209, K2L-0210, K2L-0211 and K2L-0214 through K2L-0216. Other op
 - Result: The example sets true. The guide says when to choose false and what else that needs. `validate` and `deploy` warn and name the address. It stays a warning, since a shared Form can use false on purpose.
 - Feedback history:
   - 2026-12-30 - Found while preparing 1.18.9.
+  - 2026-12-30 - Nine live builds on 1.18.9: every submit started its workflow.
+
+### K2L-0259 - Hiding a column on an ordinary list empties the whole list
+
+- Status: open
+- Priority: high
+- Affected skill owners: $k2-smartforms
+- Disposition: local commit
+- Observed behavior: A `list` View with `hiddenProperties` was accepted, deployed and verified. At runtime the headings and all values were gone, so a manager saw a blank attendee list.
+- Evidence: Live build GLIK, suite 1.18.9. `ApplyHiddenProperties` removes whole template rows on this View type. The guide allows the setting only on `capture` and `capture-list`, but nothing enforces that.
+- Recommended skill change: Refuse `hiddenProperties` on ordinary lists, or remove only the matching column. Name the setting that works.
+- Acceptance criteria:
+  - The GLIK design is refused, or it shows its other columns. Capture and capture-list Views stay as they are.
+- Feedback history:
+  - 2026-12-30 - Found in the live builds on 1.18.9.
+
+### K2L-0260 - A booking counted against its own reserved places
+
+- Status: open
+- Priority: medium
+- Affected skill owners: $k2-builder, $k2-workflows
+- Disposition: proposal
+- Observed behavior: The workflow reserved places on submit and repeated the same capacity query after approval. The query counted the record itself, so a request for more than half of the free places never succeeded.
+- Evidence: Live build MISN, suite 1.18.9: 8 of 13 checks. The model tested only a request with plenty of room.
+- Recommended skill change: When a limit is checked again later, leave the current record out. Test a request that fits exactly.
+- Acceptance criteria:
+  - The planning guide says this for any shared limit, without naming a use case.
+- Feedback history:
+  - 2026-12-30 - Found in the live builds on 1.18.9.
+
+### K2L-0261 - An approval page showed only record numbers
+
+- Status: open
+- Priority: medium
+- Affected skill owners: $k2-builder, $k2-smartforms
+- Disposition: proposal
+- Observed behavior: The approver saw a parent record number and a count. The name, date and child records were missing.
+- Evidence: Live build QWEM, suite 1.18.9. The same build left out cancelling, which the request asks for, and said so.
+- Recommended skill change: Before finishing, compare each requested step with the pages, and ask whether an approver can decide from the page alone.
+- Acceptance criteria:
+  - The final review step covers both points in general terms.
+- Feedback history:
+  - 2026-12-30 - Found in the live builds on 1.18.9.
+
+### K2L-0262 - A typed total was not compared with the records
+
+- Status: open
+- Priority: low
+- Affected skill owners: $k2-builder, $k2-smartforms
+- Disposition: proposal
+- Observed behavior: People typed the number of attendees and added attendees separately. A booking with a number and no attendees reached the manager.
+- Evidence: Live build GLIL, suite 1.18.9. Seen before in MISJ, see K2L-0256.
+- Recommended skill change: Work out totals from the child records, or compare them before the workflow starts.
+- Acceptance criteria:
+  - A request with a total and no child records does not start.
+- Feedback history:
+  - 2026-12-30 - Found in the live builds on 1.18.9.
+
+### K2L-0263 - The Start message about LaunchTicket stops most builds once
+
+- Status: open
+- Priority: medium
+- Affected skill owners: $k2-smartforms
+- Disposition: proposal
+- Observed behavior: Validation answered "Start needs a button with the LaunchTicket output control in required" in seven of nine builds. Each build then had to repair its design.
+- Evidence: Live builds QWEL, QWEN, GLIJ, GLIK, GLIL, MISL and MISM, suite 1.18.9.
+- Recommended skill change: Show the complete button in the first example people read, or let the tool add the requirement itself.
+- Acceptance criteria:
+  - Most live builds pass this rule on the first validation.
+- Feedback history:
+  - 2026-12-30 - Found in the live builds on 1.18.9.
+
+### K2L-0264 - The browser test could not handle some valid designs
+
+- Status: partly implemented-locally
+- Priority: medium
+- Affected skill owners: benchmark
+- Disposition: local commit
+- Observed behavior: The test failed on applications that worked: a booking list without numbers, a missing cancel page, test records refused by strict rights, and a task list behind an empty first tab. LM Studio also refused one model version by its full name.
+- Evidence: Live builds QWEL, QWEM, QWEN, GLIK and MISM, suite 1.18.9. Corrected scores are marked in the results.
+- Recommended skill change: Fix the reading faults. Let the test add its records through the application when rights refuse them, and open tasks on any tab.
+- Acceptance criteria:
+  - No first score needs correcting by hand in the next round.
+- Result: The reading faults, the missing cancel page and model loading are fixed. Test records and task lists are still open.
+- Feedback history:
+  - 2026-12-30 - Found in the live builds on 1.18.9.
 
 ### K2L-0236 - Check that people can reach a page, not only that it works
 
@@ -2797,3 +2889,11 @@ Reviewed K2L-0252 through K2L-0258. Three builds per local model and one for Son
 1. **Local commit for $k2-smartforms and $k2-workflows.** K2L-0253, K2L-0257 and K2L-0258. Find a button that can never start its workflow.
 2. **Local commit for $k2-builder.** K2L-0255. Warn when the server swaps day and month.
 3. **Proposal for $k2-style-profiles.** K2L-0254. One command that hosts style files safely.
+
+## Review history - 2026-12-30 Live builds on 1.18.9
+
+Reviewed K2L-0252 through K2L-0264. Three builds per local model, all on low reasoning. Every check passed in 2 of 3 Qwen, 2 of 3 Mistral and 1 of 3 Glimmer builds. Two checks are new, so the scores do not compare directly with 1.18.8. Five first scores were corrected after faults in the test, see K2L-0264. The three faults that 1.18.9 targets did not come back, but its new refusals never fired. Older open items were not rechecked.
+
+1. **Local commit for $k2-smartforms.** K2L-0259. Refuse a hidden column on an ordinary list.
+2. **Proposal for $k2-builder.** K2L-0260 to K2L-0262. General review questions about limits, approval pages and totals.
+3. **Proposal for $k2-smartforms.** K2L-0263. Show the complete Start button early.

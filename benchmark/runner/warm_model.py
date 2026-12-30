@@ -109,17 +109,21 @@ def warm(origin, model, progress, client=None, unload=False, wait=time.sleep):
     def right_version():
         return "@" not in model or quantization().lower() == model.split("@")[1].lower()
 
-    names = [m["key"] for m in state()["models"]]
-    mine = model if model in names else model.split("@")[0]
+    # The server lists a chosen version under its full name or under the plain one, depending on which it was set to use.
+    names = (model, model.split("@")[0])
+
+    def find(now):
+        return next((key for key in names if key in now), None)
 
     def active():
         # A second loaded model can push this one off the GPU and make every timing wrong.
         now = running()
+        mine = find(now)
         others = [key for key in now if key != mine]
         if others:
             raise ValueError("Unload these models first, or use --unload: "+", ".join(others)+".")
         settings = window(state(), model)
-        if mine not in now:
+        if mine is None:
             return None
         if now[mine] < CONTEXT:
             raise ValueError("Check the running model's context. No load settings were changed.")
@@ -127,15 +131,18 @@ def warm(origin, model, progress, client=None, unload=False, wait=time.sleep):
 
     if unload:
         for key in running():
-            if key != mine or not right_version():
+            if key not in names or not right_version():
                 post("/models/unload", dict(instance_id=key), 60)
     existing = active()
     if existing is None:
         try:
             post("/models/load", dict(model=model, context_length=CONTEXT), 300)
         except HTTPError as exc:
-            if exc.code < 500:
+            if exc.code < 500 and not (exc.code == 404 and "@" in model):
                 raise ValueError("The server refused to load the model.") from None
+            if exc.code == 404:
+                # The load command only knows the version selected on the server. An ordinary request loads the one it names.
+                right_version()
         except (OSError, HTTPException, ValueError):
             pass
         # A gateway can drop a long load request while the server carries on.

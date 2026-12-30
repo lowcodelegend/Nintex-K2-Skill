@@ -26,6 +26,7 @@ if(flaw==='reason')ui.decide.comment='txtWhy';
 const paged=flaw.startsWith('page');
 if(paged){delete ui.inbox;delete ui.decide;const by=b=>({form:'XABC.Decide',steps:[{select:'{reference}',in:'XABC.Open'},{click:b}]});ui.approval={pending:'Pending',approve:by('btnApprove'),decline:by('btnDecline')}}
 if(flaw==='link')delete ui.inbox;
+if(flaw==='uncancelled')delete ui.cancel;
 const separate=flaw==='separate';if(separate)ui.waitingList={object:'XABC_Queue',key:'Id',status:'State',waiting:'Queued'};
 let next=1;const places={'Check A':10,'Check B':3,'Check C':2},rows=[{key:'0',status:'Confirmed',who:[],course:'Old'}],queue=[],tasks=[];
 const used=c=>rows.filter(r=>r.course===c&&['Confirmed','Pending'].includes(r.status)).reduce((s,r)=>s+r.who.length,0);
@@ -35,13 +36,13 @@ if(['leftover','unclear','page-left'].includes(flaw))ask(rows[0]);
 const page=()=>{
  const f={},who=[];let pick=null;
  return {t:{isClosed:()=>false},tab:async()=>{},hasTabs:async()=>true,close:async()=>{},shot:async()=>{},visible:async()=>true,enabled:async()=>true,read:async()=>'4 Mar 2027 '+(pick?pick.course+' '+(flaw==='page-blind'?[]:pick.who).join(' '):''),
-  fill:async(k,v)=>{if(v.includes('{'))throw Error('Unfilled word '+v);f[k]=v},
+  fill:async(k,v)=>{if(v.includes('{'))throw Error('Unfilled word '+v);if(flaw==='places'&&k==='txtCount'&&v==='0')throw Error('Not offered');f[k]=v},
   list:()=>{let row;return {add:async()=>{row={}},set:async(k,v)=>{row[k]=v},accept:async()=>{who.push(row.Name);return true}}},
-  select:async(v,t)=>{pick=rows.find(r=>r.key===t)},
+  select:async(v,t)=>{pick=rows.find(r=>(v==='XABC.Mine'?r.ref:r.key)===t)},
   click:async n=>{
    if(n==='btnSend'){
     if(!who.length&&flaw!=='empty')return 'Add an attendee.';
-    const r={key:String(next++),course:f.ddlCourse,who};rows.push(r);
+    const r={key:String(next++),course:f.ddlCourse,ref:f.txtRef,who};rows.push(r);
     const free=places[r.course]-used(r.course);
     if(flaw!=='overbook'&&(flaw==='edge'?who.length>=free:who.length>free))wait1(r);else ask(r);
     return '';
@@ -61,7 +62,7 @@ const peer={open:async(form,x)=>{if(!x?.SN)return page();const t=tasks.find(t=>t
 }};
 const state=async()=>JSON.parse(JSON.stringify({rows:rows.map(r=>({key:r.key,status:r.status})),waiting:queue.map(q=>({key:q.key,status:q.status})),
  tasks:tasks.flatMap(({r,...t})=>flaw==='shared'?[t,{...t,user:'KC:other'}]:[t])}));
-scenario({owner:{open:async()=>page()},peer,state,ui,stamp:'101112',shot:async()=>{},people:{peer:'KC:boss'},quiet:20,patience:20,date:'2027-03-04',serverSwaps:flaw==='server',stored:async()=>flaw==='text'?[]:['XABC_Person']}).then(r=>
+scenario({owner:{open:async()=>page()},peer,state,ui,stamp:'101112',shot:async()=>{},people:{peer:'KC:boss'},quiet:20,patience:20,date:'2027-03-04',serverSwaps:['server','right'].includes(flaw),stored:async()=>flaw==='text'?[]:['XABC_Person']}).then(r=>
  console.log(JSON.stringify(Object.fromEntries(Object.entries(r).map(([k,v])=>[k,v.result])))));
 """
 
@@ -133,6 +134,28 @@ class LiveBuild(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unload these models first.*"+re.escape(other)):
             warm("https://models.example.test", mine, lambda n: None, Client())
         self.assertFalse([c for c in calls if not isinstance(c, str)])
+
+    def test_a_version_the_load_command_does_not_know_loads_on_request(self):
+        import io
+        from urllib.error import HTTPError
+        from warm_model import CONTEXT, MODELS, warm
+        mine = next(m for m in MODELS if "@" in m)
+        loaded = []
+
+        class Client:
+            def open(self, request, timeout):
+                url = request if isinstance(request, str) else request.full_url
+                if url.endswith("/load"):
+                    raise HTTPError(url, 404, "not found", {}, None)
+                if url.endswith("/completions"):
+                    loaded[:] = [{"id": mine, "state": "loaded", "loaded_context_length": CONTEXT}]
+                    return io.BytesIO(json.dumps({"model_info": {"quant": mine.split("@")[1]}}).encode())
+                if url.endswith("/chat"):
+                    return io.BytesIO(b'data: {"type":"chat.end","result":{}}\n')
+                return io.BytesIO(json.dumps({"data": loaded, "models": [{"key": mine.split("@")[0], "variants": [mine], "max_context_length": CONTEXT, "loaded_instances": []}]}).encode())
+        # The server lists the full name here, and the plain one in its catalogue. A second start must not unload it.
+        for already in (False, True):
+            self.assertIs(warm("https://models.example.test", mine, lambda n: None, Client(), unload=True, wait=lambda n: None)["alreadyLoaded"], already)
 
     def test_request_changes_only_the_code(self):
         text = live.prompt("XQRS")
@@ -233,8 +256,8 @@ class LiveBuild(unittest.TestCase):
             result = subprocess.run(["node", "-e", FAKE, str(live.LIVE/"checks.cjs"), flaw], capture_output=True, text=True, timeout=60)
             self.assertEqual(result.returncode, 0, result.stderr)
             return {k for k, v in json.loads(result.stdout).items() if v != "pass"}
-        expected = dict(none=set(), leftover=set(), separate=set(), blind={"attendees"}, everyone={"attendees"}, empty={"empty"}, edge={"exact"}, swap={"date"}, server={"date"}, text={"records"}, decline={"decline"},
-                        overbook={"full", "cancel", "offer"}, stuck={"cancel", "offer"}, forget={"offer"}, unclear=set(), shared=set(), reason=set(), link=set(),
+        expected = dict(none=set(), leftover=set(), separate=set(), blind={"attendees"}, everyone={"attendees"}, empty={"empty"}, edge={"exact"}, swap={"date"}, server={"date"}, right=set(), text={"records"}, decline={"decline"},
+                        overbook={"full", "cancel", "offer"}, stuck={"cancel", "offer"}, forget={"offer"}, uncancelled={"cancel", "offer"}, places=set(), unclear=set(), shared=set(), reason=set(), link=set(),
                         **{"page": set(), "page-left": set(), "page-blind": {"attendees"}},
                         twice={"book", "attendees", "course", "approve", "decline", "empty", "exact", "full", "cancel", "offer", "date", "records"})
         with ThreadPoolExecutor(4) as pool:
@@ -248,9 +271,9 @@ class LiveBuild(unittest.TestCase):
             self.assertEqual(live.test_date(datetime(*now)), expected)
         cases = {"04/03/2027": True, "2027-03-04": True, "4 Mar 2027": True, "March 4, 2027": True, "Thu 4th March 2027": True,
                  "03/04/2027": False, "2027-04-03": False, "3 April 2027": False, "14/03/2027": False, "2027-03-04 and 2027-04-03": False}
-        script = "const {dates}=require(process.argv[1]);console.log(JSON.stringify(JSON.parse(process.argv[2]).map(t=>dates([{page:'p',text:t}],'2027-03-04')[0])))"
+        script = "const {dates}=require(process.argv[1]);console.log(JSON.stringify(JSON.parse(process.argv[2]).map(t=>dates([{page:'p',text:t}],'2027-03-04').slice(0,2).map(Boolean))))"
         found = subprocess.run(["node", "-e", script, str(live.LIVE/"checks.cjs"), json.dumps(list(cases))], capture_output=True, text=True, timeout=60)
-        self.assertEqual(json.loads(found.stdout), list(cases.values()), found.stderr)
+        self.assertEqual(json.loads(found.stdout), [[v, not v] for v in cases.values()], found.stderr)
 
     def test_a_server_fault_is_shown_but_not_counted(self):
         self.assertEqual(live.score({"a": {"result": "pass"}, "b": {"result": "server"}, "c": {"result": "not run"}}), (1, 2))

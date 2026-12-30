@@ -487,7 +487,7 @@ def button_names(locators, work):
         found = captions.get(text, set())
         return next(iter(found)) if text not in names and len(found) == 1 else text
     paged = locators.get("approval") or {}
-    for part in (locators["book"], locators["cancel"], *(paged[k] for k in ("approve", "decline") if k in paged)):
+    for part in (locators["book"], *([locators["cancel"]] if locators.get("cancel") else []), *(paged[k] for k in ("approve", "decline") if k in paged)):
         for step in part["steps"]:
             if step.get("click"):
                 step["click"] = fix(step["click"])

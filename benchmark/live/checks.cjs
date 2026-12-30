@@ -28,7 +28,8 @@ const written=(y,m,d)=>{
 const dates=(texts,iso)=>{
  const [y,m,d]=iso.split('-').map(Number),wrong=written(y,d,m),right=written(y,m,d);
  const bad=texts.map(t=>[t.page,t.text.match(wrong)?.[0]]).find(x=>x[1]);
- return bad?[false,bad[0]+' shows '+bad[1]+' for '+iso]:[texts.some(t=>right.test(t.text)),'no page shows '+iso];
+ if(bad)return [false,bad[0]+' shows '+bad[1]+' for '+iso,true];
+ return texts.some(t=>right.test(t.text))?[true,'']:[false,'no page shows '+iso];
 };
 const greeted=new Set();
 let first=0;
@@ -93,7 +94,7 @@ async function scenario({owner,peer,state:server,ui,stamp,shot,people={},quiet=1
    for(const step of where.steps){
     if(step.tab){if(await p.hasTabs())await p.tab(swap(step.tab,x))}
     else if(step.select)await p.select(step.in,swap(step.select,x));
-    else if(step.fill)await fill(p,step.fill,swap(step.with,x));
+    else if(step.fill)await fill(p,step.fill,swap(step.with,x)).catch(e=>{throw Object.assign(e,{unfilled:step.with})});
     else if(step.attendees){for(const [i,person] of attendees.entries())await enter(p,{person,number:i+1,email:person.toLowerCase().replace(' ','.')+'@example.test'})}
     else if(step.click){
      if(!await p.visible(step.click)){said='Button not available: '+step.click;break}
@@ -114,7 +115,9 @@ async function scenario({owner,peer,state:server,ui,stamp,shot,people={},quiet=1
  // Sends one booking and names the record, the waiting entry and the task it created.
  const book=async(course,attendees,name)=>{
   const before=await state(),note='Check '+stamp+'-'+(++count);
-  const said=await steps(ui.book,{number:attendees.length,person:PEOPLE[0],people:attendees.join('\n'),...ui.choices?.[course],course,note,reference:note},attendees,name);
+  const send=number=>steps(ui.book,{number,person:PEOPLE[0],people:attendees.join('\n'),...ui.choices?.[course],course,note,reference:note},attendees,name);
+  // A choice of places can start at 1. Someone who forgets the names then picks that. Nothing was sent yet.
+  const said=await send(attendees.length).catch(e=>{if(attendees.length||!/\{number\}/.test(e.unfilled||''))throw e;return send(1)});
   const settled=s=>fresh(s,before).length||added(s,before).some(r=>same(r.status,ui.records.waiting))||added(s,before,'waiting').length;
   const {s}=await until(settled,attendees.length?patience:quiet);
   const rows=added(s,before),queue=added(s,before,'waiting');
@@ -214,8 +217,11 @@ async function scenario({owner,peer,state:server,ui,stamp,shot,people={},quiet=1
    }
    done('full',waits(second.s,second),second.said||'status '+status(second.s,second.key));
    if(results.full.result!=='pass')return;
+   // What the person typed as the reference is what the list shows. Otherwise it is the record's key.
+   const typed=ui.book.steps.some(s=>/\{reference\}/.test(s.with||''));
    await pathOf('cancel',async()=>{
-    const before=await state(),said=await steps(ui.cancel,{...ui.choices?.['Check B'],course:'Check B',reference:first.key,note:first.note},null,'cancelled');
+    if(!ui.cancel)throw Error('The application has no way to cancel a booking.');
+    const before=await state(),said=await steps(ui.cancel,{...ui.choices?.['Check B'],course:'Check B',reference:typed?first.note:first.key,note:first.note},null,'cancelled');
     const gone=s=>!same(status(s,first.key),ui.records.confirmed);
     let now=await until(s=>gone(s)||fresh(s,before).length,patience);
     // A cancellation may need the manager as well.
@@ -234,9 +240,9 @@ async function scenario({owner,peer,state:server,ui,stamp,shot,people={},quiet=1
  // Older runs have no agreed date. They keep the checks they were built with.
  if(results.book?.result==='pass'){
   if(date){
-   done('date',...dates(texts,date));
+   const [ok,detail,swapped]=dates(texts,date);done('date',ok,detail);
    // The server itself swaps a loaded date here. The page cannot show whether the application would do it too.
-   if(serverSwaps&&/ shows /.test(results.date.detail))results.date={...results.date,result:'server',detail:results.date.detail+'. This K2 server swaps day and month, so it is not counted.'};
+   if(serverSwaps&&swapped)results.date={...results.date,result:'server',detail:results.date.detail+'. This K2 server swaps day and month, so it is not counted.'};
   }
   if(stored)await pathOf('records',async()=>{const own=await stored();done('records',own.length>0,own.join(', ')||'the names are kept in one text')});
  }
@@ -283,7 +289,7 @@ async function main(){
  const [file]=process.argv.slice(2),run=JSON.parse(fs.readFileSync(file,'utf8'));
  const {connect}=require('../../skills/k2-smartforms/scripts/ProjectBrowser.cjs');
  const ui=JSON.parse(fs.readFileSync(run.locators,'utf8').replace(/^\uFEFF/,''));
- for(const f of [ui.start,ui.book,ui.cancel,...(ui.approval?[ui.approval.approve,ui.approval.decline]:[...(ui.inbox?[ui.inbox]:[]),ui.decide])])if(!f?.form?.startsWith(run.code+'.'))throw Error('A locator is outside this run.');
+ for(const f of [ui.start,ui.book,...(ui.cancel?[ui.cancel]:[]),...(ui.approval?[ui.approval.approve,ui.approval.decline]:[...(ui.inbox?[ui.inbox]:[]),ui.decide])])if(!f?.form?.startsWith(run.code+'.'))throw Error('A locator is outside this run.');
  const state=async()=>{
   const text=execFileSync('pwsh',['-NoProfile','-NonInteractive','-File',path.join(run.skills,'k2-builder/scripts/k2env.ps1'),'invoke','--name',run.environment,
    '--command',path.join(__dirname,'state.ps1'),run.connection,run.locators,run.skills,run.code],{encoding:'utf8',timeout:60000,windowsHide:true});
