@@ -3012,7 +3012,7 @@ Reviewed K2L-0255 and K2L-0259 to K2L-0263. The date fault had another cause tha
 
 ## Review history - 2026-12-30 Live builds on 1.18.10
 
-Reviewed K2L-0253, K2L-0255, K2L-0257 and K2L-0259 to K2L-0270. Three builds per local model, all on low reasoning. Every check passed in 2 of 3 Mistral, 1 of 3 Qwen and 0 of 3 Glimmer builds. That is fewer than with 1.18.9. Six first results were corrected after faults in the test. The refusal of K2L-0259 worked in a live build. K2L-0257 has no new evidence. Older open items were not rechecked.
+Reviewed K2L-0253, K2L-0255, K2L-0257 and K2L-0259 to K2L-0270. Three builds per local model, all on low reasoning. Every check passed in 2 of 3 Mistral, 1 of 3 Qwen and 0 of 3 Glimmer builds. That is fewer than with 1.18.9. Five first results were corrected after faults in the test. The refusal of K2L-0259 worked in a live build. K2L-0257 has no new evidence. Older open items were not rechecked.
 
 1. **Proposal for $k2-smartforms.** K2L-0266, K2L-0269 and K2L-0262. Warn about a workflow that no page starts, a drop-down that shows only dates and a typed number that is not compared with the records.
 2. **Proposal for $k2-style-profiles.** K2L-0267 and K2L-0268. Protect hosted files of other solutions and check the addresses in the menu script.
