@@ -3,8 +3,8 @@
 This project-local log captures reusable evidence for improving the K2 skills that created or maintained this solution. It is a handoff queue, not authorization to edit installed skills.
 
 - Initialized: 2026-10-28
-- Last reviewed: 2026-12-30
-- Next learning ID: `K2L-0271`
+- Last reviewed: 2026-12-31
+- Next learning ID: `K2L-0275`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
 ## Status and disposition
@@ -2818,6 +2818,7 @@ Implemented K2L-0209, K2L-0210, K2L-0211 and K2L-0214 through K2L-0216. Other op
   - 2026-12-30 - Found in the live builds on 1.18.9.
   - 2026-12-30 - Found again in QWEP and QWEQ, suite 1.18.10. A typed number of places reaches the manager without any names. Three cases in two rounds, so raise the priority.
   - 2026-12-30 - Implemented in 1.18.11.
+  - 2026-12-31 - Live builds on 1.18.11. MISS got the warning and added the count; a booking without names is refused. GLIR got it and compares the typed number with the rows instead, so 0 matches 0 and the task still starts. The warning should ask for at least one row.
 
 ### K2L-0263 - The Start message about LaunchTicket stops most builds once
 
@@ -2851,6 +2852,7 @@ Implemented K2L-0209, K2L-0210, K2L-0211 and K2L-0214 through K2L-0216. Other op
   - 2026-12-30 - Found in the live builds on 1.18.9.
   - 2026-12-30 - More cases in the builds on 1.18.10: a list without a record number, a task list with tasks of all applications, a shortened application code and a wrong column name in the mapping. The look check does not cover the menu, see K2L-0268.
   - 2026-12-30 - Implemented in 1.18.11.
+  - 2026-12-31 - Live builds on 1.18.11: six of nine first scores changed. Fixed in the test: a course name inside a longer list text, a waiting booking that the manager still has to decide, and a course date shown in UTC on the day before. Corrected in the mapping of single builds: two bookings with the same free title, and a cancel page opened without its booking. Test places had to be freed through the pages of MISR, because its rights refuse direct changes.
 
 ### K2L-0265 - Task lists should be filtered to the app unless the user prefers K2's general list
 
@@ -2884,6 +2886,7 @@ Implemented K2L-0209, K2L-0210, K2L-0211 and K2L-0214 through K2L-0216. Other op
 - Feedback history:
   - 2026-12-30 - Found in the live builds on 1.18.10.
   - 2026-12-30 - Implemented in 1.18.11.
+  - 2026-12-31 - Live builds on 1.18.11: MISR got the warning for both workflows and started them from its pages. No build was left without a start.
 
 ### K2L-0267 - An application can overwrite the style files of another one
 
@@ -2935,6 +2938,7 @@ Implemented K2L-0209, K2L-0210, K2L-0211 and K2L-0214 through K2L-0216. Other op
 - Feedback history:
   - 2026-12-30 - Found in the live builds on 1.18.10.
   - 2026-12-30 - Implemented in 1.18.11.
+  - 2026-12-31 - Live builds on 1.18.11: GLIQ saw the warning in four commands and GLIR in three. Both kept the dates-only list and lost five checks each. A warning alone does not change this model.
 
 ### K2L-0270 - A page leaves out values that its workflow writes later
 
@@ -2951,6 +2955,63 @@ Implemented K2L-0209, K2L-0210, K2L-0211 and K2L-0214 through K2L-0216. Other op
 - Feedback history:
   - 2026-12-30 - Found in the live builds on 1.18.10.
   - 2026-12-30 - Implemented in 1.18.11.
+
+### K2L-0271 - A refused redeployment was taken for a success
+
+- Status: open
+- Priority: high
+- Affected skill owners: $k2-smartforms, $k2-builder
+- Disposition: proposal
+- Observed behavior: The model corrected an unfiltered attendee list in its Form manifest. Deployment refused to replace the existing Form, because `replaceExisting` was false. `verify` then reported `Missing ordered action`. The model called that a quirk of the generator, since `Test-K2ApprovalRecord.ps1` showed the right rows. That script reads the manifest, not the live Form. The manager sees the attendees of other bookings.
+- Evidence: Live build GLIQ, suite 1.18.11, steps 113 to 123, and the live approval page.
+- Recommended skill change: Let `verify` say that the live Form is older than the manifest and name the setting that replaces it. Let the approval check say what it reads, and refuse or warn when the live Form differs.
+- Acceptance criteria:
+  - The GLIQ sequence ends with a message that names the difference and the next step.
+  - The approval check does not pass for a Form that was never redeployed.
+- Feedback history:
+  - 2026-12-31 - Found in the live builds on 1.18.11.
+
+### K2L-0272 - A date copied from a list row names the day before
+
+- Status: open
+- Priority: high
+- Affected skill owners: $k2-smartforms
+- Disposition: proposal
+- Observed behavior: A page copies a DateTime column of the selected list row into a text field. K2 delivers it in UTC, so midnight on 4 February becomes `2027-02-03 20:00:00Z` on this server. The person who books and the manager both read the wrong day. MISU shows the right day, but as a raw UTC time.
+- Evidence: Live builds QWER and MISU, suite 1.18.11. The approval check passed in QWER, because it read a seeded booking with a clean date.
+- Recommended skill change: Warn when a rule copies a DateTime list column to a text property or label. Suggest a formatted text column in the query or a date control.
+- Acceptance criteria:
+  - The QWER design gives the warning. Designs that show a stored label or a date control give none.
+- Feedback history:
+  - 2026-12-31 - Found in the live builds on 1.18.11. The date check of the benchmark now catches it.
+
+### K2L-0273 - The approval page is often not read with a record made by the page
+
+- Status: open
+- Priority: medium
+- Affected skill owners: $k2-builder
+- Disposition: proposal
+- Observed behavior: MISS never ran the approval check. Its manager sees `Course date ID 4` and no course name. QWER ran it on a seeded record only and missed a wrong date.
+- Evidence: Live builds MISS, MISR and QWER, suite 1.18.11. Two of nine builds did not run the check. See K2L-0210 and K2L-0270.
+- Recommended skill change: Run the check from the final verification of the solution, on the newest record, and report in the output whether a page or a script made it. Report an ID label without a readable name from the design alone.
+- Acceptance criteria:
+  - The MISS design is reported without a manual step.
+- Feedback history:
+  - 2026-12-31 - Found in the live builds on 1.18.11.
+
+### K2L-0274 - Styled does not mean readable
+
+- Status: open
+- Priority: medium
+- Affected skill owners: $k2-style-profiles, benchmark
+- Disposition: proposal
+- Observed behavior: Inactive menu items are pale text on a pale background, and one panel heading is dark text on dark blue. The look check counts both as styled.
+- Evidence: Live build MISS, suite 1.18.11, on all three pages.
+- Recommended skill change: Measure the contrast of menu items, headings and buttons on the finished page and report values below 4.5 to 1. Leave the choice of colors to the model.
+- Acceptance criteria:
+  - MISS is reported with the affected parts. QWES, QWET and MISU are not.
+- Feedback history:
+  - 2026-12-31 - Found in the live builds on 1.18.11.
 
 ### K2L-0236 - Check that people can reach a page, not only that it works
 
@@ -3039,3 +3100,11 @@ Reviewed K2L-0262 and K2L-0264 to K2L-0270. All new checks ran on the 32 saved l
 1. **Local commit for $k2-builder and $k2-smartforms.** K2L-0262, K2L-0265, K2L-0266, K2L-0269 and K2L-0270. Warnings and the task list question.
 2. **Local commit for $k2-style-profiles.** K2L-0267 and K2L-0268. Protect hosted files and check addresses in scripts.
 3. **Proposal for the benchmark.** K2L-0264. Let the test add its own records through the application when rights refuse them.
+
+## Review history - 2026-12-31 Live builds on 1.18.11
+
+Reviewed K2L-0262, K2L-0264, K2L-0266 and K2L-0269, added K2L-0271 to K2L-0274. Nine live builds: four passed all 14 checks, two from Qwen, one from Glimmer and one from Mistral. Mistral acted on the new warnings about unstarted workflows and uncounted rows. Glimmer did not act on the warning about lists with only dates. Older open items were not rechecked.
+
+1. **Proposal for $k2-smartforms.** K2L-0271 and K2L-0272. Say clearly when the live Form is older than the design, and warn about dates copied from a list row.
+2. **Proposal for $k2-builder.** K2L-0273. Read the approval page as part of the final verification.
+3. **Proposal for $k2-style-profiles.** K2L-0274. Report text that is hard to read.

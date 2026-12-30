@@ -29,6 +29,10 @@ const dates=(texts,iso)=>{
  const [y,m,d]=iso.split('-').map(Number),wrong=written(y,d,m),right=written(y,m,d);
  const bad=texts.map(t=>[t.page,t.text.match(wrong)?.[0]]).find(x=>x[1]);
  if(bad)return [false,bad[0]+' shows '+bad[1]+' for '+iso,true];
+ // A date-time copied into a text field keeps its UTC form. East of London it then names the day before, west of it the wrong hour.
+ const eve=new Date(Date.UTC(y,m-1,d-1)).toISOString().slice(0,10),raw=new RegExp(eve+'[T ]\\d\\d:\\d\\d(?::\\d\\d)?(?:\\.\\d+)?Z');
+ const early=texts.map(t=>[t.page,t.text.match(raw)?.[0]]).find(x=>x[1]);
+ if(early)return [false,early[0]+' shows '+early[1]+' for '+iso];
  return texts.some(t=>right.test(t.text))?[true,'']:[false,'no page shows '+iso];
 };
 const greeted=new Set();
@@ -93,7 +97,8 @@ async function scenario({owner,peer,state:server,ui,stamp,shot,people={},quiet=1
   try{
    for(const step of where.steps){
     if(step.tab){if(await p.hasTabs())await p.tab(swap(step.tab,x))}
-    else if(step.select)await p.select(step.in,swap(step.select,x));
+    // A list can show the course inside a longer text, such as course and date. Then the record's own number finds the row.
+    else if(step.select)await p.select(step.in,swap(step.select,x)).catch(e=>{if(step.select!=='{course}'||!x.reference)throw e;return p.select(step.in,x.reference)});
     else if(step.fill)await fill(p,step.fill,swap(step.with,x)).catch(e=>{throw Object.assign(e,{unfilled:step.with})});
     else if(step.attendees){for(const [i,person] of attendees.entries())await enter(p,{person,number:i+1,email:person.toLowerCase().replace(' ','.')+'@example.test'})}
     else if(step.click){
@@ -208,8 +213,8 @@ async function scenario({owner,peer,state:server,ui,stamp,shot,people={},quiet=1
    await decide(need(first),'approve');
    if(!(await until(s=>same(status(s,first.key),ui.records.confirmed),patience)).hit)throw Error('The first booking was not confirmed.');
    const second=await book('Check B',[...PEOPLE].reverse(),'booking-waiting');
-   // Some designs ask the manager first and check the places afterwards.
-   if(second.tasks.length===1&&!waits(second.s,second)){
+   // Some designs ask the manager first. Others show the booking as waiting while the manager still has to decide.
+   if(second.tasks.length===1){
     await decide(need(second),'approve');
     const later=await until(s=>waits(s,second)||added(s,second.before,'waiting').length,patience);
     const queue=added(later.s,second.before,'waiting');if(queue.length)second.waiting=queue[0].key;

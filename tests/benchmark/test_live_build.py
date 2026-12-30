@@ -285,7 +285,8 @@ class LiveBuild(unittest.TestCase):
         for now, expected in (((2026, 12, 30), "2027-02-04"), ((2026, 11, 5), "2027-01-04"), ((2027, 2, 1), "2027-04-06"), ((2027, 5, 9), "2027-07-04")):
             self.assertEqual(live.test_date(datetime(*now)), expected)
         cases = {"04/03/2027": True, "2027-03-04": True, "4 Mar 2027": True, "March 4, 2027": True, "Thu 4th March 2027": True,
-                 "03/04/2027": False, "2027-04-03": False, "3 April 2027": False, "14/03/2027": False, "2027-03-04 and 2027-04-03": False}
+                 "03/04/2027": False, "2027-04-03": False, "3 April 2027": False, "14/03/2027": False, "2027-03-04 and 2027-04-03": False,
+                 "2027-03-04 and 2027-03-03 20:00:00Z": False, "2027-03-04 and 2027-03-03": True, "2027-03-04 05:00:00Z": True}
         script = "const {dates}=require(process.argv[1]);console.log(JSON.stringify(JSON.parse(process.argv[2]).map(t=>dates([{page:'p',text:t}],'2027-03-04').slice(0,2).map(Boolean))))"
         found = subprocess.run(["node", "-e", script, str(live.LIVE/"checks.cjs"), json.dumps(list(cases))], capture_output=True, text=True, timeout=60)
         self.assertEqual(json.loads(found.stdout), [[v, not v] for v in cases.values()], found.stderr)
