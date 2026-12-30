@@ -145,7 +145,46 @@ namespace K2StyleProfilesCli
                 session.DeployedDefinition == deploymentProfile.ToXml(),
                 "Authenticated deployment XML");
             AuthenticatedStyleProfileGateway.AssertInstalledContract();
+            TestHostedFiles();
             Console.WriteLine("SELFTEST SUCCEEDED");
+        }
+
+        private static void TestHostedFiles()
+        {
+            var work = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "k2style-" + Guid.NewGuid().ToString("N"));
+            var hosted = System.IO.Path.Combine(work, "hosted");
+            System.IO.Directory.CreateDirectory(hosted);
+            Func<string, string, AssetHost> application = (name, colour) =>
+            {
+                var folder = System.IO.Path.Combine(work, name);
+                System.IO.Directory.CreateDirectory(folder);
+                System.IO.File.WriteAllText(System.IO.Path.Combine(folder, "app.css"), "/* k2style: designer-safe */ a{color:" + colour + "}");
+                System.IO.File.WriteAllText(System.IO.Path.Combine(folder, "boot.js"), "/* k2style: designer-guard */ load('/APPAssets/app.css?v=1');");
+                var manifest = new StyleProfileManifest { Name = name, ManifestPath = System.IO.Path.Combine(folder, "style.json"),
+                    StyleProfile = new StyleProfileOptions { SystemName = name, DisplayName = name, CategoryPath = "APP\\UX",
+                        Files = new List<StyleFileOptions> { new StyleFileOptions { Type = "js", Source = "boot.js", Target = "boot.js" } } },
+                    Hosting = new HostingOptions { Enabled = true, VirtualPath = "/APPAssets", PhysicalPath = hosted, BaseUrl = "https://example.invalid/APPAssets",
+                        AdditionalFiles = new List<StyleFileOptions> { new StyleFileOptions { Type = "css", Source = "app.css", Target = "app.css" } } } };
+                manifest.NormalizeAndValidate();
+                return new AssetHost(manifest) { ProfileExists = false };
+            };
+            try
+            {
+                application("APP One", "red").Deploy(false);
+                application("APP One", "green").Deploy(false);
+                AssertThrows(delegate { application("APP Two", "blue").Deploy(false); }, "belongs to Style Profile 'APP One'");
+                Assert(System.IO.File.ReadAllText(System.IO.Path.Combine(hosted, "app.css")).Contains("green"), "Hosted files stay with their owner");
+                application("APP Two", "green").CleanupFiles();
+                Assert(System.IO.File.Exists(System.IO.Path.Combine(hosted, "app.css")), "Cleanup keeps files of another owner");
+                System.IO.File.Delete(System.IO.Path.Combine(hosted, AssetHost.OwnerFile));
+                AssertThrows(delegate { application("APP Two", "blue").Deploy(false); }, "belongs to another application");
+                application("APP One", "blue").CleanupFiles();
+                Assert(System.IO.Directory.GetFiles(hosted).Length == 0, "Cleanup removes own files and the owner list");
+                var lost = application("APP One", "red");
+                System.IO.File.WriteAllText(System.IO.Path.Combine(work, "APP One", "boot.js"), "/* k2style: designer-guard */ load('/APPAssets/other.css?v=1');");
+                AssertThrows(delegate { lost.CheckScriptAddresses(); }, "loads /APPAssets/other.css");
+            }
+            finally { System.IO.Directory.Delete(work, true); }
         }
 
         private sealed class RecordingAuthoringSession :

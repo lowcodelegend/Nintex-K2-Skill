@@ -12,6 +12,20 @@ foreach($name in 'save-draft','lines-with-file','start-workflow','decide-task'){
 }
 $flow=(& "$skills/k2-workflows/scripts/k2wf.ps1" validate "$pieces/guarded-flow.json" 2>&1|Out-String)
 if($LASTEXITCODE -or $flow -match 'WARNING'){throw "The workflow piece must validate without a warning. $flow"}
+. "$PSScriptRoot/flow-review.ps1"
+$app=(Get-Content -LiteralPath "$pieces/start-workflow.json" -Raw|ConvertFrom-Json).application
+$route=(Get-Content -LiteralPath "$pieces/guarded-flow.json" -Raw|ConvertFrom-Json).workflow
+$review={@(Get-FlowWarning $app @{'LAB.Route job'=$route})}
+if((& $review).Count){throw 'A page that starts its workflow needs no warning.'}
+# The page now also stores rows, and nothing counts them before the task.
+$app.views+=[pscustomobject]@{name='LAB.Lines';smartObject='LAB_Line'}
+$app.forms[0].commandFlow.rules[1].steps+=[pscustomobject]@{view='LAB.Lines';method='SaveLines';inputs=[pscustomobject]@{JobId='dlbKey'}}
+if((& $review) -notmatch 'no rows in LAB_Line'){throw 'A task without a row count needs a warning.'}
+$route.smartBoxFlow.steps[1].yes='count'
+$route.smartBoxFlow.steps+=[pscustomobject]@{id='count';call='LAB_Count.List';inputs=[pscustomobject]@{JobKey='LaunchRef'};outputs=[pscustomobject]@{HasLines='HasLines'};next='hasLines'},[pscustomobject]@{id='hasLines';when='HasLines';equals='Yes';yes='waiting';no='end'}
+if((& $review).Count){throw 'Counted rows need no warning.'}
+$app.forms[0].commandFlow.rules[1].start=$false
+if((& $review) -notmatch "No page starts 'LAB.Route job'"){throw 'A workflow that no page starts needs a warning.'}
 . "$PSScriptRoot/date-order.ps1"
 if((Get-DateOrderWarning @{service='M/d/yyyy';site='dd.MM.yyyy'}) -notmatch 'service account writes dates month first' -or
  (Get-DateOrderWarning @{service='yyyy-MM-dd';site='M/d/yyyy'}) -or (Get-DateOrderWarning @{})){throw 'The date order warning is wrong.'}

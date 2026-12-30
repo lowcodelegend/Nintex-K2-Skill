@@ -18,7 +18,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 if ($Command -eq 'version') {
-    Write-Output 'k2build 0.59.9'
+    Write-Output 'k2build 0.59.10'
     return
 }
 
@@ -782,6 +782,13 @@ if($Command -ne 'cleanup'){
     $wantsPersonas=$resolvedDesign -and $resolvedDesign.roleSwitcher -eq 'roles'
     if([bool]$demoContract -ne [bool]$wantsPersonas){Add-Issue 'Demo role switching needs both roleSwitcher roles in a demo applicationDesign and demoPersonas in the access contract. Remove both outside demonstrations.'}
 }
+$warnings = @()
+if ($formsManifest -and $Command -notin 'cleanup') {
+    . "$PSScriptRoot/flow-review.ps1"
+    $flows = @{}
+    foreach ($name in $workflowManifests.Keys) { $flows[$name] = Get-PropertyValue $workflowManifests[$name].Value 'workflow' }
+    $warnings = @(Get-FlowWarning $formsApplication $flows)
+}
 $result = [pscustomobject]@{
     applicationDesign = $resolvedDesign
     valid = ($issues.Count -eq 0)
@@ -804,6 +811,7 @@ $result = [pscustomobject]@{
     })
     masterDetails = @($masterDetailPolicies)
     issues = @($issues)
+    warnings = $warnings
     resolvedPolicies = @($resolvedPolicies)
     errata = @($errata)
     plan = @($planItems | Sort-Object order, component)
@@ -850,6 +858,7 @@ else {
             }
         }
     }
+    foreach ($warning in $warnings) { Write-Output "WARNING: $warning" }
     if ($issues.Count -gt 0) {
         Write-Output 'Validation issues:'
         foreach ($issue in $issues) { Write-Output "  - $issue" }

@@ -39,6 +39,13 @@ namespace K2StyleProfilesCli
             Console.WriteLine("K2 authenticated Style Profile contract: OK");
         }
 
+        public void CheckHostedFiles(bool profileExists)
+        {
+            if (!_manifest.Hosting.Enabled) return;
+            _assets.ProfileExists = profileExists;
+            _assets.CheckOwners(System.IO.Path.GetFullPath(Environment.ExpandEnvironmentVariables(_manifest.Hosting.PhysicalPath)));
+        }
+
         public ArtifactState GetState()
         {
             return WithFormsManager(manager =>
@@ -51,6 +58,7 @@ namespace K2StyleProfilesCli
 
         public void Deploy(bool allowIis)
         {
+            _assets.ProfileExists = GetState().Exists;
             _assets.CheckHostingPermission(allowIis);
             var savedGuid = WithFormsManager(manager =>
             {

@@ -2804,18 +2804,20 @@ Implemented K2L-0209, K2L-0210, K2L-0211 and K2L-0214 through K2L-0216. Other op
 
 ### K2L-0262 - A typed total was not compared with the records
 
-- Status: open
+- Status: implemented-locally in 1.18.11
 - Priority: low
 - Affected skill owners: $k2-builder, $k2-smartforms
-- Disposition: proposal
+- Disposition: local commit
 - Observed behavior: People typed the number of attendees and added attendees separately. A booking with a number and no attendees reached the manager.
 - Evidence: Live build GLIL, suite 1.18.9. Seen before in MISJ, see K2L-0256.
 - Recommended skill change: Work out totals from the child records, or compare them before the workflow starts.
 - Acceptance criteria:
   - A request with a total and no child records does not start.
+- Result: `k2build` warns when a workflow reaches a task without testing a count of the rows. It fires on GLIL, QWEM, QWEP and QWEQ and on none of the designs that count them.
 - Feedback history:
   - 2026-12-30 - Found in the live builds on 1.18.9.
   - 2026-12-30 - Found again in QWEP and QWEQ, suite 1.18.10. A typed number of places reaches the manager without any names. Three cases in two rounds, so raise the priority.
+  - 2026-12-30 - Implemented in 1.18.11.
 
 ### K2L-0263 - The Start message about LaunchTicket stops most builds once
 
@@ -2844,14 +2846,15 @@ Implemented K2L-0209, K2L-0210, K2L-0211 and K2L-0214 through K2L-0216. Other op
 - Recommended skill change: Fix the reading faults. Let the test add its records through the application when rights refuse them, and open tasks on any tab.
 - Acceptance criteria:
   - No first score needs correcting by hand in the next round.
-- Result: The reading faults, the missing cancel page and model loading are fixed. Test records and task lists are still open.
+- Result: The reading faults, the missing cancel page and model loading are fixed. Test records and task lists are still open. In 1.18.11 the test finds a shortened code by itself, opens tasks by link when the list is not filtered, and names style files that were not found. Test records that rights refuse are still open.
 - Feedback history:
   - 2026-12-30 - Found in the live builds on 1.18.9.
   - 2026-12-30 - More cases in the builds on 1.18.10: a list without a record number, a task list with tasks of all applications, a shortened application code and a wrong column name in the mapping. The look check does not cover the menu, see K2L-0268.
+  - 2026-12-30 - Implemented in 1.18.11.
 
 ### K2L-0265 - Task lists should be filtered to the app unless the user prefers K2's general list
 
-- Status: implemented-locally, unreleased
+- Status: implemented-locally in 1.18.11
 - Priority: medium
 - Affected skill owners: $k2-builder, $k2-smartforms, benchmark
 - Disposition: local commit
@@ -2861,82 +2864,93 @@ Implemented K2L-0209, K2L-0210, K2L-0211 and K2L-0214 through K2L-0216. Other op
 - Acceptance criteria:
   - The guides give the question, the default and the setting.
   - The test accepts both kinds of task list.
-- Result: Guides and test changed. Not part of the running 1.18.10 builds.
+- Result: Guides and test changed. Not part of the running 1.18.10 builds. Released in 1.18.11.
 - Feedback history:
   - 2026-12-30 - Found in a live build and decided by the owner.
+  - 2026-12-30 - Implemented in 1.18.11.
 
 ### K2L-0266 - An application can be finished without any page that starts its workflow
 
-- Status: open
+- Status: implemented-locally in 1.18.11
 - Priority: high
 - Affected skill owners: $k2-smartforms, $k2-builder
-- Disposition: proposal
+- Disposition: local commit
 - Observed behavior: The workflows were published and tested by script. No Form starts them, so a saved booking never reaches the approver. The model chose generated data entry pages and noted that their Save button cannot start a workflow.
 - Evidence: Live build GLIM, suite 1.18.10. The same happened in GLII, suite 1.18.8.
 - Recommended skill change: Warn when a solution has a workflow that no Form starts. Keep it a warning, since a schedule or another system can start one.
 - Acceptance criteria:
   - The GLIM and GLII designs give the warning. Designs that start their workflows give none.
+- Result: `k2build` warns. Of the saved designs only GLIM and one demo helper workflow in MISH get it. GLII gives another existing warning about its Start state.
 - Feedback history:
   - 2026-12-30 - Found in the live builds on 1.18.10.
+  - 2026-12-30 - Implemented in 1.18.11.
 
 ### K2L-0267 - An application can overwrite the style files of another one
 
-- Status: open
+- Status: implemented-locally in 1.18.11
 - Priority: high
 - Affected skill owners: $k2-style-profiles
-- Disposition: proposal
+- Disposition: local commit
 - Observed behavior: Build QWEP hosted its files in `/QWEAssets`, which belonged to the application with code QWE. The deployment tool saw an existing folder with the same path and replaced the files without a warning. The older application now shows the name and style of the newer one.
 - Evidence: Live builds QWEO and QWEP, suite 1.18.10. `RequireMapping` in `AssetHost.cs` only compares the physical path.
 - Recommended skill change: Mark a hosted folder with the solution that owns it. Refuse files from another solution unless the user explicitly shares the folder.
 - Acceptance criteria:
   - A second solution cannot replace files of the first.
   - The owner can deploy again without extra steps.
+- Result: The tool records in the folder which Style Profile hosted each file. It refuses to replace a file of another one, and cleanup keeps it. Folders can still be shared with other file names.
 - Feedback history:
   - 2026-12-30 - Found in the live builds on 1.18.10.
+  - 2026-12-30 - Implemented in 1.18.11.
 
 ### K2L-0268 - The menu can load a style file that is not hosted
 
-- Status: open
+- Status: implemented-locally in 1.18.11
 - Priority: high
 - Affected skill owners: $k2-style-profiles, benchmark
-- Disposition: proposal
+- Disposition: local commit
 - Observed behavior: The shell script loads `sidebar-application.min.css`, but the manifest hosts that file as `misq-sidebar-application.v1.min.css`. The menu works without any styling. The deployment reports success, and the look check of the benchmark does not cover the menu.
 - Evidence: Live build MISQ, suite 1.18.10, already in the first screenshot.
 - Recommended skill change: Compare the addresses in the shell script with the targets in the manifest before deployment. Let the look check include the menu.
 - Acceptance criteria:
   - The MISQ files are refused with both names in the message.
   - The look check reports an unstyled menu.
+- Result: Doctor, plan and deploy refuse a script that loads a file from its own folder that nobody hosts. The saved MISQ files are refused, no others. The look check names style files that were not found.
 - Feedback history:
   - 2026-12-30 - Found in the live builds on 1.18.10.
+  - 2026-12-30 - Implemented in 1.18.11.
 
 ### K2L-0269 - A drop-down of dates does not say what the date is for
 
-- Status: open
+- Status: implemented-locally in 1.18.11
 - Priority: high
 - Affected skill owners: $k2-smartforms, $k2-builder
-- Disposition: proposal
+- Disposition: local commit
 - Observed behavior: The list of course dates shows only the date. Courses on the same day look identical, so people book the wrong one. In one application people also type the course name themselves, so the stored name and the chosen date can differ.
 - Evidence: Live builds GLIN and MISO, suite 1.18.10. Test bookings for three courses were all stored on the last one.
 - Recommended skill change: Warn when a lookup displays only a date or a number, and suggest a query column that combines name and date.
 - Acceptance criteria:
   - The GLIN and MISO designs give the warning.
   - A lookup that displays a name gives none.
+- Result: `k2forms` warns when a drop-down source shows only a date or an ID, or only the name of the parent record.
 - Feedback history:
   - 2026-12-30 - Found in the live builds on 1.18.10.
+  - 2026-12-30 - Implemented in 1.18.11.
 
 ### K2L-0270 - A page leaves out values that its workflow writes later
 
-- Status: open
+- Status: implemented-locally in 1.18.11
 - Priority: medium
 - Affected skill owners: $k2-builder, $k2-smartforms
-- Disposition: proposal
+- Disposition: local commit
 - Observed behavior: The booking page does not store the course name and date. The approval page shows them empty. After approval the workflow writes the empty date to the course and stops, so the booking stays pending.
 - Evidence: Live build GLIO, suite 1.18.10. The script tests of the model used complete records, so they passed.
 - Recommended skill change: Compare the values that a workflow reads from the started record with the values that the starting page stores. Test with a record made by the page, not by a script.
 - Acceptance criteria:
   - The GLIO design gives a warning that names both fields.
+- Result: `k2forms` warns when a new record stores a read-only control that no rule fills. It names both GLIO fields and nothing in the other saved designs.
 - Feedback history:
   - 2026-12-30 - Found in the live builds on 1.18.10.
+  - 2026-12-30 - Implemented in 1.18.11.
 
 ### K2L-0236 - Check that people can reach a page, not only that it works
 
@@ -3017,3 +3031,11 @@ Reviewed K2L-0253, K2L-0255, K2L-0257 and K2L-0259 to K2L-0270. Three builds per
 1. **Proposal for $k2-smartforms.** K2L-0266, K2L-0269 and K2L-0262. Warn about a workflow that no page starts, a drop-down that shows only dates and a typed number that is not compared with the records.
 2. **Proposal for $k2-style-profiles.** K2L-0267 and K2L-0268. Protect hosted files of other solutions and check the addresses in the menu script.
 3. **Local commit for $k2-builder.** K2L-0265. Ask about the task list and filter it to the application by default.
+
+## Review history - 2026-12-30 Release 1.18.11
+
+Reviewed K2L-0262 and K2L-0264 to K2L-0270. All new checks ran on the 32 saved live designs and matched the faults found in the browser. Four are warnings, because valid applications can do the same. Two are refusals in the style tool, where nothing valid is lost. No live builds with these changes yet. Older open items were not rechecked.
+
+1. **Local commit for $k2-builder and $k2-smartforms.** K2L-0262, K2L-0265, K2L-0266, K2L-0269 and K2L-0270. Warnings and the task list question.
+2. **Local commit for $k2-style-profiles.** K2L-0267 and K2L-0268. Protect hosted files and check addresses in scripts.
+3. **Proposal for the benchmark.** K2L-0264. Let the test add its own records through the application when rights refuse them.

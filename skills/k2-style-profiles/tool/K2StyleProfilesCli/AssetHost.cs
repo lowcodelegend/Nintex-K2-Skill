@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net;
 using System.Security.Cryptography;
+using System.Text.RegularExpressions;
 
 namespace K2StyleProfilesCli
 {
@@ -23,6 +25,7 @@ namespace K2StyleProfilesCli
                 if (_manifest.Verification.RequireDesignerIsolation && !string.IsNullOrWhiteSpace(source))
                     ValidateDesignerIsolation(file, File.ReadAllText(source));
             }
+            if (_manifest.Hosting.Enabled) CheckScriptAddresses();
             if (_manifest.Hosting.Enabled && _manifest.Hosting.ConfigureIis && !File.Exists(AppCmdPath))
                 throw new CliException("IIS appcmd was not found: " + AppCmdPath);
         }
@@ -35,6 +38,62 @@ namespace K2StyleProfilesCli
                 RequireMapping(root, false);
             else if (!_manifest.Hosting.ConfigureIis && !Directory.Exists(root))
                 throw new CliException("Use an existing approved asset directory when configureIis is false.");
+            CheckOwners(root);
+        }
+
+        // A script that loads a sheet nobody hosts leaves the menu without any style. K2 reports nothing.
+        internal void CheckScriptAddresses()
+        {
+            var own = new HashSet<string>(_manifest.GetHostedAssets().Where(x => !string.IsNullOrWhiteSpace(x.Target)).Select(x => x.Target), StringComparer.OrdinalIgnoreCase);
+            var root = Path.GetFullPath(Environment.ExpandEnvironmentVariables(_manifest.Hosting.PhysicalPath));
+            var folder = _manifest.Hosting.VirtualPath.TrimEnd('/') + "/";
+            foreach (var file in _manifest.GetHostedAssets().Where(x => x.Type == "js" && !string.IsNullOrWhiteSpace(x.Source)))
+                foreach (Match match in Regex.Matches(File.ReadAllText(_manifest.ResolveSource(file)), Regex.Escape(folder) + @"([A-Za-z0-9._-]+\.(?:css|js))\b", RegexOptions.IgnoreCase))
+                {
+                    var name = match.Groups[1].Value;
+                    if (!own.Contains(name) && !File.Exists(Path.Combine(root, name)))
+                        throw new CliException(Path.GetFileName(file.Source) + " loads " + folder + name + ", but this manifest does not host a file with that name. Hosted names: " + string.Join(", ", own) + ". Use the same name in the script and in target.");
+                }
+        }
+
+        // Which Style Profile hosted which file. Two applications can share a folder, but not a file name with different content.
+        internal const string OwnerFile = ".k2style-owners";
+
+        private static Dictionary<string, string> ReadOwners(string root)
+        {
+            var path = Path.Combine(root, OwnerFile);
+            var owners = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (File.Exists(path))
+                foreach (var parts in File.ReadAllLines(path).Select(x => x.Split(new[] { '|' }, 2)).Where(x => x.Length == 2)) owners[parts[0]] = parts[1];
+            return owners;
+        }
+
+        private static void WriteOwners(string root, Dictionary<string, string> owners)
+        {
+            var path = Path.Combine(root, OwnerFile);
+            if (owners.Count == 0) { if (File.Exists(path)) File.Delete(path); }
+            else File.WriteAllLines(path, owners.OrderBy(x => x.Key).Select(x => x.Key + "|" + x.Value));
+        }
+
+        // A Style Profile that K2 already holds can have files from before owners were recorded.
+        internal bool ProfileExists = true;
+
+        internal void CheckOwners(string root)
+        {
+            if (!Directory.Exists(root)) return;
+            var owners = ReadOwners(root);
+            foreach (var file in _manifest.GetHostedAssets().Where(x => !string.IsNullOrWhiteSpace(x.Source)))
+            {
+                var destination = ResolveDestination(root, file.Target);
+                string owner;
+                var recorded = owners.TryGetValue(file.Target, out owner);
+                if (!File.Exists(destination) || (recorded ? owner == _manifest.StyleProfile.SystemName : ProfileExists)) continue;
+                var source = _manifest.ResolveSource(file);
+                // Bytes from the manifest's own folder are already hosted in place.
+                if (string.Equals(Path.GetFullPath(source), destination, StringComparison.OrdinalIgnoreCase) || HashesEqual(File.ReadAllBytes(source), File.ReadAllBytes(destination))) continue;
+                throw new CliException("Refusing to replace " + destination + ". It has other content and belongs to " + (recorded ? "Style Profile '" + owner + "'" : "another application, or to files placed there by hand") +
+                    ". Give this application its own hosting.virtualPath and physicalPath, or use other target names. If these files are yours, remove them first.");
+            }
         }
 
         public void Deploy(bool allowIis)
@@ -48,13 +107,17 @@ namespace K2StyleProfilesCli
                 if (allowIis) Directory.CreateDirectory(root);
                 RequireMapping(root, allowIis);
             }
+            CheckOwners(root);
             if (!Directory.Exists(root)) throw new CliException("Missing approved asset directory.");
+            var owners = ReadOwners(root);
             foreach (var file in _manifest.GetHostedAssets().Where(x => !string.IsNullOrWhiteSpace(x.Source)))
             {
                 var destination = ResolveDestination(root, file.Target);
-                File.Copy(_manifest.ResolveSource(file), destination, true);
+                if (!string.Equals(_manifest.ResolveSource(file), destination, StringComparison.OrdinalIgnoreCase)) File.Copy(_manifest.ResolveSource(file), destination, true);
+                if (!owners.ContainsKey(file.Target)) owners[file.Target] = _manifest.StyleProfile.SystemName;
                 Console.WriteLine("Hosted " + file.Type.ToUpperInvariant() + ": " + destination);
             }
+            WriteOwners(root, owners);
         }
 
         public void Verify()
@@ -102,15 +165,24 @@ namespace K2StyleProfilesCli
         {
             if (!_manifest.Hosting.Enabled) return;
             var root = Path.GetFullPath(Environment.ExpandEnvironmentVariables(_manifest.Hosting.PhysicalPath));
+            var owners = ReadOwners(root);
             foreach (var file in _manifest.GetHostedAssets().Where(x => !string.IsNullOrWhiteSpace(x.Target)))
             {
                 var destination = ResolveDestination(root, file.Target);
+                string owner;
+                if (owners.TryGetValue(file.Target, out owner) && owner != _manifest.StyleProfile.SystemName)
+                {
+                    Console.WriteLine("Kept hosted asset of Style Profile '" + owner + "': " + destination);
+                    continue;
+                }
                 if (File.Exists(destination))
                 {
                     File.Delete(destination);
                     Console.WriteLine("Removed hosted asset: " + destination);
                 }
+                owners.Remove(file.Target);
             }
+            if (Directory.Exists(root)) WriteOwners(root, owners);
         }
 
         private void RequireMapping(string physicalPath, bool allowIis)

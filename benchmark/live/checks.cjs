@@ -266,7 +266,9 @@ function paint(parts){
 async function look(context,runtime,form,shot){
  const base=runtime.replace(/\/$/,''),own=new URL(base).pathname+'/';
  const draw=async styled=>{
-  const t=await context.newPage(),errors=[];let blocked=0;
+  const t=await context.newPage(),errors=[],missing=[];let blocked=0;
+  // A menu script can ask for a sheet that nobody hosts. The menu then works without any style.
+  t.on('response',r=>{const u=new URL(r.url());if(r.status()>=400&&/\.(css|js)$/i.test(u.pathname)&&!u.pathname.toLowerCase().startsWith(own.toLowerCase()))missing.push(u.pathname)});
   t.on('pageerror',e=>errors.push(String(e.message).split('\n')[0].slice(0,160)));
   try{
    if(!styled)await t.route(u=>/\.(css|js)$/i.test(u.pathname)&&!u.pathname.toLowerCase().startsWith(own.toLowerCase()),r=>{blocked++;return r.abort()});
@@ -274,7 +276,7 @@ async function look(context,runtime,form,shot){
    await t.locator('.runtime-form .view:visible,.runtime-form .ControlPack-Worklist:visible').first().waitFor({timeout:30000});
    await wait(5000);
    if(styled)await t.screenshot({path:shot,fullPage:true}).catch(()=>{});
-   return {parts:await t.evaluate(paint,PARTS),errors,blocked};
+   return {parts:await t.evaluate(paint,PARTS),errors,blocked,missing:[...new Set(missing)]};
   }finally{await t.close()}
  };
  try{
@@ -282,7 +284,7 @@ async function look(context,runtime,form,shot){
   if(!plain.blocked)return {form,problem:'No separate style files were loaded.',errors:styled.errors.length};
   const parts={};
   for(const k of Object.keys(PARTS))if(styled.parts[k]&&plain.parts[k])parts[k]=styled.parts[k]!==plain.parts[k];
-  return {form,parts,errors:styled.errors.length,firstError:styled.errors[0]||''};
+  return {form,parts,...(styled.missing.length?{missing:styled.missing}:{}),errors:styled.errors.length,firstError:styled.errors[0]||''};
  }catch(e){return {form,problem:'Could not be read. '+String(e.message).split('\n')[0].slice(0,140)}}
 }
 // K2's own task list belongs to no application. Its tasks are opened by their links.

@@ -17,7 +17,7 @@ namespace K2StyleProfilesCli
         public VerificationOptions Verification { get; set; }
 
         [ScriptIgnore]
-        public string ManifestPath { get; private set; }
+        public string ManifestPath { get; internal set; }
 
         [ScriptIgnore]
         public string ManifestDirectory { get { return Path.GetDirectoryName(ManifestPath); } }

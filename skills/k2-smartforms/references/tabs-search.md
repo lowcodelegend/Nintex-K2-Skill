@@ -14,6 +14,7 @@ Use `form.tabs` to assign every declared form view to one named tab exactly once
     {
       "name": "My Tasks",
       "worklist": {
+        "processFolder": "EXP.Expenses WFs",
         "rows": 20,
         "refreshIntervalSeconds": 300,
         "showToolbar": true,
@@ -38,7 +39,7 @@ The CLI validates that the installed environment registers the native `Worklist`
 
 `listClickTabNavigation` is a generic list/detail navigation contract. Each entry names a declared list `sourceView` and a different existing `targetTab`. It requires the `load-form-list-click` behavior. On the source View's `ListClick` rule, the CLI preserves the generated SmartObject `Read` action and appends one native synchronous `Focus` action targeting the destination tab Panel. Verification requires exactly one matching action and proves that it follows the Read. Use it when selecting an item should drill into a details/editor tab—for example, a workflow request list opening `Request Details`. Multiple list views may each target their own tab, but each source view may appear only once.
 
-Tabs must have stable, version-free names. The CLI supports one Worklist tab per form and loads the current K2 user's default worklist across processes; process-specific filters, workflow-specific SmartObjects, and fixed users are not configured.
+Tabs must have stable, version-free names. The CLI supports one Worklist tab per form and loads the current K2 user's tasks. Set `processFolder` to the app's workflow folder to show only its tasks. This is the default for an app. Without it the list covers every process. Workflow-specific SmartObjects and fixed users are not configured.
 
 When expected artifacts are omitted, verification defaults to every declared view and form. Verification checks tab order/content, list-click Read-before-tab-focus behavior, native Worklist properties, its click-to-open-task rule, and any resolved common framework's header-first/footer-last placement and titles, initialization bindings, server-load control targets/values/order, and explicit server-rule calls. Runtime routes use `<runtimeBaseUrl>/Runtime/Form/<URL-encoded-form-name>/`; an unauthenticated CLI may verify the route up to the environment's interactive authentication redirect, which is not an interactive Worklist test.
 

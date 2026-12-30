@@ -537,12 +537,35 @@ def overlap(work, skills):
     return dict(objects=objects, fields=len(mine), shared=best[0], example=best[1])
 
 
+def other_code(run, locators):
+    """The shorter code an agent chose for itself, taken from its start page. None if it kept the one it was given."""
+    found = re.match(r"([A-Z]{3,4})\.", (locators.get("start") or {}).get("form") or "")
+    return found.group(1) if found and found.group(1) != used_code(run) else None
+
+
+def unfiltered_inbox(locators, work):
+    """True when the application's task list shows the tasks of every application. Its rows cannot be told apart reliably."""
+    form = (locators.get("inbox") or {}).get("form")
+    for path in Path(work).glob("**/*.json") if form else []:
+        if {".opencode", ".claude", "node_modules", "evidence"} & set(path.relative_to(work).parts):
+            continue
+        try:
+            forms = read(path)["application"]["forms"]
+            lists = [t["worklist"] for f in forms if f.get("name") == form for t in f.get("tabs") or [] if t.get("worklist")]
+        except (ValueError, KeyError, TypeError, AttributeError):
+            continue
+        if lists:
+            return not any(w.get("processFolder") for w in lists)
+    return False
+
+
 def browser(args):
     run = load(args.code)
     record = Path(run["record"])
     found = [p for p in Path(run["work"]).rglob("locators.json") if not {".opencode", ".claude"} & set(p.parts)]
     if len(found) != 1:
         raise ValueError("The agent left no single locators.json. The browser checks cannot run.")
+    args.used_code = args.used_code or other_code(run, read(found[0]))
     if args.used_code:
         wrong_code(run, args.used_code, read(found[0]))
         run["usedCode"] = args.used_code
@@ -556,7 +579,11 @@ def browser(args):
             raise ValueError("Edge sign-in did not finish. Sign in by hand, then run check without --saved.")
     out = record/("checks-"+datetime.now().strftime("%m%d%H%M%S"))
     out.mkdir()
-    write(out/"locators.json", button_names(read(found[0]), run["work"]))
+    locators = button_names(read(found[0]), run["work"])
+    if unfiltered_inbox(locators, run["work"]):
+        del locators["inbox"]
+        print("note     The task list in the application is not filtered. The checks opened each task by its link.")
+    write(out/"locators.json", locators)
     # The repository's tool, so that older packaged suites are judged the same way.
     swaps = bool(run.get("date")) and "reads dates" in shell(["pwsh", "-NoProfile", "-NonInteractive", "-File",
         str(LIVE.parents[1]/"skills/k2-builder/scripts/k2env.ps1"), "validate", "--name", run["environment"]], timeout=600).stderr
@@ -595,6 +622,7 @@ def look_line(page):
     plain = [k for k, v in page["parts"].items() if not v]
     return (f"{page['form']}: {len(changed)} of {len(page['parts'])} parts styled"
             + (f", K2 default: {', '.join(plain)}" if plain else "")
+            + (f". Style files not found: {', '.join(page['missing'])}" if page.get("missing") else "")
             + (f". {page['errors']} page script error(s): {page['firstError']}" if page["errors"] else ""))
 
 

@@ -6,6 +6,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -245,9 +246,23 @@ class LiveBuild(unittest.TestCase):
         with patch.object(live, "k2env", return_value=shown("2025-12-01T10:05:00.6523141Z")), self.assertRaises(ValueError):
             live.wrong_code(run, "LAB", dict(processes=["LAB.WFs"]))
 
+    def test_the_code_comes_from_the_start_page(self):
+        run = dict(code="LABX")
+        self.assertIsNone(live.other_code(run, dict(start=dict(form="LABX.Home"))))
+        self.assertEqual(live.other_code(run, dict(start=dict(form="LAB.Home"))), "LAB")
+        self.assertIsNone(live.other_code(run, dict(start=dict(form="Home"))))
+
+    def test_only_an_unfiltered_task_list_is_left_out(self):
+        for worklist, expected in ((dict(rows=20), True), (dict(processFolder="LAB.Jobs WFs"), False), (None, False)):
+            with self.subTest(worklist=worklist), tempfile.TemporaryDirectory() as folder:
+                forms = [dict(name="LAB.Home", tabs=[dict(name="Tasks", worklist=worklist)])]
+                (Path(folder)/"forms.json").write_text(json.dumps(dict(application=dict(forms=forms))), encoding="utf-8")
+                self.assertEqual(live.unfiltered_inbox(dict(inbox=dict(form="LAB.Home")), folder), expected)
+
     def test_look_names_parts_left_at_the_default(self):
         page = dict(form="LAB.Home", parts=dict(page=True, buttons=False), errors=1, firstError="x is undefined")
         self.assertEqual(live.look_line(page), "LAB.Home: 1 of 2 parts styled, K2 default: buttons. 1 page script error(s): x is undefined")
+        self.assertIn("not found: /LAB/menu.css", live.look_line(dict(form="LAB.Home", parts=dict(page=True), errors=0, missing=["/LAB/menu.css"])))
         self.assertIn("Could not", live.look_line(dict(form="LAB.Home", problem="Could not be read.")))
 
     @unittest.skipUnless(shutil.which("node"), "Node.js is not installed")

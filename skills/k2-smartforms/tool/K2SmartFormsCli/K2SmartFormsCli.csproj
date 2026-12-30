@@ -105,6 +105,7 @@
     <Compile Include="RuntimeState.cs" />
     <Compile Include="CommandPanel.cs" />
     <Compile Include="CommandRules.cs" />
+    <Compile Include="DesignWarnings.cs" />
     <Compile Include="SmartBoxRules.cs" />
     <Compile Include="DeferredLists.cs" />
     <Compile Include="PanelChoices.cs" />

@@ -112,6 +112,7 @@ namespace K2SmartFormsCli
             RuntimeState.TestTypedKeys();
             RuntimeState.TestListClickRules();
             RuntimeState.TestUnlinkedForms();
+            RuntimeState.TestDesignWarnings();
             RuntimeState.TestLinkValues();
             RuntimeState.TestPanelFlags();
             RuntimeState.TestTaskLists();

@@ -14,7 +14,7 @@ Do this now, before you open another guide, an example or an asset folder. Those
 
 Then read the plan back as each person. Can whoever decides do so from that page alone? It is not finished while someone has to know an address, remember a number or ask a colleague what to do next. Add only what this work would miss, and write down what you leave out and why.
 
-Now write `data.json` from the plan and validate it. A short request leaves the fields to you. It does not ask for the fewest. Add a field only if a page, a rule or a report uses it. Name fields, statuses, pages and tabs in the words of this business. If the result has the same fields as an example, look at the answers again.
+Now write `data.json` from the plan and validate it. A short request leaves the fields to you. Add a field only if a page, a rule or a report uses it. Name fields, statuses, pages and tabs in the words of this business. If the result has the same fields as an example, look at the answers again.
 
 Keep code, decisions, deployed items and the next step in `PROGRESS.md`. Trust it over memory. Read each specialist guide when its step starts. Work only from this project's files. Another application's folder is not evidence.
 
@@ -76,11 +76,13 @@ Remove in reverse order.
 ./scripts/k2env.ps1 invoke --name ENV --command ABSOLUTE_PATH/Invoke-K2SmartBoxSeed.ps1 Apply data.json seed.json confirm
 ```
 
-K2 lists return columns under their display names. Map them back through the method's `ReturnProperties`, as this script does, before comparing by property name.
+K2 lists return columns under display names. Map them through the method's `ReturnProperties` before comparing.
 
 ## Let approvers reach their tasks
 
-When Forms are restricted by role, each approver role needs the page with the task list and the task Form, plus every View on both. Put the task list on its own page if the start page is only for requesters. `Set-K2RolePolicy.ps1 Plan` warns about an approver who cannot open a task list. Test access with an ordinary K2 account.
+Ask whether people want a task list in the app or K2's general one. Both work. By default use one in the app, filtered with [`processFolder`](../../k2-smartforms/references/tabs-search.md).
+
+When Forms are restricted by role, each approver role needs the page with the task list and the task Form, plus every View on both. Keep it off a start page meant only for requesters. Test access with an ordinary K2 account.
 
 ## Leave data rights open unless the request limits them
 

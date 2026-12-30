@@ -86,7 +86,7 @@ K2 stores file URLs percent-encoded. Manifests always use normal decoded URLs.
 - `configureIis` defaults to false. Use a pre-existing directory. Only select true for an approved mapping. New mappings also require `--allow-iis`. Stop on mismatched paths. Never stop or restart the web server, and do not edit its configuration file by hand: other sites use it. If an address fails, choose a directory that the K2 site already serves.
 - `applicationPath`: IIS application name, normally `K2/`.
 - `virtualPath`: application-relative path beginning with `/`.
-- `physicalPath`: dedicated absolute directory outside K2 installation folders.
+- `physicalPath`: dedicated absolute directory outside K2 installation folders. Give each application its own, named after its full code. The CLI refuses to replace a file that another Style Profile hosted there.
 - `baseUrl`: public URL corresponding to the virtual path. Prefer the K2 Runtime origin and HTTPS.
 - `additionalFiles`: optional CSS/JS hosted, guarded, hashed, verified, and cleaned up with the manifest, but deliberately omitted from the Style Profile’s ordered K2 references. Use it for application CSS loaded asynchronously by a critical boot script.
 

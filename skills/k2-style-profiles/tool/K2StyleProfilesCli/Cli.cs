@@ -45,7 +45,9 @@ namespace K2StyleProfilesCli
                     return 0;
                 case "plan":
                     manager.Doctor();
-                    PrintPlan(manifest, manager.GetState());
+                    var state = manager.GetState();
+                    PrintPlan(manifest, state);
+                    manager.CheckHostedFiles(state.Exists);
                     return 0;
                 case "deploy":
                     RequireConfirmation(options, "deploy");
@@ -144,7 +146,7 @@ namespace K2StyleProfilesCli
             return value == "help" || value == "--help" || value == "-h" || value == "/?";
         }
 
-        private static void PrintVersion() { Console.WriteLine("k2style 0.27.6"); }
+        private static void PrintVersion() { Console.WriteLine("k2style 0.27.7"); }
 
         private static void PrintHelp()
         {
