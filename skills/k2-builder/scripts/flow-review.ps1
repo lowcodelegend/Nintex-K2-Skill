@@ -1,5 +1,7 @@
 # Reads the pages and workflows of one solution together. Each finding has valid exceptions, so it is a warning.
 function Get-FlowWarning($App,[hashtable]$Flows){
+ # Manifests leave out what they do not use. A caller in strict mode must not turn that into an error.
+ Set-StrictMode -Off
  $forms=@($App.forms|Where-Object {$_});$views=@($App.views|Where-Object {$_})
  $object={param($name)$views|Where-Object name -eq $name|Select-Object -First 1 -ExpandProperty smartObject -ErrorAction Ignore}
  foreach($name in @($Flows.Keys|Sort-Object)){

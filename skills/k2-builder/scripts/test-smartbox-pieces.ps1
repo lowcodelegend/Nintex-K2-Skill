@@ -15,7 +15,7 @@ if($LASTEXITCODE -or $flow -match 'WARNING'){throw "The workflow piece must vali
 . "$PSScriptRoot/flow-review.ps1"
 $app=(Get-Content -LiteralPath "$pieces/start-workflow.json" -Raw|ConvertFrom-Json).application
 $route=(Get-Content -LiteralPath "$pieces/guarded-flow.json" -Raw|ConvertFrom-Json).workflow
-$review={@(Get-FlowWarning $app @{'LAB.Route job'=$route})}
+$review={Set-StrictMode -Version 3.0;@(Get-FlowWarning $app @{'LAB.Route job'=$route})}
 if((& $review).Count){throw 'A page that starts its workflow needs no warning.'}
 # The page now also stores rows, and nothing counts them before the task.
 $app.views+=[pscustomobject]@{name='LAB.Lines';smartObject='LAB_Line'}
