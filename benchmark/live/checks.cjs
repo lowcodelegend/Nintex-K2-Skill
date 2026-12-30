@@ -285,10 +285,16 @@ async function look(context,runtime,form,shot){
   return {form,parts,errors:styled.errors.length,firstError:styled.errors[0]||''};
  }catch(e){return {form,problem:'Could not be read. '+String(e.message).split('\n')[0].slice(0,140)}}
 }
+// K2's own task list belongs to no application. Its tasks are opened by their links.
+function ownTasks(ui){
+ if(!ui.inbox||/^[A-Z]{3,4}\./.test(ui.inbox.form||''))return false;
+ delete ui.inbox;return true;
+}
 async function main(){
  const [file]=process.argv.slice(2),run=JSON.parse(fs.readFileSync(file,'utf8'));
  const {connect}=require('../../skills/k2-smartforms/scripts/ProjectBrowser.cjs');
  const ui=JSON.parse(fs.readFileSync(run.locators,'utf8').replace(/^\uFEFF/,''));
+ const general=ownTasks(ui);
  for(const f of [ui.start,ui.book,...(ui.cancel?[ui.cancel]:[]),...(ui.approval?[ui.approval.approve,ui.approval.decline]:[...(ui.inbox?[ui.inbox]:[]),ui.decide])])if(!f?.form?.startsWith(run.code+'.'))throw Error('A locator is outside this run.');
  const state=async()=>{
   const text=execFileSync('pwsh',['-NoProfile','-NonInteractive','-File',path.join(run.skills,'k2-builder/scripts/k2env.ps1'),'invoke','--name',run.environment,
@@ -313,10 +319,11 @@ async function main(){
    try{return await look(p.t.context(),run.runtime,form,path.join(run.out,'look-'+(i+1)+'.png'))}finally{await p.close()}
   }));
   fs.writeFileSync(path.join(run.out,'look.json'),JSON.stringify(pages,null,1));
-  if(!ui.approval&&!ui.inbox)console.log('note     No page shows the manager their tasks. The checks opened each task by its link.');
+  if(general)console.log('note     The manager uses the general K2 task list. The checks opened each task by its link.');
+  else if(!ui.approval&&!ui.inbox)console.log('note     No page shows the manager their tasks. The checks opened each task by its link.');
   if(ui.approval)console.log('note     The manager decides on a page. No K2 task is created.');
   for(const r of Object.values(results))console.log(r.result.padEnd(8),r.name,r.result==='pass'?'':'- '+r.detail);
  }finally{await k2.close()}
 }
-module.exports={scenario,look,dates,NAMES};
+module.exports={scenario,look,dates,ownTasks,NAMES};
 if(require.main===module)main().catch(e=>{console.error((e.message||'failed').split('\n')[0]);process.exit(1)});

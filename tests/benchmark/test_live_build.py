@@ -275,6 +275,11 @@ class LiveBuild(unittest.TestCase):
         found = subprocess.run(["node", "-e", script, str(live.LIVE/"checks.cjs"), json.dumps(list(cases))], capture_output=True, text=True, timeout=60)
         self.assertEqual(json.loads(found.stdout), [[v, not v] for v in cases.values()], found.stderr)
 
+    def test_the_general_task_list_is_accepted(self):
+        script = "const {ownTasks}=require(process.argv[1]);console.log(JSON.stringify(['Worklist','XABC.Tasks',null].map(form=>{const ui=form?{inbox:{form}}:{};return [ownTasks(ui),!!ui.inbox]})))"
+        found = subprocess.run(["node", "-e", script, str(live.LIVE/"checks.cjs")], capture_output=True, text=True, timeout=60)
+        self.assertEqual(json.loads(found.stdout), [[True, False], [False, True], [False, False]], found.stderr)
+
     def test_a_server_fault_is_shown_but_not_counted(self):
         self.assertEqual(live.score({"a": {"result": "pass"}, "b": {"result": "server"}, "c": {"result": "not run"}}), (1, 2))
 
