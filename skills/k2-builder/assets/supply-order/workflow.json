@@ -1,0 +1,12 @@
+{"name": "LAB.Approve order", "steps": [
+  {"id": "read", "call": "LAB_Order.Load", "inputs": {"OrderId": "LaunchRef"}, "outputs": {"Status": "Current"}, "next": "isNew"},
+  {"id": "isNew", "label": "Only a new order can start", "when": "Current", "equals": "New", "yes": "count", "no": "end"},
+  {"id": "count", "call": "LAB_ItemCount.List", "inputs": {"OrderKey": "LaunchRef"}, "outputs": {"HasItems": "HasItems"}, "next": "hasItems"},
+  {"id": "hasItems", "when": "HasItems", "equals": "Yes", "yes": "waiting", "no": "empty"},
+  {"id": "empty", "call": "LAB_Order.Save", "inputs": {"OrderId": "LaunchRef", "Status": "#Returned", "Note": "#Add at least one item."}, "next": "end", "lane": 1},
+  {"id": "waiting", "call": "LAB_Order.Save", "inputs": {"OrderId": "LaunchRef", "Status": "#Waiting for approval"}, "next": "decide"},
+  {"id": "decide", "task": {"name": "LAB.Decide order", "form": "LAB.Decide", "assignees": ["$role:LAB.Approvers"], "instructions": "Check the items, then decide."},
+   "routes": {"Approve": "approved", "Decline": "declined"}},
+  {"id": "approved", "call": "LAB_Order.Save", "inputs": {"OrderId": "LaunchRef", "Status": "#Approved"}, "next": "end"},
+  {"id": "declined", "call": "LAB_Order.Save", "inputs": {"OrderId": "LaunchRef", "Status": "#Declined"}, "next": "end", "lane": 1}
+]}

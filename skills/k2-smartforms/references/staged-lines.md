@@ -1,6 +1,6 @@
 # Staged lines in commandFlow
 
-Make the list an editable `capture-list` with the toolbar, methods `Create`, `Save` and `Delete`, and `defaultListMethod:"GetList"`. Hide its parent key. Put required fields and file limits in the list's `validations`. Set `allowEmptySelection:true` on a required dropdown, or a new row starts on the first value. Then use two list steps, each with the parent key as its only input:
+Make the list a `capture-list` without its parent key in `properties`. `k2app.ps1` adds the toolbar and methods. In a full manifest give it methods `Create`, `Save` and `Delete` and `defaultListMethod:"GetList"`. Put required fields and file limits in the list's `validations`. Set `allowEmptySelection:true` on a required dropdown, or a new row starts on the first value. Then use two list steps, each with the parent key as its only input:
 
 - `LoadLines` reads the saved rows. Use `#0` on Init and New for an empty list, and the loaded key after opening a record.
 - `SaveLines` writes added, changed and removed rows. Place it after the parent Create or Save. Follow it with `LoadLines` so new rows gain their keys.

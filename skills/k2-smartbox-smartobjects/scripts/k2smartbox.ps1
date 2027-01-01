@@ -27,3 +27,4 @@ $global:LASTEXITCODE = $code
 if ($code -ne 0) {
     Write-Error "k2smartbox failed with exit code $code." -ErrorAction Continue
 }
+exit $code

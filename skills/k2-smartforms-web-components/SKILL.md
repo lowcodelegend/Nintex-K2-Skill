@@ -1,6 +1,6 @@
 ---
 name: k2-smartforms-web-components
-description: Build, validate, package, register and troubleshoot modern K2 5.9+ SmartForms Web Component controls including Gantt schedules. Check Designer isolation and Runtime behavior.
+description: "Use when building, packaging or registering a modern K2 5.9+ Web Component control, such as a Gantt schedule. Not for ordinary Forms (k2-smartforms)."
 ---
 
 # Modern K2 controls

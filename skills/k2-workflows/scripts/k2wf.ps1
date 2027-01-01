@@ -38,3 +38,4 @@ if($null -ne $accessFailure){
 $code = $LASTEXITCODE
 $global:LASTEXITCODE = $code
 if ($code -ne 0) { Write-Error "k2wf failed with exit code $code." -ErrorAction Continue }
+exit $code

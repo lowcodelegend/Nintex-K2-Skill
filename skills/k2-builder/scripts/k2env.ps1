@@ -367,8 +367,8 @@ if ($command -eq 'invoke') {
             }
         }
     }
-    $global:LASTEXITCODE = $LASTEXITCODE
-    return
+    # Also gives the right exit code to a caller that started this file in a new process.
+    exit $LASTEXITCODE
 }
 
 if ($command -eq 'set-deployment-credential') {
@@ -461,3 +461,4 @@ if ($code -eq 0 -and $command -in @('discover', 'refresh', 'validate')) {
 }
 $global:LASTEXITCODE = $code
 if ($code -ne 0) { Write-Error "k2env failed with exit code $code." -ErrorAction Continue }
+exit $code

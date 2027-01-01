@@ -1,6 +1,6 @@
 ---
 name: k2-jssp-service-brokers
-description: Create JavaScript Service Provider brokers for K2 HTTP integrations, asynchronous requests and JSON transformation into flat SmartObjects.
+description: "Use when connecting K2 to an HTTP API with a JavaScript Service Provider broker that turns JSON into SmartObjects. Not for .NET libraries (k2-dotnet-service-brokers)."
 ---
 
 # JavaScript Service Provider

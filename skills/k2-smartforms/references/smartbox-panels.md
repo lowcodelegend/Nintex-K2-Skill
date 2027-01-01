@@ -1,56 +1,34 @@
-# Native SmartBox panels and cross-View rules
+# SmartBox panels and rules
 
-Every SmartBox step targets a hosted responsive capture View with `methods:[]` and `commandPanel.method:"Load"`. A second object needs its own Load panel with a useful input. Check role grants for Load and the actual operation. Set commandFlow.view to the primary panel. Omit commandFlow on plain lists. A worklist tab alone cannot fill the required views array.
+Details beyond the [file guide](../../k2-builder/references/custom-smartbox.md), which has the basics. `k2app.ps1` turns short files into full manifests and keeps them in `.k2app/forms.json`. Read that file when you need to see a complete one. Look up fields with `k2schema.ps1 k2forms PanelControl` (or `SmartBoxStep`, `CommandRule`).
 
-```json
-{
-  "schemaVersion":1,"name":"LAB.Jobs","dataAccessManifest":"k2-data-access.json",
-  "application":{"rootCategoryPath":"K2 Skills\\LAB.Jobs","solutionCode":"LAB","theme":"Lithium",
-    "debugTables":true,"initialization":"server","replaceExisting":false,"checkIn":true,
-    "views":[
-      {"name":"LAB.Edit job","type":"capture","smartObject":"LAB_Job","properties":["JobId","Title"],
-       "methods":[],"options":[],"responsive":true,"semanticButtons":true,
-       "hiddenVariables":[{"name":"dlbKey","dataType":"Text"}],
-       "commandPanel":{"method":"Load","rows":[
-         {"cells":[{"name":"txtTitle","kind":"TextBox","label":"Job title","maxLength":120}]},
-         {"cells":[{"name":"btnCreate","kind":"Button","style":"mainaction","label":"Create job"}]}
-       ]}},
-      {"name":"LAB.Jobs list","type":"list","smartObject":"LAB_Job","properties":["JobId","Title"],
-       "methods":[],"options":["toolbar"],"defaultListMethod":"GetList",
-       "listSettings":{"toolbarLabel":"Jobs","filtering":false,"paging":true,"pageSize":10,"multiSelect":false}}
-    ],
-    "forms":[{"name":"LAB.Home","options":["no-tabs"],"views":["LAB.Edit job","LAB.Jobs list"],"behaviors":[],
-      "preFill":{"enabled":false,"disabledReason":"Start empty."},
-      "viewTitles":{"LAB.Edit job":"New job"},"untitledViews":{"LAB.Jobs list":"Toolbar shows the title."},
-      "viewSettings":{"LAB.Edit job":{"collapsible":false},"LAB.Jobs list":{"collapsible":false}},
-      "commandFlow":{"smartBox":true,"view":"LAB.Edit job","outputs":{},"rules":[
-        {"source":"Init","refresh":{"LAB.Jobs list":""}},
-        {"source":"btnCreate","required":["txtTitle"],"guidance":"Enter a job title.",
-         "steps":[{"view":"LAB.Edit job","method":"Create","inputs":{"Title":"txtTitle"},"outputs":{"JobId":"dlbKey"}}],
-         "refresh":{"LAB.Jobs list":""}}
-      ]}}
-    ]},
-  "verification":{"runtimeBaseUrl":"https://k2.test/Runtime"}
-}
-```
+## Panels
 
-## Views
+- Dates are typed in a TextBox as `2027-03-14`. Panels have no date picker. If day and month swap, run `k2env.ps1 validate`.
+- A `lookup` names an entry under `lookups`: `{"name":"Teams","smartObject":"LAB_Team","method":"GetList","valueProperty":"TeamId","displayProperty":"Title"}`. Use `"method":"List"` for a query. The control holds the key and starts empty. For records that need more than one text, let people click a list row instead.
+- An upload needs `allowedTypes` (`"txt,pdf,png"`) and `maxFileKiB`. For a download use `readOnly:true` without them.
+- Limits: 1–3 cells per row, 2–40 `choices`, 50 characters for `hint`. Control names are unique on a page. A button in the last cell sits on the right.
+- Button styles: `mainaction`, `normal`, `quietaction`, `destructiveaction`.
+- Each step writes or reads through a panel bound to that object. A second object needs its own small panel on the page, even when it only reads.
+- A control is hidden or disabled through a Boolean hidden variable. Set it in `Init` and after each action, and test both states.
 
-- Use 1–3 cells per row. A last-cell button aligns right. Each control needs a kind, label and Form-unique name. Inputs, DataLabel (dynamic) and files generate captions. Use Label for headings and guidance. TextBox and TextArea support maxLength. Limit hint to 50 characters, accessibleName to 255.
-- Button styles are `mainaction`, `normal`, `quietaction` and `destructiveaction`. DropDown needs 2–40 fixed `choices`, or `lookup` for stored records: `{"name":"ddlTeam","kind":"DropDown","label":"Team","lookup":"Teams"}` with `"lookups":[{"name":"Teams","smartObject":"LAB_Team","method":"GetList","valueProperty":"TeamId","displayProperty":"Title"}]` under application. It holds the key and starts empty. To offer only some records use a Query (`method:"List"`). For long or detailed sets use a list View as rule source with `@Column`. FilePostBack upload needs allowedTypes (e.g. `"txt,pdf,png"`) and maxFileKiB (e.g. 512). For download use `readOnly:true` without those limits.
-- List each bound property in its panel’s properties. Include list keys. Hide a key with `selectionOnly:["JobId"]`. For a native Query use `defaultListMethod:"List"`. Set `formDrivenList:true` for filtered children. For a Query parameter, set `formListParameter:"ParentKey"` and use its exact name in refresh.
-- For a new parent, [stage its lines](staged-lines.md).
-- Map every child in Init.refresh. For strictly positive parent IDs use `{"source":"Init","refresh":{"LAB.Lines":"ParentKey=#0"}}`. On selection or Create bind the actual key and refresh with `"ParentKey=dlbKey"`. Repeat the no-match on clear. Test A, B and no parent. Authorize at the service.
-- A project header is a capture View with a string `projectTitle`, one readable property, empty methods and options. Give reused Views appropriate method rights. Title each View or give a reason in untitledViews. For tabs omit no-tabs, put each View in exactly one tab and list them in that order in views. Use `{"name":"Open","views":["LAB.Jobs list"]}`. A worklist tab uses views:[] and `"worklist":{"processFolder":"LAB.Jobs WFs","rows":20,"refreshIntervalSeconds":300,"openTaskInNewWindow":true,"showToolbar":true,"enableSearch":true,"actions":["viewWorkflow","release"]}`.
+## Rules
 
-## Rules and workflow
+- One `Init` and one rule per button. A rule on a `lookup` DropDown runs when a record is chosen or loaded. One on fixed `choices` needs `current`, a Text hidden variable that holds the value in force.
+- Save and Create set only what `inputs` names. Save needs the key. Create must not set a generated key. Store the first status in Create: `"Status":"#Draft"`.
+- Order inside a rule: steps, workflow action, `transfers`, `refresh`, `navigate`. A step's own `transfers` run right after that step. What comes after a failed step does not run.
+- Clear a control with `"#"`. Refresh a list with `""`, or with its filter: `"JobId=dlbKey"`.
+- A page opened with `query` reads the key with `?JobId`. Opened without it, K2 shows an error.
+- `showTab` opens a tab on the same page.
 
-- Check `k2schema.ps1 k2forms PanelControl` or `SmartBoxStep`. Command panels use TextBox for ISO dates. DatePicker is unavailable. Verify persistence. If day and month swap, run `k2env.ps1 validate`.
-- Share keys via `hiddenVariables` on a hosted panel View. Form variables and `hiddenProperties` cannot bind steps. SQL Execute also uses `RecordKey` for reload. Panels replace property controls. Omit `defaultValues`. Persist initial state in Create step inputs, e.g. `"Phase":"#Draft"`. Enforce protected transitions on the server.
-- Use one Init and one rule per panel button. An action-only panel may use `{"source":"Init"}` without a read. Task Forms still load the task. Source can also be a list View name or a DropDown. A `lookup` rule runs when a record is chosen or loaded. One with fixed choices needs `current`, a Text hidden variable holding the value in force that no other output fills. It runs only when both differ. Use steps with view, method, inputs, outputs. Inputs map property to control name, `#literal` or, in list-source rules, `@` plus the exact column name, e.g. `@JobId`. A record page opened with `query` reads its key in Init with `?JobId`. Without the key K2 shows an error. Outputs map property to control or hidden variable. Panel step methods are Load, Create, Save and Delete. Use `refresh` for a list or Query. Omit system-bound inputs. Writes need a button and guidance. List every mandatory control in `required`, including any compulsory upload. Load the selection into the editor. Bind keys to Save and Delete. Do not set generated keys on Create.
-- Map every required property on Create and Save, even unchanged fields. Load values users cannot edit. Save requires the key. Steps run in order, then workflow action, transfers and refresh. Transfers map target to source, including `@Column`. Clear with `"#"`. Drive visibleWhen or enabledWhen via boolean hidden variables and `"#true"` or `"#false"`. Test both states. Refresh maps list name to `""`, `"JobId=dlbKey"` or a Query parameter. Use `showTab` within a Form or a navigation-only button with `navigate` and a full Form name. After an action it runs only on success.
-- For workflow Start supply `process:"LAB.Jobs WFs\\LAB.Route job"` and `outputs:{"LaunchTicket":"dlbKey","FolioText":"txtTitle"}` on the commandFlow. Set `start:true` only on the rule that starts it. LaunchTicket is the saved record's key. Return it from Create in that rule, or load and require it for an existing record: `{"source":"btnWithdraw","start":true,"required":["dlbKey"],"guidance":"Choose a record."}`. The process is folder and name, without category. K2 sends its value as LaunchRef.
-- For each task Form use commandFlow with `task:true`, process and `activity` matching the exact workflow task name. Include a Text hidden variable `dlbWorkflowWork`. The Form loads LaunchRef into it before Init rules. Use Load with that field to obtain the authoritative version. A task action button rule sets `confirm:true` and `decision` to one action name (Approve, Query, Decline, Respond or Withdraw). Save any required context before the action. The task link carries SN and WorkId.
-- Prefer native [charts](visual-controls.md) for a grouped Query and [filter lists](visual-controls.md#filter-a-list-from-a-chart) from them. Set the capture View defaultListMethod to List. Match ChartClick to a ListClick summary for dynamic categories. See [keyboard routes](dashboard-design.md). Check [navigation](tabs-search.md), [layout and parent keys](form-layout.md).
+## Workflow on a page
 
-Before deploying run `k2forms.ps1 validate --manifest forms.json`.
+- **Start.** `outputs` on the page, `"start":true` on the rule. For a stored record: `{"source":"btnWithdraw","start":true,"required":["dlbKey"],"guidance":"Choose a record."}`. With more than one workflow, name it beside the page's `rules`: `"process":"LAB.Withdraw order"`. One page starts one workflow.
+- **Task page.** `dlbWorkflowWork` holds the record key before `Init` runs, so load the record with it. A decision button has `"confirm":true` and `"decision":"Approve"`, or Query, Decline, Respond, Withdraw. Save a note before the decision in the same rule. Name `dlbWorkflowWork` in `required`.
+- **Task list.** A tab with `"worklist":{}`, or `"tasks":true` for the page. It shows the tasks of this app. Filter by folder only when the person should see other apps too.
+
+## Full manifests
+
+Without `k2app.ps1`, every View also needs `methods`, `options` and `responsive`, every Form `viewTitles`, `viewSettings`, `preFill` and a header View, and `commandFlow` needs `smartBox:true` and `view`. Copy the structure from a generated `.k2app/forms.json`. Run `k2forms.ps1 validate --manifest forms.json` before deploying.
+
+More: [charts](visual-controls.md), [filter a list from a chart](visual-controls.md#filter-a-list-from-a-chart), [tabs](tabs-search.md), [layout](form-layout.md).

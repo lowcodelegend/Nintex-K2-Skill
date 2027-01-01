@@ -1,93 +1,59 @@
-# Build a custom SmartBox application
+# Files of a SmartBox application
 
-Use this route for a new application with native storage, a workflow and custom Forms.
+`k2app.ps1` reads these files and adds the connection, names, folders, rights and other K2 settings. Anything you set yourself wins. The full manifests it makes are in `.k2app`. Edit your own files, not those.
 
-## Think the work through first
-
-Do this now, before you open another guide, an example or an asset folder. Those explain K2, not this business. The request is short and leaves out what anyone doing the work would expect. Answer in `PROGRESS.md`, in this order:
-
-1. **People.** Who does the work, who decides, who runs the app and who only looks something up? What brings each of them here?
-2. **Their work.** Walk through it as each person, once when all goes well and once when plans change. What do they see first? What do they choose, and from what? How do they notice that something waits for them? How do they learn the outcome and find it again later?
-3. **What keeps it running.** The app relies on lists, limits and settings that the main work does not create. Who adds, changes and retires them, without touching what past records show?
-4. **Pages.** Derive them from 1 to 3, not from the objects, workflows or pieces. Keep together what one person does in one sitting. For each job write the clicks from that person's first page to the result and back, naming the tab, button or row. Keep upkeep apart from daily work and limit it to the people responsible. Show the same menu throughout, or a clear way back. A page may have no link on purpose, such as one opened from a task or a message. Say which and why. See [where a feature belongs](application-pages.md).
-5. **Data.** What must be recorded about each thing, and what would someone ask about it months later? What has many of something else? Store them as their own records. Let the app total them. Who did what, when and why? Which rules need a stored limit, count or date?
-
-Then read the plan back as each person. Can whoever decides do so from that page alone? It is not finished while someone has to know an address, remember a number or ask a colleague what to do next. Add only what this work would miss, and write down what you leave out and why.
-
-Now write `data.json` from the plan and validate it. A short request leaves the fields to you. Add a field only if a page, a rule or a report uses it. Name fields, statuses, pages and tabs in the words of this business. If the result has the same fields as an example, look at the answers again.
-
-Keep code, decisions, deployed items and the next step in `PROGRESS.md`. Trust it over memory. Read each specialist guide when its step starts. Work only from this project's files. Another application's folder is not evidence.
-
-## Use the pieces for K2 mechanics
-
-Each file in `assets/pieces` is a small manifest that validates by itself. It shows how K2 does one thing, with as few fields as possible. Take the rule structure, not the design or wording.
-
-| Need | Piece |
+| File | Holds |
 |---|---|
-| Save and reopen a draft | `save-draft.json` |
-| Enter several child rows with a file, saved with their parent | `lines-with-file.json` |
-| Create a record and start its workflow | `start-workflow.json` |
-| Approve or decline a task | `decide-task.json` |
-| Load, guard against a repeat start, assign, record the outcome | `guarded-flow.json` |
-| Data, queries that filter, count or compare with a stored limit, method access, Start right | `data.json`, `queries.json`, `k2-data-access.json`, `rights.json` |
-| Role for task assignees | `role.json` |
-| Marker beside `data.json` that the query script requires | `trial.json` |
+| `app.json` | `code` (3–4 capitals), `name`, `menu` (label to page), `roles` (role to K2 accounts), `start` (who may start, default `Everyone`) |
+| `data.json` | `smartObjects` with `properties` |
+| `queries.json` | `queries`: filters, counts and comparisons |
+| `seed.json` | `rows`: demo records |
+| `forms.json` | `lookups`, `views`, `forms` |
+| `workflow.json` | `name`, `steps`. More workflows: `workflow-2.json` |
+| `style/` | `palette.json`, `design.css` |
 
-Set the `k2` block in every manifest from `k2env.ps1 show --name ENV --output json` (host, port, integrated, securityLabel, userName, passwordEnvironmentVariable). Keep these rules:
+Start every name with the code: `LAB_Order` for data, `LAB.Home` for pages and roles. Give pages and views different names. For a field not explained here run `k2schema.ps1 k2forms CommandRule` (or `PanelControl`, `ViewDefinition`, `k2wf BoxStep`, `k2smartbox`).
 
-- The workflow loads the record and continues only from its starting status. A repeat or late start ends without a task.
-- Check on the server what the rules depend on, such as child rows, limits or remaining places. Hand an incomplete record back with a note.
-- Keep a limit as a row, compared in a Query. Decide what an exact match does. A later check of the same limit must not count the record itself. Test a request that uses exactly what is left.
-- Let people submit without saving first. A submitted record opens read-only.
-- Whoever decides sees the record, every child row and attached files.
-- Only the workflow writes status after the first save. It does so a moment after Submit, so do not refresh a list of drafts then.
-- Let people choose what the app already stores. Never ask for an ID or for details the record can supply. For a few fixed values use a DropDown. For a short set of stored records use a DropDown with `lookup`, otherwise a searchable list on the same page that fills the fields from the chosen row. Take the person from `$user` and count child rows.
-- Task assignees are `$originator` or `$role:CODE.Role`. Use a role of the application, not a person.
+## Data and queries
 
-## Deploy in this order
+- Types: AutoNumber, AutoGuid, Text, Memo, Number, Decimal, YesNo, Date, DateTime, File, Image. One `key` per object. Link a child with a Number field that has the same name as the parent's key.
+- Mark a field `required` only if every Save can supply it. Check what a person must enter on the page instead.
+- A query reads one object. `where` and `columns` take `[Field]`, `@Parameter`, comparisons, AND, OR, CASE WHEN, COUNT, SUM, MIN, MAX, COALESCE, ROUND, TRIM, CAST AS DATE, DATEADD and GETDATE. Use `groupBy` for totals per value.
+- Parameters are Number, Decimal or Text and need other names than the columns. Two number inputs need a number in front: `0+@Spent+@Extra<=[Budget]`.
+- Wrap a column that calculates: `ROUND([Budget]-[Spent],0)`, or for texts `TRIM([Town]+' - '+[Street])`. A text and a date cannot be joined.
+- For a workflow, return one row with words to test: `CASE WHEN COUNT(*)>0 THEN 'Yes' ELSE 'No' END`. To find the next record, use `COALESCE(MIN([OrderId]),0)`; `0` means none.
+- In `seed.json`, `match` names the fields that identify a row, so a repeat adds nothing. `as` names its key and `$name` reuses it. Seed some records in each state, not only finished ones.
 
-`k2build` does not deploy project queries, seed rows or Start rights. Run the specialist scripts through `k2env.ps1 invoke`, and verify each step before the next:
+## Pages
 
-1. Reserve the code, then deploy the data with `k2smartbox.ps1`.
-2. [Queries](../../k2-smartbox-smartobjects/references/project-queries.md) with `Invoke-K2SmartBoxQueries.ps1`.
-3. Demo rows with `Invoke-K2SmartBoxSeed.ps1`.
-4. The [Style Profile](../../k2-style-profiles/SKILL.md) and its hosted files, so Forms are created with it once. A custom profile styles every page, not only a header or sidebar.
-5. Forms with `k2forms.ps1`. First read the pages in your plan again, and build those. When K2 forces a change, change the plan too.
-   Create every role a task uses with `k2access.ps1 ensure-role` before the workflow.
-6. The workflow with `k2wf.ps1 deploy --activate`. Then `verify`, which warns when nobody can start it.
-7. The Start right with `k2access.ps1 deploy RIGHTS confirm`. Use `Everyone` for an open demo.
-8. Start one workflow and read its record as the approver will see it, with `Test-K2ApprovalRecord.ps1 forms.json "CODE.Task form" KEY`. It only reads, and marks blanks, bare IDs, raw dates and related rows missing from the page. Deployment does not show these. Store or load names, not only keys. Give each task a title that identifies its record (`FolioText`).
-9. A [browser check](../../k2-smartforms/references/project-browser.md) of each planned route, starting on the person's first page and using only its clicks. Add a decline and an empty request. Then find every sentence of the request on a page and build what is missing. A default never removes something it asks for.
+A view is a panel (`rows` of 1–3 `cells`), a list (the default) or `"type":"capture-list"`, rows to fill in. `title` heads it. A page lists its `views` and `rules`; `"tasks":true` adds the task list. The menu appears on every page by itself.
 
-Remove in reverse order.
+- **Cells:** TextBox, TextArea, DropDown (`choices` or `lookup`), DataLabel for a value, Label for fixed text, FilePostBack, Button. Buttons save only through a rule.
+- **Rules** run on `Init`, a button, a row click (`source` is the list's name) or a choice in a DropDown. In order: `steps`, workflow start or decision, `transfers`, `refresh`, `navigate`.
+- **Steps** load or write one object through a panel bound to that object. Values are a control name, `#literal`, `@Column` of the clicked row, `$user`, or `?Name` from the page address. To fetch the name behind a chosen key, Load it in the DropDown's rule and store it in a hidden variable.
+- Keep keys and flags in `hiddenVariables`. `visibleWhen` names a flag that a rule sets to `#true` or `#false`.
+- A button that writes needs `required` controls and `guidance`. Keep separate buttons for adding and changing.
+- **Child rows:** `SaveLines` after the parent's Create, `LoadLines` with `#0` to start empty.
+- **Filtered list:** a query with a parameter and `refresh: {"LAB.Items shown": "OrderKey=@OrderId"}`. Use the same list on the task page with `dlbWorkflowWork`, the key of the task's record. In `Init` pass `#0` when nothing is chosen yet.
+- **Start:** a button rule with `"start":true` and page `outputs`: `LaunchTicket` is the control with the key, `FolioText` the title people see in the task list. A page for an existing record loads it first and starts the same way.
+- To open a record on its own page use `"navigate":"LAB.Order","query":{"OrderId":"@OrderId"}` and read `?OrderId` there in `Init`. That page then needs the key, so keep it out of the menu.
 
-## Seed rows
+More: [panels](../../k2-smartforms/references/smartbox-panels.md), [drafts and child rows](../../k2-smartforms/references/staged-lines.md), [where a feature belongs](application-pages.md). `assets/pieces` has a saved draft and rows with a file.
 
-```json
-{"code":"LAB","rows":[
-  {"object":"LAB_Job","match":["Title"],"as":"desk","values":{"Title":"Desk","Status":"Approved"}},
-  {"object":"LAB_Line","match":["JobId","Item"],"values":{"JobId":"$desk","Item":"Frame","Amount":"640.00"}}]}
-```
+## Workflow
 
-`match` names the fields that identify a row. An existing match is kept, so the script can run again. `as` stores the row's key and `$desk` reuses it. Omit keys that K2 supplies.
+- Steps run from the first one. A `call` is `Object.Load`, `.Save`, `.Create` or `Query.List`. `LaunchRef` is the record's key. `outputs` fill variables that later steps use. `when` compares a variable with one text.
+- Load first and continue only from the expected status, so a repeat ends quietly. Send an incomplete record back with a note.
+- Save only the fields that change. After the page's first save, only the workflow sets the status.
+- A task names its `form`. Every action needs a route and a button with the same `decision`.
+- For a change of plan after a decision, let the page store the wish and start again. Branch on it at the top, or use a second workflow. Undo what the first decision used up, such as budget or stock.
 
-```powershell
-./scripts/Invoke-K2SmartBoxSeed.ps1 Plan data.json
-./scripts/k2env.ps1 invoke --name ENV --command ABSOLUTE_PATH/Invoke-K2SmartBoxSeed.ps1 Apply data.json seed.json confirm
-```
+More: [all step types, deadlines and loops](../../k2-workflows/references/smartbox-flow.md).
 
-K2 lists return columns under display names. Map them through the method's `ReturnProperties` before comparing.
+## Style
 
-## Let approvers reach their tasks
+Add `style/palette.json` and `style/design.css` from `k2-style-profiles/assets/shell`, and decide both for this app. Set `"shell":{"nav":"side"}` in `app.json` for a sidebar. See [layout choices](../../k2-style-profiles/references/shell.md).
 
-Ask whether people want a task list in the app or K2's general one. Both work. By default use one in the app, filtered with [`processFolder`](../../k2-smartforms/references/tabs-search.md).
+## Remove
 
-When Forms are restricted by role, each approver role needs the page with the task list and the task Form, plus every View on both. Keep it off a start page meant only for requesters. Test access with an ordinary K2 account.
-
-## Leave data rights open unless the request limits them
-
-K2 runs workflow steps as its own account, which is usually not the deployment account. `k2env.ps1 detect-auth` shows it as `Workflow account`. New SmartBox objects need no grants. Any grant closes an object to everyone who is not listed. Before the first grant, list this account for every object and query source the workflow uses. Then start one workflow and read the stored result before you continue. That start is the proof.
-
-## One account in a demo
-
-[Method grants](smartbox-methods.md) need three different accounts, none of them the deployment account. With one account, skip method and screen grants and assign tasks to `$originator`. Say in the handoff that roles are shown but not enforced.
+`k2app.ps1 remove CODE` takes away everything this folder deployed, including stored records. Ask first unless the request covers it.

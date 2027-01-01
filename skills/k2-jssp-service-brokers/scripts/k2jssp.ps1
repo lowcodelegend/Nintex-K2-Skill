@@ -14,7 +14,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$toolVersion = '0.1.0'
+$toolVersion = '0.1.1'
 $managementSmartObject = 'com_K2_System_SmartObjects_SmartObject_JavaScriptServiceProvider'
 
 if ($Command -eq 'version') { "k2jssp $toolVersion"; return }

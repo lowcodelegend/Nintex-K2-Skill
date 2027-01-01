@@ -1,6 +1,6 @@
 # Native single-source project Queries
 
-Write `queries.json` beside `data.json`. Use the builder's `Resolve-K2ProjectQueries.ps1 -Manifest data.json` for a local read-only check. For a scoped synthetic project use `Invoke-K2SmartBoxQueries.ps1 Plan data.json` after its SmartBox objects exist. This checks metadata and executes a typed zero-key probe. Discover the target's capabilities. Do not query K2 system tables.
+`k2app.ps1` in `k2-builder` checks and deploys these files. To run them directly, write `queries.json` beside `data.json`. Use the builder's `Resolve-K2ProjectQueries.ps1 -Manifest data.json` for a local read-only check. For a scoped synthetic project use `Invoke-K2SmartBoxQueries.ps1 Plan data.json` after its SmartBox objects exist. This checks metadata and executes a typed zero-key probe. Discover the target's capabilities. Do not query K2 system tables.
 
 ```json
 {"code":"LAB","queries":[
@@ -21,7 +21,7 @@ Include every query in the access contract's `reports`, e.g. `{"name":"LAB_Cost"
 
 Use distinct input parameter and output column names, ignoring case. For example, expose Category and filter with @CategoryIn. Update any calling bindings when renaming an input.
 
-K2 refuses a column whose outermost part is arithmetic, a minus sign or brackets. Wrap it, e.g. `ROUND([Capacity]-[Taken],0)`. Arithmetic inside a function, a CASE or `where` works. The local check reports this. Number inputs arrive as text, so start a sum of inputs with a number or column, e.g. `0+@Taken+@Seats<=[Capacity]`. Compare a Date with a Text parameter such as `2027-02-26`.
+K2 refuses a column whose outermost part is arithmetic, a minus sign or brackets. Wrap it: `ROUND([Budget]-[Spent],0)` for a number, `TRIM([Town]+' - '+[Street])` to join texts. K2 cannot join a text with a date or number, so store such a label. Arithmetic inside a function, a CASE or `where` works. The local check reports this. Number inputs arrive as text, so start a sum of inputs with a number or column, e.g. `0+@Taken+@Seats<=[Capacity]`. Compare a Date with a Text parameter such as `2027-02-26`.
 
 To change a deployed query, edit `queries.json` and run `Invoke-K2SmartBoxQueries.ps1 Update data.json confirm`. Plan lists what changed. The query keeps its ID. If you rename a column or parameter, redeploy the Views and workflows that use it. Queries are placed in `<root>\Queries`. Update moves older ones there. Cleanup also works after an edit.
  Run native Plan to verify both metadata and execution for every expression.

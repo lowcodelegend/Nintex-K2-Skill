@@ -1,0 +1,6 @@
+{"rows": [
+  {"object": "LAB_Supplier", "match": ["SupplierName"], "as": "north", "values": {"SupplierName": "Northside Paper", "Status": "Active"}},
+  {"object": "LAB_Supplier", "match": ["SupplierName"], "values": {"SupplierName": "Old Mill Tools", "Status": "Retired"}},
+  {"object": "LAB_Order", "match": ["Reason"], "as": "first", "values": {"SupplierId": "$north", "SupplierName": "Northside Paper", "Reason": "Stock for the front desk", "Status": "Approved"}},
+  {"object": "LAB_OrderItem", "match": ["OrderId", "Item"], "values": {"OrderId": "$first", "Item": "A4 paper, box", "Quantity": "4"}}
+]}

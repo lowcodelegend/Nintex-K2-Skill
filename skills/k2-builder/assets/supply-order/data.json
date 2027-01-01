@@ -1,0 +1,19 @@
+{"smartObjects": [
+  {"systemName": "LAB_Supplier", "properties": [
+    {"name": "SupplierId", "type": "AutoNumber", "key": true},
+    {"name": "SupplierName", "type": "Text", "maxLength": 100},
+    {"name": "Status", "type": "Text", "maxLength": 20}]},
+  {"systemName": "LAB_Order", "properties": [
+    {"name": "OrderId", "type": "AutoNumber", "key": true},
+    {"name": "SupplierId", "type": "Number"},
+    {"name": "SupplierName", "type": "Text", "maxLength": 100},
+    {"name": "Reason", "type": "Text", "maxLength": 200},
+    {"name": "OrderedBy", "type": "Text", "maxLength": 100},
+    {"name": "Status", "type": "Text", "maxLength": 20},
+    {"name": "Note", "type": "Text", "maxLength": 200}]},
+  {"systemName": "LAB_OrderItem", "properties": [
+    {"name": "ItemId", "type": "AutoNumber", "key": true},
+    {"name": "OrderId", "type": "Number"},
+    {"name": "Item", "type": "Text", "maxLength": 100},
+    {"name": "Quantity", "type": "Number"}]}
+]}

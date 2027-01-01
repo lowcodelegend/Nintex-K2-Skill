@@ -18,7 +18,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 if ($Command -eq 'version') {
-    Write-Output 'k2build 0.59.10'
+    Write-Output 'k2build 0.60.0'
     return
 }
 

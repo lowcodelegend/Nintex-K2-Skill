@@ -1,29 +1,24 @@
 ---
 name: k2-style-profiles
-description: Create, deploy and troubleshoot K2 Five Style Profiles, hosted or KSPX-packaged CSS and JavaScript, colour adapters and native navigation enhancements.
+description: "Use when changing how K2 Five Forms look: Style Profiles, colours, header or sidebar, hosted or packaged CSS and JavaScript. Not for a whole new app (k2-builder)."
 ---
 
 # K2 Style Profiles
 
-[Look up k2style fields](../k2-builder/references/manifest-lookup.md)
+**New application?** Copy `palette.json` and `design.css` from `assets/shell` into the app's `style` folder and decide both. `k2app.ps1` in `k2-builder` builds and deploys the profile. [The shell](references/shell.md) gives structure and menu, and leaves the look to you.
 
-Use [layout examples](../k2-builder/references/gallery.md) to enhance the [native workspace](../k2-builder/references/record-experience.md). Check [native languages](../k2-smartforms/references/localization.md), RTL, focus and script fallback.
-For new applications follow [build waves](../k2-builder/references/view-waves.md). Verify a native baseline before adding a requested profile.
+A custom look covers every page, task pages included: page, headers, rows, fields, buttons, tabs and dialogs. A coloured sidebar beside grey K2 pages is unfinished. Decide it from who uses the app and what they must notice first.
 
+| Need | Read |
+|---|---|
+| Colours for all native parts | [colour schemes](references/color-schemes.md) |
+| Other menus | [tabs as sidebar](references/native-tabs-sidebar.md), [menu from data](references/smartobject-sidebar.md) |
+| Lists on wide and small screens | [list controls](references/list-controls.md) |
+| Own CSS or JavaScript | [design](references/design.md), [manifest](references/manifest.md), [runtime checks](references/runtime-checks.md) |
+| No IIS change, or move with the app | [packaged assets](references/packaged-assets.md) |
+| Commands, memory use | [CLI](references/cli.md), [less memory](references/less-memory.md) |
 
-Follow Builder environment and feedback guidance. Prefer profile colours. For approved CSS/JS use [packaged assets](references/packaged-assets.md) on compatible K2. For several pages add the [shell](references/shell.md). Recommend its header language selector and ask which languages are needed. Its Web Component stays unplaced. Include both explicitly in P&D. Verify links, bytes, Designer and Runtime. Avoid IIS changes. [Less memory](references/less-memory.md).
-
-A custom or branded profile styles the whole application, task Forms included: page, View and list headers, rows, fields, buttons, tabs, dialogs and font. A coloured header or sidebar over grey K2 pages is unfinished. Generate the [colour sheet](references/color-schemes.md) first: one palette covers all native parts. The design is yours. `k2style plan` warns about uncoloured parts.
-
-- [List controls](references/list-controls.md) — progressive columns, mobile layouts, filters and paging.
-- [Manifest](references/manifest.md) — load the adapter first, application styles next and behavior last. Prefer same-origin HTTPS. Check CSP, asset hashes, exact virtual and physical paths. Preserve mismatched IIS mappings and TLS protections.
-- [Design](references/design.md) — scope every selector to `html:not(.designer)` or equivalent. Place `/* k2style: designer-guard */` beside a real early return before Designer DOM changes. Preserve native IDs, validation, accessibility and event handlers. Keep enhancements reversible, idempotent and usable if assets fail.
-- Read [runtime checks](references/runtime-checks.md) for guided journeys, loading states or shell behavior. Choose [native tab navigation](references/native-tabs-sidebar.md) or [SmartObject navigation](references/smartobject-sidebar.md) by data source.
-
-For K2 grid search and paging labels use the optional [grid helper](assets/template/case-accessibility.js) on project-owned English Forms. After manual edits version hosted filenames again and check the browser.
-
-Run `scripts/k2style.ps1 COMMAND --manifest FILE` via the validated environment wrapper. [CLI](references/cli.md) covers doctor, plan, deploy, verify and inspect. Confirm author identity and supported FormsManager operations. Keep replaceExisting=false unless the exact replacement is authorized. Do not check in another person's work.
-
-After authorized `deploy --confirm`, verify GUID, version, check-in and linked resources. Apply the exact profile to modern Forms and verify signed-in desktop and mobile layouts, keyboard focus, errors, reduced motion and Designer isolation. Report untested paths.
-
-`cleanup --confirm` targets the named unused profile. Only add `--assets` for declared hosted files. Physical and virtual directories remain.
+- Scope every selector to Runtime, so Designer stays as it is. Keep pages usable when a file fails to load.
+- Hosted files need permission for a virtual directory in IIS. Keep existing mappings.
+- Run `scripts/k2style.ps1` plan, `deploy --confirm` (with `--allow-iis` when allowed) and verify, through `k2env.ps1 invoke` for a stored credential. Replace only a profile you own.
+- `cleanup --confirm` removes an unused profile. `--assets` also removes its declared files.

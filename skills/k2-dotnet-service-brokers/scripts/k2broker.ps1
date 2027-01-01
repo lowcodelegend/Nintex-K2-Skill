@@ -14,7 +14,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-if ($Command -eq 'version') { 'k2broker 0.1.0'; return }
+if ($Command -eq 'version') { 'k2broker 0.1.1'; return }
 if (-not $Manifest) { throw '-Manifest is required.' }
 $manifestPath = (Resolve-Path -LiteralPath $Manifest).Path
 $root = Split-Path -Parent $manifestPath

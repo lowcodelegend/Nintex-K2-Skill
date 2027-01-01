@@ -104,7 +104,11 @@ function Resolve-Definition($q){
   if($p.Name -cnotmatch '^[A-Za-z][A-Za-z0-9_]{0,47}$' -or $p.Value -isnot [string]){throw "Invalid output on $target."}
   $names+=$p.Name
   $expr=Test-Expression $p.Value -Column
-  if(Test-OuterArithmetic $expr){throw "K2 refuses arithmetic or brackets around a whole column. Write $($p.Name) on $target as ROUND($($p.Value),0), with the decimals you need."}
+  if(Test-OuterArithmetic $expr){
+   $texts=@($object.properties|Where-Object {$_.type -in 'Text','Memo'}|ForEach-Object {"\[$($_.name)\]"})+"'"
+   if($expr -match ($texts -join '|') -and $expr -notmatch '(?i)\b(CASE|LEN|COUNT)\b'){throw "K2 refuses + around a whole column. To join texts write $($p.Name) on $target as TRIM($($p.Value)). K2 cannot join a text with a date or a number. Store such a label as text instead."}
+   throw "K2 refuses arithmetic or brackets around a whole column. Write $($p.Name) on $target as ROUND($($p.Value),0), with the decimals you need."
+  }
   if($expr -ceq "[$($p.Name)]"){$expr}else{"$expr AS [$($p.Name)]"}
  })
  if($items.Count -lt 1 -or $items.Count -gt $maxColumns -or $parameters.Count -gt $maxParameters){throw "Use 1 to $maxColumns Query fields and up to $maxParameters parameters."}

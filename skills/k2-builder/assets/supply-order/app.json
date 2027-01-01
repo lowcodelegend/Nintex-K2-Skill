@@ -1,0 +1,8 @@
+{
+  "code": "LAB",
+  "name": "Supply orders",
+  "menu": {"Orders": "LAB.Home", "My tasks": "LAB.Tasks", "Suppliers": "LAB.Suppliers"},
+  "roles": {"LAB.Approvers": ["K2:someone"]},
+  "start": "Everyone",
+  "shell": {"nav": "side"}
+}

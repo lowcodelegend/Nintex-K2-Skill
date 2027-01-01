@@ -1,6 +1,6 @@
 ---
 name: k2-dotnet-service-brokers
-description: Build and deploy classic K2 ServiceSDK .NET brokers for native integrations, dynamic schemas and specialized authentication.
+description: "Use when building a classic K2 ServiceSDK .NET broker for a native integration, dynamic schema or special authentication. Not for plain HTTP APIs (k2-jssp-service-brokers)."
 ---
 
 # .NET ServiceSDK

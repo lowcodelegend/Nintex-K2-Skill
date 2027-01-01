@@ -52,3 +52,4 @@ if ($code -ne 0 -and $isDeploy -and -not $hasResume -and $knownReplacementRecove
 }
 $global:LASTEXITCODE = $code
 if ($code -ne 0) { Write-Error "k2forms failed with exit code $code." -ErrorAction Continue }
+exit $code

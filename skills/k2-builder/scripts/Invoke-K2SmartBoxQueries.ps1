@@ -11,7 +11,11 @@ if($PSVersionTable.PSEdition -eq 'Core'){
 . "$PSScriptRoot/case-connection.ps1"
 . "$PSScriptRoot/query-folder.ps1"
 $dir=Split-Path $path
-if(!(Test-Path -LiteralPath "$dir/trial.json")){throw "Add trial.json beside the data manifest. Copy assets/pieces/trial.json and set its code."}
+# The marker only matters for generated pilots. Without one this is an ordinary project that names its own code.
+if(!(Test-Path -LiteralPath "$dir/trial.json")){
+ $made=(Get-Content -LiteralPath "$dir/queries.json" -Raw -Encoding UTF8|ConvertFrom-Json).code
+ '{"schemaVersion":1,"code":"'+$made+'","synthetic":true,"kind":"smartbox-project"}'|Out-File -LiteralPath "$dir/trial.json" -Encoding ascii
+}
 $trial=Get-Content -LiteralPath "$dir/trial.json" -Raw -Encoding UTF8|ConvertFrom-Json
 $authored=$trial.kind -ceq 'smartbox-project'
 if($authored){

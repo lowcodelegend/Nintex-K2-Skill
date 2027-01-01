@@ -1,0 +1,79 @@
+{
+"lookups": [{"name": "Suppliers", "smartObject": "LAB_OpenSuppliers", "valueProperty": "SupplierId", "displayProperty": "SupplierName"}],
+"views": [
+  {"name": "LAB.Start order", "smartObject": "LAB_Order", "rows": [
+    {"cells": [{"name": "lblStart", "kind": "Label", "label": "Need something for your team?"}, {"name": "btnNew", "kind": "Button", "style": "mainaction", "label": "New order"}]}]},
+  {"name": "LAB.Orders list", "title": "Orders", "empty": "No orders yet.", "smartObject": "LAB_Order",
+   "properties": ["OrderId", "SupplierName", "Reason", "OrderedBy", "Status"], "propertyLabels": {"OrderId": "No.", "SupplierName": "Supplier", "OrderedBy": "Ordered by"}},
+  {"name": "LAB.Order details", "title": "Selected order", "smartObject": "LAB_Order", "rows": [
+    {"cells": [{"name": "outSupplier", "kind": "DataLabel", "label": "Supplier"}, {"name": "outStatus", "kind": "DataLabel", "label": "Status"}]},
+    {"cells": [{"name": "outNote", "kind": "DataLabel", "label": "Note from the approver"}]}]},
+  {"name": "LAB.Items shown", "title": "Items", "empty": "Choose an order to see its items.", "smartObject": "LAB_ItemsOf", "properties": ["Item", "Quantity"]},
+
+  {"name": "LAB.Order supplier", "title": "Supplier", "smartObject": "LAB_Supplier", "hiddenVariables": ["dlbSupplier"], "rows": [
+    {"cells": [{"name": "ddlSupplier", "kind": "DropDown", "label": "Supplier", "lookup": "Suppliers"}]}]},
+  {"name": "LAB.Order entry", "title": "Order", "smartObject": "LAB_Order", "hiddenVariables": ["dlbKey"], "rows": [
+    {"cells": [{"name": "txtReason", "kind": "TextBox", "label": "What is it for?", "maxLength": 200}]}]},
+  {"name": "LAB.Items entry", "title": "Items", "type": "capture-list", "smartObject": "LAB_OrderItem", "properties": ["Item", "Quantity"],
+   "validations": [{"property": "Item", "required": true, "maxLength": 100, "message": "Name the item."}]},
+  {"name": "LAB.Send order", "smartObject": "LAB_Order", "rows": [
+    {"cells": [{"name": "outSent", "kind": "DataLabel", "label": "Progress"}, {"name": "btnSend", "kind": "Button", "style": "mainaction", "label": "Send for approval"}]}]},
+
+  {"name": "LAB.Order to decide", "title": "Order", "smartObject": "LAB_Order", "rows": [
+    {"cells": [{"name": "decSupplier", "kind": "DataLabel", "label": "Supplier"}, {"name": "decBy", "kind": "DataLabel", "label": "Ordered by"}]},
+    {"cells": [{"name": "decReason", "kind": "DataLabel", "label": "What is it for?"}]}]},
+  {"name": "LAB.Decision", "title": "Your decision", "smartObject": "LAB_Order", "hiddenVariables": ["dlbOpen"], "rows": [
+    {"cells": [{"name": "txtNote", "kind": "TextBox", "label": "Note for the person who ordered", "maxLength": 200}]},
+    {"cells": [{"name": "outDone", "kind": "DataLabel", "label": "Task"}]},
+    {"cells": [{"name": "btnDecline", "kind": "Button", "style": "destructiveaction", "label": "Decline", "visibleWhen": "dlbOpen"},
+               {"name": "btnApprove", "kind": "Button", "style": "mainaction", "label": "Approve", "visibleWhen": "dlbOpen"}]}]},
+
+  {"name": "LAB.Supplier list", "title": "Suppliers", "smartObject": "LAB_Supplier", "properties": ["SupplierId", "SupplierName", "Status"], "selectionOnly": ["SupplierId"], "propertyLabels": {"SupplierName": "Name"}},
+  {"name": "LAB.Supplier entry", "title": "Add or change a supplier", "smartObject": "LAB_Supplier", "hiddenVariables": ["dlbSupplierKey", "dlbAdding", "dlbChanging"], "rows": [
+    {"cells": [{"name": "txtName", "kind": "TextBox", "label": "Name", "maxLength": 100}, {"name": "ddlStatus", "kind": "DropDown", "label": "Status", "choices": ["Active", "Retired"]}]},
+    {"cells": [{"name": "btnClear", "kind": "Button", "style": "normal", "label": "Clear"}, {"name": "btnAdd", "kind": "Button", "style": "mainaction", "label": "Add supplier", "visibleWhen": "dlbAdding"}]},
+    {"cells": [{"name": "btnChange", "kind": "Button", "style": "mainaction", "label": "Save changes", "visibleWhen": "dlbChanging"}]}]}
+],
+"forms": [
+  {"name": "LAB.Home", "title": "Orders", "intro": "Order supplies and follow each order.",
+   "views": ["LAB.Start order", "LAB.Orders list", "LAB.Order details", "LAB.Items shown"],
+   "rules": [
+    {"source": "Init", "refresh": {"LAB.Items shown": "OrderKey=#0"}},
+    {"source": "LAB.Orders list", "steps": [{"view": "LAB.Order details", "method": "Load", "inputs": {"OrderId": "@OrderId"},
+      "outputs": {"SupplierName": "outSupplier", "Status": "outStatus", "Note": "outNote"}}], "refresh": {"LAB.Items shown": "OrderKey=@OrderId"}},
+    {"source": "btnNew", "navigate": "LAB.New order"}]},
+  {"name": "LAB.New order", "title": "New order", "intro": "Choose a supplier, then add one row per item.",
+   "views": ["LAB.Order supplier", "LAB.Order entry", "LAB.Items entry", "LAB.Send order"],
+   "outputs": {"LaunchTicket": "dlbKey", "FolioText": "dlbSupplier"},
+   "rules": [
+    {"source": "Init", "steps": [{"view": "LAB.Items entry", "method": "LoadLines", "inputs": {"OrderId": "#0"}}]},
+    {"source": "ddlSupplier", "steps": [{"view": "LAB.Order supplier", "method": "Load", "inputs": {"SupplierId": "ddlSupplier"}, "outputs": {"SupplierName": "dlbSupplier"}}]},
+    {"source": "btnSend", "start": true, "required": ["ddlSupplier", "txtReason"], "guidance": "Choose a supplier and say what it is for.",
+     "steps": [
+      {"view": "LAB.Order entry", "method": "Create", "inputs": {"SupplierId": "ddlSupplier", "SupplierName": "dlbSupplier", "Reason": "txtReason", "OrderedBy": "$user", "Status": "#New"}, "outputs": {"OrderId": "dlbKey"}},
+      {"view": "LAB.Items entry", "method": "SaveLines", "inputs": {"OrderId": "dlbKey"}},
+      {"view": "LAB.Items entry", "method": "LoadLines", "inputs": {"OrderId": "#0"}}],
+     "transfers": {"ddlSupplier": "#", "txtReason": "#", "outSent": "#Sent. Follow it on the Orders page."}}]},
+  {"name": "LAB.Tasks", "title": "My tasks", "intro": "Orders that wait for your decision.", "tasks": true},
+  {"name": "LAB.Decide", "title": "Decide an order", "views": ["LAB.Order to decide", "LAB.Items shown", "LAB.Decision"],
+   "rules": [
+    {"source": "Init", "steps": [{"view": "LAB.Order to decide", "method": "Load", "inputs": {"OrderId": "dlbWorkflowWork"},
+      "outputs": {"SupplierName": "decSupplier", "OrderedBy": "decBy", "Reason": "decReason"}}],
+     "transfers": {"dlbOpen": "#true", "outDone": "#Waiting for your decision"}, "refresh": {"LAB.Items shown": "OrderKey=dlbWorkflowWork"}},
+    {"source": "btnApprove", "decision": "Approve", "confirm": true, "required": ["dlbWorkflowWork"], "guidance": "Open this page from your task.",
+     "steps": [{"view": "LAB.Order to decide", "method": "Save", "inputs": {"OrderId": "dlbWorkflowWork", "Note": "txtNote"}}],
+     "transfers": {"dlbOpen": "#false", "outDone": "#Approved. You can close this page."}},
+    {"source": "btnDecline", "decision": "Decline", "confirm": true, "required": ["txtNote"], "guidance": "Say why in the note.",
+     "steps": [{"view": "LAB.Order to decide", "method": "Save", "inputs": {"OrderId": "dlbWorkflowWork", "Note": "txtNote"}}],
+     "transfers": {"dlbOpen": "#false", "outDone": "#Declined. You can close this page."}}]},
+  {"name": "LAB.Suppliers", "title": "Suppliers", "intro": "Retire a supplier to stop new orders. Past orders keep its name.", "views": ["LAB.Supplier list", "LAB.Supplier entry"],
+   "rules": [
+    {"source": "Init", "transfers": {"dlbAdding": "#true", "dlbChanging": "#false"}, "refresh": {"LAB.Supplier list": ""}},
+    {"source": "LAB.Supplier list", "steps": [{"view": "LAB.Supplier entry", "method": "Load", "inputs": {"SupplierId": "@SupplierId"}, "outputs": {"SupplierName": "txtName", "Status": "ddlStatus"}}],
+     "transfers": {"dlbSupplierKey": "@SupplierId", "dlbAdding": "#false", "dlbChanging": "#true"}},
+    {"source": "btnClear", "transfers": {"dlbSupplierKey": "#", "txtName": "#", "ddlStatus": "#", "dlbAdding": "#true", "dlbChanging": "#false"}},
+    {"source": "btnAdd", "required": ["txtName", "ddlStatus"], "guidance": "Enter a name and a status.",
+     "steps": [{"view": "LAB.Supplier entry", "method": "Create", "inputs": {"SupplierName": "txtName", "Status": "ddlStatus"}}], "transfers": {"txtName": "#", "ddlStatus": "#"}, "refresh": {"LAB.Supplier list": ""}},
+    {"source": "btnChange", "required": ["dlbSupplierKey", "txtName", "ddlStatus"], "guidance": "Choose a supplier and enter a name and a status.",
+     "steps": [{"view": "LAB.Supplier entry", "method": "Save", "inputs": {"SupplierId": "dlbSupplierKey", "SupplierName": "txtName", "Status": "ddlStatus"}}], "refresh": {"LAB.Supplier list": ""}}]}
+]}

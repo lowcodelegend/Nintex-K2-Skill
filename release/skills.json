@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "suiteName": "k2-skills",
-  "suiteVersion": "1.18.11",
+  "suiteVersion": "1.19.0",
   "skills": [
     {
       "name": "k2-sql-smartobjects",
-      "version": "0.12.2",
+      "version": "0.12.3",
       "platform": "win-x64",
       "buildScript": "skills/k2-sql-smartobjects/scripts/build.ps1",
       "buildParameters": {
@@ -21,12 +21,12 @@
         "arguments": [
           "version"
         ],
-        "expectedOutput": "k2sql 0.12.2"
+        "expectedOutput": "k2sql 0.12.3"
       }
     },
     {
       "name": "k2-smartbox-smartobjects",
-      "version": "0.5.5",
+      "version": "0.6.0",
       "platform": "win-x64",
       "buildScript": "skills/k2-smartbox-smartobjects/scripts/build.ps1",
       "buildParameters": {
@@ -42,12 +42,12 @@
         "arguments": [
           "version"
         ],
-        "expectedOutput": "k2smartbox 0.5.5"
+        "expectedOutput": "k2smartbox 0.6.0"
       }
     },
     {
       "name": "k2-package-deployment",
-      "version": "0.4.1",
+      "version": "0.4.2",
       "platform": "win-x64",
       "buildScript": null,
       "builtFiles": [],
@@ -56,12 +56,12 @@
         "arguments": [
           "version"
         ],
-        "expectedOutput": "k2package 0.4.1"
+        "expectedOutput": "k2package 0.4.2"
       }
     },
     {
       "name": "k2-smartforms",
-      "version": "0.82.11",
+      "version": "0.83.0",
       "platform": "win-x64",
       "buildScript": "skills/k2-smartforms/scripts/build.ps1",
       "buildParameters": {
@@ -77,12 +77,12 @@
         "arguments": [
           "version"
         ],
-        "expectedOutput": "k2forms 0.82.11"
+        "expectedOutput": "k2forms 0.83.0"
       }
     },
     {
       "name": "k2-style-profiles",
-      "version": "0.27.7",
+      "version": "0.28.0",
       "platform": "win-x64",
       "buildScript": "skills/k2-style-profiles/scripts/build.ps1",
       "buildParameters": {
@@ -98,12 +98,12 @@
         "arguments": [
           "version"
         ],
-        "expectedOutput": "k2style 0.27.7"
+        "expectedOutput": "k2style 0.28.0"
       }
     },
     {
       "name": "k2-workflows",
-      "version": "0.27.6",
+      "version": "0.28.0",
       "platform": "win-x64",
       "buildScript": "skills/k2-workflows/scripts/build.ps1",
       "buildParameters": {
@@ -119,12 +119,12 @@
         "arguments": [
           "version"
         ],
-        "expectedOutput": "k2wf 0.27.6"
+        "expectedOutput": "k2wf 0.28.0"
       }
     },
     {
       "name": "k2-builder",
-      "version": "0.59.10",
+      "version": "0.60.0",
       "platform": "win-x64",
       "buildScript": "skills/k2-builder/scripts/build.ps1",
       "buildParameters": {
@@ -139,12 +139,12 @@
         "arguments": [
           "version"
         ],
-        "expectedOutput": "k2build 0.59.10"
+        "expectedOutput": "k2build 0.60.0"
       }
     },
     {
       "name": "k2-smartforms-web-components",
-      "version": "0.10.0",
+      "version": "0.10.1",
       "platform": "win-x64",
       "buildScript": "skills/k2-smartforms-web-components/scripts/build.ps1",
       "buildParameters": {
@@ -159,12 +159,12 @@
         "arguments": [
           "version"
         ],
-        "expectedOutput": "k2controls 0.10.0"
+        "expectedOutput": "k2controls 0.10.1"
       }
     },
     {
       "name": "k2-jssp-service-brokers",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "platform": "win-x64",
       "buildScript": "skills/k2-jssp-service-brokers/scripts/build-broker.ps1",
       "buildParameters": {
@@ -178,12 +178,12 @@
         "arguments": [
           "version"
         ],
-        "expectedOutput": "k2jssp 0.1.0"
+        "expectedOutput": "k2jssp 0.1.1"
       }
     },
     {
       "name": "k2-dotnet-service-brokers",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "platform": "win-x64",
       "buildScript": "skills/k2-dotnet-service-brokers/scripts/build-broker.ps1",
       "buildParameters": {
@@ -198,7 +198,7 @@
         "arguments": [
           "version"
         ],
-        "expectedOutput": "k2broker 0.1.0"
+        "expectedOutput": "k2broker 0.1.1"
       }
     }
   ]

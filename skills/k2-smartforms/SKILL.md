@@ -1,48 +1,26 @@
 ---
 name: k2-smartforms
-description: Create and repair self-hosted K2 Five SmartForms Views, native rules, master-detail forms, dashboards, Worklists, demo buttons and Runtime tests over existing SmartObjects.
+description: "Use when repairing or extending K2 Five SmartForms: Views, Forms, rules, dashboards, worklists, Runtime tests. Not for a whole new app (k2-builder)."
 ---
 
-# SmartForms
+# K2 SmartForms
 
-[Look up k2forms fields](../k2-builder/references/manifest-lookup.md)
+**New application?** Use `k2-builder`. Its `k2app.ps1` takes a short `forms.json`, fills in the settings and runs these tools. Use this skill for special controls, pages over existing objects and repair.
 
-Choose [layouts](../k2-builder/references/gallery.md) and [workspace defaults](../k2-builder/references/record-experience.md) for tabs, labels and toolbar uploads. Verify selection, permissions and Designer mappings.
-First run `scripts/k2forms.ps1 validate --manifest FILE`. Match pointer and keyboard filters on [interactive charts](references/dashboard-design.md). Mark informational charts. See [native translations](references/localization.md).
+| Need | Read |
+|---|---|
+| SmartBox pages, rules, tasks | [panels and rules](references/smartbox-panels.md), [child rows](references/staged-lines.md), [role check](references/form-role-check.md) |
+| Generated pages over SQL or other objects | [manifest](references/manifest.md), [design](references/design.md), [fields](references/fields.md), [layout](references/form-layout.md), [validation](references/validation.md), [lookups](references/lookups.md), [defaults](references/generated-defaults.md) |
+| Parent and child records | [master-detail](references/master-detail.md), [rule design](references/detail-design.md), [drafts and batches](references/batch-release.md) |
+| Lists, tabs, task list, search | [tabs and worklist](references/tabs-search.md), [lists and editors](references/list-experience.md), [guided journeys](references/journey.md) |
+| Charts, trackers, custom controls | [visual controls](references/visual-controls.md), [dashboards](references/dashboard-design.md), [design gates](references/design-gates.md) |
+| Conditions, tuning, keyboard, languages | [native rules](references/native-rules.md), [keyboard](references/keyboard-interactions.md), [translations](references/localization.md) |
+| Test in a browser | [browser checks](references/browser-verification.md), [project routes](references/project-browser.md), [saved sign-in](references/saved-sign-in.md), [anonymous calendar fault](references/anonymous-calendar-runtime.md) |
+| Commands, repair, removal | [CLI](references/cli.md), [maintenance](references/maintenance.md) |
 
-Use [replaceable Views and native waves](../k2-builder/references/view-waves.md), [native reporting](../k2-builder/references/native-reporting.md) and [host-aware documents](../k2-builder/references/documents-and-hosts.md). Check native UI first.
-
-Reuse the project [data access manifest](../k2-builder/references/data-first.md). Bind only declared endpoints and methods. Keep ownership server-controlled.
-
-Check destination rights. Hidden controls and parameters cannot authorize access.
-
-For draft editors and round trips see [batch and release checks](references/batch-release.md).
-
-Apply [project defaults](references/generated-defaults.md). Prefer eligible server-load rules. Use [native role and row checks](../k2-builder/references/native-access.md) on protected operations. Include tblDebug with inherited showDebugTables on every Form and View. Use a shared app header unless embedded. Use section subtitles, conditional guidance and deliberate action placement. Run `scripts/Test-K2Runtime.ps1` for approved UI tests. Support Windows authentication, approved [Edge autofill](references/saved-sign-in.md) and attended OIDC or MFA. Never ask for credentials.
-
-Follow builder validation and feedback. Separate Runtime and management identities. Run `scripts/k2forms.ps1 COMMAND --manifest FILE` through `k2env.ps1 invoke` for explicit labels. Inspect and repair with the [CLI](references/cli.md) and supported APIs. Never write K2 databases.
-
-## Read by task
-
-For SmartBox CRUD and tasks use [panels and commands](references/smartbox-panels.md). Add the [role check](references/form-role-check.md).
-
-[Manifest example](references/manifest.md) and [design](references/design.md) index the modes.
-
-- CRUD and admin forms — [fields](references/fields.md), [layout](references/form-layout.md), [validation](references/validation.md) and [lookups](references/lookups.md). Inspect live method inputs. Keep keys bound. Use controlled lookup sources for foreign keys and countries. Mirror SQL constraints on editable fields and reuse existing validation pattern GUIDs.
-- Repeating children — [master-detail](references/master-detail.md) and [rule design](references/detail-design.md). Give each child its own editable list and mapped parent key. Verify parent Create result and Read by source field or bound control FieldID, then reopen after editing a child. Use a transactional service for atomic writes.
-- [Guided journeys](references/journey.md), [tabs, Worklist and search](references/tabs-search.md). See [List tools and editors](references/list-experience.md). Edit simple child rows inline, larger ones in a subform. Keep four columns on mobile. Prefer compact lists, search presets, admin filters and paging. Remove duplicate titles with untitledViews. Keep Read on capture Views.
-- [Charts, metrics, trackers and registered components](references/visual-controls.md). Author custom controls in k2-smartforms-web-components. Use modern themes and explicitly selected framework assets. Check [design gates](references/design-gates.md) when composing controls.
-
-## Deploy or change
-
-Run doctor and plan, review dependencies and collisions, then authorized `deploy --confirm`. It verifies metadata. Keep checked-in versions and preserve foreign checkouts. Replacement can lose Designer edits. Use `reconcile --confirm` for supported in-place changes, then verify.
-
-For a demo helper set `form.preFill.enabled=true` with optional `values` keyed by exact `ViewName.Property` for valid text. Lookups use live rows. To remove it set false with disabledReason. Omit the setting for unrelated edits. Check task-state visibility and repeat to confirm no version churn.
-
-Integrate workflows after base check-in. Verify Validate → Create → StartProcess, task LoadProcess and WorkflowSubmit serial/action bindings. Recheck detail loads after integration. [Keyboard interactions](references/keyboard-interactions.md) cover validation and modal focus. [Browser checks](references/browser-verification.md) need the signed-in user and a loopback-only helper. Test actual saves, responsive layout and reload. For affected builds see [anonymous calendar](references/anonymous-calendar-runtime.md). Redirects prove reachability only.
-
-For confirmed cleanup preserve reused Views and patterns. `--manifest-only` skips external dependency discovery and belongs only to a verified owned solution. See [maintenance](references/maintenance.md).
-
-For transactional edits see [quote baskets](../k2-builder/references/quote-basket.md). Check [role menus and revocation](../k2-builder/references/adaptive-access.md) and [role access](../k2-builder/references/role-access.md). Test Form, View and method rights independently.
-
-Use Test-K2Runtime.ps1 review-start and review-task for each [review cycle](../k2-builder/references/review-cycle.md) decision. Start sequentially. See [native rules and optimization](references/native-rules.md) for conditions, lookups, buttons, edits and tuning.
+- Run `scripts/k2forms.ps1 validate --manifest FILE`, then doctor, plan and `deploy --confirm`, through `k2env.ps1 invoke` for a stored credential. Look up single fields with [k2schema](../k2-builder/references/manifest-lookup.md).
+- Replacing a Form loses Designer edits. Use `reconcile --confirm` for supported changes in place. Leave other people's checkouts alone.
+- Hiding a control or a page protects nothing. Check rights on the data.
+- Start the workflow only after the record is saved, and never from Save draft.
+- Deployment proves that the pages exist. Only real use proves that they work: save, reopen, decide, and try an empty entry.
+- Never ask for credentials. Never write to K2 databases.

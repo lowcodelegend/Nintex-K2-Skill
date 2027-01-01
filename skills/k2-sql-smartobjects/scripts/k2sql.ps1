@@ -23,3 +23,4 @@ if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'k2sql.exe is mis
 $code = $LASTEXITCODE
 $global:LASTEXITCODE = $code
 if ($code -ne 0) { Write-Error "k2sql failed with exit code $code." -ErrorAction Continue }
+exit $code

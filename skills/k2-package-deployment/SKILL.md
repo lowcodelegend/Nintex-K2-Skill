@@ -1,6 +1,6 @@
 ---
 name: k2-package-deployment
-description: Plan and execute self-hosted K2 Package and Deployment promotions, dependency analysis, target resolution and explicit SmartBox Package Data decisions.
+description: "Use when moving a K2 solution between servers with Package and Deployment: dependencies, target choices, SmartBox data. Not for building the app."
 ---
 
 # K2 Package and Deployment

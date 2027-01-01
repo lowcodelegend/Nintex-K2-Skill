@@ -1,6 +1,6 @@
 ---
 name: k2-sql-smartobjects
-description: Build or maintain SQL Server models, SQL Service Instances and generated K2 SmartObjects, including constraints, reporting, lookups, approvals and child relationships.
+description: "Use when a K2 app needs SQL Server tables, a SQL Service Instance and generated SmartObjects: constraints, reports, lookups, transactions. Not for SmartBox data."
 ---
 
 # K2 SQL

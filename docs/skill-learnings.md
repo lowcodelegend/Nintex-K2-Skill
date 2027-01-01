@@ -3,7 +3,7 @@
 This project-local log captures reusable evidence for improving the K2 skills that created or maintained this solution. It is a handoff queue, not authorization to edit installed skills.
 
 - Initialized: 2026-10-28
-- Last reviewed: 2026-12-31
+- Last reviewed: 2027-01-01
 - Next learning ID: `K2L-0275`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
@@ -2958,7 +2958,7 @@ Implemented K2L-0209, K2L-0210, K2L-0211 and K2L-0214 through K2L-0216. Other op
 
 ### K2L-0271 - A refused redeployment was taken for a success
 
-- Status: open
+- Status: implemented-locally in 1.19.0
 - Priority: high
 - Affected skill owners: $k2-smartforms, $k2-builder
 - Disposition: proposal
@@ -2970,10 +2970,11 @@ Implemented K2L-0209, K2L-0210, K2L-0211 and K2L-0214 through K2L-0216. Other op
   - The approval check does not pass for a Form that was never redeployed.
 - Feedback history:
   - 2026-12-31 - Found in the live builds on 1.18.11.
+  - 2027-01-01 - `k2app.ps1` replaces changed Forms itself, and exit codes are honest, see K2L-0275.
 
 ### K2L-0272 - A date copied from a list row names the day before
 
-- Status: open
+- Status: implemented-locally in 1.19.0
 - Priority: high
 - Affected skill owners: $k2-smartforms
 - Disposition: proposal
@@ -2984,10 +2985,11 @@ Implemented K2L-0209, K2L-0210, K2L-0211 and K2L-0214 through K2L-0216. Other op
   - The QWER design gives the warning. Designs that show a stored label or a date control give none.
 - Feedback history:
   - 2026-12-31 - Found in the live builds on 1.18.11. The date check of the benchmark now catches it.
+  - 2027-01-01 - `k2app.ps1 check` names the column and the field and suggests a stored text.
 
 ### K2L-0273 - The approval page is often not read with a record made by the page
 
-- Status: open
+- Status: implemented-locally in 1.19.0
 - Priority: medium
 - Affected skill owners: $k2-builder
 - Disposition: proposal
@@ -2998,6 +3000,7 @@ Implemented K2L-0209, K2L-0210, K2L-0211 and K2L-0214 through K2L-0216. Other op
   - The MISS design is reported without a manual step.
 - Feedback history:
   - 2026-12-31 - Found in the live builds on 1.18.11.
+  - 2027-01-01 - `k2app.ps1 start` prints the record and the task page after the start.
 
 ### K2L-0274 - Styled does not mean readable
 
@@ -3020,6 +3023,84 @@ Implemented K2L-0209, K2L-0210, K2L-0211 and K2L-0214 through K2L-0216. Other op
 - Disposition: local-commit
 - Evidence: The browser checks open the booking and cancel pages by address, taken from the builder's own page map. Glimmer's map even named the booking page as the start page. Two apps passed booking and cancel checks although people cannot find those pages.
 - Acceptance: A check starts on the page people open first and fails when the booking or cancel page cannot be reached from it by links, tabs or menus.
+
+### K2L-0275 - A failed tool reported success
+
+- Status: implemented-locally in 1.19.0
+- Priority: high
+- Affected skill owners: $k2-builder, $k2-smartbox-smartobjects, $k2-smartforms, $k2-workflows, $k2-style-profiles, $k2-sql-smartobjects
+- Disposition: local commit
+- Observed behavior: Run as `pwsh -File`, the wrappers returned exit code 0 after a failure. An agent or script then goes on as if the deployment had worked.
+- Evidence: Found while building `k2app.ps1`: a refused deployment was reported as deployed. K2L-0271 may have the same cause.
+- Recommended skill change: End each wrapper with the exit code of its tool.
+- Acceptance criteria:
+  - A failing validate returns a nonzero code from all five wrappers and from `k2env.ps1 invoke`.
+- Result: Fixed and covered by `test-smartbox-pieces.ps1`.
+- Feedback history:
+  - 2027-01-01 - Implemented in 1.19.0.
+
+### K2L-0276 - Most of the reading and most mistakes were about K2 settings, not the application
+
+- Status: implemented-locally in 1.19.0
+- Priority: high
+- Affected skill owners: $k2-builder and its specialists
+- Disposition: local commit
+- Observed behavior: Builds read 43,000 to 175,000 tokens of guides, schemas and scripts, and made about 40 long tool calls. Much of it served settings that are the same for every application: connection blocks, folders, header View, grants, task addresses.
+- Evidence: 36 live builds on 1.18.8 to 1.18.11. 18 passed every check.
+- Recommended skill change: Let one command fill in what follows from the design, check it, deploy only what changed, show it as text and remove it. Keep the design files short.
+- Acceptance criteria:
+  - A complete small application is about 12 KB of design files.
+  - A second deploy skips unchanged steps.
+  - Each common mistake gets a message that names the cause and the way out.
+- Result: `k2app.ps1` with check, show, deploy, rows, start and remove. Proven live with the supply order sample, a sample with drafts and files, and a second workflow added later.
+- Feedback history:
+  - 2027-01-01 - Implemented in 1.19.0.
+
+### K2L-0277 - K2 reads one object at a time, and nobody says so
+
+- Status: implemented-locally in 1.19.0
+- Priority: high
+- Affected skill owners: $k2-builder
+- Disposition: local commit
+- Observed behavior: Applications show a number where people need a name, because lists, drop-downs and task pages cannot look a name up in another object.
+- Evidence: K2L-0261, K2L-0269 and the approval pages of the builds on 1.18.11.
+- Recommended skill change: State the fact at the start and its result: store the name people know beside the key. Say so again when a design lacks it.
+- Acceptance criteria:
+  - `k2app.ps1 check` names the object and the missing text field.
+  - The sample stores the supplier name with the order.
+- Result: In the entry page of `k2-builder`, the sample and the check.
+- Feedback history:
+  - 2027-01-01 - Implemented in 1.19.0.
+
+### K2L-0278 - Missing parts were reported as known limits
+
+- Status: implemented-locally in 1.19.0
+- Priority: high
+- Affected skill owners: $k2-builder
+- Disposition: local commit
+- Observed behavior: The closing report lists something the request asks for under limitations, and the build ends.
+- Evidence: Live builds on 1.18.8 to 1.18.11.
+- Recommended skill change: Finish by comparing each sentence of the request with the deployed application as text. A requested function is never a limit.
+- Acceptance criteria:
+  - The entry page says so and `show -Live` gives the text to compare.
+- Result: In step 4 of the entry page.
+- Feedback history:
+  - 2027-01-01 - Implemented in 1.19.0.
+
+### K2L-0279 - The query check gave number advice for joined texts
+
+- Status: implemented-locally in 1.19.0
+- Priority: medium
+- Affected skill owners: $k2-builder, $k2-smartbox-smartobjects
+- Disposition: local commit
+- Observed behavior: `[A]+' - '+[B]` was refused with the advice to use ROUND, which fails for texts.
+- Evidence: Live builds on 1.18.11 and a probe on K2 5.1021: `TRIM` around the joined texts works, a text joined with a date does not.
+- Recommended skill change: Advise `TRIM(...)` for texts and storing the label when a date or number is part of it.
+- Acceptance criteria:
+  - Both messages are covered by a test.
+- Result: Done.
+- Feedback history:
+  - 2027-01-01 - Implemented in 1.19.0.
 
 ## Review history - 2026-12-28 Live builds on 1.18.3
 
@@ -3107,4 +3188,12 @@ Reviewed K2L-0262, K2L-0264, K2L-0266 and K2L-0269, added K2L-0271 to K2L-0274. 
 
 1. **Proposal for $k2-smartforms.** K2L-0271 and K2L-0272. Say clearly when the live Form is older than the design, and warn about dates copied from a list row.
 2. **Proposal for $k2-builder.** K2L-0273. Read the approval page as part of the final verification.
+3. **Proposal for $k2-style-profiles.** K2L-0274. Report text that is hard to read.
+
+## Review history - 2027-01-01 Release 1.19.0
+
+Reviewed K2L-0261, K2L-0269 and K2L-0271 to K2L-0279. The route for a new SmartBox application is one entry page, one file guide, one sample and one command. NVIDIA SkillEvaluator 1.5.0 ran offline on the changed skills before and after: no errors in either. We took its advice on descriptions, a command table and what to do after a failure, and left out headings that only raise the score. No live model builds with this release yet. Older open items were not rechecked.
+
+1. **Local commit for $k2-builder.** K2L-0276 to K2L-0278. One command, K2 facts first, and a finish that compares with the request.
+2. **Local commit for the specialists.** K2L-0275 and K2L-0279. Honest exit codes and correct query advice.
 3. **Proposal for $k2-style-profiles.** K2L-0274. Report text that is hard to read.

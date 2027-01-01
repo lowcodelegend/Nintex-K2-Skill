@@ -11,3 +11,4 @@ if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
 $code = $LASTEXITCODE
 $global:LASTEXITCODE = $code
 if ($code -ne 0) { Write-Error "k2style failed with exit code $code." -ErrorAction Continue }
+exit $code

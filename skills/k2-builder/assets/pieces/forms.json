@@ -1,0 +1,31 @@
+{
+"views": [
+  {"name": "LAB.Draft list", "title": "Drafts", "empty": "No drafts.", "smartObject": "LAB_Drafts", "properties": ["JobId", "Title"], "selectionOnly": ["JobId"]},
+  {"name": "LAB.Job entry", "title": "Job", "smartObject": "LAB_Job", "hiddenVariables": ["dlbKey", "dlbNew", "dlbSaved"], "rows": [
+    {"cells": [{"name": "txtTitle", "kind": "TextBox", "label": "Title", "maxLength": 120}, {"name": "outState", "kind": "DataLabel", "label": "Progress"}]},
+    {"cells": [{"name": "btnSaveNew", "kind": "Button", "style": "mainaction", "label": "Save draft", "visibleWhen": "dlbNew"}]},
+    {"cells": [{"name": "btnSaveAgain", "kind": "Button", "style": "mainaction", "label": "Save draft", "visibleWhen": "dlbSaved"}]}]},
+  {"name": "LAB.Parts", "title": "Parts", "type": "capture-list", "smartObject": "LAB_Part", "properties": ["PartName", "Document"],
+   "validations": [{"property": "PartName", "required": true, "maxLength": 100, "message": "Name the part."},
+                   {"property": "Document", "allowedTypes": "txt,pdf,png", "maxFileKiB": 512}]}
+],
+"forms": [
+  {"name": "LAB.Jobs", "title": "Jobs", "intro": "Save a draft, close the page and open it again later.",
+   "views": ["LAB.Draft list", "LAB.Job entry", "LAB.Parts"],
+   "rules": [
+    {"source": "Init", "steps": [{"view": "LAB.Parts", "method": "LoadLines", "inputs": {"JobId": "#0"}}], "transfers": {"dlbNew": "#true", "dlbSaved": "#false"}},
+    {"source": "LAB.Draft list", "steps": [
+      {"view": "LAB.Job entry", "method": "Load", "inputs": {"JobId": "@JobId"}, "outputs": {"Title": "txtTitle"}},
+      {"view": "LAB.Parts", "method": "LoadLines", "inputs": {"JobId": "@JobId"}}],
+     "transfers": {"dlbKey": "@JobId", "dlbNew": "#false", "dlbSaved": "#true", "outState": "#Draft opened"}},
+    {"source": "btnSaveNew", "required": ["txtTitle"], "guidance": "Enter a title.", "steps": [
+      {"view": "LAB.Job entry", "method": "Create", "inputs": {"Title": "txtTitle", "Status": "#Draft"}, "outputs": {"JobId": "dlbKey"}, "transfers": {"dlbNew": "#false", "dlbSaved": "#true"}},
+      {"view": "LAB.Parts", "method": "SaveLines", "inputs": {"JobId": "dlbKey"}},
+      {"view": "LAB.Parts", "method": "LoadLines", "inputs": {"JobId": "dlbKey"}}],
+     "transfers": {"outState": "#Draft saved"}, "refresh": {"LAB.Draft list": ""}},
+    {"source": "btnSaveAgain", "required": ["txtTitle"], "guidance": "Enter a title.", "steps": [
+      {"view": "LAB.Job entry", "method": "Save", "inputs": {"JobId": "dlbKey", "Title": "txtTitle"}},
+      {"view": "LAB.Parts", "method": "SaveLines", "inputs": {"JobId": "dlbKey"}},
+      {"view": "LAB.Parts", "method": "LoadLines", "inputs": {"JobId": "dlbKey"}}],
+     "transfers": {"outState": "#Draft saved"}, "refresh": {"LAB.Draft list": ""}}]}
+]}

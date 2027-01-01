@@ -1,0 +1,8 @@
+{"queries": [
+  {"name": "LAB_OpenSuppliers", "source": "LAB_Supplier", "where": "[Status]='Active'",
+   "columns": {"SupplierId": "[SupplierId]", "SupplierName": "[SupplierName]"}},
+  {"name": "LAB_ItemsOf", "source": "LAB_OrderItem", "parameters": {"OrderKey": "Number"}, "where": "[OrderId]=@OrderKey",
+   "columns": {"Item": "[Item]", "Quantity": "[Quantity]"}},
+  {"name": "LAB_ItemCount", "source": "LAB_OrderItem", "parameters": {"OrderKey": "Number"}, "where": "[OrderId]=@OrderKey",
+   "columns": {"HasItems": "CASE WHEN COUNT(*)>0 THEN 'Yes' ELSE 'No' END"}}
+]}
