@@ -134,6 +134,7 @@ html:not(.designer) [data-k2-workspace="__CODE__"] [data-opening] { opacity: .55
 
 html:not(.designer) [data-k2-workspace="__CODE__"] td[data-tone] .runtime-list-item { margin-inline-start: 4px; }
 
+html:not(.designer) [data-k2-workspace="__CODE__"] .grid[name] :is(.grid-column-header-table td[data-number],.grid-content-table td:has(> .grid-content-cell.numeric)):not(:last-child) { padding-inline-end: 24px; }
 html:not(.designer) [data-k2-workspace="__CODE__"] .grid[name] .grid-column-header-table td[data-number] :is(.grid-column-header-text,.grid-column-header-cell,.grid-column-header-cell-wrapper,.grid-column-header-cell-content) { text-align: end !important; }
 
 /* Status words. Text always carries the meaning, colour only supports it. */

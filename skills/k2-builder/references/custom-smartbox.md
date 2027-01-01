@@ -19,7 +19,7 @@ Start every name with the code: `LAB_Order` for data, `LAB.Home` for pages and r
 - Types: AutoNumber, AutoGuid, Text, Memo, Number, Decimal, YesNo, Date, DateTime, File, Image. One `key` per object. Link a child with a Number field that has the same name as the parent's key.
 - Mark a field `required` only if every Save can supply it. Check what a person must enter on the page instead.
 - A query reads one object. `where` and `columns` take `[Field]`, `@Parameter`, comparisons, AND, OR, CASE WHEN, COUNT, SUM, MIN, MAX, COALESCE, ROUND, TRIM, CAST AS DATE, DATEADD and GETDATE. Use `groupBy` for totals per value.
-- Parameters are Number, Decimal or Text and need other names than the columns. Two number inputs need a number in front: `0+@Spent+@Extra<=[Budget]`.
+- Parameters are Number, Decimal or Text and need other names than the columns. Use two words, such as `OrderKey`. K2 refuses many single ones. Two number inputs need a number in front: `0+@Spent+@Extra<=[Budget]`.
 - Wrap a column that calculates: `ROUND([Budget]-[Spent],0)`, or for texts `TRIM([Town]+' - '+[Street])`. A text and a date cannot be joined.
 - For a workflow, return one row with words to test: `CASE WHEN COUNT(*)>0 THEN 'Yes' ELSE 'No' END`. To find the next record, use `COALESCE(MIN([OrderId]),0)`; `0` means none.
 - In `seed.json`, `match` names the fields that identify a row, so a repeat adds nothing. `as` names its key and `$name` reuses it. Seed some records in each state, not only finished ones.
@@ -34,7 +34,7 @@ A view is a panel (`rows` of 1–3 `cells`), a list (the default) or `"type":"ca
 - Keep keys and flags in `hiddenVariables`. `visibleWhen` names a flag that a rule sets to `#true` or `#false`.
 - A button that writes needs `required` controls and `guidance`. Keep separate buttons for adding and changing.
 - **Child rows:** `SaveLines` after the parent's Create, `LoadLines` with `#0` to start empty.
-- **Filtered list:** a query with a parameter and `refresh: {"LAB.Items shown": "OrderKey=@OrderId"}`. Use the same list on the task page with `dlbWorkflowWork`, the key of the task's record. In `Init` pass `#0` when nothing is chosen yet.
+- **Filtered list:** a query with a parameter and `refresh: {"LAB.Items shown": "OrderKey=@OrderId"}`, or `=$user` for the person's own records. Use the same list on the task page with `dlbWorkflowWork`, the key of the task's record. In `Init` pass `#0` when nothing is chosen yet.
 - **Start:** a button rule with `"start":true` and page `outputs`: `LaunchTicket` is the control with the key, `FolioText` the title people see in the task list. A page for an existing record loads it first and starts the same way.
 - To open a record on its own page use `"navigate":"LAB.Order","query":{"OrderId":"@OrderId"}` and read `?OrderId` there in `Init`. That page then needs the key, so keep it out of the menu.
 

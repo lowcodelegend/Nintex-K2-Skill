@@ -102,6 +102,8 @@ async function scenario({owner,peer,state:server,ui,stamp,shot,people={},quiet=1
     else if(step.fill)await fill(p,step.fill,swap(step.with,x)).catch(e=>{throw Object.assign(e,{unfilled:step.with})});
     else if(step.attendees){for(const [i,person] of attendees.entries())await enter(p,{person,number:i+1,email:person.toLowerCase().replace(' ','.')+'@example.test'})}
     else if(step.click){
+     // A step before this one may have opened another page. Wait for it as a person would.
+     for(let n=0;n<40&&!await p.visible(step.click).catch(()=>false);n++)await new Promise(r=>setTimeout(r,500));
      if(!await p.visible(step.click)){said='Button not available: '+step.click;break}
      if(await p.enabled(step.click)===false){said='Button disabled: '+step.click;break}
      said=await p.click(step.click);if(said&&!attendees?.length)break;

@@ -96,6 +96,28 @@ function Read-K2App($dir,$environment){
   }
  }
 
+
+ # K2 finds a wrong field name only while deploying. Compare the names here.
+ $fields=@{}
+ foreach($o in $data.smartObjects){$fields[$o.systemName]=@($o.properties.name)}
+ foreach($q in $queries.Values){$fields[$q.name]=@(Get-Keys $q.columns)}
+ $unknown=[Collections.Generic.List[string]]::new()
+ function Test-Names($where,$object,$names){
+  if(!$fields.ContainsKey($object)){return}
+  foreach($name in @($names|Where-Object {$_ -and $_ -cnotin $fields[$object]})){$unknown.Add("$where`: $object has no field $name. It has $($fields[$object] -join ', ').")}
+ }
+ foreach($file in @($files.Keys|Where-Object {$_ -like 'workflow*'})){
+  foreach($step in @($files[$file].workflow.smartBoxFlow.steps|Where-Object {$_.call})){
+   $on=$step.call.Split('.')[0]
+   if(!$fields.ContainsKey($on)){$unknown.Add("$file, step $($step.id): data.json and queries.json have no $on.");continue}
+   Test-Names "$file, step $($step.id)" $on @(Get-Keys $step.outputs)
+   if($queries[$on]){
+    $takes=@(Get-Keys $queries[$on].parameters)
+    foreach($name in @(Get-Keys $step.inputs)){if($name -cnotin $takes){$unknown.Add("$file, step $($step.id): query $on takes $(if($takes){$takes -join ', '}else{'no input'}), not $name.")}}
+   }else{Test-Names "$file, step $($step.id)" $on @(Get-Keys $step.inputs)}
+  }
+ }
+
  # Pages
  $forms=Read-Part $dir 'forms.json'
  $styled=Test-Path -LiteralPath "$dir/style"
@@ -105,7 +127,7 @@ function Read-K2App($dir,$environment){
   $body=if($forms.application){$forms.application}else{[ordered]@{lookups=$forms.lookups;views=$forms.views;forms=$forms.forms}}
   if(!$body.views -or !$body.forms){throw 'forms.json needs views and forms.'}
   if(!$body.lookups){$body.Remove('lookups')}
-  foreach($l in $body.lookups){Set-Default $l @{method=$(if($queries[$l.smartObject]){'List'}else{'GetList'})}}
+  foreach($l in $body.lookups){Test-Names "lookup $($l.name)" $l.smartObject @($l.valueProperty,$l.displayProperty)};foreach($l in $body.lookups){Set-Default $l @{method=$(if($queries[$l.smartObject]){'List'}else{'GetList'})}}
   Set-Default $body ([ordered]@{rootCategoryPath=$root;solutionCode=$code;theme='Lithium';debugTables=$true;initialization='server';replaceExisting=$false;checkIn=$true})
   if($styled){Set-Default $body @{styleProfile="$code.Workspace"}}
   $views=[ordered]@{}
@@ -113,6 +135,8 @@ function Read-K2App($dir,$environment){
    if(!$v.name -or !$v.smartObject){throw "Every view needs a name and a smartObject. Check '$($v.name)'."}
    if($v.commandPanel -or $v.rows){if($v.rows){$v.commandPanel=[ordered]@{rows=$v.rows};$v.Remove('rows')};Set-Default $v.commandPanel @{method='Load'};Set-Default $v @{type='capture'}}
    Set-Default $v @{type='list'}
+   if(!$fields.ContainsKey($v.smartObject)){$unknown.Add("$($v.name): data.json and queries.json have no $($v.smartObject).")}
+   Test-Names $v.name $v.smartObject (@($v.properties)+@(Get-Keys $v.propertyLabels)+@($v.selectionOnly))
    if($v.title){$app.titles[$v.name]=$v.title;$v.Remove('title')}
    if($v.empty){$shell.views[$v.name]=[ordered]@{empty=$v.empty};$v.Remove('empty')}
    $views[$v.name]=$v
@@ -152,6 +176,7 @@ function Read-K2App($dir,$environment){
    $f.views=@($f.views)
    if($f.title -or $f.intro){$page=[ordered]@{title=$(if($f.title){$f.title}else{$f.name -replace '^[A-Z]+\.'})};if($f.intro){$page.intro=$f.intro};$shell.pages[$f.name]=$page;$app.titles[$f.name]=$page.title;$f.Remove('title');$f.Remove('intro')}
    if($tasks -and !$f.tabs){$f.tabs=@([ordered]@{name='Tasks';worklist=@{}})+@(if($f.views){[ordered]@{name='Overview';views=@($f.views)}})}
+   if(!$f.views -and !$f.tabs){throw "$($f.name) shows nothing. Give it views, or `"tasks`":true for the tasks of the person signed in."}
    $bar=$f.header -isnot [bool] -or $f.header;$f.Remove('header')
    if($bar -and $views.Contains($header) -and $header -cnotin $f.views){
     $f.views=@($header)+$f.views
@@ -215,6 +240,7 @@ function Read-K2App($dir,$environment){
    foreach($rule in $c.rules){
     foreach($step in @($rule.steps|Where-Object {$_})){
      $v=$views[$step.view];if(!$v){throw "$($f.name), rule $($rule.source): '$($step.view)' is not in views."}
+     Test-Names "$($f.name), rule $($rule.source)" $v.smartObject (@(Get-Keys $step.inputs)+@(Get-Keys $step.outputs))
      if($step.method -notin 'LoadLines','SaveLines'){foreach($field in @(Get-Keys $step.inputs)+@(Get-Keys $step.outputs)){Add-Field $v $field};Add-Field $v $keys[$v.smartObject]}
      else{foreach($field in @(Get-Keys $step.inputs)){Add-Field $v $field;$v.hiddenProperties=@(@($v.hiddenProperties)+$field|Where-Object {$_}|Select-Object -Unique)}}
     }
@@ -241,6 +267,7 @@ function Read-K2App($dir,$environment){
   $files['forms.json']=$full2
  }
  $site=[ordered]@{name='K2';folder='C:\inetpub'};foreach($key in @(Get-Keys $about.site)){$site[$key]=$about.site[$key]}
+ if($pages.Count -and $body.forms -and !@($body.forms|Where-Object {@($_.tabs|Where-Object {$_ -and $_.Contains('worklist')})})){$notes.Add('No page lists the tasks people have to decide. Give one page "tasks":true, unless they use K2''s own task list.')}
  $app.site=$site;$app.shell=$shell
  if($styled){
   foreach($file in 'palette.json','design.css'){if(!(Test-Path -LiteralPath "$dir/style/$file")){throw "The style folder needs $file. See the k2-style-profiles skill."}}
@@ -250,6 +277,7 @@ function Read-K2App($dir,$environment){
   if(!$own.schemeName){$base.schemeName="$code colours"}
   $app.palette=$base
  }
+ if($unknown.Count){throw (@($unknown|Select-Object -Unique) -join "`n")}
  $app
 }
 

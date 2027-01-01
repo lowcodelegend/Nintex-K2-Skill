@@ -3,7 +3,7 @@
 This project-local log captures reusable evidence for improving the K2 skills that created or maintained this solution. It is a handoff queue, not authorization to edit installed skills.
 
 - Initialized: 2026-10-28
-- Last reviewed: 2027-01-01
+- Last reviewed: 2027-01-02
 - Next learning ID: `K2L-0275`
 - Active skill owners: $k2-builder, $k2-package-deployment, $k2-smartbox-smartobjects, $k2-smartforms, $k2-smartforms-web-components, $k2-sql-smartobjects, $k2-style-profiles, $k2-workflows
 
@@ -3102,6 +3102,51 @@ Implemented K2L-0209, K2L-0210, K2L-0211 and K2L-0214 through K2L-0216. Other op
 - Feedback history:
   - 2027-01-01 - Implemented in 1.19.0.
 
+### K2L-0280 - A task page can show another record than the one it decides about
+
+- Status: implemented-locally in 1.19.1
+- Priority: high
+- Affected skill owners: $k2-builder, $k2-workflows
+- Disposition: local commit
+- Observed behavior: K2 opens a task page with the record that started the workflow. When a workflow asks about a different record, people decide about something they do not see.
+- Evidence: Trial build GLIS, suite 1.19.0. The browser checks passed 14 of 14 and did not notice.
+- Recommended skill change: State the fact, and name the page and the field when a design does this.
+- Acceptance criteria:
+  - The GLIS design gives the note. The sample and the other two trial designs give none.
+- Result: Note in `k2app.ps1 check` and one line in the file guide.
+- Feedback history:
+  - 2027-01-02 - Found in the trial builds on 1.19.0 and implemented in 1.19.1.
+
+### K2L-0281 - K2 refuses many everyday words as query input names
+
+- Status: implemented-locally in 1.19.1
+- Priority: medium
+- Affected skill owners: $k2-builder
+- Disposition: local commit
+- Observed behavior: Metadata accepts an input called `User`, the query then fails when it runs. Deployment stops halfway.
+- Evidence: Trial build MISV, suite 1.19.0. A read-only probe of 64 words on K2 5.1021 found 29 that are refused, such as User, Type, State, Role, Limit, Start and Open.
+- Recommended skill change: Refuse these names offline and suggest two words.
+- Acceptance criteria:
+  - `User` is refused before deployment with a name that works.
+- Result: Done and covered by a test.
+- Feedback history:
+  - 2027-01-02 - Found in the trial builds on 1.19.0 and implemented in 1.19.1.
+
+### K2L-0282 - Wrong field names and empty pages passed the offline check
+
+- Status: implemented-locally in 1.19.1
+- Priority: high
+- Affected skill owners: $k2-builder
+- Disposition: local commit
+- Observed behavior: A misspelled field in a workflow or page appeared only while deploying. A page without content was deployed and linked in the menu.
+- Evidence: Trial build MISV, suite 1.19.0: two failed deployments, and an Approvals page without the task list.
+- Recommended skill change: Compare every field name with the data and query files. Refuse an empty page. Tell when no page lists the tasks.
+- Acceptance criteria:
+  - Each fault is found by `check` with the name of the file, step or page.
+- Result: Done and covered by tests.
+- Feedback history:
+  - 2027-01-02 - Found in the trial builds on 1.19.0 and implemented in 1.19.1.
+
 ## Review history - 2026-12-28 Live builds on 1.18.3
 
 Reviewed K2L-0209 through K2L-0222. Browser checks passed: 12, 12 (two confirmed separately), 11 and 10 of 12. K2L-0209 was not exercised, because no model limited data rights. K2L-0210 helped with course names, but not with missing child lists or raw dates in every app. K2L-0211 needs K2L-0219. Other open items were not rechecked.
@@ -3196,4 +3241,12 @@ Reviewed K2L-0261, K2L-0269 and K2L-0271 to K2L-0279. The route for a new SmartB
 
 1. **Local commit for $k2-builder.** K2L-0276 to K2L-0278. One command, K2 facts first, and a finish that compares with the request.
 2. **Local commit for the specialists.** K2L-0275 and K2L-0279. Honest exit codes and correct query advice.
+3. **Proposal for $k2-style-profiles.** K2L-0274. Report text that is hard to read.
+
+## Review history - 2027-01-02 Trial builds on 1.19.0 and release 1.19.1
+
+Reviewed K2L-0275 to K2L-0282. One trial build per local model on low reasoning took 6, 15 and 17 minutes. Glimmer passed 14 of 14 at once. Qwen and Mistral first scored 12 of 14 through two faults in the test: a page opened without its record, and a button looked for before the page had loaded. Both passed 14 of 14 on the same builds after the test was corrected. The designs still showed three real faults that the test does not see, K2L-0280 to K2L-0282. These trials are not the scored round. Older open items were not rechecked.
+
+1. **Local commit for $k2-builder.** K2L-0280 to K2L-0282. Find these faults before deployment.
+2. **Local commit for the benchmark.** Open a page the way a person does, and wait for a button after a page change.
 3. **Proposal for $k2-style-profiles.** K2L-0274. Report text that is hard to read.

@@ -16,18 +16,23 @@ foreach($name in 'supply-order','pieces'){
 }
 # One fault at a time. Each message has to name the cause and the way out.
 foreach($case in @(
- @{file='data.json';edit={param($d)$d.smartObjects[1].properties=@($d.smartObjects[1].properties|Where-Object name -ne 'SupplierName')};expect='Store the name too, such as SupplierName'},
+ @{file='data.json';edit={param($d)$d.smartObjects[1].properties=@($d.smartObjects[1].properties|Where-Object name -ne 'SupplierName')};without='forms.json','seed.json';expect='Store the name too, such as SupplierName'},
  @{file='queries.json';edit={param($d)$d.queries[0].columns.SupplierName="[SupplierName]+' - '+[Status]"};expect='TRIM('},
+ @{file='queries.json';edit={param($d)$d.queries[2].parameters=@{User='Number'};$d.queries[2].where='[OrderId]=@User'};without='workflow.json','forms.json';expect='such as UserWanted'},
  @{file='app.json';edit={param($d)$d.menu|Add-Member Other 'LAB.Nowhere'};expect="opens 'LAB.Nowhere'"},
  @{file='app.json';edit={param($d)$d.PSObject.Properties.Remove('roles')};expect='has no such role'},
  @{file='forms.json';edit={param($d)$d.forms[0].views+='LAB.Missing'};expect="shows 'LAB.Missing'"},
  @{file='forms.json';edit={param($d)$d.forms[1].rules[2].start=$false};expect='No page starts'},
  @{file='workflow.json';edit={param($d)$d.steps[3].yes='waiting';$d.steps[1].yes='waiting'};expect='no rows in LAB_OrderItem'},
  @{file='workflow.json';edit={param($d)$d.steps[0].outputs|Add-Member SupplierId Other;$d.steps[7].inputs.OrderId='Other';$d.steps[8].inputs.OrderId='Other'};expect='a record they do not see'},
+ @{file='workflow.json';edit={param($d)$d.steps[0].outputs|Add-Member Supplyer Other};expect='LAB_Order has no field Supplyer'},
+ @{file='forms.json';edit={param($d)$d.lookups[0].displayProperty='Name'};expect='has no field Name'},
+ @{file='forms.json';edit={param($d)$d.forms|Where-Object name -eq 'LAB.Tasks'|ForEach-Object {$_.PSObject.Properties.Remove('tasks');$_.PSObject.Properties.Remove('views')}};expect='shows nothing'},
  @{file='workflow.json';edit={param($d)$d.steps[0].next='nowhere'};expect='nowhere'}
 )){
  if(Test-Path -LiteralPath "$work/fault"){Remove-Item -LiteralPath "$work/fault" -Recurse -Force}
  Copy-Item -LiteralPath "$skills/k2-builder/assets/supply-order" -Destination "$work/fault" -Recurse
+ foreach($part in $case['without']){Remove-Item -LiteralPath "$work/fault/$part"}
  $d=Get-Content -LiteralPath "$work/fault/$($case.file)" -Raw|ConvertFrom-Json
  & $case.edit $d
  $d|ConvertTo-Json -Depth 30|Set-Content -LiteralPath "$work/fault/$($case.file)" -Encoding utf8

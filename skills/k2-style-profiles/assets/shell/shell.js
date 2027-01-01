@@ -175,7 +175,7 @@
       if (/^(0|)$/.test(value)) return "quiet";
       if (/overdue|late|missed|reject|fail|alerted/i.test(value)) return "bad";
       if (/return|changes requested|waiting|on hold|due soon/i.test(value)) return "warn";
-      if (/^(on time|met|complete|completed|closed|decided|approved|delivered|resolved|done)$/i.test(value)) return "good";
+      if (/^(on time|met|complete|completed|closed|decided|approved|confirmed|accepted|delivered|resolved|done)$/i.test(value)) return "good";
       if (/progress|active|submitted|review|open|planned/i.test(value)) return "live";
       return "quiet";
     }
@@ -189,7 +189,7 @@
       Object.keys(spec.columns).forEach(function (caption) { translated[say(caption)] = spec.columns[caption]; });
       var names = visible.map(function (caption, i) { return spec.columns[caption] || translated[caption] || (visible.length === spec.order.length && spec.order[i]) || ""; });
       var weights = names.map(function (n, i) {
-        return heads[i].classList.contains("hidden") ? 0 : options.weights[n] || (options.wide.indexOf(n) >= 0 ? 30 : options.narrow.indexOf(n) >= 0 ? 10 : 15);
+        return heads[i].classList.contains("hidden") ? 0 : options.weights[n] || (options.wide.indexOf(n) >= 0 ? 30 : options.narrow.indexOf(n) >= 0 || heads[i].hasAttribute("data-number") ? 10 : 15);
       });
       var total = weights.reduce(function (a, b) { return a + b; }, 0);
       grid.querySelectorAll(".grid-column-header-table colgroup,.grid-content-table colgroup").forEach(function (group) {

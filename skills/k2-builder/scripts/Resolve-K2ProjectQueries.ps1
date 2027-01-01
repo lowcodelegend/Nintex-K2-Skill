@@ -61,6 +61,8 @@ function Test-Expression([string]$value,[switch]$Column){
  if($depth -ne 0){throw "Unbalanced expression on $target."}
  return $value
 }
+# K2 5.1021 refuses these as input names when the query runs, not before.
+$refused='Ref Free Keys Values Count User Type Key Table Plan Level Rule Current Role Position Session Index Value State Row Rows Limit Start Open Close Action Public Primary Default Check Column Database File Function Language Zone' -split ' '
 $words=('AND OR NOT IS NULL IN BETWEEN CASE WHEN THEN ELSE END COALESCE ISNULL NULLIF SUM MIN MAX COUNT AVG ROUND ABS CAST AS DATE GETDATE DATEADD DATEDIFF DAY MONTH YEAR LEN TRIM' -split ' ')
 $reader=[regex]'\G(?:\s+|\[[A-Za-z][A-Za-z0-9_]{0,59}\]|@[A-Za-z][A-Za-z0-9_]{0,47}|[a-zA-Z][a-zA-Z0-9_]*|''[A-Za-z0-9 _./&()-]{0,90}''|[0-9]+(?:\.[0-9]+)?|[+*/%<>=(),-])'
 # K2 passes Number and Decimal inputs as text, so @A+@B joins the digits and @A-@B fails.
@@ -94,7 +96,8 @@ function Resolve-Definition($q){
  $object=$object[0]
  $parameters=[ordered]@{};$used=@{}
  foreach($p in $q.parameters.PSObject.Properties){
-  if($p.Name -cnotmatch '^[A-Za-z][A-Za-z0-9_]{0,47}$' -or $p.Name -in @('Ref','Free','Keys','Values','Count')+$words -or
+  if($p.Name -in $refused+$words){throw "K2 refuses $($p.Name) as the name of an input on $target. Use two words, such as $($p.Name)Wanted, and update its @reference and the lists that fill it."}
+  if($p.Name -cnotmatch '^[A-Za-z][A-Za-z0-9_]{0,47}$' -or
    $p.Value -isnot [string] -or $p.Value -cnotin $parameterTypes){throw "Invalid parameter $($p.Name) on $target. Use $($parameterTypes -join ', ') and avoid reserved names."}
   $parameters[$p.Name]=$p.Value
  }
