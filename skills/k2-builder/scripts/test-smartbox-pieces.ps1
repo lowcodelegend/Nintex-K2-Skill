@@ -23,6 +23,7 @@ foreach($case in @(
  @{file='forms.json';edit={param($d)$d.forms[0].views+='LAB.Missing'};expect="shows 'LAB.Missing'"},
  @{file='forms.json';edit={param($d)$d.forms[1].rules[2].start=$false};expect='No page starts'},
  @{file='workflow.json';edit={param($d)$d.steps[3].yes='waiting';$d.steps[1].yes='waiting'};expect='no rows in LAB_OrderItem'},
+ @{file='workflow.json';edit={param($d)$d.steps[0].outputs|Add-Member SupplierId Other;$d.steps[7].inputs.OrderId='Other';$d.steps[8].inputs.OrderId='Other'};expect='a record they do not see'},
  @{file='workflow.json';edit={param($d)$d.steps[0].next='nowhere'};expect='nowhere'}
 )){
  if(Test-Path -LiteralPath "$work/fault"){Remove-Item -LiteralPath "$work/fault" -Recurse -Force}

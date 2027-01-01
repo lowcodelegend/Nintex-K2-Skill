@@ -30,7 +30,7 @@ A view is a panel (`rows` of 1–3 `cells`), a list (the default) or `"type":"ca
 
 - **Cells:** TextBox, TextArea, DropDown (`choices` or `lookup`), DataLabel for a value, Label for fixed text, FilePostBack, Button. Buttons save only through a rule.
 - **Rules** run on `Init`, a button, a row click (`source` is the list's name) or a choice in a DropDown. In order: `steps`, workflow start or decision, `transfers`, `refresh`, `navigate`.
-- **Steps** load or write one object through a panel bound to that object. Values are a control name, `#literal`, `@Column` of the clicked row, `$user`, or `?Name` from the page address. To fetch the name behind a chosen key, Load it in the DropDown's rule and store it in a hidden variable.
+- **Steps** load or write one object through a panel bound to that object. `inputs` and `outputs` name the field first, `transfers` the control to fill. Values are a control name, `#literal`, `@Column` of the clicked row, `$user`, or `?Name` from the page address. To fetch the name behind a chosen key, Load it in the DropDown's rule and store it in a hidden variable.
 - Keep keys and flags in `hiddenVariables`. `visibleWhen` names a flag that a rule sets to `#true` or `#false`.
 - A button that writes needs `required` controls and `guidance`. Keep separate buttons for adding and changing.
 - **Child rows:** `SaveLines` after the parent's Create, `LoadLines` with `#0` to start empty.
@@ -42,9 +42,10 @@ More: [panels](../../k2-smartforms/references/smartbox-panels.md), [drafts and c
 
 ## Workflow
 
-- Steps run from the first one. A `call` is `Object.Load`, `.Save`, `.Create` or `Query.List`. `LaunchRef` is the record's key. `outputs` fill variables that later steps use. `when` compares a variable with one text.
+- Steps run from the first one. A `call` is `Object.Load`, `.Save`, `.Create` or `Query.List`. `LaunchRef` is the record's key. `inputs` and `outputs` name the field first: `"outputs": {"Status": "Current"}` puts Status in the variable `Current` for later steps. `when` compares a variable with one text.
 - Load first and continue only from the expected status, so a repeat ends quietly. Send an incomplete record back with a note.
 - Save only the fields that change. After the page's first save, only the workflow sets the status.
+- A task page opens with the record that started the workflow. If the decision is about another record, store its key on the starting record before the task and load it from there.
 - A task names its `form`. Every action needs a route and a button with the same `decision`.
 - For a change of plan after a decision, let the page store the wish and start again. Branch on it at the top, or use a second workflow. Undo what the first decision used up, such as budget or stock.
 

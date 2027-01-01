@@ -203,7 +203,7 @@ switch($Command){
  foreach($step in @($w.smartBoxFlow.steps|Where-Object task)){
   $page=[uri]::UnescapeDataString(($step.task.formUrl.TrimEnd('/') -split '/')[-1])
   try{Invoke-Step 'task-page' "$PSScriptRoot/Test-K2ApprovalRecord.ps1" @("$out\forms.json",$page,$Target) -Native -Quiet}catch{}
-  Get-Content "$out\logs/task-page.log"|Where-Object {$_ -match '^(What|  |CHECK|NOTE)'}
+  Get-Content "$out\logs/task-page.log"|Where-Object {$_ -match '^(What|  |CHECK|NOTE)' -and $_ -notmatch '^\s*\d*\s*\|'}
  }
 }
 'remove'{

@@ -5,7 +5,7 @@ description: "Use when building, changing, checking or removing a K2 Five applic
 
 # K2 application builder
 
-For a new app: plan, build, compare with the plan. Use [other work](references/other-work.md) for SQL data, method rights, existing solutions, ready-made examples and environment setup.
+For a new app: plan, build, compare with the plan. A new app needs only this page, the file guide and the sample named below. [Other work](references/other-work.md) is for SQL data, method rights, existing solutions, ready-made examples and a first connection to a server.
 
 ## 1. Plan before you open anything else
 
@@ -44,7 +44,7 @@ One script does the rest. Run it in the project folder with PowerShell 7.3 or la
 | `start KEY` | Runs the workflow on a stored record and prints what the task page shows |
 | `remove CODE` | Takes the whole app away, records included |
 
-When it prints `STOPPED`, correct your own file and run the same command again. It continues where it stopped. Read each NOTE: it names something people will run into.
+It uses the stored connection to K2 and reserves the code itself. Its messages say what to change, so there is no need to read the scripts. When it prints `STOPPED`, correct your own file and run the same command again. It continues where it stopped. Read each NOTE: it names something people will run into.
 
 Write data and queries first, then pages and workflow, then the style. Deploying needs permission for that server.
 

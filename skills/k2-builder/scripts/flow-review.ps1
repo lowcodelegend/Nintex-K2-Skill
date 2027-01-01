@@ -30,13 +30,15 @@ function Get-FlowWarning($App,[hashtable]$Flows){
 function Test-UncountedTask($Flow){
  $steps=@{};foreach($step in $Flow.steps){$steps[$step.id]=$step}
  $counted=@($Flow.steps|Where-Object {$_.call -like '*.List' -and $_.outputs -and @($_.inputs.PSObject.Properties.Value) -ccontains 'LaunchRef'}|ForEach-Object {$_.outputs.PSObject.Properties.Value})
+ $uncounted=$guard=$false
  $seen=@{};$queue=[Collections.Generic.Queue[string]]::new();$queue.Enqueue([string]$Flow.start)
  while($queue.Count){
   $id=$queue.Dequeue();if(!$steps.ContainsKey($id) -or $seen[$id]){continue}
   $seen[$id]=$true;$step=$steps[$id]
-  if($step.task){return $true}
-  if($step.when -and $counted -ccontains $step.when){continue}
+  if($step.task){$uncounted=$true;continue}
+  # Rows are counted before some task. Another task in the same flow can rightly concern a record counted earlier.
+  if($step.when -and $counted -ccontains $step.when){$guard=$true;continue}
   foreach($next in $step.next,$step.yes,$step.no){if($next){$queue.Enqueue([string]$next)}}
  }
- $false
+ [bool]($uncounted -and !$guard)
 }

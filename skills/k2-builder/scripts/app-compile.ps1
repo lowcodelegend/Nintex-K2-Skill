@@ -53,7 +53,7 @@ function Read-K2App($dir,$environment){
    $key=$keys[$other.systemName]
    if($other -eq $o -or $key -cnotin @($o.properties.name) -or $key -ceq $mine){continue}
    $word=($other.systemName -split '_',2)[1]
-   if(@($o.properties|Where-Object {$_.name -cne $key -and $_.type -in 'Text','Memo' -and $_.name -match [regex]::Escape($word)})){continue}
+   if(@($o.properties|Where-Object {$_.name -cne $key -and $_.type -in 'Text','Memo' -and ($_.name -match [regex]::Escape($word) -or ($_.name -like '*Name' -and $_.name -cin @($other.properties.name)))})){continue}
    $notes.Add("$($o.systemName) stores $key but no text that says which $word it is. Pages, lists and drop-downs of $($o.systemName) can then show only the key, because K2 reads one object at a time. Store the name too, such as $($word)Name, and fill it where $key is chosen.")
   }
  }
@@ -68,6 +68,8 @@ function Read-K2App($dir,$environment){
    $flow=[ordered]@{name=$flow.name;workflow=[ordered]@{name=$flow.name;kind='smartbox-flow';smartBoxFlow=[ordered]@{code=$code;start=$flow.start;steps=$flow.steps}}}
    if(!$flow.workflow.smartBoxFlow.start){$flow.workflow.smartBoxFlow.start=$flow.workflow.smartBoxFlow.steps[0].id}
   }
+  # K2 refuses most punctuation in a diagram caption. It carries no meaning there.
+  foreach($step in @($flow.workflow.smartBoxFlow.steps|Where-Object {$_.label})){$step.label=(($step.label -replace '[^A-Za-z0-9 ._()-]',' ' -replace ' +',' ').Trim(' .-_') -replace '^\W+')}
   $wired=[ordered]@{}+$link;$wired.workflowPort=$k.WorkflowPort
   Set-Default $flow ([ordered]@{schemaVersion=1;application=@{rootCategoryPath=$root;workflowCategoryName=$folder};k2=$wired})
   Set-Default $flow.workflow ([ordered]@{publish=$true;replaceExisting=$false})
@@ -199,6 +201,17 @@ function Read-K2App($dir,$environment){
     if($c.process -and !$c.process.Contains('\')){$c.process="$folder\$($c.process)"}
     if($c.process -cnotin $processes){throw "$($f.name) starts a workflow, but does not say which. Add `"process`" beside its rules, one of: $(($processes|ForEach-Object {$_.Split('\')[-1]}) -join ', ')."}
    }
+   # K2 opens a task page with the record that started the workflow, also when the decision is about another one.
+   if($task){
+    $flow=@($files.Keys|Where-Object {$_ -like 'workflow*'}|ForEach-Object {$files[$_].workflow.smartBoxFlow.steps})
+    $asks=@($flow|Where-Object {$_.task.name -ceq $task.activity})[0]
+    $decided=@($flow|Where-Object {$_.call -like '*.Save' -and $_.id -cin @($asks.routes.Values)})
+    $others=@(foreach($d in $decided){$id=$keys[$d.call.Split('.')[0]];if($id -and $d.inputs[$id] -and $d.inputs[$id] -cne 'LaunchRef'){$d.inputs[$id]}})
+    $loads=@($c.rules|Where-Object {$_.source -ceq 'Init'}|ForEach-Object {$_.steps}|Where-Object {$_.method -ceq 'Load'}|ForEach-Object {$_.inputs.Values})
+    if($others -and $decided.Count -eq @($decided|Where-Object {$_.inputs.Values -ccontains $others[0]}).Count -and !@($loads|Where-Object {$_ -cne 'dlbWorkflowWork'})){
+     $notes.Add("$($f.name) shows the record that started the workflow, but its decision changes the record in $($others[0]). People then decide about a record they do not see. Before the task, store that key on the starting record. In Init load the starting record first, then the other one with that key.")
+    }
+   }
    foreach($rule in $c.rules){
     foreach($step in @($rule.steps|Where-Object {$_})){
      $v=$views[$step.view];if(!$v){throw "$($f.name), rule $($rule.source): '$($step.view)' is not in views."}
@@ -256,6 +269,16 @@ function Show-K2App($app,$answers){
  $lookups=@{};foreach($l in $body.lookups){$lookups[$l.name]=$l}
  $menu=@($app.menu.Keys|ForEach-Object {$_})
  "$($app.name)$(if($menu){"   menu: $($menu -join ' | ')"})"
+ # Pages come last, because people and agents often read only the end.
+ foreach($file in @($app.files.Keys|Where-Object {$_ -like 'workflow*'})){
+  $w=$app.files[$file].workflow
+  '';"WORKFLOW $($w.name)"
+  foreach($s in $w.smartBoxFlow.steps){
+   if($s.task){"  $($s.id): ask $($s.task.assignees -join ', ') -> $((@($s.routes.Keys|ForEach-Object {"$_`: $($s.routes[$_])"})) -join ', ')"}
+   elseif($s.when){"  $($s.id): if $($s.when) is '$($s.equals)' -> $($s.yes), otherwise -> $($s.no)"}
+   else{$set=@($s.inputs.Keys|Where-Object {"$($s.inputs[$_])".StartsWith('#')}|ForEach-Object {"$_=$($s.inputs[$_].Substring(1))"});"  $($s.id): $($s.call)$(if($set){" ($($set -join ', '))"}) -> $($s.next)"}
+  }
+ }
  foreach($f in $body.forms){
   $c=$f.commandFlow
   ''
@@ -296,15 +319,6 @@ function Show-K2App($app,$answers){
      default{"    $($cell.label): enter"}
     }
    }
-  }
- }
- foreach($file in @($app.files.Keys|Where-Object {$_ -like 'workflow*'})){
-  $w=$app.files[$file].workflow
-  '';"WORKFLOW $($w.name)"
-  foreach($s in $w.smartBoxFlow.steps){
-   if($s.task){"  $($s.id): ask $($s.task.assignees -join ', ') -> $((@($s.routes.Keys|ForEach-Object {"$_`: $($s.routes[$_])"})) -join ', ')"}
-   elseif($s.when){"  $($s.id): if $($s.when) is '$($s.equals)' -> $($s.yes), otherwise -> $($s.no)"}
-   else{$set=@($s.inputs.Keys|Where-Object {"$($s.inputs[$_])".StartsWith('#')}|ForEach-Object {"$_=$($s.inputs[$_].Substring(1))"});"  $($s.id): $($s.call)$(if($set){" ($($set -join ', '))"}) -> $($s.next)"}
   }
  }
 }
