@@ -128,6 +128,7 @@ function Read-K2App($dir,$environment){
  $forms=Read-Part $dir 'forms.json'
  $styled=Test-Path -LiteralPath "$dir/style"
  $shell=[ordered]@{};if($about.shell){$shell=$about.shell}
+ foreach($key in 'pills','wide','narrow'){if($shell[$key] -is [Collections.IDictionary]){throw "app.json, shell.$key is a list of field names, such as [`"Status`"].$(if($key -eq 'pills'){' Colours for words go in tones.'})"}}
  Set-Default $shell ([ordered]@{mark=$code.Substring(0,2);pages=[ordered]@{};views=[ordered]@{}})
  if($forms){
   $body=if($forms.application){$forms.application}else{[ordered]@{lookups=$forms.lookups;views=$forms.views;forms=$forms.forms}}

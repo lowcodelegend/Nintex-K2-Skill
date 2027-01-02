@@ -90,7 +90,12 @@ async function scenario({owner,peer,state:server,ui,stamp,shot,people={},quiet=1
     await row.waitFor();await row.click();await wait(300);return;
    }
   }
-  await p.fill(name,value);
+  await p.fill(name,value).catch(async e=>{
+   // A label can hold more than the mapping says, such as course and date. A person still finds the only one with this name.
+   const near=p.t?.locator?p.t.locator('.drop-menu:visible span:visible').filter({hasText:String(value)}):null;
+   if(!near||await near.count()!==1)throw e;
+   await near.click();await wait(300);
+  });
  };
  const steps=async(where,x,attendees,name)=>{
   const p=await go(owner,where);let said='';

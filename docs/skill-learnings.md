@@ -3177,6 +3177,21 @@ Implemented K2L-0209, K2L-0210, K2L-0211 and K2L-0214 through K2L-0216. Other op
 - Feedback history:
   - 2027-01-02 - Found in the first scored round on 1.19.1 and implemented in 1.19.2.
 
+### K2L-0285 - A style setting of the wrong kind broke the page script
+
+- Status: implemented-locally in 1.19.3
+- Priority: low
+- Affected skill owners: $k2-builder, $k2-style-profiles
+- Disposition: local commit
+- Observed behavior: `shell.pills` was written as words with colours instead of a list of fields. The check passed and the page script stopped with an error. The pages still worked.
+- Evidence: Build MISC, suite 1.19.2. The browser logged `options.pills.indexOf is not a function`.
+- Recommended skill change: Refuse the wrong kind and name the setting that takes colours.
+- Acceptance criteria:
+  - `k2app check` stops with the setting and a correct example.
+- Result: Done and covered by a test.
+- Feedback history:
+  - 2027-01-02 - Found in the scored round on 1.19.2 and implemented in 1.19.3.
+
 ## Review history - 2026-12-28 Live builds on 1.18.3
 
 Reviewed K2L-0209 through K2L-0222. Browser checks passed: 12, 12 (two confirmed separately), 11 and 10 of 12. K2L-0209 was not exercised, because no model limited data rights. K2L-0210 helped with course names, but not with missing child lists or raw dates in every app. K2L-0211 needs K2L-0219. Other open items were not rechecked.
@@ -3288,3 +3303,11 @@ Reviewed K2L-0280 to K2L-0284. Three builds per local model on low reasoning. Th
 1. **Local commit for $k2-builder.** K2L-0283 and K2L-0284. Fix the tools, no new text in the skill.
 2. **Local commit for the benchmark.** Say which status is meant, keep the choice text and accept a full workflow path.
 3. **Proposal for $k2-style-profiles.** K2L-0274. Report text that is hard to read.
+
+## Review history - 2027-01-02 Scored round on 1.19.2 and release 1.19.3
+
+Reviewed K2L-0283 to K2L-0285. Three builds per local model on low reasoning, with one frozen suite. All nine builds pass 14 of 14. Seven passed at the first check. Two Qwen builds passed on the same build after a fault in the test: an expired browser session, and a drop-down label that holds more than the mapping said. Two codes were refused before a build started, because older web folders begin with the same letters, and were replaced. Older open items were not rechecked.
+
+1. **Local commit for $k2-builder.** K2L-0285.
+2. **Local commit for the benchmark.** Choose the only option that holds the name. Next: renew the browser session before each check.
+3. **Proposal for $k2-style-profiles.** Make a declining button look different from an approving one in the default layout.
