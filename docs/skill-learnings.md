@@ -3207,6 +3207,21 @@ Implemented K2L-0209, K2L-0210, K2L-0211 and K2L-0214 through K2L-0216. Other op
 - Feedback history:
   - 2027-01-02 - Found in three extra Qwen builds on 1.19.3 and implemented in 1.19.4.
 
+### K2L-0287 - Releases had no outside check of the packaged skills
+
+- Status: implemented-locally in the release tools after 1.19.4
+- Priority: medium
+- Affected skill owners: all ten skills
+- Disposition: local commit
+- Observed behavior: NVIDIA SkillEvaluator was run by hand on the source folders. Its security, licence and personal data checks were not part of a release. Compiler leftovers in the source folders also gave false personal data findings.
+- Evidence: SkillEvaluator 1.5.0 on the ten packaged 1.19.4 skills. Quality 80.5 to 87.5. Every serious finding was read and is listed with a reason in `build/nvidia-reviewed.json`.
+- Recommended skill change: Check the staged package, and stop on any serious finding that nobody has reviewed.
+- Acceptance criteria:
+  - Packaging fails on an unreviewed serious finding or a quality score below 80.
+  - `release.json` says whether the checks ran.
+- Feedback history:
+  - 2027-01-02 - Added from the release work and implemented in `build/evaluate-skills.py`.
+
 ## Review history - 2026-12-28 Live builds on 1.18.3
 
 Reviewed K2L-0209 through K2L-0222. Browser checks passed: 12, 12 (two confirmed separately), 11 and 10 of 12. K2L-0209 was not exercised, because no model limited data rights. K2L-0210 helped with course names, but not with missing child lists or raw dates in every app. K2L-0211 needs K2L-0219. Other open items were not rechecked.
@@ -3339,3 +3354,10 @@ Reviewed K2L-0286. Two rounds of three Qwen builds on the same suite. The first 
 
 1. **Local commit for the benchmark.** Find a row by its stored number when the list hides that column.
 2. **Proposal for the benchmark.** Renew the browser session before each check.
+
+## Review history - 2027-01-02 Glimmer and Mistral on 1.19.4, README and NVIDIA checks
+
+Reviewed K2L-0286 and added K2L-0287. Glimmer scored 14, 14 and 14 at the first check, and Mistral 14, 14 and 11. The 11 was an expired browser sign-in during the check. The unchanged application then passed 14 of 14. With the last Qwen round, all nine builds on 1.19.4 pass. Results are in `benchmark/results.md`. Older open items were not rechecked.
+
+1. **Local commit for the release tools.** K2L-0287.
+2. **Proposal for the benchmark.** Renew the browser session before each check. This has now interrupted at least three checks.

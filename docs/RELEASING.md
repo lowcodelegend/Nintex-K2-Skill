@@ -64,6 +64,20 @@ SHA256SUMS
 
 The packager validates skill metadata, builds declared tools, verifies tool versions, rejects source and other forbidden files, creates sorted ZIP entries with fixed timestamps, and writes SHA-256 checksums. The suite archive contains all selected skills; with one selected skill it is intentionally content-identical to that skill archive.
 
+## NVIDIA checks
+
+Packaging runs [NVIDIA SkillEvaluator](https://docs.nvidia.com/skills/skillevaluator/) 1.5.0 on the exact files people install. Install it once with `python -m pip install skillevaluator==1.5.0`. The first run downloads its security scanner. No skill text is sent to a language model.
+
+It checks structure, versions, personal data, licences, dependencies, hidden characters, security and quality. A new serious finding or a quality score below 80 stops the package. Findings that someone has read and accepted are in `build/nvidia-reviewed.json`, each with a reason. Our GPL licence is one of them, because NVIDIA's default policy refuses copyleft. Add an entry only after reading the flagged file.
+
+Without SkillEvaluator, packaging warns and `release.json` says `not run`. Use `-RequireEvaluation` for every release. To check any folder of skills:
+
+```powershell
+python build/evaluate-skills.py ./skills
+```
+
+Run this from a clean checkout. Compiler leftovers in `obj` folders contain local paths and are reported, but they are never packaged.
+
 ## Bloat and content audit
 
 Before committing a release, inspect both repository additions and packaged payloads:
@@ -130,7 +144,7 @@ Use `-BackupId '<directory-name>'` to select a specific backup. Rollback preserv
 1. Update versions in `release/skills.json` and any declared tool version output.
 2. Build and test each changed skill against disposable artifacts.
 3. Commit the release changes.
-4. Run the packager without `-AllowDirty`.
+4. Run the packager with `-RequireEvaluation` and without `-AllowDirty`.
 5. Require `release.json` to contain `"dirty": false`; an `-AllowDirty` package is a development artifact and must not be published.
 6. Inspect `release.json` and verify `SHA256SUMS` independently.
 7. Confirm the ZIP contains every configured skill and no `.cs`, `.csproj`, `.sln`, `.resx`, `scripts/build.ps1`, secret/local files, debug output, or proprietary K2 assemblies.

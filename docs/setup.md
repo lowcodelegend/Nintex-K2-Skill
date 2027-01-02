@@ -4,7 +4,7 @@ Use a dedicated Windows x64 VM with self-hosted K2 Five, Windows PowerShell 5.1,
 
 ## Build and install
 
-Use PowerShell 7.2+, Python 3.11+ on PATH as `python.exe`, Node.js 22+, npm, Microsoft Edge and the .NET Framework 4.8 Developer Pack. The full build includes control isolation and browser tests. Install the reference assemblies if missing.
+Use PowerShell 7.2+, Python 3.12+ on PATH as `python.exe`, Node.js 22+, npm, Microsoft Edge and the .NET Framework 4.8 Developer Pack. The full build includes control isolation and browser tests. Install the reference assemblies if missing.
 
 ```powershell
 Test-Path 'C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8'
@@ -12,7 +12,7 @@ Test-Path 'C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETF
 winget install --exact --id Microsoft.DotNet.Framework.DeveloperPack_4 --version 4.8
 ```
 
-From a clean checkout of the desired revision, run the [Build and Install commands](../README.md#build). To use a separate browser dependency location set `NODE_PATH` to its `node_modules` directory. For a trusted prebuilt installation, put the suite ZIP beside its matching `.sha256` file and pass the path to `build/install-skills.ps1 -PackagePath`. The K2 assemblies remain on the VM. See [release and rollback](RELEASING.md).
+From a clean checkout of the desired revision, run the [quick start commands](../README.md#quick-start). To use a separate browser dependency location set `NODE_PATH` to its `node_modules` directory. For a trusted prebuilt installation, put the suite ZIP beside its matching `.sha256` file and pass the path to `build/install-skills.ps1 -PackagePath`. The K2 assemblies remain on the VM. See [release and rollback](RELEASING.md).
 
 ## First connection
 

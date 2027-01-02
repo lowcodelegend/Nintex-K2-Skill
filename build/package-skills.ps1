@@ -5,6 +5,7 @@ param(
     [string]$OutputRoot = (Join-Path $PSScriptRoot '..\dist'),
     [switch]$SkipBuild,
     [switch]$AllowDirty,
+    [switch]$RequireEvaluation,
     [switch]$Force
 )
 
@@ -341,6 +342,15 @@ try {
         Write-Output "Packaged $($skill.name): $archivePath"
     }
 
+    # NVIDIA SkillEvaluator reads the staged files, which are exactly what people install.
+    $evaluationFile = Join-Path $versionOutput 'evaluation.json'
+    & python -B (Join-Path $PSScriptRoot 'evaluate-skills.py') $stageRoot --json $evaluationFile | Out-Host
+    $evaluated = $LASTEXITCODE -eq 0
+    if ($LASTEXITCODE -eq 3) {
+        if ($RequireEvaluation) { throw 'Install NVIDIA SkillEvaluator before building a release.' }
+        Write-Warning 'The NVIDIA SkillEvaluator checks did not run. release.json records this.'
+    } elseif (-not $evaluated) { throw 'NVIDIA SkillEvaluator found a problem. Fix it, or review it in build/nvidia-reviewed.json.' }
+
     $platforms = @($configuredSkills.platform | Select-Object -Unique)
     $suitePlatform = if ($platforms.Count -eq 1) { [string]$platforms[0] } else { 'mixed' }
     $suiteArchiveName = '{0}-{1}-{2}.zip' -f $configuration.suiteName, $configuration.suiteVersion, $suitePlatform
@@ -363,6 +373,7 @@ try {
         suiteVersion = [string]$configuration.suiteVersion
         gitCommit = $gitCommit
         dirty = [bool]$AllowDirty
+        nvidiaEvaluation = if ($evaluated) { 'passed' } else { 'not run' }
         artifacts = @($artifacts)
     }
     Write-Utf8NoBom (Join-Path $versionOutput 'release.json') (($release | ConvertTo-Json -Depth 8) + [Environment]::NewLine)

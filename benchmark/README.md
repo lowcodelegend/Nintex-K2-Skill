@@ -20,6 +20,8 @@ The observer uses `records.claim` or a separately mapped `records.draft` for edi
 
 ## Live-build test
 
+[Latest results](results.md)
+
 The scored benchmark above gives an agent four guided tasks. The live-build test asks one unattended agent for a whole application, with the [short request](live/Prompt.md) a person would type. It measures whether the skills lead to a working, deployed result.
 
 - The request never mentions testing, accounts or known weak points. The runner replaces the code `AEXP` with one that names the model: `QWEA` is the first Qwen run, `SONB` the second Sonnet run.
