@@ -8,7 +8,8 @@ if($PSVersionTable.PSEdition -eq 'Core'){
 }
 . "$Skills/k2-builder/scripts/case-connection.ps1"
 $ui=Get-Content -LiteralPath $Locators -Raw -Encoding UTF8|ConvertFrom-Json
-$processes=@($ui.processes)
+# A mapping can give the path from the top category. K2 names a workflow from the application's own folders.
+$processes=@($ui.processes|ForEach-Object {$_ -replace ('^(?:K2 Skills\\'+$Code+'\.[^\\]*\\)'),''})
 if($Code -cnotmatch '^[A-Z]{3,4}$' -or !$processes.Count -or @($processes|Where-Object {!$_.StartsWith("$Code.")}).Count){throw 'Outside this run.'}
 foreach($l in 'SmartObjects.Client','Workflow.Management'){[void][Reflection.Assembly]::LoadFrom("$bin\SourceCode.$l.dll")}
 $so=New-Object SourceCode.SmartObjects.Client.SmartObjectClientServer

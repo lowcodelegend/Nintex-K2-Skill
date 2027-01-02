@@ -122,7 +122,7 @@ async function scenario({owner,peer,state:server,ui,stamp,shot,people={},quiet=1
  // Sends one booking and names the record, the waiting entry and the task it created.
  const book=async(course,attendees,name)=>{
   const before=await state(),note='Check '+stamp+'-'+(++count);
-  const send=number=>steps(ui.book,{number,person:PEOPLE[0],people:attendees.join('\n'),...ui.choices?.[course],course,note,reference:note},attendees,name);
+  const send=number=>steps(ui.book,{number,person:PEOPLE[0],people:attendees.join('\n'),course,...ui.choices?.[course],note,reference:note},attendees,name);
   // A choice of places can start at 1. Someone who forgets the names then picks that. Nothing was sent yet.
   const said=await send(attendees.length).catch(e=>{if(attendees.length||!/\{number\}/.test(e.unfilled||''))throw e;return send(1)});
   const settled=s=>fresh(s,before).length||added(s,before).some(r=>same(r.status,ui.records.waiting))||added(s,before,'waiting').length;

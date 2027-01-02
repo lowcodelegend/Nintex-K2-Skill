@@ -3147,6 +3147,36 @@ Implemented K2L-0209, K2L-0210, K2L-0211 and K2L-0214 through K2L-0216. Other op
 - Feedback history:
   - 2027-01-02 - Found in the trial builds on 1.19.0 and implemented in 1.19.1.
 
+### K2L-0283 - Replacing a workflow removes the right to start it
+
+- Status: implemented-locally in 1.19.2
+- Priority: high
+- Affected skill owners: $k2-builder
+- Disposition: local commit
+- Observed behavior: K2 drops the start rights of a workflow when it is replaced. `k2app deploy` reported the rights as unchanged and did not grant them again. People then got error 24408.
+- Evidence: Build GLIV, suite 1.19.1. Cancelling failed after the workflow was deployed a second time. After granting the right again the same build passed 14 of 14.
+- Recommended skill change: Grant the start rights again whenever their workflow was deployed.
+- Acceptance criteria:
+  - After a changed workflow is deployed, both workflows verify their start rights.
+- Result: Done. Verified on K2 with a changed copy of GLIV.
+- Feedback history:
+  - 2027-01-02 - Found in the first scored round on 1.19.1 and implemented in 1.19.2.
+
+### K2L-0284 - A record was loaded with the key of another object
+
+- Status: implemented-locally in 1.19.2
+- Priority: high
+- Affected skill owners: $k2-builder
+- Disposition: local commit
+- Observed behavior: A page loaded a record of its own view with the key of a related record. Both names exist, so the offline check passed. People saw an error as soon as they chose something.
+- Evidence: Build MISW, suite 1.19.1. K2 showed that BookingId is a required property for Load.
+- Recommended skill change: Refuse Load, Save, Update and Delete without the key of the object, in pages and workflows.
+- Acceptance criteria:
+  - The MISW design is stopped with the page and rule. Ten other designs pass this check.
+- Result: Done and covered by a test.
+- Feedback history:
+  - 2027-01-02 - Found in the first scored round on 1.19.1 and implemented in 1.19.2.
+
 ## Review history - 2026-12-28 Live builds on 1.18.3
 
 Reviewed K2L-0209 through K2L-0222. Browser checks passed: 12, 12 (two confirmed separately), 11 and 10 of 12. K2L-0209 was not exercised, because no model limited data rights. K2L-0210 helped with course names, but not with missing child lists or raw dates in every app. K2L-0211 needs K2L-0219. Other open items were not rechecked.
@@ -3249,4 +3279,12 @@ Reviewed K2L-0275 to K2L-0282. One trial build per local model on low reasoning 
 
 1. **Local commit for $k2-builder.** K2L-0280 to K2L-0282. Find these faults before deployment.
 2. **Local commit for the benchmark.** Open a page the way a person does, and wait for a button after a page change.
+3. **Proposal for $k2-style-profiles.** K2L-0274. Report text that is hard to read.
+
+## Review history - 2027-01-02 First scored round on 1.19.1 and release 1.19.2
+
+Reviewed K2L-0280 to K2L-0284. Three builds per local model on low reasoning. Three of nine builds passed 14 of 14 at the first check. Six did not. Four of those passed 14 of 14 on the same build after faults in the test were corrected: an unclear status in the hand-off, an expired browser session and a replaced choice text. Two builds had a real fault, K2L-0283 and K2L-0284. Result: Qwen 3 of 3, Glimmer 2 of 3, Mistral 2 of 3. Older open items were not rechecked.
+
+1. **Local commit for $k2-builder.** K2L-0283 and K2L-0284. Fix the tools, no new text in the skill.
+2. **Local commit for the benchmark.** Say which status is meant, keep the choice text and accept a full workflow path.
 3. **Proposal for $k2-style-profiles.** K2L-0274. Report text that is hard to read.

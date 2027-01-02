@@ -106,11 +106,17 @@ function Read-K2App($dir,$environment){
   if(!$fields.ContainsKey($object)){return}
   foreach($name in @($names|Where-Object {$_ -and $_ -cnotin $fields[$object]})){$unknown.Add("$where`: $object has no field $name. It has $($fields[$object] -join ', ').")}
  }
+ # One record is read or changed by its own key. Anything else fails only when a person gets there.
+ function Test-Key($where,$object,$method,$inputs){
+  if($method -cin 'Load','Save','Update','Delete' -and $keys[$object] -and $keys[$object] -cnotin @(Get-Keys $inputs)){
+   $unknown.Add("$where`: $method on $object needs $($keys[$object]), the key of the record. To read a related record, call the object that holds it.")}
+ }
  foreach($file in @($files.Keys|Where-Object {$_ -like 'workflow*'})){
   foreach($step in @($files[$file].workflow.smartBoxFlow.steps|Where-Object {$_.call})){
    $on=$step.call.Split('.')[0]
    if(!$fields.ContainsKey($on)){$unknown.Add("$file, step $($step.id): data.json and queries.json have no $on.");continue}
    Test-Names "$file, step $($step.id)" $on @(Get-Keys $step.outputs)
+   Test-Key "$file, step $($step.id)" $on $step.call.Split('.')[1] $step.inputs
    if($queries[$on]){
     $takes=@(Get-Keys $queries[$on].parameters)
     foreach($name in @(Get-Keys $step.inputs)){if($name -cnotin $takes){$unknown.Add("$file, step $($step.id): query $on takes $(if($takes){$takes -join ', '}else{'no input'}), not $name.")}}
@@ -241,6 +247,7 @@ function Read-K2App($dir,$environment){
     foreach($step in @($rule.steps|Where-Object {$_})){
      $v=$views[$step.view];if(!$v){throw "$($f.name), rule $($rule.source): '$($step.view)' is not in views."}
      Test-Names "$($f.name), rule $($rule.source)" $v.smartObject (@(Get-Keys $step.inputs)+@(Get-Keys $step.outputs))
+     Test-Key "$($f.name), rule $($rule.source)" $v.smartObject $step.method $step.inputs
      if($step.method -notin 'LoadLines','SaveLines'){foreach($field in @(Get-Keys $step.inputs)+@(Get-Keys $step.outputs)){Add-Field $v $field};Add-Field $v $keys[$v.smartObject]}
      else{foreach($field in @(Get-Keys $step.inputs)){Add-Field $v $field;$v.hiddenProperties=@(@($v.hiddenProperties)+$field|Where-Object {$_}|Select-Object -Unique)}}
     }

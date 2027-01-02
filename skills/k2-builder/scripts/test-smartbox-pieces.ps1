@@ -26,6 +26,7 @@ foreach($case in @(
  @{file='workflow.json';edit={param($d)$d.steps[3].yes='waiting';$d.steps[1].yes='waiting'};expect='no rows in LAB_OrderItem'},
  @{file='workflow.json';edit={param($d)$d.steps[0].outputs|Add-Member SupplierId Other;$d.steps[7].inputs.OrderId='Other';$d.steps[8].inputs.OrderId='Other'};expect='a record they do not see'},
  @{file='workflow.json';edit={param($d)$d.steps[0].outputs|Add-Member Supplyer Other};expect='LAB_Order has no field Supplyer'},
+ @{file='workflow.json';edit={param($d)$d.steps[0].inputs=@{SupplierId='LaunchRef'}};expect='needs OrderId, the key'},
  @{file='forms.json';edit={param($d)$d.lookups[0].displayProperty='Name'};expect='has no field Name'},
  @{file='forms.json';edit={param($d)$d.forms|Where-Object name -eq 'LAB.Tasks'|ForEach-Object {$_.PSObject.Properties.Remove('tasks');$_.PSObject.Properties.Remove('views')}};expect='shows nothing'},
  @{file='workflow.json';edit={param($d)$d.steps[0].next='nowhere'};expect='nowhere'}

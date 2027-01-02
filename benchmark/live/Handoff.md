@@ -14,7 +14,7 @@ The build is finished and its time is recorded. Do two more things so the browse
   "inbox": {"form": "<form with the manager's task list>", "tab": "<tab>"},
   "decide": {"form": "<form the task opens>", "approve": "<button>", "decline": "<button>", "comment": "<text control>"},
   "records": {"object": "<booking SmartObject>", "key": "<property>", "status": "<property>",
-    "confirmed": "<status>", "waiting": "<status>", "declined": "<status>"},
+    "confirmed": "<status after approval>", "waiting": "<status on the waiting list>", "declined": "<status>"},
   "waitingList": {"object": "<SmartObject>", "key": "<property>", "status": "<property>", "waiting": "<status>"}
 }
 ```

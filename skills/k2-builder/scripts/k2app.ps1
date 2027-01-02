@@ -173,6 +173,8 @@ switch($Command){
    if(& $replace $step){$app.files[$file].workflow.replaceExisting=$true}
    Save-Json "$out\$step.live.json" $app.files[$file]
    Invoke-Step $step $tools.flow @('deploy',"$out\$step.live.json",'--activate','--confirm') -Native -Quiet
+   # K2 drops the right to start a workflow when it is replaced. Grant it again below.
+   $state.done.Remove("rights-$step")
   }
  }
  foreach($file in $rights){Publish-Step ($file -replace '\.json$') "$out\$file" {Invoke-Step 'rights' "$PSScriptRoot/k2access.ps1" @('deploy',"$out\$file",'confirm') -Native -Quiet}}
