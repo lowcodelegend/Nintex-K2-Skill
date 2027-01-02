@@ -3192,6 +3192,21 @@ Implemented K2L-0209, K2L-0210, K2L-0211 and K2L-0214 through K2L-0216. Other op
 - Feedback history:
   - 2027-01-02 - Found in the scored round on 1.19.2 and implemented in 1.19.3.
 
+### K2L-0286 - A workflow used a value it had read before storing the new one
+
+- Status: implemented-locally in 1.19.4
+- Priority: high
+- Affected skill owners: $k2-builder, $k2-workflows
+- Disposition: local commit
+- Observed behavior: A workflow read a stored total, counted the rows, stored the count, and then tested the limit with the first value. For a new record that value is empty, so every record fits. A demo record that already held a total hid the fault.
+- Evidence: Build QWED, suite 1.19.3. A record that did not fit was approved, 11 of 14 checks.
+- Recommended skill change: Name the step that uses a value read before a later step stored another value in the same field.
+- Acceptance criteria:
+  - The QWED design gives a note for both steps. Twenty other saved designs give none of this kind.
+- Result: Done and covered by a test.
+- Feedback history:
+  - 2027-01-02 - Found in three extra Qwen builds on 1.19.3 and implemented in 1.19.4.
+
 ## Review history - 2026-12-28 Live builds on 1.18.3
 
 Reviewed K2L-0209 through K2L-0222. Browser checks passed: 12, 12 (two confirmed separately), 11 and 10 of 12. K2L-0209 was not exercised, because no model limited data rights. K2L-0210 helped with course names, but not with missing child lists or raw dates in every app. K2L-0211 needs K2L-0219. Other open items were not rechecked.
@@ -3311,3 +3326,9 @@ Reviewed K2L-0283 to K2L-0285. Three builds per local model on low reasoning, wi
 1. **Local commit for $k2-builder.** K2L-0285.
 2. **Local commit for the benchmark.** Choose the only option that holds the name. Next: renew the browser session before each check.
 3. **Proposal for $k2-style-profiles.** Make a declining button look different from an approving one in the default layout.
+
+## Review history - 2027-01-02 Extra Qwen builds on 1.19.3 and release 1.19.4
+
+Reviewed K2L-0286. Three new Qwen builds ran with skill and test frozen, and only the first check counted: 14, 11 and 14 of 14. The one failure was a real fault in the application. Older open items were not rechecked.
+
+1. **Local commit for $k2-builder.** K2L-0286.
