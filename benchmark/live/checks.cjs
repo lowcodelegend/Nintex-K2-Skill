@@ -103,7 +103,14 @@ async function scenario({owner,peer,state:server,ui,stamp,shot,people={},quiet=1
    for(const step of where.steps){
     if(step.tab){if(await p.hasTabs())await p.tab(swap(step.tab,x))}
     // A list can show the course inside a longer text, such as course and date. Then the record's own number finds the row.
-    else if(step.select)await p.select(step.in,swap(step.select,x)).catch(e=>{if(step.select!=='{course}'||!x.reference)throw e;return p.select(step.in,x.reference)});
+    else if(step.select)await p.select(step.in,swap(step.select,x)).catch(async e=>{
+     if(step.select==='{course}'&&x.reference)return p.select(step.in,x.reference);
+     // A list can hide the record's number. The person then knows the row by its other texts. The hidden number tells the test which row that is.
+     if(step.select!=='{reference}'||!p.t?.locator)throw e;
+     const row=p.t.locator('.grid[name='+JSON.stringify(step.in)+'] .grid-body tr:visible').filter({has:p.t.getByText(String(x.reference),{exact:true})});
+     if(await row.count()!==1)throw e;
+     await row.locator('td:visible').first().click();await wait(800);
+    });
     else if(step.fill)await fill(p,step.fill,swap(step.with,x)).catch(e=>{throw Object.assign(e,{unfilled:step.with})});
     else if(step.attendees){for(const [i,person] of attendees.entries())await enter(p,{person,number:i+1,email:person.toLowerCase().replace(' ','.')+'@example.test'})}
     else if(step.click){
