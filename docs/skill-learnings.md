@@ -3332,3 +3332,10 @@ Reviewed K2L-0283 to K2L-0285. Three builds per local model on low reasoning, wi
 Reviewed K2L-0286. Three new Qwen builds ran with skill and test frozen, and only the first check counted: 14, 11 and 14 of 14. The one failure was a real fault in the application. Older open items were not rechecked.
 
 1. **Local commit for $k2-builder.** K2L-0286.
+
+## Review history - 2027-01-02 Final Qwen rounds on 1.19.4
+
+Reviewed K2L-0286. Two rounds of three Qwen builds on the same suite. The first scored 12, 14 and 14 at the first check. The 12 was a fault in the test, which looked for a record number that the list hides. The unchanged build then passed 14 of 14. The second round was declared the last one before it started, with skill and test frozen: 14, 14 and 14 at the first check. Glimmer and Mistral scored 14 in all six builds on 1.19.2, and were not built again. Older open items were not rechecked.
+
+1. **Local commit for the benchmark.** Find a row by its stored number when the list hides that column.
+2. **Proposal for the benchmark.** Renew the browser session before each check.
