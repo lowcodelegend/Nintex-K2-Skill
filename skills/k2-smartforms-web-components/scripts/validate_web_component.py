@@ -204,6 +204,7 @@ def _check_svg(text, filename):
     try:
         if re.search(r"<!\s*(?:ENTITY|DOCTYPE)|<\?xml-stylesheet", text, re.I):
             raise ValueError("external declarations")
+        # Entities and DOCTYPE were refused above, so expansion and external entity attacks cannot start.
         root = ET.fromstring(text)
         if root.tag.split("}")[-1] != "svg":
             raise ValueError("missing SVG root")
@@ -232,7 +233,7 @@ def _syntax_check(filename, data):
     try:
         result = subprocess.run([str(node), "--check", "-"], input=data, timeout=10,
                                 stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
-                                env={k: os.environ[k] for k in ("SystemRoot", "TEMP", "TMP") if k in os.environ})
+                                env={})
         if result.returncode:
             line = re.search(rb"\[stdin\]:(\d+)", result.stderr)
             location = ":" + line.group(1).decode() if line else ""

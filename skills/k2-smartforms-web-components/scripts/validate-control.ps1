@@ -16,6 +16,6 @@ if ($PSCmdlet.ParameterSetName -eq 'Source') {
 if ($MatchSource) { $arguments += @('--match-source',$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($MatchSource)) }
 if ($Placement) { $arguments += @('--placement',$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Placement)) }
 if ($Tag) { $arguments += @('--tag',$Tag) }
-& (Get-Command python.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source @arguments
+& python.exe @arguments
 $global:LASTEXITCODE = $LASTEXITCODE
 if ($LASTEXITCODE -ne 0) { throw "Modern K2 Web Component validation failed with exit code $LASTEXITCODE." }

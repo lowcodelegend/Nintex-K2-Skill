@@ -1,4 +1,4 @@
-// In-memory only. Return rule IDs, counts and focus positions. No DOM, URLs, values or identities.
+// In-memory only. The result holds axe rule IDs, counts and focus positions. No DOM, URLs, values or identities.
 const assert=require("node:assert/strict");
 const axe=require("axe-core");
 module.exports=async function audit(page,authorized){

@@ -66,11 +66,15 @@ The packager validates skill metadata, builds declared tools, verifies tool vers
 
 ## NVIDIA checks
 
-Packaging runs [NVIDIA SkillEvaluator](https://docs.nvidia.com/skills/skillevaluator/) 1.5.0 on the exact files people install. Install it once with `python -m pip install skillevaluator==1.5.0`. The first run downloads its security scanner. No skill text is sent to a language model.
+Packaging runs [NVIDIA SkillEvaluator](https://docs.nvidia.com/skills/skillevaluator/) 1.5.0 on the exact files people install. Install it once with `python -m pip install skillevaluator==1.5.0`, and Gitleaks with `winget install --exact --id Gitleaks.Gitleaks`. The first run downloads its security scanner. No skill text is sent to a language model.
 
-It checks structure, versions, personal data, licences, dependencies, hidden characters, security and quality. A new serious finding or a quality score below 80 stops the package. Findings that someone has read and accepted are in `build/nvidia-reviewed.json`, each with a reason. Our GPL licence is one of them, because NVIDIA's default policy refuses copyleft. Add an entry only after reading the flagged file.
+It checks structure, versions, personal data, secrets, licences, dependencies, hidden characters, security and quality. A new serious finding or a quality score below 80 stops the package. Findings that someone has read and accepted are in `build/nvidia-reviewed.json`, each with a reason. Add an entry only after reading the flagged file. Compiled tools are accepted only if `release/skills.json` lists them.
 
-Without SkillEvaluator, packaging warns and `release.json` says `not run`. Use `-RequireEvaluation` for every release. To check any folder of skills:
+NVIDIA's default policy refuses copyleft licences. `build/nvidia-policy.yaml` lifts that rule, but the policy can't name one licence. `evaluate-skills.py` therefore checks that the licence is GPL-3.0. A fork with another licence changes `licence` in `build/nvidia-reviewed.json`.
+
+Gitleaks also scans every commit. `.gitleaks.toml` allows one value, K2's fixed ID for the Folio field. If a real secret is found, revoke it first. Deleting the file leaves it in the history.
+
+Without SkillEvaluator or Gitleaks, packaging warns and `release.json` says `not run`. Use `-RequireEvaluation` for every release. To check any folder of skills:
 
 ```powershell
 python build/evaluate-skills.py ./skills

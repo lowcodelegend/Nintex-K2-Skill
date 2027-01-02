@@ -1,0 +1,5 @@
+# Our rules on top of NVIDIA SkillEvaluator's default policy.
+# This project is GPL-3.0-only by choice. The default policy refuses every copyleft licence.
+# The policy can't name one licence, so evaluate-skills.py also checks that it is GPL-3.0.
+severity_overrides:
+  LICENSE.blocked_license: info

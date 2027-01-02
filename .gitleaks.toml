@@ -1,0 +1,7 @@
+[extend]
+useDefault = true
+
+[allowlist]
+description = "K2's fixed ID for the Folio field in workflow definitions. Not a secret."
+regexTarget = "secret"
+regexes = ['^09dfaa24-ac04-4827-8082-646bc8918f80$']

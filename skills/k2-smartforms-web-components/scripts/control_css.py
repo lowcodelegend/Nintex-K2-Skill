@@ -11,14 +11,20 @@ import sys
 from pathlib import Path
 
 _VENDOR = Path(__file__).resolve().parent / "vendor"
-for _name, _sha in (
-    ("tinycss2-1.5.1-py3-none-any.whl", "3415ba0f5839c062696996998176c4a3751d18b7edaaeeb658c9ce21ec150661"),
-    ("webencodings-0.5.1-py2.py3-none-any.whl", "a0af1213f3c2226497a97e2b3aa01a7e4bee4f403f95be16fc9acd2947514a78"),
-):
-    _path = _VENDOR / _name
-    if not _path.is_file() or hashlib.sha256(_path.read_bytes()).hexdigest() != _sha:
-        raise RuntimeError("Missing or modified CSS validator dependency: " + _name)
-    sys.path.insert(0, str(_path))
+_SHA256 = "850f6742860c6f7875e727690f74ba30ee8bbf235a7a34bb00da72520b8e7270"
+
+
+def _vendor_digest():
+    """One hash over the names and contents of every bundled source file, whatever the line endings."""
+    total = hashlib.sha256()
+    for name in sorted(p.relative_to(_VENDOR).as_posix() for p in _VENDOR.rglob("*.py")):
+        total.update(name.encode() + b"\0" + (_VENDOR / name).read_bytes().replace(b"\r\n", b"\n") + b"\0")
+    return total.hexdigest()
+
+
+if _vendor_digest() != _SHA256:
+    raise RuntimeError("Missing or modified CSS validator dependency in scripts/vendor.")
+sys.path.insert(0, str(_VENDOR))
 
 import tinycss2 as css  # noqa: E402
 

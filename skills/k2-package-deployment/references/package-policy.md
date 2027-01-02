@@ -11,7 +11,7 @@ Before package creation, show:
 - every SmartObject with its live storage provider;
 - every SmartBox dataset included or excluded;
 - SQL/external data deployment prerequisites;
-- dependency behavior, validation setting, output paths, and overwrite state.
+- dependency behavior, validation setting, output paths, and whether an existing output file may be replaced.
 
 Ask for confirmation only after presenting the complete plan. `package -Confirm` is the execution token, not a substitute for the conversation checkpoint.
 

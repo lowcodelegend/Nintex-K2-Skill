@@ -9,6 +9,6 @@ $arguments = @('-I','-B','-S','-X','utf8',(Join-Path $PSScriptRoot 'package_cont
     '--source',$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Source),
     '--output',$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Output))
 if ($Force) { $arguments += '--force' }
-& (Get-Command python.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source @arguments
+& python.exe @arguments
 $global:LASTEXITCODE = $LASTEXITCODE
 if ($LASTEXITCODE -ne 0) { throw "Modern K2 Web Component packaging failed with exit code $LASTEXITCODE." }

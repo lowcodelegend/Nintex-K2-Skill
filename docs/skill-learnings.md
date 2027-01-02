@@ -3222,6 +3222,21 @@ Implemented K2L-0209, K2L-0210, K2L-0211 and K2L-0214 through K2L-0216. Other op
 - Feedback history:
   - 2027-01-02 - Added from the release work and implemented in `build/evaluate-skills.py`.
 
+### K2L-0288 - Security findings were accepted that could be removed
+
+- Status: implemented-locally in 1.19.5
+- Priority: medium
+- Affected skill owners: $k2-smartforms-web-components, $k2-dotnet-service-brokers, $k2-builder, $k2-package-deployment, $k2-smartforms
+- Disposition: local commit
+- Observed behavior: The first review accepted 42 serious findings with a reason. Most had a cause that could be fixed. The secrets check was switched off, because Gitleaks was missing.
+- Evidence: Packaged 1.19.4 skills. 15 findings came from two zipped CSS packages, one from a compiled example, ten from the licence policy, and the rest from wording, test names and indirect program calls. Gitleaks found 12 possible secrets in the history. All were K2's fixed ID for the Folio field.
+- Recommended skill change: Ship readable source. Call programs by name. Use a policy for the licence, and check the exact licence. Run Gitleaks on the files and the history.
+- Acceptance criteria:
+  - Only declared tools, generated checksums and one tested SVG check are accepted.
+  - A missing or unfinished secrets check stops a release.
+- Feedback history:
+  - 2027-01-02 - Added and implemented after the maintainer asked for the findings to be fixed.
+
 ## Review history - 2026-12-28 Live builds on 1.18.3
 
 Reviewed K2L-0209 through K2L-0222. Browser checks passed: 12, 12 (two confirmed separately), 11 and 10 of 12. K2L-0209 was not exercised, because no model limited data rights. K2L-0210 helped with course names, but not with missing child lists or raw dates in every app. K2L-0211 needs K2L-0219. Other open items were not rechecked.
@@ -3361,3 +3376,10 @@ Reviewed K2L-0286 and added K2L-0287. Glimmer scored 14, 14 and 14 at the first 
 
 1. **Local commit for the release tools.** K2L-0287.
 2. **Proposal for the benchmark.** Renew the browser session before each check. This has now interrupted at least three checks.
+
+## Review history - 2027-01-02 Release 1.19.5
+
+Reviewed K2L-0287 and added K2L-0288. Release 1.19.5 fixes the causes of most security findings and adds secrets scanning. The live builds were not repeated. The build route differs from 1.19.4 by one reworded sentence in the file guide. Older open items were not rechecked.
+
+1. **Local commit for the release tools and five skills.** K2L-0288.
+2. **Proposal for releases.** Sign the command-line tools, because scanners can't read them.

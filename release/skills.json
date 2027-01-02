@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "suiteName": "k2-skills",
-  "suiteVersion": "1.19.4",
+  "suiteVersion": "1.19.5",
   "skills": [
     {
       "name": "k2-sql-smartobjects",
@@ -47,7 +47,7 @@
     },
     {
       "name": "k2-package-deployment",
-      "version": "0.4.2",
+      "version": "0.4.3",
       "platform": "win-x64",
       "buildScript": null,
       "builtFiles": [],
@@ -56,12 +56,12 @@
         "arguments": [
           "version"
         ],
-        "expectedOutput": "k2package 0.4.2"
+        "expectedOutput": "k2package 0.4.3"
       }
     },
     {
       "name": "k2-smartforms",
-      "version": "0.83.0",
+      "version": "0.83.1",
       "platform": "win-x64",
       "buildScript": "skills/k2-smartforms/scripts/build.ps1",
       "buildParameters": {
@@ -77,7 +77,7 @@
         "arguments": [
           "version"
         ],
-        "expectedOutput": "k2forms 0.83.0"
+        "expectedOutput": "k2forms 0.83.1"
       }
     },
     {
@@ -124,7 +124,7 @@
     },
     {
       "name": "k2-builder",
-      "version": "0.60.4",
+      "version": "0.60.5",
       "platform": "win-x64",
       "buildScript": "skills/k2-builder/scripts/build.ps1",
       "buildParameters": {
@@ -139,12 +139,12 @@
         "arguments": [
           "version"
         ],
-        "expectedOutput": "k2build 0.60.4"
+        "expectedOutput": "k2build 0.60.5"
       }
     },
     {
       "name": "k2-smartforms-web-components",
-      "version": "0.10.1",
+      "version": "0.10.2",
       "platform": "win-x64",
       "buildScript": "skills/k2-smartforms-web-components/scripts/build.ps1",
       "buildParameters": {
@@ -159,7 +159,7 @@
         "arguments": [
           "version"
         ],
-        "expectedOutput": "k2controls 0.10.1"
+        "expectedOutput": "k2controls 0.10.2"
       }
     },
     {
@@ -183,22 +183,20 @@
     },
     {
       "name": "k2-dotnet-service-brokers",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "platform": "win-x64",
       "buildScript": "skills/k2-dotnet-service-brokers/scripts/build-broker.ps1",
       "buildParameters": {
         "Configuration": "Release",
         "Clean": true
       },
-      "builtFiles": [
-        "skills/k2-dotnet-service-brokers/assets/examples/advanced-provider/bin/Release/K2Skills.Examples.AdvancedBroker.dll"
-      ],
+      "builtFiles": [],
       "versionCommand": {
         "path": "skills/k2-dotnet-service-brokers/scripts/k2broker.ps1",
         "arguments": [
           "version"
         ],
-        "expectedOutput": "k2broker 0.1.1"
+        "expectedOutput": "k2broker 0.1.2"
       }
     }
   ]

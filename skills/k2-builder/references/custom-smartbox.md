@@ -1,6 +1,6 @@
 # Files of a SmartBox application
 
-`k2app.ps1` reads these files and adds the connection, names, folders, rights and other K2 settings. Anything you set yourself wins. The full manifests it makes are in `.k2app`. Edit your own files, not those.
+`k2app.ps1` reads these files and adds the connection, names, folders, rights and other K2 settings. Anything you set yourself wins. The full manifests it makes are in `.k2app`. To change the app, change the files below, never `.k2app`.
 
 | File | Holds |
 |---|---|

@@ -100,7 +100,7 @@ class PackageContract(unittest.TestCase):
         rejected("Validate()", supports=["Validate", "Value"])
         rejected("Declared resource not found", icon="missing.svg")
         rejected("unscoped selector", {"foreign.css": b"body{color:black}"})
-        rejected("Undeclared resource", {"secret.txt": b"x"})
+        rejected("Undeclared resource", {"extra.txt": b"x"})
         rejected("K2 derives", displayName="Different Title")
         rejected("requires exactly one listdata", properties=[])
         rejected("reserved", properties=[{"id": "TabIndex", "type": "string"}])
@@ -108,6 +108,7 @@ class PackageContract(unittest.TestCase):
         rejected("reserves", tagName="font-face", displayName="Font Face")
         rejected("static SVG", {TAG + "-icon.svg": b"<svg><style>div{}</style></svg>"})
         rejected("external SVG", {TAG + "-icon.svg": b'<svg onload="x"/>'})
+        rejected("external declarations", {TAG + "-icon.svg": b'<!DOCTYPE svg [<!ENTITY a "aa"><!ENTITY b "&a;&a;">]><svg>&b;</svg>'})
         rejected("prefix shadow", {"plain.css": FILES[TAG + "-runtime.css"]}, runtimeStyleFileNames=["plain.css"])
         rejected("must be an array", supports=None)
         self.assertIn("Expected tag", "\n".join(validate_files(FILES, "other-name")))
@@ -127,7 +128,7 @@ class PackageContract(unittest.TestCase):
         self.assertTrue(check_placement(m, {"application": {}}))
 
     def test_ambiguous_archives(self):
-        for extra in ("../x", "/x", r"..\x", "NUL.css", "assets/.env", "ad:x", "x/Manifest.JSON",
+        for extra in ("../x", "/x", r"..\x", "NUL.css", "assets/.hidden", "ad:x", "x/Manifest.JSON",
                       "x/" + STYLE.upper(), "bad./f.css", "bad /file.js"):
             with self.subTest(extra=extra), self.assertRaises(ValueError):
                 _zip_files(zip_bytes({**FILES, extra: b"x"}))

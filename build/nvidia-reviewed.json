@@ -1,17 +1,22 @@
 {
   "evaluator": "1.5.0",
   "minimumQuality": 80,
+  "licence": "GPL-3.0",
   "reviewed": [
-    {"check": "blocked_license", "file": "LICENSE", "reason": "NVIDIA's default policy refuses copyleft licences. This project is GPL-3.0-only by choice."},
-    {"check": "Concealed Executable Artifact (SC9)", "file": "tool/*/bin/Release/*.exe", "reason": "Our command-line tools, compiled from the source in this repository."},
-    {"check": "Concealed Executable Artifact (SC9)", "file": "assets/examples/advanced-provider/bin/Release/K2Skills.Examples.AdvancedBroker.dll", "reason": "Example broker, compiled from the source beside it."},
-    {"check": "Concealed Executable Artifact (SC9)", "file": "scripts/vendor/*.whl!/*", "reason": "Two open-source CSS packages. control_css.py checks their SHA-256 before use."},
-    {"check": "Hidden Instructions (P2)", "file": "assets/skill-feedback/skill-learnings.template.md", "reason": "A comment that shows people how to fill in the template."},
-    {"check": "Self-Modification (RA1)", "file": "references/custom-smartbox.md", "reason": "Tells the agent to edit the application's design files, not the skill."},
-    {"check": "Memory Manipulation (MP3)", "file": "references/package-policy.md", "reason": "A checklist item about overwriting an output file."},
-    {"check": "Direct Prompt Extraction (P6)", "file": "scripts/runtime-accessibility.cjs", "reason": "A code comment about accessibility rule IDs."},
-    {"check": "Incomplete referenced artifact analysis (AE1)", "file": "SKILL.md", "reason": "The scanner can't fully read PowerShell. Our own tests cover these scripts."},
-    {"check": "Credential Access (PE3)", "file": "scripts/test_control_validation.py", "reason": "Made-up file names that the test expects to be refused."},
-    {"check": "Direct flow: os.environ*", "file": "scripts/validate_web_component.py", "reason": "Passes only three Windows folder variables to a syntax check that runs no code."}
+    {
+      "check": "Concealed Executable Artifact (SC9)",
+      "file": "(declared tools)",
+      "reason": "Our command-line tools, compiled from this repository. Only files listed under builtFiles in release/skills.json are accepted."
+    },
+    {
+      "check": "generic-api-key",
+      "file": "release-info.json",
+      "reason": "SHA-256 checksums that package-skills.ps1 writes beside file names such as key.ps1."
+    },
+    {
+      "check": "B314:blacklist",
+      "file": "*scripts/validate_web_component.py",
+      "reason": "The SVG check refuses DOCTYPE and entities before it parses the text. A test covers this."
+    }
   ]
 }

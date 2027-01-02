@@ -23,10 +23,10 @@ IDs are immutable and never reused. Before adding a learning, search for equival
 
 ## Learning entries
 
-<!--
-Copy this block for each learning and remove this comment wrapper.
+Use this format for each entry:
 
-### K2L-0001 — Concise learning title
+```markdown
+### K2L-NNNN — Concise learning title
 
 - Status: observed
 - Priority: high | medium | low
@@ -40,7 +40,7 @@ Copy this block for each learning and remove this comment wrapper.
   - A regression or forward-test expectation where appropriate.
 - Feedback history:
   - YYYY-MM-DD — Learning created from project evidence.
--->
+```
 
 ## Review history
 

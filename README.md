@@ -8,19 +8,20 @@ Works with Claude Code, Codex and OpenCode, using a cloud model or one on your o
 
 You need a **Windows x64 developer VM with K2 Five**, not a production server.
 
-**1. Install.** With the [build tools](#build) in place, run this in PowerShell 7:
+**1. Install.** You need Git, Python 3.11+ and Node.js 22+. Run this in PowerShell 7:
 
 ```powershell
 git clone https://github.com/lowcodelegend/Nintex-K2-Skill.git
 cd Nintex-K2-Skill
-python -m pip install tiktoken skillevaluator==1.5.0
-npm install --prefix "$HOME/.cache/k2-runtime" playwright-core axe-core
-./build/package-skills.ps1
 $v = (Get-Content ./release/skills.json -Raw | ConvertFrom-Json).suiteVersion
-./build/install-skills.ps1 -PackagePath "./dist/$v/k2-skills-$v-win-x64.zip" -InstallRoot "$HOME/.claude/skills"
+$zip = "k2-skills-$v-win-x64.zip"
+foreach ($f in $zip, "$zip.sha256") {
+    Invoke-WebRequest "https://github.com/lowcodelegend/Nintex-K2-Skill/releases/download/v$v/$f" -OutFile "../$f"
+}
+./build/install-skills.ps1 -PackagePath "../$zip" -InstallRoot "$HOME/.claude/skills"
 ```
 
-Claude Code and OpenCode both read that folder. For Codex, leave out `-InstallRoot`.
+Claude Code and OpenCode both read that folder. For Codex, leave out `-InstallRoot`. To build the package yourself, see [Build](#build).
 
 **2. Connect.** Restart your assistant in a new, empty folder and say:
 
@@ -103,9 +104,9 @@ Read this with care. It's one small app and three builds per model, so it doesn'
 
 ### NVIDIA checks
 
-Every release package is checked with [NVIDIA SkillEvaluator](https://docs.nvidia.com/skills/skillevaluator/) before it's finished. It looks at structure, quality, security, personal data, licences and dependencies. A new serious finding stops the package, and so does a quality score below 80. Our ten skills score 80.5 to 87.5 out of 100.
+Every release package is checked with [NVIDIA SkillEvaluator](https://docs.nvidia.com/skills/skillevaluator/) before it's finished. It looks at structure, quality, security, secrets, personal data, licences and dependencies. Gitleaks also searches the whole Git history for secrets. A new serious finding stops the package, and so does a quality score below 80. Our ten skills score 80.5 to 87.5 out of 100.
 
-Findings we have read and accepted are [listed with reasons](build/nvidia-reviewed.json). One is our GPL licence, which NVIDIA's default policy refuses. This is our own use of NVIDIA's tool, not an endorsement by NVIDIA. [How it runs](docs/RELEASING.md#nvidia-checks)
+The findings that remain are [listed with reasons](build/nvidia-reviewed.json): our compiled command-line tools, which a scanner can't look inside, checksums that it mistakes for keys, and one SVG check that our own test covers. It can read some PowerShell only in part. NVIDIA's default policy also refuses copyleft licences, so [our policy](build/nvidia-policy.yaml) allows GPL-3.0 and nothing else. This is our own use of NVIDIA's tool, not an endorsement by NVIDIA. [How it runs](docs/RELEASING.md#nvidia-checks)
 
 ## Sensitive work and digital sovereignty
 
@@ -160,7 +161,16 @@ If you improve something that would help everyone, please [send it back](skills/
 
 ## Build
 
-You need PowerShell 7.2+, Windows PowerShell 5.1, .NET Framework 4.8 Developer Pack, Python 3.12+, Node.js 22+, npm, Git and Microsoft Edge. The benchmark and manifest lookup need PowerShell 7.5. [Setup details](docs/setup.md) · [Release guide](docs/RELEASING.md)
+You need PowerShell 7.2+, Windows PowerShell 5.1, .NET Framework 4.8 Developer Pack, Python 3.12+, Node.js 22+, npm, Git and Microsoft Edge. The benchmark and manifest lookup need PowerShell 7.5.
+
+```powershell
+winget install --exact --id Gitleaks.Gitleaks
+python -m pip install tiktoken skillevaluator==1.5.0
+npm install --prefix "$HOME/.cache/k2-runtime" playwright-core axe-core
+./build/package-skills.ps1
+```
+
+The package is written to `dist`. [Setup details](docs/setup.md) · [Release guide](docs/RELEASING.md)
 
 ## Install
 
